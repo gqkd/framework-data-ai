@@ -205,7 +205,7 @@ The feature store does not exist yet.
 <!-- section: intake -->
 ## 1 - What was considered
 
-One candidate: `DEC-001`, the warehouse choice, which leaves the scoring job written
+One candidate: `DEC-001`, the landing zone choice, which leaves the scoring job written
 against a store it no longer runs on.
 
 <!-- section: classification -->

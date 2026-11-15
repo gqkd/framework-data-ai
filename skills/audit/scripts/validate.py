@@ -4651,12 +4651,22 @@ def check_roadmap(arts: list[Artifact], report: Report, project: dict | None = N
                                f"{', '.join(map(str, as_list(chg.meta.get('products'))))}")
                 own = [bare(x) for x in as_list(chg.meta.get("derives_from"))
                        if bare(x).startswith("INC-")]
+                # Increments are numbered per product, and a change is of the product of its
+                # folder: the same number in a change of another folder is another increment,
+                # and "the two agree" would say the row repeats what the change never said.
+                # Read so where `RMP004` counts by folder too, from the same version.
+                ours, theirs = folder(a.rel), folder(chg.rel)
                 if own:
                     report.add("RMP003", a.rel,
                                f"{inc} lists {c}, which names {', '.join(own)} in its own "
                                "`derives_from`. The change says where it belongs, and "
                                "`changes:` is only for the ones that do not: "
-                               + ("the two agree, so the row repeats it"
+                               + (f"{c} is of {theirs}, so {', '.join(own)} is an increment of "
+                                  f"{theirs}, and {inc} here is one of {ours}: increments are "
+                                  "numbered per product, and the two are different, whatever "
+                                  "the number"
+                                  if by_folder and ours and theirs and ours != theirs else
+                                  "the two agree, so the row repeats it"
                                   if own == [inc] else "the two disagree"))
                 if c in listed and listed[c] != inc:
                     report.add("RMP003", a.rel,

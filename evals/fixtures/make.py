@@ -47,6 +47,8 @@ GENERATED = {
     "contribute": ("additive.py", "contribute/team"),
     # The same project before its code session, with the code repository beside it: a launch.
     "contribute-launch": ("additive_launch.py", "contribute/launch/team"),
+    # The same project with `roles` written: luca a contributor, who decides and does not join.
+    "contribute-roles": ("additive_roles.py", "contribute/roles/team"),
 }
 STATIC = {
     "resolve/ordering-a": "ordering-a",

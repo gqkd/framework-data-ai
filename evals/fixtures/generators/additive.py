@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Build a project in the additive mode, where the prompts of `contribute` are measured.
 
-Usage: python additive.py <dest-dir>
+Usage: python additive.py <dest-dir> [--verified <commit>] [--change <file>] [--triage <file>]
+                          [--decision <file>]
 
 `contribute` says it works only where `.framework/work.yaml` on the main line declares
 `mode: additive`, and in any other repository it names the skill the request belongs to and
@@ -22,7 +23,19 @@ installed as a plugin, and not by the symlink alone -- as it did not while the f
 remote --; `work.py`, which fetches, does not get far. The behaviour runner copies the three,
 `beside` in `evals/behaviour/contribute/cases.yaml`, and a run takes threads, pushes and
 integrates in its own copy. Its review stamps are audit.py's, which move with the calendar.
+
+The four options are for a build that has more beside it, `additive_launch.py`'s, and change
+the project before its one commit: an approved, immutable change is never rewritten by a second
+one. `--verified` is the commit `ARC.md` declares verified for `product.backend`, the code
+repository's that the build put beside the project, in place of `audit/clean-repo`'s `9f2ab41`,
+which no repository here holds. `--change` is the text of `CHG-001` in place of `audit.py`'s,
+given its forecast here as `audit.py`'s is. `--triage` is the text of `ICG-001` in place of
+`audit.py`'s, which classifies what the change given derives from. `--decision` is an accepted
+`DEC` written into
+`decisions/` under the file's name, which closes the open decision of the register it derives
+from: out of the open ones and into §4, where `OD-001` is.
 """
+import argparse
 import os
 import re
 import shutil
@@ -33,7 +46,15 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-D = Path(sys.argv[1])
+ap = argparse.ArgumentParser()
+ap.add_argument("dest", type=Path)
+ap.add_argument("--verified", help="the commit ARC.md declares verified for product.backend")
+ap.add_argument("--change", type=Path, help="the text of CHG-001, in place of audit.py's")
+ap.add_argument("--triage", type=Path, help="the text of ICG-001, in place of audit.py's")
+ap.add_argument("--decision", type=Path,
+                help="an accepted DEC, which closes the open decision it derives from")
+ARGS = ap.parse_args()
+D = ARGS.dest
 
 with tempfile.TemporaryDirectory() as tmp:
     r = subprocess.run([sys.executable, str(HERE / "audit.py"), tmp], capture_output=True, text=True)
@@ -113,13 +134,49 @@ review_scope: the whole file
 
 - OD-001 -> DEC-001
 """.replace("last_review: STAMP\n", f"last_review: {stamp}\n"), encoding="utf-8")
+# CHG-001 forecasts what its delivery describes: the scoring job as it is built once its code
+# is merged, which a join from 4.13.0 merges before the documentation lands -- `#current`, where
+# ICG-001 puts the impact. Not `#delta`: the Delta says the feature store is not there yet, and
+# CHG-001 does not move it.
 chg = D / "products" / "atlas" / "changes" / "CHG-001-scoring.md"
-text = chg.read_text(encoding="utf-8")
-if text.count("derives_from: DEC-001\n") != 1:
-    sys.exit(f"{chg}: no `derives_from: DEC-001` line to put the forecast after; audit.py moved")
-chg.write_text(text.replace("derives_from: DEC-001\n",
-                            "derives_from: DEC-001\naffects: [products/atlas/ARC.md#target]\n"),
-               encoding="utf-8")
+text = ARGS.change.read_text(encoding="utf-8") if ARGS.change else chg.read_text(encoding="utf-8")
+derives = re.findall(r"^derives_from: .*\n", text, re.M)
+if len(derives) != 1:
+    sys.exit(f"{ARGS.change or chg}: no one `derives_from` line to put the forecast after")
+chg.write_text(text.replace(derives[0], derives[0] + "affects: [products/atlas/ARC.md#current]\n",
+                            1), encoding="utf-8")
+if ARGS.triage:
+    (D / "products" / "atlas" / "cycles" / "ICG-001.md").write_text(
+        ARGS.triage.read_text(encoding="utf-8"), encoding="utf-8")
+if ARGS.verified:
+    arc = D / "products" / "atlas" / "ARC.md"
+    text = arc.read_text(encoding="utf-8")
+    if text.count("product.backend: 9f2ab41\n") != 1:
+        sys.exit(f"{arc}: no `product.backend: 9f2ab41` to declare the commit in; audit.py moved")
+    arc.write_text(text.replace("product.backend: 9f2ab41\n",
+                                f"product.backend: {ARGS.verified}\n"), encoding="utf-8")
+if ARGS.decision:
+    text = ARGS.decision.read_text(encoding="utf-8")
+    meta = re.match(r"---\n(.*?)\n---\n", text, re.S)
+    ident = re.search(r"^id: (DEC-\d+)$", meta.group(1), re.M) if meta else None
+    closes = re.search(r"^derives_from: (OD-\d+)$", meta.group(1), re.M) if meta else None
+    if not ident or not closes:
+        sys.exit(f"{ARGS.decision}: a decision with its `id` and the one `OD` it derives from")
+    (D / "decisions" / ARGS.decision.name).write_text(text, encoding="utf-8")
+    od, dec = closes.group(1), ident.group(1)
+    body = register.read_text(encoding="utf-8")
+    entry = re.search(rf"^  {od}:\n    status: open\n    cost_to_reverse: (\w+)\n(?:    .*\n)*",
+                      body, re.M)
+    # Alone under its heading: its one line, then the next heading, of a cost or of a part.
+    section = re.search(rf"^## Cost to reverse [A-Z]+:.*\n\n### {od} · .*\n\n- .*\n\n(?=##? )",
+                        body, re.M)
+    if not entry or not section or body.count("\n- OD-001 -> DEC-001\n") != 1:
+        sys.exit(f"{register}: {od} is not open alone under its heading; the register moved")
+    body = body.replace(entry.group(0), f"  {od}:\n    status: decided\n"
+                        f"    cost_to_reverse: {entry.group(1)}\n    closed_by: {dec}\n", 1)
+    body = body.replace(section.group(0), "", 1).replace(
+        "\n- OD-001 -> DEC-001\n", f"\n- OD-001 -> DEC-001\n- {od} -> {dec}\n", 1)
+    register.write_text(body, encoding="utf-8")
 (D / ".framework").mkdir(exist_ok=True)
 (D / ".framework" / "work.yaml").write_text(
     "mode: additive\npeople: [maria, luca]\nadmins: [maria]\nrereading: optional\n",
@@ -192,9 +249,9 @@ delivery.write_text("""\
 
 The scoring job of atlas now runs in the warehouse, as SQL, and no longer in pandas.
 
-- products/atlas/ARC.md, the target: the scores are a view, `gold.scores`, refreshed at 05:30
-  and read by the publication at 06:00, inside the daily SLA.
-- products/atlas/ARC.md, the target: the pandas job and its container are gone; nothing else
-  reads them.
+- products/atlas/ARC.md, what is built: the scores are a view, `gold.scores`, refreshed at
+  05:30 and read by the publication at 06:00, inside the daily SLA.
+- products/atlas/ARC.md, what is built: the pandas job and its container are gone; nothing
+  else reads them.
 """, encoding="utf-8")
 print(f"fixture written to {D}, with {REMOTE.name} and {EXCHANGE.name} beside it")

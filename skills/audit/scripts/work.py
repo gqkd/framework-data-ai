@@ -552,15 +552,17 @@ def cmd_open(p: Project, args) -> int:
     # an entry closed on the main line and stops on one somebody holds, and outside a thread
     # taken again nothing adds a claim to a branch that exists. To a partner nobody holds it
     # adds how two entries are taken together -- in the `open` that names both --, a rule for
-    # the next time and not a road from here: this `open` has already taken its own.
+    # the next time and not a road from here: this `open` has already taken its own. A partner
+    # that is no entry at all is said first, in a thread too: "not in this thread" would send
+    # the person looking for an entry that nothing declares.
     def how(other: str) -> str:
+        if other not in main.entries:
+            return (f"It is not an entry on {p.base}: the `decide_with` binds this to nothing, "
+                    "and the register is where it is put right.")
         if additive and args.thread:
             return ("It is not in this thread -- closed, parked, or a known issue an approved "
                     "mandate repairs, which the to-do lists with its mandates --: decide with "
                     "it in mind.")
-        if other not in main.entries:
-            return (f"It is not an entry on {p.base}: the `decide_with` binds this to nothing, "
-                    "and the register is where it is put right.")
         if main.closed(other):
             return f"It is closed on {p.base}: decide with it in mind."
         holder = claims.get(other)
@@ -1866,14 +1868,24 @@ GH_METHODS = (("merge", "mergeCommitAllowed"), ("squash", "squashMergeAllowed"),
               ("rebase", "rebaseMergeAllowed"))
 NO_GH = ("`gh`, GitHub's command line, is not on the PATH of this machine: install it and "
          "`gh auth login`, and the join after that brings it in")
+# The `gh` to call, where the environment names one: the behaviour runner points it at a fake
+# that records the call and answers for the forge, so that a run never reaches the person's
+# account. Not the `PATH`, which the shell of a run takes again from the person's profile -- as
+# `exchange.py` finds the `claude` it launches (`CLAUDE_VAR` there).
+GH_VAR = "FRAMEWORK_DATA_AI_GH"
+
+
+def gh_binary() -> str | None:
+    """The `gh` this command calls: the one `GH_VAR` names, else the one on the PATH."""
+    return os.environ.get(GH_VAR) or shutil.which("gh")
 # What a hotfix's change, approved, cannot be: corrected (`cycle`, *A hotfix*).
 HOTFIX_NOTE = ("; the change of a hotfix approved is not corrected: what its code does that the "
                "change does not say is a new change deriving from it")
 
 
 def _gh(*args: str) -> subprocess.CompletedProcess | None:
-    """`gh`, which never asks anything here; None where it is not on the PATH."""
-    exe = shutil.which("gh")
+    """`gh`, which never asks anything here; None where there is none (`gh_binary`)."""
+    exe = gh_binary()
     if exe is None:
         return None
     try:
@@ -3701,9 +3713,10 @@ def cmd_doctor(p: Project, args) -> int:
              + ": the code session is launched with it, from the documentation session"
              + ("" if claude else " -- the desktop app or an editor's extension alone does not "
                 "bring it: install the command line"))
-        gh = shutil.which("gh")
-        line(bool(gh), "`gh`, GitHub's command line, is " + (f"on the PATH ({gh})" if gh else
-             "not on the PATH") + ": a join merges with it the code of a thread whose merge "
+        gh = gh_binary()
+        line(bool(gh), "`gh`, GitHub's command line, is " + (
+             (f"the one {GH_VAR} names ({gh})" if os.environ.get(GH_VAR) else
+              f"on the PATH ({gh})") if gh else "not on the PATH") + ": a join merges with it the code of a thread whose merge "
              "request is on GitHub, and reads where the code of a hotfix was merged"
              + ("" if additive else ", in the additive mode"),
              needed=additive and decides)

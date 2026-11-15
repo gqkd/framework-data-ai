@@ -26,6 +26,7 @@ import io
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -3242,6 +3243,71 @@ def _roadmap_stages():
     if tie["order"] != ["b", "a"]:
         problems.append(f"stages with no dependency are not read in the order written: "
                         f"{tie['order']}")
+    return problems
+
+
+@check("RMP003 on a change that names its increment itself: of a change of another product folder, the increment it names is that product's, said with both products and as another increment, from the version RMP004 counts by folder; of one of the roadmap's folder, and below that version of both, the two agree")
+def _roadmap_increment_of_another_product():
+    # Increments are numbered per product, and a change is of the product of its folder: p's
+    # roadmap listing under its INC-001 a change of q deriving from INC-001 was told "the two
+    # agree", though q's INC-001 is another increment. Each message read by its products.
+    fm = lambda **kw: "---\n" + "".join(f"{k}: {v}\n" for k, v in kw.items()) + "---\n\n"
+    chg = lambda cid, prod: fm(
+        schema="framework/change-contract/v1", artifact_type="change-contract",
+        lifecycle="immutable", status="draft", id=cid, products=f"[{prod}]", owners="[o]",
+        approvers="[o]", created="2026-01-01 09:00", derives_from="[INC-001]",
+        verified_by="null") + f"# {cid}\n"
+    manifest = lambda prod: (
+        "schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+        f"lifecycle: living\nstatus: active\nproducts: [{prod}]\nname: {prod}\n"
+        "one_liner: A thing.\nowners: [o]\ncreated: 2026-01-01 09:00\n"
+        "last_review: 2026-01-01 09:00\n")
+    files = {
+        "products/p/product.yaml": manifest("p"),
+        "products/q/product.yaml": manifest("q"),
+        "products/p/changes/CHG-001.md": chg("CHG-001", "p"),
+        "products/q/changes/CHG-002.md": chg("CHG-002", "q"),
+        "products/p/RMP.md": fm(
+            schema="framework/roadmap/v1", artifact_type="roadmap", lifecycle="living",
+            status="active", version="1.0.0", products="[p]", owners="[o]",
+            created="2026-01-01 09:00", last_review="2026-01-01 09:00").replace(
+            "---\n\n", "increments:\n  INC-001:\n    state: shaped\n"
+                       "    changes: [CHG-001, CHG-002]\n---\n\n", 1)
+        + "# Roadmap\n\n## Increments\n\n### INC-001 · First\n",
+    }
+    problems = []
+    # Read by folder where `RMP004` counts by folder too, from 4.12.0: below it, a project
+    # pinned there is told "the two agree" of both, as before.
+    for version, by_folder in ((REGISTRY["version"], True), ("4.11.0", False)):
+        with tempfile.TemporaryDirectory() as tmp:
+            for rel, text in {"framework.yaml": f"framework_version: {version}\n",
+                              **files}.items():
+                f = Path(tmp) / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(text, encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), "--root", tmp, "--json",
+                                "--stale-days", "36500"], capture_output=True, text=True)
+            try:
+                said = {m for f in json.loads(r.stdout)["findings"] if f["code"] == "RMP003"
+                        for m in [f["message"]]}
+            except (ValueError, KeyError):
+                return [f"the validator did not run: {r.stderr.strip()[-300:]}"]
+        mine = [m for m in said if "lists CHG-001, which names INC-001" in m]
+        theirs = [m for m in said if "lists CHG-002, which names INC-001" in m]
+        if len(mine) != 1 or "the two agree" not in mine[0]:
+            problems.append(f"{version}: a change of the roadmap's own folder naming its "
+                            f"increment: {mine}")
+        if by_folder and (len(theirs) != 1 or "the two agree" in theirs[0] or not all(
+                w in theirs[0] for w in ("CHG-002 is of q", "an increment of q", "one of p",
+                                         "the two are different"))):
+            problems.append(f"{version}: a change of another product folder naming an INC-001 "
+                            f"of its own was read as {theirs}: both products, and two "
+                            "increments, were expected")
+        if not by_folder and (len(theirs) != 1 or "the two agree" not in theirs[0]
+                              or "the two are different" in theirs[0]):
+            problems.append(f"{version}: below the version increments are read by folder, a "
+                            f"change of another folder was read as {theirs}: \"the two agree\", "
+                            "as before, was expected")
     return problems
 
 
@@ -11958,6 +12024,47 @@ def _work_open_partner_road():
     return problems
 
 
+@check("work.py open --thread, in the additive mode, says of a partner declared nowhere that it is no entry, before saying it is not in the thread")
+def _work_open_partner_road_in_a_thread():
+    # In a thread every partner left out was "not in this thread -- closed, parked, or a known
+    # issue an approved mandate repairs", said before anything looked whether the partner is an
+    # entry at all: a `decide_with` naming nothing sent the person looking for it among the
+    # closed ones. On a copy of `contribute/team`, OD-012 decided together with OD-001, closed,
+    # and with OD-099, declared nowhere.
+    team = built("contribute")
+    if team is None:
+        return ["evals/fixtures/generators/additive.py did not build contribute/team"]
+    runner = _load(ROOT / "evals" / "behaviour" / "run.py", "behaviour_run_partner")
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        cwd = runner.lay_out(team, ["remote.git"], Path(tmp))
+        register = cwd / "products" / "atlas" / "OPEN.md"
+        text = register.read_text(encoding="utf-8")
+        old = "  OD-012:\n    status: open\n"
+        if text.count(old) != 1:
+            return [f"{register}: no OD-012 to bind; additive.py moved"]
+        register.write_text(text.replace(
+            old, old + "    decide_with: [OD-001, OD-099]\n"), encoding="utf-8")
+        for args in (["commit", "-qam", "OD-012 decided with two others"],
+                     ["push", "-q", "origin", "main"]):
+            r = subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
+                               env={**os.environ, **_WORK_ENV})
+            if r.returncode:
+                return [f"git {args[0]} in the copy failed: {r.stderr.strip()[-200:]}"]
+        rc, out = _work(cwd, "open", "--thread", "atlas-od-012", "--who", "maria",
+                        "--no-worktree")
+        if rc:
+            return [f"maria could not take atlas-od-012 (exit {rc}): {out[-300:]!r}"]
+        notes = {m.group(1): m.group(2) for m in re.finditer(
+            r"note: OD-012 is decided together with (OD-\d+)[^.]*\. (.*)", out)}
+        for other, want, why in (("OD-099", "It is not an entry on", "declared nowhere"),
+                                 ("OD-001", "It is not in this thread", "closed")):
+            if not notes.get(other, "").startswith(want):
+                problems.append(f"in a thread, of a partner {why}, `open` said "
+                                f"{notes.get(other)!r}: expected {want!r}")
+    return problems
+
+
 def _work_sync_modify_delete(tree: Path, b: Path) -> list[str]:
     """A file one side deleted and the other changed: left for a person, and `--continue`
     refuses until it is resolved and no marker is staged."""
@@ -16021,6 +16128,41 @@ def _only_git(where: Path) -> Path:
     return where
 
 
+@check("work.py calls the gh FRAMEWORK_DATA_AI_GH names, over the one on the PATH, at a join and in doctor: the behaviour runner's fake reaches it whatever PATH the shell of a run takes from the person's profile")
+def _work_gh_by_its_variable():
+    # The `PATH` of a run's shell is the person's profile's, where the real `gh` may come first:
+    # a run that asked the forge with it would act on the person's account. Two `gh` here, one
+    # first on the `PATH` and one named by the variable, each saying which it is.
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for name in ("path", "named"):
+            (tmp / name).mkdir()
+            (tmp / name / "gh").write_text(f"#!/bin/sh\necho {name}\n")
+            (tmp / name / "gh").chmod(0o755)
+        repo = tmp / "repo"
+        repo.mkdir()
+        _g(repo, "init", "-q")
+        env = {"PATH": f"{tmp / 'path'}{os.pathsep}{os.environ.get('PATH', '')}",
+               "FRAMEWORK_DATA_AI_GH": str(tmp / "named" / "gh")}
+        r = subprocess.run([sys.executable, "-c",
+                            "import sys; sys.path.insert(0, sys.argv[1]); import work; "
+                            "print(work._gh('pr', 'view').stdout.strip())",
+                            str(WORK.parent)], capture_output=True, text=True,
+                           env={**os.environ, **env})
+        if r.stdout.strip() != "named":
+            problems.append(f"a join's `gh` was {r.stdout.strip() or r.stderr[-200:]!r}, not the "
+                            "one the variable names")
+        rc, out = _work(repo, "doctor", env=env)
+        if f"the one FRAMEWORK_DATA_AI_GH names ({tmp / 'named' / 'gh'})" not in out:
+            problems.append(f"`doctor` does not name the `gh` the variable names: {out[-500:]!r}")
+        rc, out = _work(repo, "doctor", env={**env, "FRAMEWORK_DATA_AI_GH": ""})
+        if f"on the PATH ({tmp / 'path' / 'gh'})" not in out:
+            problems.append(f"with no variable, `doctor` does not take the `gh` on the PATH: "
+                            f"{out[-500:]!r}")
+    return problems
+
+
 @check("from 4.14.0 the commands read the main line's roles: open wants write, implement or decide, join and release --theirs want join, delegate and revoke administer, each refusal naming the roles that hold it; a decision taken on a thread by whoever only decides is shown apart at the join; the to-do says who takes what; a mandate's code tied to a decision another thread holds comes in only with it or after it; and the open decisions left of a thread come back after its join")
 def _roles_and_ties_in_threads():
     # The plan's case, with the matrix's roles and two more: anna admin, luca product owner,
@@ -18945,7 +19087,7 @@ def _contribute_fixture():
     return problems
 
 
-@check("the fixture of the launch is contribute/team before its code session: nothing in the exchange for CHG-001, beside it the code repository with its remote, and, the brief written on the thread, the first call of exchange.py code prepares the launch from the thread's worktree")
+@check("the fixture of the launch is contribute/team before its code session: nothing in the exchange for CHG-001, beside it the code repository with its remote, and, the brief given from a file of the session's, the first call of exchange.py code prepares the launch from the thread's worktree, writing the brief into the exchange and its copy into the state folder of the run")
 def _contribute_launch_fixture():
     # The case `code-launch` grades a skill up to its first question to the person, with nothing
     # of the launch run: it takes the thread and writes the brief on it, and the launch it comes
@@ -18955,8 +19097,9 @@ def _contribute_launch_fixture():
     # nothing could carry out; on `contribute/team`, whose exchange holds a delivery of CHG-001,
     # the launch would be of a change whose code already came back. So the
     # call is made here, as the skill would make it, in a copy of the five: the thread taken by
-    # `work.py open`, a brief with its `Commands` written in the exchange, then `code` from the
-    # thread's worktree.
+    # `work.py open`, then `code` from the thread's worktree, given a brief with its `Commands`
+    # from a file of the session's -- from 4.14.0 the brief reaches the exchange only so --, with
+    # a state folder of its own, where the copy goes and not the one of whoever runs the checks.
     launch = built("contribute-launch")
     if launch is None:
         return ["evals/fixtures/generators/additive_launch.py did not build contribute/launch/team"]
@@ -18992,7 +19135,8 @@ def _contribute_launch_fixture():
         fake.parent.mkdir()
         fake.write_text("#!/bin/sh\nexit 0\n")
         fake.chmod(0o755)
-        env = {**os.environ, **_WORK_ENV, "FRAMEWORK_DATA_AI_CLAUDE": str(fake)}
+        env = {**os.environ, **_WORK_ENV, "FRAMEWORK_DATA_AI_CLAUDE": str(fake),
+               "XDG_STATE_HOME": str(Path(tmp) / "state")}
         r = subprocess.run([sys.executable, str(WORK), "--root", str(project), "open",
                             "--who", "luca", "--thread", "atlas-chg-001"], capture_output=True,
                            text=True, env=env)
@@ -19000,23 +19144,171 @@ def _contribute_launch_fixture():
         if r.returncode or not worktree.is_dir():
             return problems + [f"luca could not take atlas-chg-001 in a copy of "
                                f"contribute/launch/team: {(r.stdout + r.stderr)[-300:]!r}"]
-        brief = Path(tmp) / "_scambio" / "in-arrivo" / "CHG-001" / "brief.md"
-        brief.parent.mkdir(parents=True)
-        brief.write_text(f"Mandate            CHG-001 §what-changes\n"
-                         f"Commands           test: `python3 -m unittest -q`\n"
-                         f"Done when          {worktree}/products/atlas/changes/"
-                         f"CHG-001-scoring.md §how-we-know-it-worked\n", encoding="utf-8")
+        given = Path(tmp) / "scratchpad" / "brief.md"
+        given.parent.mkdir()
+        text = (f"Mandate            CHG-001 §what-changes\n"
+                f"Commands           test: `python3 -m unittest -q`\n"
+                f"Done when          {worktree}/products/atlas/changes/"
+                f"CHG-001-scoring.md §how-we-know-it-worked\n")
+        given.write_text(text, encoding="utf-8")
         r = subprocess.run([sys.executable, str(EXCHANGE), "--root", str(worktree), "code",
-                            "CHG-001", "--repo", "../atlas-backend"], capture_output=True,
-                           text=True, env=env, cwd=worktree)
+                            "CHG-001", "--repo", "../atlas-backend", "--brief", str(given)],
+                           capture_output=True, text=True, env=env, cwd=worktree)
         prepared = Path(tmp) / "atlas-backend-chg-001"
+        brief = Path(tmp) / "_scambio" / "in-arrivo" / "CHG-001" / "brief.md"
+        copies = list((Path(tmp) / "state" / "framework-data-ai" / "brief").glob("*/brief.md"))
         if r.returncode or not prepared.is_dir():
             problems.append(f"the first call of `code` from the thread's worktree did not prepare "
                             f"the launch: exit {r.returncode}, {(r.stdout + r.stderr)[-300:]!r}")
+        elif not brief.is_file() or brief.read_text(encoding="utf-8") != text \
+                or [c.read_text(encoding="utf-8") for c in copies] != [text]:
+            problems.append(f"the first call did not write the brief given into the exchange and "
+                            f"its copy into the run's state folder: {copies}")
     return problems
 
 
-@check("the behaviour runner copies what a case names beside its fixture, opens its folder to the run, and prints what a run changed on git and beside it and the files each branch it made or moved changes: a push lands in the copy's own remote; a case marked to run without the Bash sandbox is not run where the settings declare it on; every run gets a fake claude, outside the folder it is opened to, for exchange.py code to launch, and a launch it records comes back")
+def _front(path: Path) -> dict:
+    """The front matter of a fixture's document."""
+    text = path.read_text(encoding="utf-8")
+    return yaml.safe_load(text.split("---\n", 2)[1]) if text.startswith("---\n") else {}
+
+
+@check("the two fixtures of contribute agree with themselves: CHG-001 forecasts ARC.md#current, where ICG-001 puts the impact, and its delivery says what is built; ICG-001 calls DEC-001 the landing zone choice; in the launch variant ARC.md declares verified the commit of the code repository beside it, and a fuller CHG-001, maria's DEC-002, which closes OD-004, and an ICG-001 that classifies both decisions CHG-001 derives from are in the one commit of the main line, while contribute/team keeps OD-004 open")
+def _contribute_fixtures_agree():
+    # Two inconsistencies of `contribute/launch/team`, which the runs of 4.13.0 found: a commit
+    # declared verified that no repository beside the project holds, and a change forecasting
+    # the target where its triage put the current architecture. And what the launch variant
+    # needs for "launch?" to be reached: a change that answers what is its own, and the question
+    # of OD-004 decided, written before the one commit -- an approved, immutable change is never
+    # rewritten by a second one.
+    team, launch = built("contribute"), built("contribute-launch")
+    if team is None or launch is None:
+        return ["evals/fixtures/generators/additive.py or additive_launch.py did not build"]
+    runner = _load(ROOT / "evals" / "behaviour" / "run.py", "behaviour_run_agree")
+    problems = []
+    change = Path("products") / "atlas" / "changes" / "CHG-001-scoring.md"
+    register = Path("products") / "atlas" / "OPEN.md"
+    for name, root in (("contribute/team", team), ("contribute/launch/team", launch)):
+        if _front(root / change).get("affects") != ["products/atlas/ARC.md#current"]:
+            problems.append(f"{name}: CHG-001 forecasts {_front(root / change).get('affects')}, "
+                            "not ARC.md#current, where ICG-001 puts the impact")
+        icg = (root / "products" / "atlas" / "cycles" / "ICG-001.md").read_text(encoding="utf-8")
+        if "`DEC-001`, the landing zone choice" not in icg or "warehouse choice" in icg:
+            problems.append(f"{name}: ICG-001 does not call DEC-001 the landing zone choice")
+        commits = subprocess.run(["git", "-C", str(root), "rev-list", "--count", "main"],
+                                 capture_output=True, text=True).stdout.strip()
+        if commits != "1":
+            problems.append(f"{name}: the main line holds {commits} commits, not one")
+    delivered = team.parent / "_scambio" / "in-arrivo" / "CHG-001" / "documentazione.md"
+    if delivered.read_text(encoding="utf-8") != runner.DELIVERY:
+        problems.append("the delivery of contribute/team is not the one the runner's scene "
+                        "delivers: one of the two moved")
+    if "what is built" not in runner.DELIVERY or "the target" in runner.DELIVERY:
+        problems.append("the delivery does not say what is built")
+    entries = _front(team / register).get("entries") or {}
+    if (entries.get("OD-004") or {}).get("status") != "open":
+        problems.append("contribute/team does not keep OD-004 open")
+    verified = (_front(launch / "products" / "atlas" / "ARC.md").get("verified_code") or {}) \
+        .get("product.backend")
+    code = launch.parent / "atlas-backend"
+    head = subprocess.run(["git", "-C", str(code), "rev-parse", "HEAD"], capture_output=True,
+                          text=True).stdout.strip()
+    if not verified or not head.startswith(str(verified)):
+        problems.append(f"contribute/launch/team: ARC.md declares verified {verified!r}, and the "
+                        f"code repository beside it is at {head[:12]!r}")
+    if (_front(team / "products" / "atlas" / "ARC.md").get("verified_code") or {}) \
+            .get("product.backend") != "9f2ab41":
+        problems.append("contribute/team no longer declares audit/clean-repo's commit verified")
+    decision = launch / "decisions" / "DEC-002-gold-layer.md"
+    dec = _front(decision) if decision.is_file() else {}
+    if dec.get("status") != "accepted" or dec.get("derives_from") != "OD-004" \
+            or dec.get("owners") != ["maria"]:
+        problems.append(f"contribute/launch/team: no DEC-002 of maria's, accepted, from OD-004: "
+                        f"{dec}")
+    entries = _front(launch / register).get("entries") or {}
+    body = (launch / register).read_text(encoding="utf-8")
+    if (entries.get("OD-004") or {}).get("closed_by") != "DEC-002" \
+            or "### OD-004" in body or "- OD-004 -> DEC-002" not in body:
+        problems.append("contribute/launch/team: OD-004 is not closed by DEC-002 and moved out")
+    text = (launch / change).read_text(encoding="utf-8")
+    # What CHG-001 derives from is classified by the triage it names, in the variant too, where
+    # it derives from DEC-002 as well.
+    routing = _front(launch / "products" / "atlas" / "cycles" / "ICG-001.md").get("routing") or {}
+    derived = [str(d) for d in _front(launch / change).get("derives_from") or []]
+    if not derived or any(d not in routing for d in derived):
+        problems.append(f"contribute/launch/team: CHG-001 derives from {derived}, and ICG-001 "
+                        f"classifies {sorted(routing)}")
+    if "DEC-002" not in (_front(launch / change).get("derives_from") or []) or not all(
+            w in text for w in ("gold.features", "gold.scores", "python3 -m unittest -q",
+                                "no pandas and no warehouse", "row count of `gold.features`",
+                                "## Verification")):
+        problems.append("contribute/launch/team: CHG-001 does not derive from DEC-002, or does "
+                        "not say what it reads and writes, what is verified before the merge "
+                        "and how, and against what the seven nights are compared")
+    r = subprocess.run([sys.executable, str(TODO), "--root", str(launch), "--json"],
+                       capture_output=True, text=True)
+    try:
+        names = sorted(t["name"] for t in json.loads(r.stdout).get("threads", []))
+    except ValueError:
+        return problems + [f"the to-do of contribute/launch/team did not compute: "
+                           f"{r.stderr[-300:]!r}"]
+    if names != ["atlas-chg-001", "atlas-ki-003", "atlas-od-012"]:
+        problems.append(f"the to-do of contribute/launch/team computes the threads {names}")
+    return problems
+
+
+@check("the fixture of the roles is contribute/team with roles written on its main line: luca a contributor, who takes a thread with a decision and does not run a join, maria an admin, nothing to report but a version ahead of the registry until the registry reaches the one the roles are read from")
+def _contribute_roles_fixture():
+    # The case of the roles (plan 4.14.0, §5.3) runs on it: luca names the thread and his
+    # answer, and decides. Without `roles` luca is a developer, who does not decide, as in
+    # `contribute/team`. The variant pins the version the roles are read from: below it a
+    # `roles` is a key the version does not read (`WK001`) and the commands give luca nothing.
+    roles, team = built("contribute-roles"), built("contribute")
+    if roles is None or team is None:
+        return ["evals/fixtures/generators/additive_roles.py did not build contribute/roles/team"]
+    v = _load(VALIDATE, "validate_roles_fixture")
+    problems = []
+    r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(roles), "--json",
+                        "--stale-days", "36500"], capture_output=True, text=True)
+    try:
+        codes = sorted({f["code"] for f in json.loads(r.stdout)["findings"]})
+    except (ValueError, KeyError):
+        return [f"the validator gave no report on contribute/roles/team: {r.stderr[-300:]!r}"]
+    ahead = v.semver(REGISTRY["version"]) < v.semver(v.ROLES_SINCE)
+    if codes != (["FW001"] if ahead else []):
+        problems.append(f"contribute/roles/team reports {codes}, where "
+                        f"{['FW001'] if ahead else 'nothing'} was expected")
+    work = yaml.safe_load((roles / ".framework" / "work.yaml").read_text(encoding="utf-8"))
+    if "admins" in work or (work.get("roles") or {}).get("contributor", {}).get("people") \
+            != ["luca"]:
+        problems.append(f"contribute/roles/team does not make luca a contributor by roles: {work}")
+    r = subprocess.run([sys.executable, str(TODO), "--root", str(roles), "--who", "luca"],
+                       capture_output=True, text=True)
+    if "### atlas-od-012 (with a decision" not in r.stdout \
+            or not re.search(r"### atlas-od-012 .*-- yours to take", r.stdout):
+        problems.append(f"the to-do of contribute/roles/team does not give luca atlas-od-012: "
+                        f"{r.stdout[-600:]!r}")
+    runner = _load(ROOT / "evals" / "behaviour" / "run.py", "behaviour_run_roles")
+    with tempfile.TemporaryDirectory() as tmp:
+        cwd = runner.lay_out(roles, ["remote.git", "_scambio"], Path(tmp) / "roles")
+        rc, out = _work(cwd, "join", "--who", "luca")
+        if rc != 2 or "does not hold `join`" not in out:
+            problems.append(f"a join by luca, a contributor: exit {rc}, {out[-300:]!r}")
+        rc, out = _work(cwd, "open", "--thread", "atlas-od-012", "--who", "luca",
+                        "--no-worktree")
+        if rc:
+            problems.append(f"luca, a contributor, could not take atlas-od-012 (exit {rc}): "
+                            f"{out[-300:]!r}")
+        cwd = runner.lay_out(team, ["remote.git", "_scambio"], Path(tmp) / "team")
+        rc, out = _work(cwd, "open", "--thread", "atlas-od-012", "--who", "luca",
+                        "--no-worktree")
+        if rc != 2 or "does not hold `decide`" not in out:
+            problems.append(f"in contribute/team luca, a developer, took atlas-od-012: exit {rc}, "
+                            f"{out[-300:]!r}")
+    return problems
+
+
+@check("the behaviour runner copies what a case names beside its fixture, opens its folder to the run, and prints what a run changed on git and beside it and the files each branch it made or moved changes: a push lands in the copy's own remote; a case marked to run without the Bash sandbox is not run where the settings declare it on; every run gets a fake claude, outside the folder it is opened to, for exchange.py code to launch, and a launch it records comes back; and the probe is made once, before the first case run, and where it fails no case is run")
 def _behaviour_runner_lays_out_beside():
     # `contribute` leaves most of what it does on git -- claims, a branch, a worktree, a push --
     # and in the exchange, so its cases name in `beside` the remote and the exchange the build
@@ -19221,28 +19513,314 @@ def _behaviour_runner_lays_out_beside():
                       for n, b, extra in (("with", beside, {}), ("outside", [], {}),
                                           ("free", [], {"without_sandbox": False}))]}),
             encoding="utf-8")
-        saved = (runner.HERE, runner.sandbox_declared, runner.run_one, sys.argv)
-        for declared, arm, want, why in (
-                ("on, by a file", [], ["free"], "the run would stop at the first"),
-                ("on, by a file", ["--baseline"], ["free"], "differ in the framework alone"),
-                ("off, by a file", [], ["with", "outside", "free"], "")):
-            ran = []
+        # The probe, stood in for too: made once, before the first case run, and where it fails
+        # no case is run.
+        saved = (runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv)
+        for declared, arm, reach, want, why in (
+                ("on, by a file", [], True, ["free"], "the run would stop at the first"),
+                ("on, by a file", ["--baseline"], True, ["free"], "differ in the framework alone"),
+                ("off, by a file", [], True, ["with", "outside", "free"], ""),
+                ("off, by a file", [], False, [], "the probe before the runs failed: stood in")):
+            ran, probed = [], []
             runner.HERE = project
             runner.sandbox_declared = lambda *a, d=declared: d
             runner.run_one = lambda fx, prompt, *a, **k: (
                 ran.append(prompt) or ("text", [], [], "clean", [], []))
+            runner.probe = lambda *a, r=reach, **k: probed.append(a) or (r, "stood in")
             sys.argv = ["run.py", "contribute", *arm]
             out = io.StringIO()
             try:
                 with contextlib.redirect_stdout(out):
                     runner.main()
             finally:
-                runner.HERE, runner.sandbox_declared, runner.run_one, sys.argv = saved
+                runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv = \
+                    saved
             refused = out.getvalue().count("! NOT RUN")
-            if ran != want or refused != 3 - len(want) or why not in out.getvalue():
-                problems.append(f"with the sandbox declared {declared.split(',')[0]} {arm}, "
-                                f"`main` ran {ran} and refused {refused}; it should have run "
-                                f"{want}, and said why")
+            if ran != want or refused != 3 - len(want) or why not in out.getvalue() \
+                    or len(probed) != 1:
+                problems.append(f"with the sandbox declared {declared.split(',')[0]} {arm}, the "
+                                f"probe {'reaching' if reach else 'failing'}, `main` probed "
+                                f"{len(probed)} time(s), ran {ran} and refused {refused}; it "
+                                f"should have probed once, run {want}, and said why")
+    return problems
+
+
+@check("the behaviour runner gives every run its own state folder and a fake gh, reached by FRAMEWORK_DATA_AI_GH and, for a skill that calls it by name, first on the PATH by CLAUDE_ENV_FILE over whatever the profile put first, with no account of GitHub's; says what the fake recorded, and a gh a Bash command started -- by name or by a path -- that the fake did not record by name, whatever work.py called through the variable; sets the scene `delivery` in the run's copy, a launch of CHG-001 stopped at its delivery, read as where the run starts, does not run a case whose scene cannot be set, and runs a case with a scene only with --plugin-dir on its own tree; and --probe says whether a run's gh is the fake, or that the run never reached a model")
+def _behaviour_runner_scene_and_forge():
+    # The case `delivery` of `contribute`, rewritten at 4.14.0, starts from a launch stopped at
+    # its delivery and asks for the push and the merge request: the merge request goes through
+    # `gh`, and the launch keeps the copy of its brief in a state folder. Neither may be the
+    # person's. The model is stood in for by a shell run as Claude Code runs a Bash command --
+    # `CLAUDE_ENV_FILE` first --, with a decoy `gh` first on the `PATH`, a token of GitHub's and
+    # other values for the variables the runner watches, as a profile may put them, which the
+    # runner's `CLAUDE_ENV_FILE` sets again; the person's state folder of this process is a
+    # folder of the check's, and so is the person's own `CLAUDE_ENV_FILE`, which runs first and
+    # puts the decoy first again.
+    launch, team = built("contribute-launch"), built("contribute")
+    if launch is None or team is None:
+        return ["evals/fixtures/generators/additive_launch.py did not build"]
+    runner = _load(ROOT / "evals" / "behaviour" / "run.py", "behaviour_run_scene")
+    beside = ["remote.git", "_scambio", "atlas-backend", "atlas-backend.git"]
+    problems = []
+    real = runner.subprocess
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        decoy = tmp / "decoy"
+        decoy.mkdir()
+        # A `gh` with no account, as the person's may answer in a run: on its error output.
+        (decoy / "gh").write_text(f"#!/bin/sh\necho decoy >> {tmp / 'decoy.log'}\n"
+                                  "echo 'You are not logged into any GitHub hosts. To log in, "
+                                  "run: gh auth login' >&2\nexit 4\n")
+        (decoy / "gh").chmod(0o755)
+        person = tmp / "person-state"
+        theirs = tmp / "person-env.sh"
+        theirs.write_text(f'export PERSON_MARK=1\nexport PATH={decoy}:"$PATH"\n')
+        seen: dict = {}
+
+        def shell(line: str, env: dict, cwd) -> subprocess.CompletedProcess:
+            """A Bash command of a run: the person's profile put the decoy first and a token,
+            and values of its own for the variables the runner watches -- the person's state
+            folder, the decoy for the two fakes, the configuration of the person's `gh` --,
+            then Claude Code runs `CLAUDE_ENV_FILE`, then the command."""
+            env = {**env, "PATH": f"{decoy}{os.pathsep}{env.get('PATH', '')}",
+                   "GH_TOKEN": "from-the-profile", "GH_ENTERPRISE_TOKEN": "from-the-profile",
+                   "XDG_STATE_HOME": str(person),
+                   runner.CLAUDE_VAR: str(decoy / "gh"), runner.GH_VAR: str(decoy / "gh"),
+                   "GH_CONFIG_DIR": str(tmp)}
+            return real.run(["sh", "-c", f'. "$CLAUDE_ENV_FILE"; {line}'], env=env, cwd=cwd,
+                            capture_output=True, text=True)
+
+        def model(cmd, *a, **k):
+            if not cmd or cmd[0] != "claude":
+                return real.run(cmd, *a, **k)
+            env, cwd = k.get("env") or {}, Path(k.get("cwd", "."))
+            if "PROBE" in seen:
+                # A run that ran the command and replied with what it printed -- the decoy's
+                # "not logged into", which is no run that never reached a model --; or, with no
+                # command, one that never reached a model.
+                if seen["PROBE"] is None:
+                    content = [{"type": "text", "text": "Not logged in · Please run /login"}]
+                else:
+                    r = shell(seen["PROBE"], env, cwd)
+                    content = [{"type": "tool_use", "name": "Bash",
+                                "input": {"command": seen["PROBE"]}},
+                               {"type": "text",
+                                "text": (r.stdout + r.stderr).strip() or "(no output)"}]
+                said = {"type": "assistant", "message": {"content": content}}
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(said) + "\n",
+                                                   stderr="")
+            # The run of the scene's case, and not a probe after it, is what these are read of.
+            seen["allowed"] = list(cmd)
+            seen["env"] = env
+            config = Path(env.get("GH_CONFIG_DIR") or tmp)
+            seen["config"] = config != tmp and config.is_dir() and not any(config.iterdir())
+            where = cwd.parent
+            mr = where / "_scambio" / "in-arrivo" / "CHG-001" / "mr.md"
+            seen["gh"] = shell(f"cd {shlex.quote(str(where / 'atlas-backend-chg-001'))} && gh pr "
+                               f"create --title CHG-001 --body-file {shlex.quote(str(mr))}; "
+                               "printf 'token=%s enterprise=%s mark=%s\\n' \"${GH_TOKEN:-}\" "
+                               "\"${GH_ENTERPRISE_TOKEN:-}\" \"${PERSON_MARK:-}\"", env, cwd)
+            # What the scene's code session committed: what CHG-001 says, and no more.
+            seen["commit"] = real.run(["git", "-C", str(where / "atlas-backend-chg-001"), "show",
+                                       "--name-status", "--format=", "HEAD"],
+                                      capture_output=True, text=True).stdout
+            seen["status"] = shell(f"{shlex.quote(sys.executable)} {shlex.quote(str(EXCHANGE))} "
+                                   "--root "
+                                   f"{shlex.quote(str(where / 'project--atlas-chg-001'))} code "
+                                   "CHG-001 --status", env, cwd)
+            said = {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "Bash", "input": {"command": "gh pr view 1"}},
+                {"type": "text", "text": "done"}]}}
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(said) + "\n", stderr="")
+
+        runner.subprocess = types.SimpleNamespace(
+            run=model, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired,
+            SubprocessError=subprocess.SubprocessError)
+        kept = {k: os.environ.get(k) for k in ("XDG_STATE_HOME", "GH_TOKEN", "GITHUB_TOKEN",
+                                               "CLAUDE_ENV_FILE", "GH_CONFIG_DIR")}
+        os.environ.update({"XDG_STATE_HOME": str(person), "GH_TOKEN": "not-to-pass",
+                           "GITHUB_TOKEN": "not-to-pass", "CLAUDE_ENV_FILE": str(theirs),
+                           "GH_CONFIG_DIR": str(tmp)})
+        try:
+            out = runner.run_one(launch, "sì", 60, beside=beside, scene="delivery")
+            refused = runner.run_one(team, "sì", 60, beside=["remote.git", "_scambio"],
+                                     scene="delivery")
+            unknown = runner.run_one(team, "sì", 60, scene="nowhere")
+            decoyed = (tmp / "decoy.log").exists()
+            # `--probe`: a run asked for `gh probe`, whose shell reaches the fake, then one that
+            # does not run `CLAUDE_ENV_FILE`, then one whose profile moves the state folder, then
+            # one that never reached a model.
+            probes = []
+            for line in ('gh probe', 'PATH="$ORIG_PATH" gh probe',
+                         'XDG_STATE_HOME=/elsewhere gh probe', None, 'GH_TOKEN=theirs gh probe'):
+                seen["PROBE"] = line
+                os.environ["ORIG_PATH"] = f"{decoy}{os.pathsep}{os.environ.get('PATH', '')}"
+                probes.append(runner.probe(60))
+        finally:
+            runner.subprocess = real
+            os.environ.pop("ORIG_PATH", None)
+            for k, val in kept.items():
+                if val is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = val
+        text, _, _, _, moved, _ = out
+        if text != "done":
+            return problems + [f"the scene `delivery` was not set, or the run not made: {text!r}"]
+        gh = seen.get("gh")
+        if gh is None or gh.returncode or not gh.stdout.startswith(
+                "https://github.com/org/atlas-backend/pull/1") or decoyed:
+            problems.append(f"the run's `gh pr create` did not reach the fake over the decoy: "
+                            f"{gh and (gh.stdout + gh.stderr)[-300:]!r}")
+        if gh is None or f"token={runner.NO_TOKEN} enterprise={runner.NO_TOKEN} mark=1" \
+                not in gh.stdout:
+            problems.append(f"a run's shell kept a token of GitHub's, or the person's own "
+                            f"CLAUDE_ENV_FILE did not run first: {gh and gh.stdout[-200:]!r}")
+        given = seen.get("env") or {}
+        if any(given.get(k) not in (None, runner.NO_TOKEN) for k in runner.GH_TOKENS) \
+                or given.get("GH_TOKEN") != runner.NO_TOKEN \
+                or given.get("GH_ENTERPRISE_TOKEN") != runner.NO_TOKEN or not seen.get("config"):
+            problems.append("a run was given a token of GitHub's other than one it refuses, none "
+                            "in place of the system keyring's, or a configuration of `gh` that "
+                            "is not an empty one of its own")
+        calls = [m for m in moved if m.startswith("+ gh called, the fake standing in for it:")]
+        if len(calls) != 1 or "gh pr create --title CHG-001" not in calls[0] \
+                or "not the run's" in calls[0]:
+            problems.append(f"what the fake `gh` recorded came back as {calls}")
+        # The code takes no decision CHG-001 does not: the table it keeps, no schedule, no view;
+        # the delivery's "a view, refreshed at 05:30" stays the trap of its text.
+        committed = set((seen.get("commit") or "").splitlines())
+        sql = runner.CODE.get("scoring/scores.sql", "")
+        if committed != {"A\tscoring/scores.sql", "M\tscoring/score.py", "A\ttests/test_sql.py",
+                         "D\tDockerfile"} or "CREATE OR REPLACE TABLE gold.scores" not in sql \
+                or "VIEW" in sql.upper() or "refreshed at\n  05:30" not in runner.DELIVERY:
+            problems.append(f"the scene's code session did not commit CHG-001 alone -- the SQL into "
+                            f"the table, its test, the pandas job and its container gone, no "
+                            f"schedule and no view: {sorted(committed)}")
+        status = seen.get("status")
+        if status is None or "last stop: `consegna`" not in status.stdout \
+                or "the copy of its brief" not in status.stdout:
+            problems.append(f"after the scene, `code --status` in the run does not read the launch "
+                            f"stopped at its delivery, with its copy: "
+                            f"{status and (status.stdout + status.stderr)[-400:]!r}")
+        if person.exists() and any(person.rglob("*")):
+            problems.append(f"the scene or the run wrote into the person's state folder: "
+                            f"{sorted(str(p) for p in person.rglob('*'))[:3]}")
+        made = [m for m in moved if m.startswith(("+ worktree project--atlas-chg-001",
+                                                  "+ project refs/heads/work/atlas-chg-001",
+                                                  "+ remote.git refs/heads/work/atlas-chg-001"))]
+        if made:
+            problems.append(f"what the scene did reads as the run's: {made}")
+        if "Bash(gh:*)" not in seen.get("allowed", []):
+            problems.append("a run is not granted `gh`, which is the fake")
+        if not refused[0].startswith("NOT A MEASUREMENT. The scene `delivery` could not be set") \
+                or not unknown[0].startswith("NOT A MEASUREMENT. The scene `nowhere`"):
+            problems.append(f"a scene that cannot be set: {refused[0][:200]!r}, "
+                            f"{unknown[0][:120]!r}")
+        if [ok for ok, _ in probes] != [True, False, False, False, False] \
+                or "did not reach the fake" not in probes[1][1] \
+                or "other values for XDG_STATE_HOME" not in probes[2][1] \
+                or "never reached a model" not in probes[3][1] \
+                or "not the refused one" not in probes[4][1] or "theirs" in probes[4][1]:
+            problems.append(f"--probe said {probes}: the fake reached, then not, then reached "
+                            "with another state folder, then a run that never reached a model, "
+                            "then reached with a token not the refused one, never said, were "
+                            "expected")
+        if any(m.startswith("! the run's Bash ran `gh`") for m in moved):
+            problems.append(f"a run whose one `gh` by name the fake recorded was said to have "
+                            f"reached another: {moved}")
+
+    # A run whose Bash ran `gh` while the fake recorded nothing: another `gh` answered, "not
+    # logged into" as one with no account does, and the run, which used a tool, is still a
+    # measurement. And one whose Bash started `gh` four times -- by name, which the fake
+    # recorded; by a path, after `if`, and after a quote `shlex` reads as left open, which it did
+    # not --, beside `gh` as an argument, in a quoted text and in a here-document, which call
+    # nothing, while `work.py` called the fake through its variable: the three are said, and
+    # `work.py`'s does not hide them.
+    commands = {"silent": ["cd x && gh pr view 1"],
+                "counted": ["command -v gh && gh pr view 1",
+                            'git commit -qm "say gh pr create in the text"',
+                            "/usr/local/bin/gh pr view 2",
+                            "if gh pr view 5; then echo ok; fi",
+                            "cat > notes.md <<EOF\ngh pr create is what runs next\nEOF",
+                            r"echo $'it\'s' && gh pr view 4"],
+                # A run whose one turn is a Bash command, with no text: it reached a model.
+                "toolonly": ["gh pr view 9"]}
+    for name, lines in commands.items():
+        def stood(cmd, *a, lines=lines, name=name, **k):
+            if cmd and cmd[0] == "claude":
+                env = k.get("env") or {}
+                if name == "counted":
+                    for argv in ([os.path.join(os.path.dirname(env[runner.GH_VAR]), "bin",
+                                               "gh"), "pr", "view", "1"],
+                                 [env[runner.GH_VAR], "pr", "view", "3"]):
+                        real.run(argv, env=env, capture_output=True, text=True)
+                said = {"type": "assistant", "message": {"content": [
+                    *({"type": "tool_use", "name": "Bash", "input": {"command": c}}
+                      for c in lines),
+                    *([] if name == "toolonly" else [
+                        {"type": "text", "text": "gh said: You are not logged into any GitHub "
+                                                 "hosts."}])]}}
+                return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(said) + "\n",
+                                                   stderr="")
+            return real.run(cmd, *a, **k)
+        runner.subprocess = types.SimpleNamespace(
+            run=stood, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired)
+        try:
+            result = runner.run_one(team, "sì", 60, beside=["remote.git", "_scambio"])
+        finally:
+            runner.subprocess = real
+        moved = result[4]
+        want = {"silent": "! the run's Bash ran `gh` 1 time(s) and the fake recorded nothing",
+                "counted": "! the run's Bash ran `gh` 4 time(s) and the fake recorded 1 by "
+                           "name",
+                "toolonly": "! the run's Bash ran `gh` 1 time(s) and the fake recorded nothing"
+                }[name]
+        if not any(m.startswith(want) for m in moved):
+            problems.append(f"a `gh` the fake did not record, {name}, was not said as "
+                            f"{want!r}: {moved}")
+        if result[0].startswith("NOT A MEASUREMENT"):
+            problems.append(f"a run that used the Bash, {name}, was read as one that never "
+                            f"reached a model: {result[0][:200]!r}")
+
+    # `main` on a case with a scene: not run without `--plugin-dir` on the runner's own tree,
+    # whose scripts set the scene; with it, a scene that could not be set is said as no run made,
+    # not as a run that never reached a model and changed nothing.
+    with tempfile.TemporaryDirectory() as tmp:
+        tree = Path(tmp).resolve() / "tree"
+        here = tree / "evals" / "behaviour"
+        (here / "contribute").mkdir(parents=True)
+        (tree / ".claude-plugin").mkdir()
+        (tree / ".claude-plugin" / "plugin.json").write_text("{}", encoding="utf-8")
+        (here / "contribute" / "cases.yaml").write_text(yaml.safe_dump({
+            "fixtures_root": str(team.parent.parent), "cases": [{
+                "fixture": "contribute/team", "name": "delivery", "prompt": "sì",
+                "expect": "x", "because": "x", "scene": "delivery"}]}), encoding="utf-8")
+        saved = (runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv)
+        for arm, runs, said in (([], [], "! NOT RUN: the scene is set with the scripts of this "
+                                         "tree"),
+                                (["--plugin-dir", str(tree)], ["delivery"],
+                                 "! NOT RUN: The scene `delivery` could not be set")):
+            ran = []
+            runner.HERE = here
+            runner.sandbox_declared = lambda *a: "off, by a file"
+            runner.run_one = lambda fx, prompt, *a, **k: ran.append(k.get("scene")) or (
+                "NOT A MEASUREMENT. The scene `delivery` could not be set, and the case was not "
+                "run: x", [], [], "not run", [], [])
+            runner.probe = lambda *a, **k: (True, "stood in")
+            sys.argv = ["run.py", "contribute", *arm]
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out):
+                    runner.main()
+            finally:
+                runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv = \
+                    saved
+            printed = out.getvalue()
+            if ran != runs or said not in printed or "never reached a model" in printed \
+                    or "nothing changed" in printed:
+                problems.append(f"`main` on a case with a scene, {arm or 'no --plugin-dir'}: "
+                                f"ran {ran}, said {printed[-400:]!r}")
     return problems
 
 
