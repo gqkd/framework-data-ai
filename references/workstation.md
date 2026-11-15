@@ -65,8 +65,10 @@ You work under one name: the one `--who` takes, among the `people` of `.framewor
 
 ## The hooks the plugin brings
 
-**The write guard** (`hooks/guard.py`, a `PreToolUse` hook on Write, Edit and NotebookEdit).
-In a session started inside the working folder it lets an agent write:
+**The write guard** (`hooks/guard.py`, a `PreToolUse` hook on Write, Edit and NotebookEdit,
+and from the plugin's 4.14.0 on Bash, where it judges the commands of the code session
+`exchange.py code` launched alone). In a session started inside the working folder it lets an
+agent write:
 
 - in the repository the session started in, and in that repository's worktrees, the main
   checkout among them;
@@ -90,8 +92,10 @@ before every call whatever the permission mode. Outside the working folder it do
 all, and neither does it in a session started in the parent folder itself, which is no
 repository: start sessions in a repository.
 
-It sees Write, Edit and NotebookEdit only: a command run through Bash, or a tool of an MCP
-server that writes files, writes wherever the operating system lets it. The limit for Bash
+It judges Write, Edit and NotebookEdit; of Bash, only the commands of the launched code session,
+and of those only a read that writes a file through an option (*What the copy of the brief rests
+on*, below), reading the line as written. Any other command run through Bash, or a tool of an
+MCP server that writes files, writes wherever the operating system lets it. The limit for Bash
 is the rule below, which an agent follows and nothing enforces; the sandbox Claude Code
 offers for Bash is what can enforce it.
 
@@ -200,6 +204,16 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
 - the output of each run waits in `~/.local/state/framework-data-ai/uscite/`, under
   `XDG_STATE_HOME` where that is set, the person's alone, until its stop is written: not in
   `$TMPDIR`, which a sandbox moves and a restart empties;
+- from the plugin's 4.14.0, the copy of each launch's brief, with the state the launch is decided
+  from, waits beside them, in `~/.local/state/framework-data-ai/brief/`
+  (`references/contributions.md`, *The copy of the brief, out of the code session's reach*):
+  neither the guard nor the recommended sandbox opens it to the code session, as long as neither
+  the person's `allowed_dirs` nor the sandbox's `allowWrite` covers it, or a folder above it;
+- every git command `code` runs, and every one it prints for the code session's worktree,
+  carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false`, a diff `--no-ext-diff
+  --no-textconv` too: run outside the sandbox, it would otherwise run a hook or an fsmonitor the
+  code session wrote in its repository with the person's whole access. From the plugin's
+  4.14.0 the write guard stops Write and Edit in a repository's git folder, for every session;
 - an `allow` rule in the person's own settings adds to what the launch grants: one that covers
   `git commit` lets the code session commit without the question, and the documentation session
   then shows the commits before it pushes them. A hook of the person's that stops a write of the
@@ -285,6 +299,35 @@ the trial every Bash did, `git commit` included --: the launch passes
 `sandbox.autoAllowBashIfSandboxed: false`, so that a command outside what it grants is denied,
 and is a stop. A step of network that sandbox stops is a command that fails: the code session
 says it, and the documentation session gives the person the command, without retrying it outside.
+
+**What the copy of the brief rests on**, from the plugin's 4.14.0. The copy, its state and the code
+repository's configuration are out of the code session's reach only with the sandbox on,
+`allowUnsandboxedCommands: false` and `failIfUnavailable: true`, and as long as neither the
+person's `allowed_dirs` nor `allowWrite` covers the state folder. Without the sandbox, where a
+command it blocks is retried outside, or where a sandbox that cannot start leaves Bash with none, a
+`test:` the launch grants runs the code the code session writes with the person's whole access, and
+that code can write the copy. The first call of each launch says so, as a fact, where the settings
+the code session reads -- the organisation's, the person's, the worktree's -- do not declare the
+three, and `--launch` and `--resume` say it again while they do not. Even with the sandbox, what
+the person runs outside it in the code session's worktree runs what the branch holds, the code
+session's lines included -- the `prepare:` of a new launch on the same branch, say --, as a `test:`
+without the sandbox would; the hooks there are off. The reads that write a file through an option,
+which the rules the launch grants would let through -- git's `--output`, the validator's
+`--emit-index` under any prefix it takes --, the write guard stops in the launched code session,
+from the plugin's 4.14.0 a hook on Bash too, which in every other session returns in the shell,
+before Python starts; it reads the line as the shell splits it, quotes and backslashes taken off,
+and an option a variable, an alias or `eval` builds it does not see. The launch also passes rules
+that deny them, a second layer which alone was not tried. A stop says such a command apart, and
+proposes no rule. The guard stops, besides, the launched code session's Write and Edit on Claude
+Code's settings files in its worktree -- `.claude/settings*.json`, `CLAUDE.md`, `CLAUDE.local.md`,
+`.mcp.json` --, and `code` holds the worktree's `.claude/settings.json` and
+`.claude/settings.local.json`, which the code session's shell can write: one weakening the sandbox
+against what it said at the first call, or a link in its place, is an alarm at `--launch` and
+`--resume`, and the next first call puts it back to the version of the base the branch stands on,
+or sets it aside where the base has none, says so and goes on -- a `.claude` that is a link, or no
+folder, set aside first. The sandbox weaker in your own
+settings, the organisation's, or the project's as the base has it, is only said, as a fact: it
+stays recommended and not required.
 
 What it lets Bash write, by Claude Code's documentation: the folder the session started in and what
 is below it, `$TMPDIR`, the directories added with `--add-dir` or

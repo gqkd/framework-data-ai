@@ -103,37 +103,42 @@ delivery is carried back to the thread's machine, and its resources go as
 code does not enter `people` for it.
 
 From 4.13.0 pinned, or no version that reads, every code session starts from a documentation
-session, and nobody opens Claude in the code repository: whoever holds the thread launches it
-from the thread's worktree and answers it there, so nothing is carried by hand, neither the
-brief out nor the delivery back. So whoever writes the code holds the thread -- `code` refuses a
-`--root` whose thread does not hold the change --, and is among `people`, a contributor at
-least, a person who writes only code included. The launch wants the declared exchange and the
-`claude` CLI on
-the `PATH`: without the CLI -- the desktop app or an extension alone -- say that the launch
-wants it and how to install it, as `doctor` says, and never propose opening the session by
-hand; without an exchange, say that the launch wants one, and that its `exchange:` line is
-brought to a join. Once the brief is written on the thread and reviewed (`cycle`, Step 6),
-propose the launch: the code repository, among the folders beside the documentation that are
-git repositories -- asked at the first launch of each `CHG`, read back from the launch file
-after --; the worktree the code session works in, `<repository>-<chg>` beside it, on a branch
-with the thread's name, and the branch it starts from, the remote's default or one the person
-names (`--base`); the brief's *Commands*, shown for the person to confirm and not changed by
-you -- to change one is to change the brief, reviewed again in one pass on the commands changed
-and what they grant alone, which fixes nothing, and shown again, a second change with a pass of
-its own; after the launch, a new launch (`cycle`, Step 6). Then ask "lancio?": the yes of whoever
-holds the thread is the gesture, and each step after it is a command of yours, in view, `code` run
-as `python3 <F>/exchange.py --root <thread worktree> code <CHG> ...`, with `<F>` the absolute path
+session, and nobody opens Claude in the code repository: whoever holds the thread launches it from
+the thread's worktree and answers it there, so nothing is carried by hand, neither the brief out
+nor the delivery back. So whoever writes the code holds the thread -- `code` refuses a `--root`
+whose thread does not hold the change --, and is among `people`, a contributor at least, a person
+who writes only code included. The launch wants the declared exchange and the `claude` CLI on the
+`PATH`: without the CLI -- the desktop app or an extension alone -- say that the launch wants it
+and how to install it, as `doctor` says, and never propose opening the session by hand; without an
+exchange, say that the launch wants one, and that its `exchange:` line is brought to a join. The
+brief never goes into the exchange by your hand: write it in a file of your session, the
+scratchpad, and have it reviewed there (`cycle`, Step 6); at the end of the review keep it, `code
+<CHG> --brief <file>` alone, which puts it in the person's state folder, where it waits while the
+launch waits -- a decision, the person -- and where the copy of the launch then stays. From 4.14.0
+pinned, or no version that reads, `code` refuses a first call with no brief given, kept or copied;
+below, it takes one found in `in-arrivo/<CHG>/` too, as 4.13.0 did. Once the brief is reviewed,
+propose the launch: the code repository, among the folders beside the
+documentation that are git repositories -- asked at the first launch of each `CHG`, read back from
+the launch file after --; the worktree the code session works in, `<repository>-<chg>` beside it,
+on a branch with the thread's name, and the branch it starts from, the remote's default or one the
+person names (`--base`); the brief's *Commands*, shown for the person to confirm and not changed by
+you -- to change one is to change the brief, reviewed again in one pass on the commands changed and
+what they grant alone, which fixes nothing, and shown again, a second change with a pass of its
+own; after the launch, a new launch (`cycle`, Step 6). Then ask "lancio?": the yes of whoever holds
+the thread is the gesture, and each step after it is a command of yours, in view, `code` run as
+`python3 <F>/exchange.py --root <thread worktree> code <CHG> ...`, with `<F>` the absolute path
 `$F` holds written out and the call alone, as the sandbox's settings let it out:
 
 1. `open` pushed the thread's branch in the documentation (*Taking a thread*), and nobody else
    touches it.
-2. The first call, `code <CHG> --repo <code repository>`, with `--base <branch>` where the
-   person named one, creates the worktree and the same branch in the code repository, links the
-   files the brief names and writes the launch file, then stops: push the branch as it prints,
-   and run the preparation the brief names. What it says of the branch against its remote goes
-   to the person -- commits that are not the code session's, which the launch tells it; two
-   sides diverged, with the two commands, join them or keep the remote, of which you run the one
-   the person chooses (`references/contributions.md`) --, and so does how far it is behind its
+2. The first call, `code <CHG> --repo <code repository>`, with `--base <branch>` where the person
+   named one, creates the worktree and the same branch in the code repository, links the files the
+   brief names, writes the brief kept into `in-arrivo/<CHG>/` and keeps its copy -- a brief not
+   kept yet goes with `--brief <file>` --, and writes the launch file, then stops: push the branch
+   as it prints, and run the preparation the brief names. What it says of the branch against its
+   remote goes to the person -- commits that are not the code session's, which the launch tells it;
+   two sides diverged, with the two commands, join them or keep the remote, of which you run the
+   one the person chooses (`references/contributions.md`) --, and so does how far it is behind its
    base, which `--join-base` joins on a yes (*The code behind its base*, below).
 3. The launch, `code <CHG> --launch`, run in the background: the code session works on that
    branch, on the person's subscription alone, and comes back at each stop, below, until its
@@ -159,11 +164,13 @@ Each stop is said to the person in plain words, and no approval is ever yours:
 - `negata`: "the code session asks to run `<command>`, because <the reason it wrote>:
   approve?". On the yes, `code <CHG> --resume --allow <file>`, the rule written whole, for that
   run alone, several together where the person approves them together; for a commit, show
-  first what would enter, `git -C <worktree> status --short` and `git -C <worktree> diff
-  --cached --stat`. A step of a rebase, and the commit that concludes a merge of the base, you
-  run on the yes, as the stop prints them, and the resume then carries no rule. A push or a
-  merge request is never the code session's and is no question; a block of the framework's
-  guard, or of a hook of the person's, has no rule that grants it.
+  first what would enter, `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
+  status --short` and the same `diff --no-ext-diff --no-textconv --cached --stat`. A step of a
+  rebase, and the commit that concludes a merge of the base, you run on the yes, as the stop
+  prints them, and the resume then carries no rule. A push or a merge request is never the code
+  session's and is no question; a block of the framework's guard, or of a hook of the person's,
+  has no rule that grants it; a read that writes a file -- `git log --output`, the validator's
+  `--emit-index` -- is never granted, and no rule is proposed for it.
 - `domanda`: where the documentation has the answer, give it, with the file and the section it
   comes from, and tell the person what was asked and what you answered; where it is not
   written, or is a decision, the question is the person's, and a new decision goes its way in
@@ -175,20 +182,62 @@ Each stop is said to the person in plain words, and no approval is ever yours:
   sandbox.
 - `consegna`: steps 4 to 6.
 
-`code <CHG> --status` says whether it runs and where it stopped. A change asked for after the
-launch closed is a new launch on the same branch: the brief back in `in-arrivo/<CHG>/`, with
-what to change at its end, and its delivery `integrate` joins to the first.
+Every git command you run in the code's worktree, or give the person to paste -- the status and
+the diff before a commit, the push, the steps of a rebase, the commit that concludes a merge of
+the base --, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false`, and a diff
+`--no-ext-diff --no-textconv`, as the stops print them: a hook or an fsmonitor the code session
+wrote in its repository would otherwise run with the person's whole access. The project's hooks
+run on the code session's own commits, inside its sandbox.
+
+What `code` says besides, which you tell the person as facts, without a question:
+- **the brief put back.** At a stop, at `--launch`, at `--resume`, at `--status` or at the
+  first call, `code` may say that the brief in the delivery folder was not the one the launch
+  was given, that it put it back from the copy and kept the text found, with its lines as they
+  were and as they were found. Somebody changed the instructions of a launch, and nothing says
+  who: say it so, and go on. What the launch grants, and the lines a stop prints to run, come
+  from the copy. A resume that put it back resumed nothing: make the same resume again, with
+  what it carried. A change you mean to make is a new launch's, below.
+- **an alarm.** `ALARM`: the launch file, the worktree's git files, the delivery folder or the
+  sandbox its settings declare were found changed during the launch. The launch stops there: say
+  it, and propose a new launch, the first call, which starts again from the copy -- for the
+  worktree's git files, after removing the worktree as `code` prints it, on the person's yes.
+  The sandbox is said as an incident, not a routine question: `code` names the worktree's settings
+  file and the keys that weakened -- or a link in its place --, and says a code session may have
+  switched its sandbox off there, without saying who did. The new launch's first call puts that
+  file back to the base's version, or sets it aside, by itself, and goes on: tell the person so, as
+  a fact, with nothing for them to do. A first call may say it put one back with no alarm before
+  -- a launch whose last stop was not resumed, a worktree added on a branch that carries the
+  change --: tell it the same way. A sandbox weaker in their own settings, the organisation's
+  or the project's as the base has it is the first call's notice alone, said as a fact. A first
+  call that says it could not put a settings file back: tell the person what stands in its way,
+  which is theirs to clear; the launch stops on it until a first call can.
+- **processes still running.** A resume refused because processes of the last run still run:
+  make it again; refused again, propose a new launch, whose first call goes on and names those it
+  could not stop.
+- **which brief.** The first call, after the yes to "lancio?", says which brief it took -- given
+  with `--brief`; kept, with the day; below 4.14.0 pinned, the one found in the delivery folder;
+  or the copy of the launch before --: relay it to the person as a fact, with the day of a kept
+  one.
+
+`code <CHG> --status` says whether it runs and where it stopped. **A new launch** -- after a
+resume refused, an alarm, a push refused, or to bring the code up to its base -- starts from the
+copy: the first call without `--brief` writes the brief from it, by itself. A change you mean to
+make to the brief -- the review of the merge request asked it, after the launch closed too --
+goes the way of every brief: written in a file of your session, reviewed (a command changed has
+its pass, and is shown again at "lancio?"), kept or given with `--brief` to the first call, and
+the delivery of the new launch `integrate` joins to the first. A launch made with a plugin before
+4.14.0 has no copy: there, the brief goes back in `in-arrivo/<CHG>/` first, as it was launched.
 
 **The code behind its base.** When the join says a merge request waits behind its base, which
 wants it up to date, or in conflict with it (*The join*, step 1), whoever holds the thread
-brings it up to date, on the person's yes. The brief goes back in `in-arrivo/<CHG>/`, and the
-first call with `--join-base` joins the base into the code's branch by a merge: a conflict goes
-to the code session first, the commit that concludes the merge is yours, and its push is made
-at once -- refused, the remote is kept and the base joined again. Where the code is merged by a
-rebase, `merge_method: rebase` or `--join-base rebase`, the branch's commits are re-applied on
-the base instead, step by step as in a rebase, and its push is forced with lease, on the
-person's yes. Then a new launch verifies it again, and its delivery is integrated, its line
-naming the new commit.
+brings it up to date, on the person's yes. The first call with `--join-base`, which takes the
+brief from its copy by itself, joins the base into the code's branch by a merge: a conflict goes
+to the code session first, the commit that concludes the merge is yours, and its push is made at
+once -- refused, the remote is kept and the base joined again. Where the code is merged by a
+rebase, `merge_method: rebase` or `--join-base rebase`, the branch's commits are re-applied on the
+base instead, step by step as in a rebase, and its push is forced with lease, on the person's yes.
+Then a new launch verifies it again, and its delivery is integrated, its line naming the new
+commit.
 
 ## Working on the thread
 
@@ -632,17 +681,19 @@ read as a hotfix's, landing only
 with that line: open no other one so, and work on one opened so before the adoption goes on a
 parking branch named otherwise.
 
-An approved hotfix, from 4.13.0 pinned, or no version that reads, anybody may launch, a
-contributor too: `open --thread` refuses it and names its parking branch, which you open as
-above, the claim, launching from its worktree. Where this machine's exchange has no brief for
-it, write it there, with the rules of `cycle` (Step 6) and one pass of review, as in the
-lightning join, naming the `CHG` in that worktree. Launched so on another machine, the brief the
-lightning join wrote stays in the exchange of whoever decides with nothing delivered, which
+An approved hotfix, from 4.13.0 pinned, or no version that reads, anybody may launch, a contributor
+too: `open --thread` refuses it and names its parking branch, which you open as above, the claim,
+launching from its worktree. Where this machine has no brief of it -- none kept, no copy of a
+launch before, nor, below 4.14.0 pinned, one in its exchange --, write it again in that session,
+with the rules of `cycle` (Step 6) and one pass of review, as in the lightning join, naming the
+`CHG` in that worktree, and keep it for its first call (`code <CHG> --brief <file>`), never writing
+it into the exchange by hand. Launched so on another machine, a brief of the lightning join that a
+first call wrote into the exchange of whoever decides stays there with nothing delivered, which
 `EXC002` reports once the hotfix is `implemented`. Whoever decides closes it with `exchange.py
---root <main checkout> integrate <CHG>`, a folder with nothing delivered moving with
-`parts: {}`: when `EXC002` reports it so, or before, while the hotfix is `approved`, once the
-to-do shows its parking branch taken and this machine has no worktree of that branch beside the
-documentation -- somebody else opened it, elsewhere.
+--root <main checkout> integrate <CHG>`, a folder with nothing delivered moving with `parts: {}`:
+when `EXC002` reports it so, or before, while the hotfix is `approved`, once the to-do shows its
+parking branch taken and this machine has no worktree of that branch beside the documentation --
+somebody else opened it, elsewhere.
 
 With a join already open: where its whole review is done -- step 4, the corrections read again
 included --, the hotfix is written on it, reviewed in one pass on the hotfix alone, and the join

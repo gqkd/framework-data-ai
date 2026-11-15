@@ -127,18 +127,20 @@ never by what they hold.
 This project hands material between sessions through `EXCHANGE_PATH`, outside every repository:
 one folder per element in `in-arrivo/`, named by its identifier, with the fixed names of the
 framework's `references/contributions.md`, *The exchange between sessions*. A brief is read from
-there and a delivery written there, never copied out of a scratchpad. Whatever you create
-outside the repositories goes in the element's `risorse.md` the moment it exists, with the
-command that removes it -- a copy of credentials as *Copies of credentials* says, deleted when
-you close --; removing the rest is for the person you work for, when they want, and your final
-answer tells them what is left, with those commands. A session that leaves something
-uncommitted, or a review that was due and did not run, closes with its declaration in
-`sessioni/`: what it committed, what it leaves uncommitted, what it leaves outside the
-repositories; with everything committed and every review that was due run, it writes none.
-Where this project pins 4.13.0 or later, or no version that reads, a change is implemented by a
-code session this session launches on its brief, `exchange.py code`, and resumes at each stop,
-on the person's subscription: nobody opens one in the code repository, and nothing is carried
-by hand (the framework's `cycle`, Step 6, *The launch*).
+there and a delivery written there; where this project pins 4.13.0 or later, or no version that
+reads, a documentation session never writes a brief there by hand: it writes and reviews it in its
+scratchpad and gives it to `exchange.py code` with `--brief`, which writes it there and keeps its
+copy. Whatever you create outside the repositories goes in the
+element's `risorse.md` the moment it exists, with the command that removes it -- a copy of
+credentials as *Copies of credentials* says, deleted when you close --; removing the rest is for
+the person you work for, when they want, and your final answer tells them what is left, with those
+commands. A session that leaves something uncommitted, or a review that was due and did not run,
+closes with its declaration in `sessioni/`: what it committed, what it leaves uncommitted, what it
+leaves outside the repositories; with everything committed and every review that was due run, it
+writes none. Where this project pins 4.13.0 or later, or no version that reads, a change is
+implemented by a code session this session launches on its brief, `exchange.py code`, and resumes
+at each stop, on the person's subscription: nobody opens one in the code repository, and nothing
+is carried by hand (the framework's `cycle`, Step 6, *The launch*).
 
 <!-- framework-section: additive requires=additive -->
 ## Threads and joins

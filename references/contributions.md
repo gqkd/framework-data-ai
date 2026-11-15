@@ -351,8 +351,10 @@ hand, as before, and `code` refuses. Each call is one command, with the absolute
 out, as the sandbox lets it out (`references/workstation.md`):
 
 ```bash
+python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 --brief <file>
 python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 --repo ../app \
-    [--base <branch>] [--no-chg "hotfix <reference>"] [--join-base [auto|merge|rebase]]
+    [--brief <file>] [--base <branch>] [--no-chg "hotfix <reference>"] \
+    [--join-base [auto|merge|rebase]]
 python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 --launch
 python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 --resume \
     [--allow <file>]... [--reply <file>]
@@ -366,22 +368,35 @@ session may run, `prepare:` the preparation of the worktree, `generated: <file>,
 the files only the documentation session regenerates, `link:` the files git ignores that are
 linked from the main checkout.
 
-**The first call**, `--repo`, prepares the worktree, and launches nothing nor runs the
-preparation the brief names. It reads the mandate -- the version
-pinned, the brief in `in-arrivo/<CHG>/`, the change `approved` at `--root` (with `--no-chg`, a
-hotfix whose change is not written yet) and, in the additive mode, the thread of `--root`
-holding it --, fetches the code repository, and creates beside it the code session's worktree,
-`<repository>-<chg>`, on the branch of the work: in the additive mode the thread's, with the
-name it has in the documentation, or the parking branch of a hotfix; `<chg>` outside the mode.
-A new branch starts from `--base`, or from the remote's default branch; one an earlier launch
-made, from the start that launch recorded. The call links from the main checkout the files git
-ignores that the brief names, read and never written, writes the worktree, its branch and the
-links in `risorse.md`, writes the launch file, and stops. What comes next it prints, for the
+**The brief reaches the exchange only from the documentation session.** It is written and
+reviewed in a file of the documentation session's, its scratchpad, never in the exchange, which
+the code session writes; at the end of its review `code <CHG> --brief <file>`, alone, keeps it in
+the person's state folder (below), where it waits while the launch waits -- for a decision, for
+the person -- and the scratchpad may be gone. `--brief` refuses a file in the exchange, in a
+repository beside the documentation other than the documentation, or in the person's
+`allowed_dirs`. The first call takes the brief given with `--brief`, else the one kept, else the
+copy of the launch before; from 4.14.0 pinned, or no version that reads, it refuses with none of
+them, and below it, with none given nor kept, it takes the brief found in `in-arrivo/<CHG>/`
+before the copy, as 4.13.0 did. It writes that text into `in-arrivo/<CHG>/`
+and keeps it as the copy of the launch, the two from the same text; it prints the preparation
+and the generated files, not the tests, which the documentation session shows the person at
+"launch?".
+
+**The first call**, `--repo`, prepares the worktree, and launches nothing nor runs the preparation
+the brief names. It reads the mandate -- the version pinned, the brief, the change `approved` at
+`--root` (with `--no-chg`, a hotfix whose change is not written yet) and, in the additive mode, the
+thread of `--root` holding it --, fetches the code repository, and creates beside it the code
+session's worktree, `<repository>-<chg>`, on the branch of the work: in the additive mode the
+thread's, with the name it has in the documentation, or the parking branch of a hotfix; `<chg>`
+outside the mode. A new branch starts from `--base`, or from the remote's default branch; one an
+earlier launch made, from the start that launch recorded. The call links from the main checkout the
+files git ignores that the brief names, read and never written, writes the worktree, its branch and
+the links in `risorse.md`, writes the launch file, and stops. What comes next it prints, for the
 documentation session to run as its own commands, in view, on the person's yes: the push of the
 branch, the preparation the brief names, and `--launch`; under the sandbox the push and the
-preparation are the person's to run. The code repository is one beside the documentation, in
-the folder that holds the exchange, where the write guard holds the code session; a change
-changes one repository, and a change in another is a change of its own.
+preparation are the person's to run. The code repository is one beside the documentation, in the
+folder that holds the exchange, where the write guard holds the code session; a change changes one
+repository, and a change in another is a change of its own.
 
 **`--launch`** runs `claude -p` in the worktree, under `dontAsk`, with the plugin the command
 runs from, the delivery folder, and what the code session may do without asking: read, write --
@@ -395,11 +410,117 @@ session's.
 now, written whole in a file, for that run only (`--allow`, and only a rule the last stop
 proposed); the answer to its question (`--reply`, a file); or neither, after the documentation
 session ran `git rebase --continue` or the commit that concludes a merge of the base, or after
-a stop with nothing to approve or answer. It refuses a brief whose *Commands* no longer match
-the print `--launch` kept: the brief sits in the delivery folder, which the code session writes,
-and a command changed after the launch is a new launch's, its brief reviewed whole, since no copy
-of the brief as launched is kept (`cycle`, Step 6). **`--status`** says whether it runs and where
-it stopped. A resume or a new launch is made from any documentation session of the machine.
+a stop with nothing to approve or answer. A brief changed since the stop is put back from the
+copy, said with its lines, and the resume resumes nothing: the brief sits in the delivery folder,
+which the code session writes, and a change of it after the launch is a new launch's; the same
+resume made again goes on (below). **`--status`** says whether it runs and where it stopped. A
+resume or a new launch is made from any documentation session of the machine.
+
+**The copy of the brief, out of the code session's reach.** The brief a launch was given is kept
+in the person's state folder, `$XDG_STATE_HOME/framework-data-ai/brief/<key>/` -- under
+`~/.local/state` where the variable is not set --, `<key>` the first sixteen characters of the
+sha-256 of the delivery folder's absolute path, one per delivery folder and per machine:
+`brief.md`, the copy; `rivisto.md`, a brief reviewed and not launched yet, which the first call
+taking it deletes, and any first call given another with `--brief`; `cartella.txt`, the
+delivery folder it is for; `stato.json`, the state the launch is decided from; `trovati/`, each
+text of the brief found different from the copy, as it was found, and each settings file of the
+worktree, or `.claude`, a first call put back or set aside (*Claude Code's settings*, below). From
+it:
+
+- what the launch grants, and the lines a stop prints to run -- `generated:`, `prepare:` --, come
+  from the copy, never from the brief in the delivery folder;
+- at every stop, at `--launch`, at `--resume` and at `--status` while the code session does not
+  run, a brief found different from the copy -- or a link, or nothing, in its place -- is put
+  back from it, never through a link, its text kept in `trovati/`, and its lines said as they
+  were and as they are, without saying who wrote them: the documentation session tells the
+  person as a fact. A resume that puts it back resumes nothing, and the next goes on. A new
+  first call writes the brief of its launch -- given, kept, or the copy -- in its place, and a
+  brief found there, or a link, that is neither that one nor the copy is kept in `trovati/` and
+  said the same way; one below 4.14.0 pinned with no brief given nor kept takes the brief found
+  as the launch's, as 4.13.0 did. The first call always says which brief it took: given, kept
+  -- with the day it was kept --, found in the delivery folder below 4.14.0, or the copy;
+- `stato.json` holds the code repository and the branch, the session to resume, the print of the
+  copy's *Commands*, the runs and
+  whether each ended, the rules the last stop proposed -- the only ones `--allow` takes --,
+  each run's process group, and what the worktree's settings files said of the sandbox at the
+  first call. `code` decides from it, and the launch file stays the history: a
+  `fine` the code session writes in it does not skip a stop;
+- **the alarm.** At each stop, `--launch` and `--resume`, the launch file is compared with
+  `stato.json` -- at a stop read by the run, read again from the disk first; its code repository
+  and branch at `--status` and at the first call too, which go on with the state's --, and the
+  worktree's git files -- its `.git`, the folder it names in the repository's `worktrees/` with
+  its `commondir`, `gitdir` and `config.worktree` -- with what the first call left, before the
+  preparation the brief names runs: a preparation that writes them -- `git config --worktree`,
+  `git sparse-checkout` -- stops `--launch` on the alarm too, and the brief does not name one;
+  a delivery folder made a link is never written through. Where they differ, the launch stops:
+  `ALARM`, said and kept in `stato.json`, `--resume` refuses, `--status` says it, and a new
+  launch, the first call, starts again from the copy without taking the launch file's history.
+  Where the worktree's git files changed, git is not run there, and the first call says how to
+  make the worktree again;
+- **the processes.** Every process of a run carries a mark in its environment, and its process
+  group is kept in `stato.json`. When the run ends, `code` stops its group and every process of
+  the person's carrying the mark -- where `/proc` tells, Linux and WSL, those that left the
+  group too --, `SIGTERM` then `SIGKILL`. A resume, and a first call, stop again those of the
+  last run that still carry the mark, where `/proc` tells -- elsewhere, as on macOS, they stop
+  nothing then, the group's number being possibly another's by then --; a resume that cannot
+  stop them refuses: made again, and refused again, a new launch, whose first call goes on and
+  names them, each with its number and command, as a fact -- its brief and copy are written
+  from the brief of the launch, never from one found, and every stop puts the brief back;
+- **git without hooks.** `code` runs git, outside the sandbox, with `-c core.hooksPath=/dev/null
+  -c core.fsmonitor=false`, and a diff with `--no-ext-diff --no-textconv`, and prints the same
+  options in the commands it gives for the code session's worktree: the status and the diff
+  before a commit, the push, the steps of a rebase, the commit that concludes a merge of the
+  base. The project's hooks run on the code session's own commits, inside its sandbox. The write
+  guard stops Write and Edit in a repository's git folder, for every session;
+- **reads that write.** The write guard stops, in the launched code session alone -- the one that
+  carries the mark --, a Bash command that writes a file through an option of a read: git's
+  `--output` and `--output-directory`, `-o` for `format-patch` and `archive`, the validator's
+  `--emit-index` under any prefix argparse takes for it. The launch also passes rules that deny
+  `git log`, `diff` and `show` with `--output` and the validator with `--emit-index`, a second
+  layer, which alone was not tried. A stop says such a command apart, and proposes no rule;
+- **Claude Code's settings.** The write guard stops the launched code session's Write and Edit on
+  the files Claude Code reads at its next run -- `.claude/settings*.json`, `CLAUDE.md`,
+  `CLAUDE.local.md`, `.mcp.json` --; its shell, which the sandbox lets write in the worktree, it
+  does not stop. So `code` holds the worktree's `.claude/settings.json` and
+  `.claude/settings.local.json` itself. At `--launch` and `--resume`, against what they said at the
+  first call: one that weakens the sandbox -- a key declared as recommended declared otherwise, or
+  no more, or one left out now set otherwise -- or a link in its place, or in place of `.claude`,
+  never read through, is an alarm, which names the file and the keys. At a first call, against the
+  version of the base the branch stands on, its merge base with the base: one that weakens the
+  sandbox against it, or a link, is put back to it by `code`, which runs outside the sandbox, in
+  the worktree and not committed, or set aside where the base has none -- a link alone, its target
+  as it was --, what was found kept in `trovati/` beside the copy and said, naming the file and the
+  keys; the call goes on, with nothing for the person to do. A `.claude` that is a link, or no
+  folder, is set aside first, and what the branch has under it checked out again. One that cannot
+  be put back is said, and `--launch` and `--resume` stop on it, an alarm, until a first call can:
+  what stands in its way is the person's to clear. While a merge or a rebase is in progress in the
+  worktree nothing is held, until it concludes. A file as the base has it is the project's, joined
+  with `--join-base` or brought by a fast-forward of the branch to a remote that joined it, and the
+  person's settings and the organisation's are theirs: weaker there, only the first call's notice
+  says it, again at `--launch` and `--resume`, as a fact -- never an alarm nor a refusal, so the
+  sandbox stays recommended and not required. A brief's `link:` under `.claude` is never made;
+- **a launch with no copy**, made with a plugin before 4.14.0, is resumed as 4.13.0 resumed it,
+  its *Commands* held to the print in the launch file, and `code` says the copy is not there;
+  `--launch` on one prepared with no copy wants the first call again;
+- **when it goes.** The copy stays while the delivery folder is in `in-arrivo/` or in
+  `integrati/` -- a new launch after the close, to bring the code up to its base, starts from it
+  -- and while its change is open: a folder missing alone is not enough, since a code session can
+  move another element's folder under the recommended sandbox. The next call of `code` removes
+  it, with `trovati/`, once the change is closed on the documentation's main line, read from
+  `--root` -- `implemented`, `verified`, `rolled-back` or `withdrawn`, on `origin/main`, or
+  `main`, in the additive mode, on the checkout outside it --, its folder is in neither place,
+  the last run ended and no alarm stands; `stato.json` stays, with the day, and a resume or a
+  launch on it is refused, not read as 4.13.0 would. A brief kept and never launched goes when
+  its change is closed, or, once a launch was made, when its folder is in neither place.
+  `integrate` does not touch them.
+
+How far it is out of the code session's reach is the subject of `references/workstation.md`,
+*The Bash sandbox, recommended*: with the sandbox on, `allowUnsandboxedCommands: false` and
+`failIfUnavailable: true`, and as long as neither the person's `allowed_dirs` nor the sandbox's
+`allowWrite` covers the state folder. The first call says it, as a fact, where the settings the
+code session reads do not declare the three, and `--launch` and `--resume` say it again while
+they do not. Without them, a `test:` the launch grants runs
+the code the code session writes with the person's whole access, the copy included.
 
 **The stops.** Each run ends on one, said in a few lines and written in the launch file, exit 0:
 
@@ -426,8 +547,9 @@ and for the next run alone.
 - An action denied is the question: the command, why the code session says it needs it,
   approve? On the yes, the resume with its rule; several rules together where the person
   approves them together. For a commit the question shows what would enter it, read by the
-  documentation session: `git -C <worktree> status --short` and `git -C <worktree> diff --cached
-  --stat`.
+  documentation session, with the options above: `git -C <worktree> -c core.hooksPath=/dev/null
+  -c core.fsmonitor=false status --short`, and the same `diff --no-ext-diff --no-textconv
+  --cached --stat`.
 - A question of the code session: where the documentation holds the answer, the documentation
   session gives it itself, with the file and the section it comes from, and tells the person
   what was asked and what it answered; where it does not, or the answer is a decision, the
@@ -453,9 +575,10 @@ and for the next run alone.
 session has brought it in, with `integrate`; a `fine` does not close it, and one that never
 reaches a delivery is closed by `integrate`, `parts: {}`, when the person says so. A change
 asked for after -- the review's remarks on the merge request -- is a new launch on the same
-change, worktree and branch: the brief back in `in-arrivo/<CHG>/` with what to change and why
-added at its end, which the review reads, and the first call again. Its commits go into the
-same merge request, and its delivery joins the first in `integrati/` (above).
+change, worktree and branch: the brief with what to change and why added at its end, which the
+review reads, reviewed and given to the first call with `--brief` -- below 4.14.0 pinned it may
+go back in `in-arrivo/<CHG>/` instead, as before. Its commits go into the same merge request,
+and its delivery joins the first in `integrati/` (above).
 
 **The branch already on the remote.** The first call compares the branch with the remote's, as
 its fetch left it, outside the additive mode too:
@@ -496,7 +619,7 @@ base (below), in progress, and only there, a preparation that fails on the confl
 stop the launch. The generated files the brief names beside the preparation -- a lockfile,
 with the command that regenerates it -- the code session never writes: at the stop on the
 `--continue` of a step that holds one in conflict, or whose commit changes one, the
-documentation session shows the command, read from the brief as it is, and on the person's yes
+documentation session shows the command, read from the copy of the brief, and on the person's yes
 regenerates it and adds it, in view, before the question on the step; once the rebase is over
 it runs the preparation again on the final tree, before the code session goes on.
 
@@ -512,9 +635,9 @@ the remote can move while the code session works -- a reviewer accepts a suggest
 merge request, two machines work on one `<chg>` outside the additive mode. Then the push of the
 delivery is refused, not being a fast-forward, and is not forced. The launch stays open: the
 documentation session says so and stops there, with no merge request opened and no delivery
-brought in. The delivery is made again by a new launch: an addition at the end of the brief
-asking to verify again on the updated branch, the first call, which finds the two diverged and
-asks to join them or keep the remote, and the verification made again. The earlier delivery
+brought in. The delivery is made again by a new launch: the first call, from the copy of the
+brief, which finds the two diverged and asks to join them or keep the remote, and the
+verification made again on the updated branch. The earlier delivery
 stays in `in-arrivo/<CHG>/` until it is written again, and the stop `consegna` of the new launch
 counts only the names written since it began.
 
@@ -522,8 +645,8 @@ counts only the names written since it began.
 `--base`, else the start an earlier launch recorded, else the remote's default branch. Where
 the forge wants the branch up to date with its base, or its merge request conflicts with it --
 `work.py join` says so at its first step --, the documentation session brings it up to date, on
-the person's yes: the first call with `--join-base` -- for a launch the integration closed, its
-brief back in `in-arrivo/<CHG>/` --, then a new launch that verifies again, and its delivery
+the person's yes: the first call with `--join-base` -- for a launch the integration closed too,
+from the copy of the brief --, then a new launch that verifies again, and its delivery
 integrated again, the line naming the new commit.
 
 - **A merge**, unless the code is merged by a rebase: the base merged into the branch, the
@@ -568,8 +691,10 @@ element whose last run has not ended: `--status`, under WSL, Linux or macOS, say
 
 **The launch file**, `sessione-codice.json`, holds the launch and its runs -- the session, the
 repository, the worktree, the branch and its start, the rules granted and approved as history,
-the print of the brief's *Commands* at the launch, each run's stop and the code session's answer
--- and no value: one beside a name is withheld.
+the print of the brief's *Commands* at the launch, each run's stop and the code session's answer,
+the brief put back -- and no value: one beside a name is withheld. It is the history: what
+decides is the state beside the copy of the brief, with which it is compared (above). It is
+written whole, into a name of its own and never through a link.
 Anybody can write it, the code session too, so each reading takes it whole or not at all: one
 not as the command writes it is refused at `--launch`, `--resume` and `--status`, and the first
 call writes a new one in its place, without its history, once no code session it names can

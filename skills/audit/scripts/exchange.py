@@ -4,7 +4,8 @@
     python3 exchange.py --root path/to/documentation
     python3 exchange.py --root . --json
     python3 exchange.py --root <thread worktree> integrate CHG-021
-    python3 exchange.py --root <thread worktree> code CHG-021 --repo ../app [--base <branch>] [--join-base [auto|merge|rebase]]
+    python3 exchange.py --root <thread worktree> code CHG-021 --brief <file>
+    python3 exchange.py --root <thread worktree> code CHG-021 --repo ../app [--brief <file>] [--base <branch>] [--join-base [auto|merge|rebase]]
     python3 exchange.py --root <thread worktree> code CHG-021 --launch
     python3 exchange.py --root <thread worktree> code CHG-021 --resume [--allow <file>]... [--reply <file>]
     python3 exchange.py --root <thread worktree> code CHG-021 --status
@@ -63,39 +64,47 @@ not hold at the commit.
 
 `code <ID>`, SINCE 4.13.0, IS THE CODE SESSION LAUNCHED BY THE DOCUMENTATION SESSION, which
 runs it and answers what is its to answer: the person never opens Claude in the code
-repository. Four forms, each one call:
+repository. Five forms, each one call:
 
-    --repo    prepares: the code session's worktree `<repository>-<id>` beside the code
-              repository, on its branch -- the thread's in the additive mode, the parking
-              branch of a hotfix, `<id>` outside the mode --, from `--base` or the remote's
-              default branch, after a fetch; the files the brief links, from the main
-              checkout; their rows in `risorse.md`; the launch file. It compares the branch
-              with the remote's: behind or level is a new launch on the same branch, ahead is
-              brought forward and its commits said to the code session as not its own,
-              diverged is said with both sides and the two commands -- join, a rebase of the
-              local commits on the remote's, or keep the remote -- that the documentation
-              session runs on the person's choice. It says how far the branch is behind its
-              base -- `--base`, or else the start an earlier launch of the change recorded,
-              or else the remote's default branch --; with `--join-base`, on the person's
-              yes, it joins the base into the branch -- a merge, with the person's `rerere`
-              off --, the base's commits said to the code session as not its own, and a merge
-              stopped on conflicts given to the code session first, whose concluding commit
-              is the documentation session's, as the step of a rebase (V-5), and pushed at
-              once: refused there, the remote is kept and the base joined again, never the
-              two joined by a rebase (V-6). Where the code is merged by a rebase --
-              `merge_method: rebase` in the additive mode, or `--join-base rebase` --, the
-              branch's commits are re-applied on the base instead, with the steps of a
-              rebase, and its push is forced, with lease, on the person's yes (V-7); not
-              pushed while the remote moved, or refused, the same: the remote kept and the
-              branch re-applied again. `--join-base` alone, or `auto`, takes the way from
-              `merge_method`; `merge` or `rebase` names it, against the key too. Re-applied,
-              the commits that were on the branch before -- the code session's and others' --
-              have new ids, which the code session is told. This is for where the forge
-              wants the branch up to date with its base, or its merge request conflicts with
-              it. A launch closed by the integration is prepared again with its brief back in
-              `in-arrivo/<id>/`. A merge in progress that no `--join-base` made is the
-              person's to conclude or abort first. It stops there: the push and the
-              preparation the brief names are the documentation session's commands, in view.
+    --brief   alone, keeps the brief the documentation session wrote and had reviewed in a file
+              of its own -- never one in the exchange, in a repository of code beside the
+              documentation or in the person's `allowed_dirs` -- in the person's state folder,
+              until the first call takes it.
+
+    --repo    prepares: the code session's worktree `<repository>-<id>` beside the code repository,
+              on its branch -- the thread's in the additive mode, the parking branch of a hotfix,
+              `<id>` outside the mode --, from `--base` or the remote's default branch, after a
+              fetch; the files the brief links, from the main checkout; their rows in `risorse.md`;
+              the launch file; and the brief, written into the delivery folder and kept as the copy
+              of the launch from the same text: the one given with `--brief`, else the one kept,
+              else the copy of the launch before -- from 4.14.0 pinned, or no version that reads,
+              refused with none; below it, with none given nor kept, the brief found in the
+              delivery folder before the copy, as 4.13.0 took it. It compares the branch with the
+              remote's: behind or level is a new launch on the same branch, ahead is brought
+              forward and its commits said to the code session as not its own, diverged is said
+              with both sides and the two commands -- join, a rebase of the local commits on the
+              remote's, or keep the remote -- that the documentation session runs on the person's
+              choice. It says how far the branch is behind its base --
+              `--base`, or else the start an earlier launch of the change recorded, or else the
+              remote's default branch --; with `--join-base`, on the person's yes, it joins the
+              base into the branch -- a merge, with the person's `rerere` off --, the base's
+              commits said to the code session as not its own, and a merge stopped on conflicts
+              given to the code session first, whose concluding commit is the documentation
+              session's, as the step of a rebase (V-5), and pushed at once: refused there, the
+              remote is kept and the base joined again, never the two joined by a rebase (V-6).
+              Where the code is merged by a rebase -- `merge_method: rebase` in the additive mode,
+              or `--join-base rebase` --, the branch's commits are re-applied on the base instead,
+              with the steps of a rebase, and its push is forced, with lease, on the person's yes
+              (V-7); not pushed while the remote moved, or refused, the same: the remote kept and
+              the branch re-applied again. `--join-base` alone, or `auto`, takes the way from
+              `merge_method`; `merge` or `rebase` names it, against the key too. Re-applied, the
+              commits that were on the branch before -- the code session's and others' -- have new
+              ids, which the code session is told. This is for where the forge wants the branch up
+              to date with its base, or its merge request conflicts with it. A launch closed by the
+              integration is prepared again from the copy of its brief, or with `--brief`. A
+              merge in progress that no `--join-base` made is the person's to conclude or abort
+              first. It stops there: the push and the preparation the brief names are the
+              documentation session's commands, in view.
     --launch  runs `claude -p` in the worktree, under `dontAsk`, with the plugin this command
               runs from, the delivery folder, and what the code session may do without asking:
               read, write -- the guard is the limit --, the reviser, the git commands that
@@ -111,16 +120,44 @@ repository. Four forms, each one call:
               this run only (`--allow`, a file), or the answer to its question (`--reply`), or
               neither: after the documentation session ran `git rebase --continue`, or the
               commit that concludes the merge of the base, or after a stop with nothing to
-              approve or answer. It refuses a brief whose *Commands* -- the four kinds -- no
-              longer match the print `--launch` kept in the launch file, and a launch entry
-              with no print: the `test:` lines it grants are the launch's, and a command
-              changed after the launch is a new launch's, its brief reviewed whole, since no
-              copy of the brief as launched is kept to tell what changed (W-9, W-10). The code
-              session can write its brief, which sits in the delivery folder: a line it adds
-              there is not granted, unless it rewrites the print in the launch file too, a
-              known limit; and the lines the stops print for the documentation session --
-              `generated:`, `prepare:` -- are read from the brief as it is, shown before they
-              run and run on the person's yes.
+              approve or answer. A brief changed since the stop is put back from the copy, and
+              resumes nothing in that call (W-9): a change of the brief after the launch is a
+              new launch's, from the documentation session.
+    THE COPY, SINCE 4.14.0 (W-10), whatever the version pinned (D-5). The code session can
+              write its brief, which sits in the delivery folder, and its launch file. The copy
+              of the brief and the state the launch is decided from -- its code repository and
+              branch, its session, the print of its *Commands*, its runs and whether each
+              ended, the rules the last stop proposed, each run's process group, what the
+              worktree's settings files said of the sandbox at the first call -- are kept in
+              the person's state folder, `framework-data-ai/brief/<key>/`, out of the code
+              session's reach where the sandbox is on. What is granted, and the lines a stop
+              prints to run, come from the copy; at every stop, at `--launch`, `--resume` and
+              `--status` a brief found different is put back, never through a link, its text
+              kept and its lines said without saying who wrote them, and the first call writes
+              the brief of its launch in its place, keeping and saying one found that is
+              neither it nor the copy -- below 4.14.0 pinned, with no brief given nor kept, it
+              takes the brief found as the launch's, as 4.13.0 did. The launch file, read again
+              from the disk at a stop read by the run, the worktree's git files and the
+              delivery folder are compared with what the state keeps -- the file's repository
+              and branch at `--status` and the first call too, which go on with the state's --:
+              what differs is an alarm, the launch stops there and a new one starts from the
+              copy. The processes a run leaves are
+              stopped at its end, and at the resume. git runs with no hook and no fsmonitor,
+              and is printed so for the worktree. A launch with no copy, made before, is
+              resumed on the print in its launch file, as 4.13.0 did. A copy goes, with its
+              texts found, its state kept, by the next call once its change is closed on the
+              documentation's main line, read from `--root`, and its folder is in neither
+              `in-arrivo/` nor `integrati/`, its last run ended and no alarm standing; a brief
+              kept and never launched, once its change is closed or, launched, its folder gone.
+              The first call says which brief it took. The worktree's settings files, which
+              the code session can write, are held: at the first call to the version of the
+              base the branch stands on, one weakening the sandbox against it -- or a link --
+              put back to it, or set aside where the base has none, kept in `trovati/` and
+              said, and the call goes on; at `--launch` and `--resume` to what they said at the
+              first call, one weakening it an alarm. The sandbox weaker in the person's
+              settings, the organisation's or the project's as the base has it is said, as a
+              fact. Processes of the last run nothing could stop are named by the first call,
+              which goes on.
     --status  whether it runs, and where it stopped; a run whose end was never written, its
               process gone, is read from its output.
 
@@ -154,11 +191,15 @@ closed at `--launch`, `--resume` and `--status`, a branch that diverges from its
 `--continue` that did not move the rebase, or after it was aborted and the branch holds its own
 commits again without the remote's, or, re-applied on the base, without the base, a resume
 after a commit that did not conclude the merge of
-the base, or after the merge was aborted and the branch does not hold the base, `--join-base`
+the base, or after the merge was aborted and the branch does not hold the base, from 4.14.0
+pinned a first call with no brief given, kept or copied, `--brief` with a file where the code
+session writes, at `--launch` and `--resume` an alarm, a copy removed or never kept, a brief put
+back at the resume, processes of the last run that could not be stopped, `--join-base`
 with a rebase or a merge in progress or a branch diverged from its remote, a join of the base
 that fails short of a conflict (aborted, nothing else changed), at the first call and at
 `--launch` a merge in progress that no `--join-base` made, `claude` not found, at `--resume`
-a brief whose *Commands* no longer match the print of its launch, or a launch with no print, at
+of a launch with no copy a brief whose *Commands* no longer match the print of its launch, or a
+launch with no print, at
 `--launch` and `--resume` a settings file of Claude Code's -- the organisation's, the person's,
 the worktree's -- whose `env` sets a provider, an address, a key or a token, or that sets an
 `apiKeyHelper`, or that opens and does not read (each said with its file and line, and by the
@@ -179,12 +220,15 @@ Requires the same environment as `validate.py`, whose helpers it uses.
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import json
 import os
 import re
+import secrets
 import shutil
 import signal
+import stat
 import subprocess
 import sys
 import time
@@ -436,6 +480,48 @@ def integrate(root: Path, path: Path, shown: str, ident: str, commit: str | None
 # `code`, since 4.13.0: the code session launched by the documentation session.
 
 CODE_SINCE = "4.13.0"
+# Since 4.14.0 pinned, or no version that reads, the brief reaches the exchange only from the
+# documentation session: the first call is given it, `--brief <file>`, or finds the reviewed one
+# kept, or the copy of the launch before, and refuses with none of them. Below it, the brief the
+# first call finds in `in-arrivo/<ID>/` is the launch's, as in 4.13.0. What protects the launch
+# -- the copy, the brief put back, the processes stopped, git without hooks, the alarm -- follows
+# the plugin, as the guard does (D-5): only the way the brief is given follows the pin.
+BRIEF_SINCE = "4.14.0"
+# The copy of the brief a launch was given, beside the state that decides the launch, in the
+# person's state folder, which neither the guard nor the recommended sandbox opens to the code
+# session (W-10): `brief.md`, the copy; `rivisto.md`, a brief reviewed and not launched yet,
+# kept there at the end of its review so that a launch that waits -- for a decision, for the
+# person -- does not lose it with the session's scratchpad (D-4); `cartella.txt`, the delivery
+# folder it is for, for whoever looks; `stato.json`, the state `code` decides from; `trovati/`,
+# each text of the brief found different from the copy, as it was found, and each settings file
+# of the worktree, or `.claude`, a first call put back or set aside (`hold_settings`). One folder
+# per delivery folder and per machine, named by a print of its path, which the launch file does
+# not hold.
+COPY, REVIEWED, FOLDER_NAME, STATE, FOUND = ("brief.md", "rivisto.md", "cartella.txt",
+                                             "stato.json", "trovati")
+# Every process of a run carries it in its environment, so that those still alive when the run
+# ends are found and stopped: the code session's children that left its process group too,
+# unless they cleared their environment.
+MARK_VAR = "FRAMEWORK_DATA_AI_TRANCHE"
+# git as this command runs it, and as it prints the commands the documentation session runs in
+# the code session's worktree: outside the sandbox, with the person's whole access, so with no
+# hook and no fsmonitor, which the code session could have written in the code repository; and
+# a diff with no external driver and no `textconv`. A hook of the project still runs on the
+# code session's own commits, inside its sandbox.
+SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
+NO_DRIVERS = ("--no-ext-diff", "--no-textconv")
+# The commands that can write a file through an option of a read: git's `--output`, which
+# `log`, `diff` and `show` take, `--output-directory` and `-o` of `format-patch` and `archive`,
+# and the validator's `--emit-index` under any prefix argparse takes for it, `--e` the shortest,
+# no other option of the validator beginning so. The write guard stops them in the launched
+# code session (`hooks/guard.py`, which reads the line as the shell does), and the launch denies
+# git's `--output` and the validator's by rule besides, a second layer that alone was not tried
+# (`forbidden`). Never proposed, and said apart at the stop (point 8 of the review of 4.14.0):
+# what the guard stopped by its own words, what a rule denied by this pattern.
+WRITES_A_FILE = re.compile(r"(?:^|\s)git(?:\s+\S+)*?\s+(?:log|diff|show|format-patch|archive)\b"
+                           r".*\s--output(?:-directory)?(?![\w-])"
+                           r"|(?:^|\s)git(?:\s+\S+)*?\s+(?:format-patch|archive)\b[^;&|\n]*"
+                           r"\s-[^-\s]*o|validate\.py\b.*\s--e")
 # The `claude` to launch, where the environment names one: the behaviour runner points it at a
 # fake that records the call, so that a skill that does not stop at "launch?" starts nothing.
 # Not the `PATH`, which the shell of a run takes again from the person's profile.
@@ -498,6 +584,8 @@ SEPARATORS = re.compile(r"&&|\|\||;|\||\n")
 WITHHELD = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)(\s*=\s*)(\"[^\"]*\"|'[^']*'|[^\s,;)]+)")
 COMMAND_KINDS = ("test", "prepare", "generated", "link")
 GUARD_SAYS = "The framework's write guard"
+# How the guard stops a read that writes a file (`hooks/guard.py`, `decide_bash`).
+GUARD_STOPS_A_READ = "The framework's write guard stops this command"
 
 
 def _withhold(text: str) -> str:
@@ -518,10 +606,13 @@ def _when(text: str | None) -> datetime | None:
 
 
 def _git_in(cwd: Path, *args: str) -> subprocess.CompletedProcess:
-    """git with no prompt and no translation, never an exception: a failure is its exit code."""
+    """git with no prompt and no translation, never an exception: a failure is its exit code.
+    With no hook and no fsmonitor (`SAFE_GIT`): this command runs outside the sandbox, in the
+    code repository the code session works in, and a hook it wrote there would run with the
+    person's whole access."""
     try:
-        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True,
-                              env={**os.environ, **GIT_ENV}, timeout=300)
+        return subprocess.run(["git", "-C", str(cwd), *SAFE_GIT, *args], capture_output=True,
+                              text=True, env={**os.environ, **GIT_ENV}, timeout=300)
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(args, 1, "", str(e))
 
@@ -531,13 +622,338 @@ def _out(cwd: Path, *args: str) -> str:
     return r.stdout.strip() if r.returncode == 0 else ""
 
 
+def shown_git(tree: Path) -> str:
+    """git as a command the documentation session runs in the code session's worktree, or gives
+    the person to paste, is printed: with no hook and no fsmonitor, as this command runs it."""
+    return f"git -C {tree} {' '.join(SAFE_GIT)}"
+
+
+def state_folder() -> Path:
+    """The person's state folder for the framework: the same for every session of the machine,
+    since a resume is made from any of them, and outside the folder of the repositories, where
+    neither the guard nor the recommended sandbox lets the code session write. Not `$TMPDIR`,
+    which a sandbox moves and a restart empties."""
+    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(state) / "framework-data-ai"
+
+
 def outputs_folder() -> Path:
     """Where the output of each run of a code session is written while it runs: the person's,
-    the same for every session of the machine, since a resume is made from any of them, and
-    outside the folder of the repositories, because an output holds what the run read. Not
-    `$TMPDIR`, which a sandbox moves and a restart empties."""
-    state = os.environ.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
-    return Path(state) / "framework-data-ai" / "uscite"
+    because an output holds what the run read."""
+    return state_folder() / "uscite"
+
+
+def copies_folder() -> Path:
+    """Where the copy of each launch's brief is kept, beside the state that decides it."""
+    return state_folder() / "brief"
+
+
+def copy_key(folder: Path) -> str:
+    """The name of a delivery folder's copy: the first sixteen characters of the sha-256 of its
+    absolute path, so that nothing written in the exchange moves it."""
+    return hashlib.sha256(str(folder).encode("utf-8")).hexdigest()[:16]
+
+
+def _private(path: Path) -> None:
+    """A folder of the person's alone, as the outputs are."""
+    path.mkdir(parents=True, exist_ok=True)
+    try:
+        path.chmod(0o700)
+    except OSError:
+        pass
+
+
+def _write_whole(path: Path, text: str) -> None:
+    """A file of the state folder, written whole or not at all."""
+    tmp = path.with_name(f".{path.name}.{secrets.token_hex(6)}")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0), 0o600)
+    try:
+        with open(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        tmp.unlink(missing_ok=True)
+        raise
+
+
+class Unsafe(Exception):
+    """The delivery folder, or a name in it, is not what this command writes: a link, or not a
+    folder. Nothing is written through it."""
+
+
+def read_at(folder: int, name: str) -> tuple[str | None, str]:
+    """A file of the delivery folder, opened from the folder's descriptor without following a
+    link: its text and `file`, or `None` and what stands there instead -- `missing`, `a link to
+    <target>`, `not a file`. Opened without blocking, so that a fifo in its place does not hold
+    the documentation session."""
+    try:
+        st = os.stat(name, dir_fd=folder, follow_symlinks=False)
+    except FileNotFoundError:
+        return None, "missing"
+    if stat.S_ISLNK(st.st_mode):
+        try:
+            return None, f"a link to {os.readlink(name, dir_fd=folder)}"
+        except OSError:
+            return None, "a link"
+    if not stat.S_ISREG(st.st_mode):
+        return None, "not a file"
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=folder)
+    except OSError as e:
+        return None, f"not readable ({e.strerror or e})"
+    with open(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            return None, "not a file"
+        return f.read().decode("utf-8", errors="replace"), "file"
+
+
+def write_at(folder: int, name: str, text: str) -> None:
+    """A file of the delivery folder written whole: into a name of its own, created new and
+    never through a link (`O_CREAT|O_EXCL`, as `tempfile.mkstemp`), which then takes the place
+    of `name` -- a link standing there is replaced, its target left as it was. This command
+    writes there outside the sandbox, with the person's whole access, where the code session
+    could have put a link in place of the name, or of the name a fixed temporary file would have."""
+    tmp = f".{name}.{secrets.token_hex(6)}"
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=folder)
+    try:
+        with open(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, name, src_dir_fd=folder, dst_dir_fd=folder)
+    except IsADirectoryError as e:
+        os.unlink(tmp, dir_fd=folder)
+        raise Unsafe(f"`{name}` is a folder") from e
+    except BaseException:
+        try:
+            os.unlink(tmp, dir_fd=folder)
+        except OSError:
+            pass
+        raise
+
+
+def _differences(was: str, found: str | None, kind: str) -> list[str]:
+    """The lines of a brief as they were (the copy) and as they were found, without saying who
+    wrote them: nothing here knows."""
+    if found is None:
+        return [f"    in its place: {kind}"]
+    lines = list(difflib.unified_diff(was.splitlines(), found.splitlines(), "as it was",
+                                      "as it was found", n=0, lineterm=""))
+    shown = [f"    {line}" for line in lines[2:] if not line.startswith("@@")]
+    return shown[:40] + ([f"    ... and {len(shown) - 40} line(s) more"] if len(shown) > 40
+                         else [])
+
+
+def _marked(marker: str) -> list[tuple[int, int]] | None:
+    """The processes of this user whose environment carries `marker`, each with its process
+    group, read in `/proc`: `None` where there is none, and so nothing can be told. A process
+    ended and not reaped is not among them."""
+    proc = Path("/proc")
+    if not (proc / "self" / "environ").is_file():
+        return None
+    needle, me, found = f"{MARK_VAR}={marker}".encode(), os.getuid(), []
+    for entry in proc.iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            if entry.stat().st_uid != me \
+                    or needle not in (entry / "environ").read_bytes().split(b"\0"):
+                continue
+            line = (entry / "stat").read_text()
+            state, _, group = line[line.rindex(")") + 2:].split()[:3]
+        except (OSError, ValueError):
+            continue
+        if state != "Z":
+            found.append((int(entry.name), int(group)))
+    return found
+
+
+def stop_run(group, marker, fresh: bool) -> list[int]:
+    """Stop every process of a run that is still alive: its process group, and every process of
+    this user that carries its mark, which finds those that left the group too, where `/proc`
+    tells (Linux, WSL). `SIGTERM`, then `SIGKILL`. The group is signalled only where it is the
+    run's: just after its first process ended (`fresh`), or where a process carrying the mark
+    is still in it -- a group whose processes are all gone may have given its number to another.
+    The processes still alive after both, which a resume waits for."""
+    if WINDOWS or not isinstance(group, int) or isinstance(group, bool) or group <= 1:
+        return []
+    marker = marker if isinstance(marker, str) and marker else None
+
+    def group_alive() -> bool:
+        try:
+            os.killpg(group, 0)
+        except ProcessLookupError:
+            return False
+        except PermissionError:
+            pass
+        return True
+
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        found = _marked(marker) if marker else None
+        ours = fresh or any(g == group for _, g in found or [])
+        if ours:
+            try:
+                os.killpg(group, sig)
+            except (ProcessLookupError, PermissionError):
+                ours = False
+        for pid, _ in found or []:
+            try:
+                os.kill(pid, sig)
+            except (ProcessLookupError, PermissionError):
+                pass
+        if not found:
+            # None carrying the mark, or nothing can tell: the group's own, if it was signalled
+            # and still has some, get the second signal.
+            if ours and sig == signal.SIGTERM and group_alive():
+                time.sleep(0.3)
+                continue
+            return []
+        for _ in range(30):
+            time.sleep(0.1)
+            if not _marked(marker):
+                return []
+    return [pid for pid, _ in _marked(marker) or []]
+
+
+def sandbox_notice(missing: list[str]) -> str:
+    """What the copy of the brief rests on, said as a fact where the settings do not declare
+    the sandbox as recommended (risposta 4)."""
+    return ("The settings the code session reads do not declare " + ", ".join(missing)
+            + " (`references/workstation.md`, *The Bash sandbox, recommended*): only with the "
+            "sandbox on are the copy of the brief, its state and the code repository's "
+            "configuration out of the code session's reach; without it, a `test:` the launch "
+            "grants runs the code it writes with the person's whole access.")
+
+
+# The three keys `references/workstation.md` recommends for the Bash sandbox: the key, the value
+# recommended, and how it is said.
+SANDBOX_KEYS = (("enabled", True, "`sandbox.enabled: true`"),
+                ("allowUnsandboxedCommands", False, "`allowUnsandboxedCommands: false`"),
+                ("failIfUnavailable", True, "`failIfUnavailable: true`"))
+
+
+# The settings files of the code session's worktree, which it can write itself -- its shell can,
+# under the recommended sandbox too --: held by this command, to the version of the base the
+# branch stands on at a first call, and to what they said at the first call at `--launch` and
+# `--resume`. The person's and the organisation's are theirs, and only said.
+HELD_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
+_NONE = object()
+
+
+def read_held(tree: Path, rel: str) -> tuple[str | None, str]:
+    """A settings file of the worktree, read from the worktree's descriptor without following a
+    link, neither `.claude` nor the file: its text and `file`, or `None` and what stands there
+    instead -- `missing`, `a link to <target>`, `not a file`, or `.claude` a link or no folder."""
+    folder, name = rel.split("/")
+    try:
+        top = os.open(tree, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError as e:
+        return None, f"not readable ({e.strerror or e})"
+    try:
+        try:
+            st = os.stat(folder, dir_fd=top, follow_symlinks=False)
+        except FileNotFoundError:
+            return None, "missing"
+        if stat.S_ISLNK(st.st_mode):
+            try:
+                return None, f"`{folder}` a link, to {os.readlink(folder, dir_fd=top)}"
+            except OSError:
+                return None, f"`{folder}` a link"
+        if not stat.S_ISDIR(st.st_mode):
+            return None, f"`{folder}` not a folder"
+        try:
+            fd = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=top)
+        except OSError as e:
+            return None, f"not readable ({e.strerror or e})"
+        try:
+            return read_at(fd, name)
+        finally:
+            os.close(fd)
+    finally:
+        os.close(top)
+
+
+def settings_box(text: str | None) -> dict:
+    """What a settings text declares of the three keys, as it declares them: nothing where it
+    does not read as JSON."""
+    try:
+        data = json.loads(text) if text is not None else None
+    except ValueError:
+        return {}
+    box = data.get("sandbox") if isinstance(data, dict) else None
+    return {k: box[k] for k, _, _ in SANDBOX_KEYS if isinstance(box, dict) and k in box}
+
+
+def held_weakened(was: dict | None, now: dict | None) -> list[str]:
+    """Of the three keys, those a settings file of the worktree weakens against what it said
+    before -- the base's version, or the file at the first call --: one it declared as
+    recommended and declares otherwise now, or no more; or one it left out and now sets
+    otherwise. Each said with what the file says now."""
+    was, now = was or {}, now or {}
+    out = []
+    for key, want, shown in SANDBOX_KEYS:
+        before, after = was.get(key, _NONE), now.get(key, _NONE)
+        if after is want:
+            continue
+        if before is want or (before is _NONE and after is not _NONE):
+            out.append(f"{shown} " + ("no longer declared" if after is _NONE
+                                      else f"set to {json.dumps(after)}"))
+    return out
+
+
+def held_link(kind: str) -> bool:
+    """A link at a settings file's name, or in place of `.claude`: never read through. From
+    anything else that is no file -- a folder, a file the person cannot open, `.claude` no
+    folder -- Claude Code, the person's process, reads no settings, as from none."""
+    return kind.startswith(("a link", "`.claude` a link"))
+
+
+def held_now(tree: Path) -> dict:
+    """What each settings file of the worktree says of the three keys, kept at the first call
+    for `--launch` and `--resume`: what stands there where it is a link, `None` where it says
+    nothing, missing or no file."""
+    out = {}
+    for rel in HELD_SETTINGS:
+        found, kind = read_held(tree, rel)
+        out[rel] = kind if held_link(kind) else (settings_box(found) if kind == "file" else None)
+    return out
+
+
+def base_version(tree: Path, commit: str, rel: str) -> str | None:
+    """A settings file as `commit` has it, `None` where it has none or not as a file."""
+    line = _out(tree, "ls-tree", commit, "--", rel)
+    parts = line.split(None, 3)
+    if len(parts) < 3 or parts[1] != "blob" or not parts[0].startswith("100"):
+        return None
+    r = _git_in(tree, "cat-file", "blob", parts[2].split("\t")[0])
+    return r.stdout if r.returncode == 0 else None
+
+
+def sandbox_settings(tree: Path) -> dict[str, tuple[object, Path]]:
+    """What the settings the code session reads say of the three keys, each with the file that
+    says it: the person's, the worktree's and its local ones, a later file winning, and the
+    organisation's above them all. The worktree's are read never through a link."""
+    files = _settings_files(tree)
+    merged: dict[str, tuple[object, Path]] = {}
+    # By place, not by path: the person's could be the worktree's own, `CLAUDE_CONFIG_DIR`
+    # naming its `.claude`.
+    for at in [*range(1, len(files)), 0]:
+        path = files[at]
+        if at >= 2:
+            text, _ = read_held(tree, HELD_SETTINGS[at - 2])
+        else:
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, ValueError):
+                continue
+        merged.update({k: (value, path) for k, value in settings_box(text).items()})
+    return merged
+
+
+def sandbox_missing(tree: Path) -> list[str]:
+    """Of the three keys, those the settings the code session reads do not declare as
+    recommended."""
+    merged = sandbox_settings(tree)
+    return [shown for key, want, shown in SANDBOX_KEYS
+            if merged.get(key, (None,))[0] is not want]
 
 
 def claude_binary() -> str | None:
@@ -592,6 +1008,20 @@ def granted(framework: Path, commands: dict) -> list[str]:
              f"Bash(python3 {framework / 'skills' / 'audit' / 'scripts' / 'validate.py'} *)"]
     rules += [f"Bash({c})" for c in commands.get("test", []) if c]
     return list(dict.fromkeys(rules))
+
+
+def forbidden(framework: Path) -> list[str]:
+    """What the rules above would let through and must not: the option of a read that writes a
+    file (point 8 of the review of 4.14.0). git's `--output` -- `log`, `diff` and `show` take it,
+    whole, since git refuses a prefix of it, which `--output-indicator-*` makes ambiguous --, and
+    the validator's `--emit-index`, which writes the generated registers under the `--root` it is
+    given and follows a link there, under every prefix argparse takes for it, `--e` the shortest.
+    Passed as rules that deny, which Claude Code holds above every rule that allows: a second
+    layer, behind the write guard that stops them in the launched code session
+    (`hooks/guard.py`); that these rules alone hold such a command was not tried."""
+    validator = framework / "skills" / "audit" / "scripts" / "validate.py"
+    return [*(f"Bash(git {c} *--output*)" for c in ("log", "diff", "show")),
+            f"Bash(python3 {validator} *--e*)"]
 
 
 def _command_line(pid: int) -> str | None:
@@ -817,6 +1247,58 @@ def off_subscription(tree: Path) -> list[str]:
     return found
 
 
+def worktree_pointers(repo: Path, tree: Path) -> tuple[dict | None, str | None]:
+    """What git reads to find the repository of the code session's worktree -- its `.git` file,
+    and in the repository's `worktrees/` the folder that file names, with its `commondir`, its
+    `gitdir` and its `config.worktree` --, as git writes them, with a print of them; or what is
+    not so. The code session can write them, under the sandbox too, which opens it the shared
+    `.git` but for `hooks/` and `config`; and git run here, outside the sandbox, would read them
+    with the person's whole access: another repository's configuration, an fsmonitor, a hook
+    (D-2)."""
+    common = _out(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+    if not common:
+        return None, f"{repo} does not say its git folder"
+    common = Path(common).resolve()
+    dot = tree / ".git"
+    try:
+        if not stat.S_ISREG(os.lstat(dot).st_mode):
+            return None, f"{dot} is not the file git writes in a worktree"
+        pointer = dot.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None, f"{dot} does not read"
+    m = re.fullmatch(r"gitdir: (.+?)\r?\n?", pointer)
+    named = Path(m.group(1)) if m else None
+    admin = None if named is None else named if named.is_absolute() else tree / named
+    if admin is None or admin.parent.resolve() != common / "worktrees":
+        return None, f"{dot} does not name a folder of {common / 'worktrees'}"
+    for folder in (common / "worktrees", admin):
+        try:
+            if not stat.S_ISDIR(os.lstat(folder).st_mode):
+                return None, f"{folder} is not a folder"
+        except OSError:
+            return None, f"{folder} is missing"
+    parts: dict[str, str | None] = {}
+    for name in ("commondir", "gitdir", "config.worktree"):
+        try:
+            if not stat.S_ISREG(os.lstat(admin / name).st_mode):
+                return None, f"{admin / name} is not a file"
+            parts[name] = (admin / name).read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            parts[name] = None
+        except OSError:
+            return None, f"{admin / name} does not read"
+    said = (parts["commondir"] or "").strip()
+    if not said or (Path(said) if Path(said).is_absolute() else admin / said).resolve() != common:
+        return None, f"{admin / 'commondir'} does not name {common}"
+    said = (parts["gitdir"] or "").strip()
+    if not said or (Path(said) if Path(said).is_absolute() else admin / said).resolve() \
+            != dot.resolve():
+        return None, f"{admin / 'gitdir'} does not name {dot}"
+    print_ = hashlib.sha256(json.dumps([str(admin), pointer, parts], sort_keys=True)
+                            .encode("utf-8")).hexdigest()
+    return {"cartella": str(admin), "impronta": print_}, None
+
+
 @dataclass
 class Rebase:
     step: int
@@ -843,7 +1325,8 @@ def rebase_in(tree: Path) -> Rebase | None:
                 return 0
             sha = _out(tree, "rev-parse", "--verify", "-q", "REBASE_HEAD")
             subject = _out(tree, "log", "-1", "--format=%s", sha) if sha else ""
-            conflicted = _out(tree, "diff", "--name-only", "--diff-filter=U").splitlines()
+            conflicted = _out(tree, "diff", *NO_DRIVERS, "--name-only",
+                              "--diff-filter=U").splitlines()
             return Rebase(num("msgnum", "next"), num("end", "last"), sha[:12], subject,
                           conflicted)
     return None
@@ -854,7 +1337,7 @@ def merge_in(tree: Path) -> list[str] | None:
     still in conflict, none where all are resolved and its commit is left."""
     if not _out(tree, "rev-parse", "--verify", "-q", "MERGE_HEAD"):
         return None
-    return _out(tree, "diff", "--name-only", "--diff-filter=U").splitlines()
+    return _out(tree, "diff", *NO_DRIVERS, "--name-only", "--diff-filter=U").splitlines()
 
 
 def _rebase_says(tree: Path, what: str) -> str:
@@ -915,45 +1398,315 @@ class Code:
         self.kept_run: dict = {}
         # The closed launch's file in `integrati/`, not of its shape: its history is not taken.
         self.closed_broken: str | None = None
+        # The copy of the brief and the state that decides, out of the code session's reach
+        # (W-10): `None` where this delivery folder has none -- a launch made before them, or
+        # their folder removed --, and then the launch is read as 4.13.0 read it.
+        self.place = copies_folder() / copy_key(self.folder)
+        self.state: dict | None = self._read_state()
+        # When the brief the first call takes was kept, said with it.
+        self.reviewed_on = ""
+
+    # The copy and the state ──────────────────────────────────────────────────
+
+    def _read_state(self) -> dict | None:
+        try:
+            data = json.loads((self.place / STATE).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return None
+        except (OSError, ValueError, RecursionError) as e:
+            v.refuse(f"{self.place / STATE} does not read ({e}): it is the state of the launch of "
+                     f"{self.ident}, which only this command writes. Nothing is done on its word; "
+                     f"remove the folder {self.place}, and make a new launch with `--brief`.")
+        if not isinstance(data, dict) or data.get("elemento") != self.ident:
+            v.refuse(f"{self.place / STATE} is not the state of {self.ident}'s launch: nothing "
+                     f"is done on its word. Remove the folder {self.place}, and make a new launch "
+                     "with `--brief`.")
+        return data
+
+    def save_state(self) -> None:
+        if self.state is None:
+            return
+        _private(self.place)
+        _write_whole(self.place / STATE, json.dumps(self.state, indent=2, ensure_ascii=False)
+                     + "\n")
+
+    @property
+    def decides(self) -> bool:
+        """Whether the state beside the copy decides this launch: it does from the first call of
+        a launch made with it, whatever its launch file says."""
+        return bool(self.state and isinstance(self.state.get("lancio"), dict))
+
+    @property
+    def lan(self) -> dict:
+        return self.state["lancio"]
+
+    def copy_text(self, name: str = COPY) -> str | None:
+        try:
+            return (self.place / name).read_text(encoding="utf-8")
+        except FileNotFoundError:
+            return None
+
+    def _new_state(self) -> dict:
+        return {"versione": 1, "elemento": self.ident, "cartella": str(self.folder),
+                "lancio": None, "allarme": None, "rimessi": [], "tolta": None}
+
+    def keep_reviewed(self, text: str) -> Path:
+        """The brief reviewed and not launched yet, kept until the first call takes it (D-4)."""
+        _private(self.place)
+        _write_whole(self.place / REVIEWED, text)
+        _write_whole(self.place / FOLDER_NAME, f"{self.folder}\n")
+        if self.state is None:
+            self.state = self._new_state()
+        self.state["rivisto"] = {"quando": _now(),
+                                 "brief": hashlib.sha256(text.encode("utf-8")).hexdigest()}
+        self.save_state()
+        return self.place / REVIEWED
+
+    def alarm(self, what: str) -> None:
+        """Something the code session could write was found written during a launch -- its launch
+        file, its git files, its delivery folder --: the launch stops there, and a new one starts
+        from the copy (punto 10). Kept in the state, which the code session cannot write."""
+        if self.state is None:
+            return
+        held = self.state.get("allarme") or {"quando": _now(), "cosa": []}
+        if what not in held["cosa"]:
+            held["cosa"].append(what)
+        self.state["allarme"] = held
+
+    def alarm_lines(self) -> list[str]:
+        held = (self.state or {}).get("allarme")
+        if not held:
+            return []
+        return ([f"  ALARM, since {held.get('quando')}: during this launch, what the code session "
+                 "could write was found written --"]
+                + [f"    {what}" for what in held.get("cosa") or []]
+                + ["  Nothing is resumed or launched on its word: a new launch, the first call, "
+                   "which starts again from the copy of the brief. It is a fact to tell the "
+                   "person, not a question."])
+
+    def check_brief_file(self, given: Path) -> str:
+        """The brief the documentation session gives (`--brief`): a file of its own session, never
+        one where the code session writes -- the exchange, the person's `allowed_dirs`, a
+        repository of code beside the documentation or one of its worktrees --, nor a text found
+        different from a copy, since what it holds becomes the copy."""
+        path = Path(os.path.realpath(given.expanduser()))
+        exchange = Path(os.path.realpath(self.exchange))
+        if path == exchange or exchange in path.parents:
+            v.refuse(f"--brief {given}: it is in the exchange, which the code session writes. The "
+                     "brief is written and reviewed in a file of the documentation session, "
+                     "its scratchpad, and given from there.")
+        if FOUND in path.parts and copies_folder().resolve() in path.parents:
+            v.refuse(f"--brief {given}: it is a text of a brief found different from its copy, "
+                     "not a brief reviewed. Nothing is kept.")
+        docs = self.docs_folder()
+        # The person's `allowed_dirs`, which `run()` passes to the code session and its guard
+        # lets it write: relative ones against the folder that holds the repositories, as the
+        # guard reads them.
+        for raw in _person_allowed_dirs():
+            given_dir = Path(os.path.expanduser(raw))
+            opened = Path(os.path.realpath(given_dir if given_dir.is_absolute()
+                                           else docs / given_dir))
+            if path == opened or opened in path.parents:
+                v.refuse(f"--brief {given}: it is in {opened}, one of the person's `allowed_dirs`, "
+                         "which the code session may write. The brief is written and reviewed in "
+                         "a file of the documentation session, its scratchpad, and given from "
+                         "there.")
+        here = next((f for f in path.parents if (f / ".git").exists()), None)
+        if here is not None and (here == docs or docs in here.parents):
+            mine = Path(_out(self.root, "rev-parse", "--path-format=absolute",
+                             "--git-common-dir") or self.root).resolve()
+            theirs = Path(_out(here, "rev-parse", "--path-format=absolute",
+                               "--git-common-dir") or here).resolve()
+            if theirs != mine:
+                v.refuse(f"--brief {given}: it is in {here}, a repository beside the "
+                         "documentation, which a code session may write. The brief is written "
+                         "and reviewed in a file of the documentation session, and given from "
+                         "there.")
+        try:
+            st = os.stat(path)
+            if not stat.S_ISREG(st.st_mode):
+                raise IsADirectoryError(f"{path} is not a file")
+            return path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as e:
+            v.refuse(f"--brief {given}: {e}")
+
+    # The delivery folder, never through a link ───────────────────────────────
+
+    def folder_fd(self, create: bool = False) -> int:
+        """The delivery folder, opened from the exchange one name at a time, never following a
+        link: the code session can write the exchange, under the recommended sandbox, and put a
+        link in place of `in-arrivo/<ID>`. With `create`, the names missing are created, and a
+        link in place of `<ID>` is removed -- the link alone, its target left as it was -- and the
+        folder made again. Raises `Unsafe`, saying what stands there."""
+        try:
+            if create:
+                self.exchange.mkdir(parents=True, exist_ok=True)
+            top = os.open(self.exchange, os.O_RDONLY | os.O_DIRECTORY)
+        except OSError as e:
+            raise Unsafe(f"the exchange {self.exchange} does not open: "
+                         f"{e.strerror or e}") from e
+        flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        for name, shown in ((X.INCOMING, self.exchange / X.INCOMING), (self.ident, self.folder)):
+            try:
+                try:
+                    fd = os.open(name, flags, dir_fd=top)
+                except FileNotFoundError:
+                    if not create:
+                        raise
+                    os.mkdir(name, 0o755, dir_fd=top)
+                    fd = os.open(name, flags, dir_fd=top)
+                except OSError:
+                    st = os.stat(name, dir_fd=top, follow_symlinks=False)
+                    if not stat.S_ISLNK(st.st_mode):
+                        raise Unsafe(f"{shown} is not a folder")
+                    if not (create and name == self.ident):
+                        raise Unsafe(f"{shown} is a link, to {os.readlink(name, dir_fd=top)}: "
+                                     "not a folder inside the exchange")
+                    os.unlink(name, dir_fd=top)
+                    os.mkdir(name, 0o755, dir_fd=top)
+                    fd = os.open(name, flags, dir_fd=top)
+            except Unsafe:
+                os.close(top)
+                raise
+            except OSError as e:
+                os.close(top)
+                raise Unsafe(f"{shown} does not open as a folder: {e.strerror or e}") from e
+            os.close(top)
+            top = fd
+        return top
+
+    def folder_safe(self) -> str | None:
+        """What is wrong with the delivery folder, or `None`."""
+        try:
+            os.close(self.folder_fd())
+        except Unsafe as e:
+            return str(e)
+        return None
+
+    def restore_brief(self, where: str, folder: int | None = None) -> list[str]:
+        """The brief in the delivery folder held to the copy: a text found different -- or a
+        link, or nothing, in its place -- is kept in `trovati/` as it was found, the copy put back
+        in its place, and the lines said as they were and as they are, without saying who wrote
+        them (risposta 1). Recorded in the state, and in the launch file's last run for the
+        history. The lines to say, none where the brief is the copy. Where the folder is not a
+        folder inside the exchange nothing is written, and it is an alarm."""
+        text = self.copy_text()
+        if text is None or self.state is None:
+            return []
+        own = folder is None
+        try:
+            fd = self.folder_fd() if own else folder
+        except Unsafe as e:
+            self.alarm(f"the delivery folder: {e}; nothing was written through it")
+            return [f"  The brief was not compared nor put back ({where}): {e}. Nothing is "
+                    "written through it."]
+        try:
+            found, kind = read_at(fd, X.BRIEF)
+            if found == text:
+                return []
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            kept = self.place / FOUND / f"{stamp}-{X.BRIEF}"
+            _private(kept.parent)
+            _write_whole(kept, found if found is not None else f"<{kind}>\n")
+            try:
+                write_at(fd, X.BRIEF, text)
+            except (Unsafe, OSError) as e:
+                self.alarm(f"the brief in the delivery folder could not be put back: {e}")
+                return [f"  The brief in {self.folder} is not the copy ({where}), and could not "
+                        f"be put back: {e}. The text found is kept in {kept}."]
+        finally:
+            if own:
+                os.close(fd)
+        self.state.setdefault("rimessi", []).append({"quando": _now(), "dove": where,
+                                                     "trovato": str(kept)})
+        if self.data.get("lanci") and (self.launch.get("tranche") or []):
+            self.launch["tranche"][-1].setdefault("brief_rimesso", []).append(
+                {"quando": _now(), "dove": where})
+        return ([f"  The brief in {self.folder} was not the one the documentation session gave "
+                 f"({where}): put back as it was, from its copy, and the text found kept in "
+                 f"{kept}. Who wrote it is not known here. Its lines, as they were (-) and as "
+                 "they were found (+):"] + _differences(text, found, kind))
+
+    def commands(self) -> dict:
+        """The brief's *Commands* as the launch was given them: from the copy, which the code
+        session cannot write; from the brief in the delivery folder only for a launch with
+        none."""
+        text = self.copy_text() if self.state is not None else None
+        if text is None:
+            try:
+                text = (self.folder / X.BRIEF).read_text(encoding="utf-8")
+            except OSError:
+                return {k: [] for k in COMMAND_KINDS}
+        return brief_commands(text)
 
     # The launch file ─────────────────────────────────────────────────────────
 
     def load(self, required: bool = True) -> dict:
+        unsafe = self.folder_safe() if self.folder.exists() or self.folder.is_symlink() \
+            else None
+        if unsafe is not None:
+            # The folder is not one this command writes: its launch file is not read on its word.
+            if required:
+                v.refuse(f"{unsafe}. Nothing is read or launched through it: the first call, "
+                         f"`code {self.ident} --repo <code repository>`, makes the folder again "
+                         "and writes a new launch file, without the history.")
+            self.broken = unsafe
+            self.kept = {k: self.state[k] for k in ("repository", "ramo")
+                         if self.state and _word(self.state.get(k))}
+            self.data = {}
+            return self.data
         if not self.file.is_file():
             # The first call does not need one: after a launch closed it prepares the new one,
             # with the history of the closed one (`_closed_launch`).
             if required and (self.exchange / X.INTEGRATED / self.ident / X.LAUNCH).is_file():
                 v.refuse(f"the launch of {self.ident} is closed: its folder is in "
-                         f"`{X.INTEGRATED}/`. A change asked for after is a new launch: put the "
-                         f"brief back in `{X.INCOMING}/{self.ident}/`, with what to change at its "
-                         "end, and make the first call again.")
+                         f"`{X.INTEGRATED}/`. A change asked for after is a new launch, the first "
+                         "call: its brief reviewed and given with `--brief` -- below "
+                         f"{BRIEF_SINCE} pinned, put back in `{X.INCOMING}/{self.ident}/` with "
+                         "what to change at its end --, or, to bring the code up to its base, "
+                         "the copy of the launch's brief, which the first call takes by itself.")
             if required:
                 v.refuse(f"{self.file}: no launch of {self.ident}. The first call, `code "
                          f"{self.ident} --repo <code repository>`, prepares it.")
             return {}
+        # Read from the folder, never through a link put in the file's place.
         try:
-            data = json.loads(self.file.read_text(encoding="utf-8"))
-        except (OSError, ValueError, RecursionError) as e:
+            fd = self.folder_fd()
+        except Unsafe as e:
+            text, kind = None, str(e)
+        else:
+            try:
+                text, kind = read_at(fd, X.LAUNCH)
+            finally:
+                os.close(fd)
+        try:
+            if text is None:
+                raise ValueError(f"it is {kind}")
+            data = json.loads(text)
+        except (ValueError, RecursionError) as e:
             data, bad = None, f"it does not read as JSON: {e}"
         else:
             bad = _launch_shape(data, outputs_folder())
         if bad is None:
             self.data = data
             return self.data
+        # Where the state decides, the repository and the branch are its own, not the file's.
+        named = self.state if self.decides else data
         if required:
-            where = data.get("repository") if isinstance(data, dict) \
-                and _word(data.get("repository")) else "<code repository>"
+            where = named.get("repository") if isinstance(named, dict) \
+                and _word(named.get("repository")) else "<code repository>"
             v.refuse(f"{self.file} is not a launch file as this command writes it ({bad}): "
                      "nothing is launched, and nothing is passed on its word. The first call, "
                      f"`code {self.ident} --repo {where}`, writes a new one in its place, "
                      "without the history this one held, once no code session it names runs.")
-        # The first call is the way out: it keeps only the branch and the repository the file
-        # names, when they read, so that the branch an earlier launch made is still its own;
+        # The first call is the way out: it keeps only the branch and the repository -- the
+        # state's where it decides, else those the file names, when they read --, so that the
+        # branch an earlier launch made is still its own;
         # and the process of its last run, if it has not ended, which may be the code session
         # still running.
         self.broken = bad
-        self.kept = {k: data[k] for k in ("repository", "ramo")
-                     if isinstance(data, dict) and _word(data.get(k))}
+        self.kept = {k: named[k] for k in ("repository", "ramo")
+                     if isinstance(named, dict) and _word(named.get(k))}
         try:
             launch = data["lanci"][-1]
             run = launch["tranche"][-1]
@@ -967,11 +1720,25 @@ class Code:
         self.data = {}
         return self.data
 
-    def save(self) -> None:
-        tmp = self.file.with_name(f".{self.file.name}.tmp")
-        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n",
-                       encoding="utf-8")
-        os.replace(tmp, self.file)
+    def save(self, folder: int | None = None) -> bool:
+        """The launch file written whole, from the folder and never through a link (`write_at`):
+        this command writes it outside the sandbox, with the person's whole access. Where the
+        folder is not one this command writes, nothing is written, and it is an alarm."""
+        text = json.dumps(self.data, indent=2, ensure_ascii=False) + "\n"
+        try:
+            fd = self.folder_fd() if folder is None else folder
+        except Unsafe as e:
+            self.alarm(f"the delivery folder: {e}; nothing was written through it")
+            return False
+        try:
+            write_at(fd, X.LAUNCH, text)
+        except Unsafe as e:
+            self.alarm(f"the launch file: {e}; nothing was written in its place")
+            return False
+        finally:
+            if folder is None:
+                os.close(fd)
+        return True
 
     @property
     def launch(self) -> dict:
@@ -985,14 +1752,238 @@ class Code:
     def repo(self) -> Path:
         return Path(self.data["repository"])
 
+    def runs(self) -> list[dict]:
+        """The runs of this launch as `code` decides from them: the state's, which the code
+        session cannot write; the launch file's for a launch with none."""
+        if self.decides:
+            return self.lan.setdefault("tranche", [])
+        return (self.launch.get("tranche") or []) if self.data.get("lanci") else []
+
+    @property
+    def session(self) -> str | None:
+        if self.decides:
+            return self.lan.get("sessione")
+        return self.launch.get("sessione") if self.data.get("lanci") else None
+
     def running(self) -> dict | None:
         """The run in progress, if any: one with no end whose process is alive."""
-        runs = self.launch.get("tranche") or []
+        runs = self.runs()
         last = runs[-1] if runs else None
         if last and not last.get("fine") \
-                and _alive(last.get("processo"), self.launch.get("sessione"), last.get("uscita")):
+                and _alive(last.get("processo"), self.session, last.get("uscita")):
             return last
         return None
+
+    def moved(self, whole: dict) -> list[str]:
+        """The code repository and the branch a launch file names where they are not the state's:
+        nothing is run, nor printed to run, on them."""
+        if not self.decides:
+            return []
+        return [f"`{key}`, {shown}" for key, shown in (("repository", "the code repository"),
+                                                         ("ramo", "the branch"))
+                if key in self.state and whole.get(key) != self.state.get(key)]
+
+    def alarm_if_moved(self) -> bool:
+        """Before the launch file's repository and branch are used -- checked, run on, printed --:
+        where they are not the state's, the alarm, kept in the state, and the state's two in
+        their place, so that whatever reads the launch after -- a stop recovered, `--status` --
+        runs and prints on those. Whether it was raised."""
+        found = self.moved(self.data)
+        if found:
+            self.alarm("the launch file: " + "; ".join(found)
+                       + " -- not as the state beside the copy keeps them")
+            self.save_state()
+            for key in ("repository", "ramo"):
+                if key in self.state:
+                    self.data[key] = self.state[key]
+        return bool(found)
+
+    def mismatch(self, launch: dict | None, whole: dict | None = None) -> list[str]:
+        """What the launch file says that the state does not (punto 10): the repository and the
+        branch, the session, the print of the brief's *Commands*, the runs, whether each ended
+        and what its stop proposed. The code session can write the file, and not the state:
+        where they differ, the file was written during the launch. `whole` is the file the entry
+        `launch` comes from, `self.data` where not given."""
+        if launch is None:
+            return ["the launch file does not read as this command writes it"]
+        lan = self.lan
+        found = self.moved(self.data if whole is None else whole)
+        for key, shown in (("sessione", "the session"),
+                           ("comandi", "the print of the brief's *Commands*")):
+            if launch.get(key) != lan.get(key):
+                found.append(f"`{key}`, {shown}")
+        runs, kept = launch.get("tranche") or [], lan.get("tranche") or []
+        if len(runs) != len(kept):
+            found.append(f"`tranche`, {len(runs)} run(s) where the launch made {len(kept)}")
+            return found
+        for n, (a, b) in enumerate(zip(runs, kept), 1):
+            if bool(a.get("fine")) != bool(b.get("fine")):
+                found.append(f"run {n}, `fine`, whether it ended")
+            if list(a.get("proposte") or []) != list(b.get("proposte") or []):
+                found.append(f"run {n}, `proposte`, the rules its stop proposed")
+        return found
+
+    def disk_launch(self) -> tuple[dict | None, dict | None]:
+        """The last launch as the file on disk holds it now, read again from the folder, and the
+        whole file it is in: `None`, `None` where it does not read as this command writes it."""
+        try:
+            fd = self.folder_fd()
+        except Unsafe:
+            return None, None
+        try:
+            text, _ = read_at(fd, X.LAUNCH)
+        finally:
+            os.close(fd)
+        try:
+            data = json.loads(text) if text is not None else None
+        except (ValueError, RecursionError):
+            return None, None
+        if _launch_shape(data, outputs_folder()) is not None:
+            return None, None
+        return data["lanci"][-1], data
+
+    def hold_settings(self, tree: Path, start: str) -> list[str]:
+        """At the first call, the settings files of the worktree, which the code session can
+        write, held to the version of the base the branch stands on -- its merge base with the
+        base, the base itself once joined --: one that weakens the sandbox against it, or a link,
+        or what is no file, is put back to it, or set aside where the base has none, by this
+        command, which runs outside the sandbox; what was found kept in `trovati/`, beside the
+        copy, and said as a fact naming the file and the keys. The call goes on: nothing for the
+        person to do. A file as the base has it is the project's, and only the notice says it
+        weaker. A `.claude` that is a link, or no folder, is set aside first, and what the branch
+        has under it checked out again. Nothing is read or written through a link. One that
+        cannot be put back is said, and kept in `held_failed` at the base's version, so that
+        `--launch` and `--resume` stop on it, an alarm, until a first call can. While a merge or
+        a rebase is in progress nothing is held: git has not finished with the files, and the
+        base the branch will stand on is not its yet."""
+        notes: list[str] = []
+        self.held_failed = {}
+        if rebase_in(tree) is not None or merge_in(tree) is not None:
+            return [f"A merge or a rebase is in progress in {tree}: its settings files are not "
+                    "held to the base until it concludes, and `--launch` and `--resume` hold them "
+                    "to what they say now."]
+        fork = _out(tree, "merge-base", "HEAD", start) or start
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+
+        def keep(name: str, found: str | None, kind: str) -> Path:
+            kept = self.place / FOUND / f"{stamp}-{name}"
+            _private(kept.parent)
+            _write_whole(kept, found if found is not None else f"<{kind}>\n")
+            return kept
+
+        try:
+            top = os.open(tree, os.O_RDONLY | os.O_DIRECTORY)
+        except OSError as e:
+            return [f"The settings files of {tree} were not read: {e.strerror or e}."]
+        try:
+            try:
+                st = os.stat(".claude", dir_fd=top, follow_symlinks=False)
+            except FileNotFoundError:
+                st = None
+            if st is not None and not stat.S_ISDIR(st.st_mode):
+                found, kind = read_at(top, ".claude")
+                kept = keep(".claude", found, kind)
+                shown = "a file" if found is not None else kind
+                try:
+                    os.unlink(".claude", dir_fd=top)
+                except OSError as e:
+                    notes.append(f"{tree / '.claude'} is {shown}, not the folder of the settings, "
+                                 f"and could not be set aside: {e.strerror or e}. It is kept in "
+                                 f"{kept}.")
+                else:
+                    _git_in(tree, "checkout", "HEAD", "--", ".claude")
+                    notes.append(f"{tree / '.claude'} was {shown}, not the folder of the "
+                                 f"settings: set aside, kept in {kept}, and what the branch has "
+                                 "under it checked out again.")
+            for rel in HELD_SETTINGS:
+                name, path = rel.split("/")[1], tree / rel
+                base = base_version(tree, fork, rel)
+                found, kind = read_held(tree, rel)
+                if not held_link(kind):
+                    weakened = held_weakened(settings_box(base), settings_box(found))
+                    if not weakened:
+                        continue
+                    why = ", ".join(weakened)
+                else:
+                    why = f"{kind}, never read through"
+                kept = keep(rel.replace("/", "-"), found, kind) if kind != "missing" else None
+                try:
+                    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+                    try:
+                        cfd = os.open(".claude", flags, dir_fd=top)
+                    except FileNotFoundError:
+                        os.mkdir(".claude", 0o755, dir_fd=top)
+                        cfd = os.open(".claude", flags, dir_fd=top)
+                    try:
+                        if base is not None:
+                            write_at(cfd, name, base)
+                        else:
+                            os.unlink(name, dir_fd=cfd)
+                    finally:
+                        os.close(cfd)
+                except (Unsafe, OSError) as e:
+                    self.held_failed[rel] = settings_box(base)
+                    notes.append(f"{path} weakens the sandbox against the version of the base the "
+                                 f"branch stands on, {fork[:12]} ({why}), and could not be put "
+                                 f"back: {e}." + (f" What was found is kept in {kept}."
+                                                  if kept else "")
+                                 + " `--launch` and `--resume` stop on it, an alarm, until a first "
+                                 "call can put it back: what stands in its way is the person's to "
+                                 "clear.")
+                    continue
+                notes.append(f"{path} weakened the sandbox against the version of the base the "
+                             f"branch stands on, {fork[:12]} ({why}): "
+                             + ("put back to that version, in the worktree and not committed"
+                                if base is not None else "set aside, the base having none")
+                             + (f", what was found kept in {kept}" if kept else "")
+                             + ". A code session may have written it; who did is not known here.")
+        finally:
+            os.close(top)
+        return notes
+
+    def check_sandbox(self, what: str) -> None:
+        """The sandbox the settings the code session reads declare, read again before each run.
+        A settings file of the worktree that weakens it against what it said at the first call
+        -- the guard stops the code session's Write and Edit there, not its shell, which the
+        sandbox lets write there -- or that is a link now, or `.claude` is, never read through,
+        is an alarm naming the file and the keys, and a new launch, whose first call puts it
+        back. Never as
+        recommended, whatever file says so -- the person's, the organisation's, the project's
+        as the base has it --, the notice of the first call said again, as a fact."""
+        recorded = (self.state or {}).get("impostazioni")
+        changed = []
+        if isinstance(recorded, dict):
+            for rel in HELD_SETTINGS:
+                found, kind = read_held(self.tree, rel)
+                was = recorded.get(rel)
+                # A link, there or in place of `.claude`, never read through; anything else
+                # that is no file says nothing, as a file missing (`held_link`).
+                if not held_link(kind):
+                    weakened = held_weakened(was if isinstance(was, dict) else {},
+                                             settings_box(found))
+                    if weakened:
+                        changed.append(f"{self.tree / rel}: " + ", ".join(weakened))
+                elif was != kind:
+                    changed.append(f"{self.tree / rel}: {kind}, not read through it")
+        if changed:
+            self.alarm("a settings file of the code session's worktree weakens the sandbox "
+                       "against what it said at the first call -- a code session may have "
+                       "switched it off, who did is not known here: " + "; ".join(changed))
+            self.save_state()
+            v.refuse("\n".join([f"{self.ident}: nothing is {what}.", *self.alarm_lines()]))
+        now = sandbox_missing(self.tree)
+        if now:
+            print(f"  {sandbox_notice(now)}")
+
+    def refuse_without_copy(self, what: str) -> None:
+        """`--launch` and `--resume` on a launch whose copy is gone or never was."""
+        removed = (self.state or {}).get("tolta")
+        if removed:
+            v.refuse(f"the copy of {self.ident}'s brief was removed on {removed}, its change "
+                     "closed on the documentation's main line and its delivery folder gone from "
+                     f"the exchange then: {what} is not made on a brief nobody "
+                     "can compare. A new launch, the first call, with the brief reviewed and given "
+                     "with `--brief`.")
 
     def check_subscription(self) -> None:
         """Before every run: the settings Claude Code reads that would take the code session off
@@ -1036,13 +2027,41 @@ class Code:
                      "beside one with `.framework/`; anywhere else it would write unguarded.")
         return repo
 
-    def check_tree(self) -> None:
-        """What a launch file says, read again before it is used: anyone can write the file."""
+    def pointers_problem(self, repo: Path, tree: Path) -> str | None:
+        """Whether git may be run in the worktree: its git files as git writes them and, for a
+        launch with a state, as its first call left them (D-2). Not so, it is an alarm."""
+        record, problem = worktree_pointers(repo, tree)
+        held = (self.lan.get("git") or {}) if self.decides else {}
+        if problem is None and held and held != record:
+            problem = (f"the git files of {tree} -- its `.git`, or {held.get('cartella')} with its "
+                       "`commondir`, `gitdir` and `config.worktree` -- are not as the first call "
+                       "of this launch left them")
+        if problem is not None:
+            self.alarm(f"the worktree's git files: {problem}")
+        return problem
+
+    def pointers_way_out(self, repo: Path, tree: Path) -> str:
+        return (f"git is not run in {tree}: it would read what was written there with the "
+                "person's whole access. The worktree is made again: remove it, as commands of "
+                f"yours on the person's yes -- rm -rf {tree}, then git -C {repo} worktree prune "
+                "--, its commits stay on the branch and what it holds uncommitted is lost --, and "
+                "the first call creates it again on its branch, a new launch")
+
+    def check_tree(self, tolerate: bool = False) -> bool:
+        """What a launch file says, read again before it is used: anyone can write the file.
+        Whether git may be run in the worktree: with `tolerate`, a worktree whose git files are
+        not as they should be is said, and not refused."""
         d = self.data
         if d.get("elemento") != self.ident or not isinstance(d.get("ramo"), str) \
                 or not d.get("worktree") or not d.get("repository"):
             v.refuse(f"{self.file} does not say this launch's element, repository, worktree and "
                      "branch: nothing is launched.")
+        # The state decides (answer 1): a repository or a branch other than its own was written
+        # in the file during the launch, and nothing is checked, run or printed on it -- the
+        # state's two take their place below; `--status` goes on with them, and says the alarm.
+        if self.alarm_if_moved() and not tolerate:
+            v.refuse("\n".join([f"{self.ident}: nothing is launched or resumed.",
+                                *self.alarm_lines()]))
         # Its shape, and every value that reaches `claude` or git as an argument, `load` read.
         repo = self.check_repo(Path(d["repository"]))
         tree = Path(d["worktree"]).resolve()
@@ -1052,11 +2071,19 @@ class Code:
         trees = self._trees(repo)
         if tree not in trees:
             v.refuse(f"{tree} is not a worktree of {repo}: the first call creates it.")
+        problem = self.pointers_problem(repo, tree)
+        if problem is not None:
+            self.save_state()
+            if tolerate:
+                return False
+            v.refuse(f"{problem}: an alarm, and nothing is launched or resumed. "
+                     + self.pointers_way_out(repo, tree) + ".")
         on = trees[tree] or rebasing_branch(tree)
         if on != d["ramo"]:
             v.refuse(f"{tree} is on {on or 'a detached HEAD'}, not on {d['ramo']}, the branch of "
-                     f"this launch: check it out there again (`git -C {tree} switch "
+                     f"this launch: check it out there again (`{shown_git(tree)} switch "
                      f"{d['ramo']}`), and nothing is launched until then.")
+        return True
 
     def check_output(self, name) -> Path | None:
         if not isinstance(name, str):
@@ -1088,9 +2115,6 @@ class Code:
             v.refuse(f"{self.root} pins {project.get('framework_version')}: the launch of a code "
                      f"session is a {CODE_SINCE} command. Below it the code session is opened "
                      "by hand, as before.")
-        if not (self.folder / X.BRIEF).is_file():
-            v.refuse(f"{self.folder / X.BRIEF}: no brief. The code session executes a brief, "
-                     "which `cycle` writes for an approved change.")
         meta, rel = self.change()
         hotfix = bool(no_chg)
         if no_chg:
@@ -1155,20 +2179,81 @@ class Code:
         return {"additive": additive, "branch": name, "hotfix": hotfix, "rel": rel,
                 "merge_method": work.get("merge_method") if additive else None}
 
+    def brief_for_launch(self, given: str | None) -> tuple[str, str]:
+        """The brief of the launch the first call prepares, and where it comes from: given
+        (`--brief`); the one reviewed and kept (D-4); from 4.14.0 pinned, or no version that
+        reads, the copy of the launch before -- a new launch after a resume refused, an alarm, a
+        push refused, or to bring the code up to its base; below it, the brief in the delivery
+        folder first, as 4.13.0 took it, then that copy."""
+        if given is not None:
+            return given, "given"
+        reviewed = self.copy_text(REVIEWED)
+        if reviewed is not None:
+            self.reviewed_on = str(((self.state or {}).get("rivisto") or {}).get("quando") or "")
+            return reviewed, "reviewed"
+        pinned = v.rules_hold(v.load_project(self.root), BRIEF_SINCE)
+        if not pinned:
+            try:
+                fd = self.folder_fd()
+            except Unsafe:
+                found = None
+            else:
+                try:
+                    found, _ = read_at(fd, X.BRIEF)
+                finally:
+                    os.close(fd)
+            if found is not None:
+                return found, "exchange"
+        copy = self.copy_text()
+        if copy is not None:
+            return copy, "copy"
+        removed = (self.state or {}).get("tolta")
+        if pinned:
+            v.refuse(f"no brief for {self.ident}: from {BRIEF_SINCE} pinned the brief reaches the "
+                     "exchange only from the documentation session, written and reviewed in a "
+                     "file of its own and given to this call, `--brief <file>`, which writes it "
+                     "into the delivery folder and keeps its copy"
+                     + (f"; the copy of the launch before was removed on {removed}, its change "
+                        "closed on the main line and its folder gone from the exchange"
+                        if removed else "")
+                     + ". Nothing is prepared.")
+        v.refuse(f"{self.folder / X.BRIEF}: no brief. The code session executes a brief, which "
+                 "`cycle` writes for an approved change.")
+
     # The first call ──────────────────────────────────────────────────────────
 
     def prepare(self, repo_arg: Path, base: str | None, no_chg: str | None,
-                join_base: str | None = None) -> int:
+                join_base: str | None = None, given: str | None = None) -> int:
         mandate = self.check_mandate(no_chg)
+        text, source = self.brief_for_launch(given)
         repo = self.check_repo(repo_arg)
         if claude_binary() is None:
             v.refuse("`claude` is not on the PATH: the launch runs the code session with the "
                      "Claude Code command line, which the desktop app or an editor extension "
                      "alone do not install. `work.py doctor` says how to add it.")
+        incoming = self.exchange / X.INCOMING
+        if os.path.lexists(incoming) and (incoming.is_symlink() or not incoming.is_dir()):
+            v.refuse(f"{incoming} is not a folder of the exchange -- a link, or a file --: nothing "
+                     "is written through it. Put the folder back in its place; nothing is "
+                     "prepared.")
         self.load(required=False)
-        if self.data and self.running():
+        if (self.data or self.decides) and self.running():
             v.refuse(f"a code session of {self.ident} is running: `code {self.ident} --status` "
                      "says where it is.")
+        if self.data:
+            # A repository or a branch in the file other than the state's: an alarm, and the
+            # state's two in their place before anything runs or prints on them.
+            self.alarm_if_moved()
+            # A run whose end was never written is read before a new launch takes its place.
+            self.recover()
+        alarmed = (self.state or {}).get("allarme")
+        if alarmed and self.data:
+            # A new launch after an alarm: the launch file was found written, or could have
+            # been, and nothing in it is taken -- the branch and repository from the state.
+            self.broken = "an alarm of the launch before: " + "; ".join(alarmed.get("cosa") or [])
+            self.kept = {k: self.state[k] for k in ("repository", "ramo")
+                         if _word(self.state.get(k))}
+            self.data = {}
         unread = None
         if self.broken and self.kept_run:
             run = self.kept_run
@@ -1188,9 +2273,26 @@ class Code:
                     and OUTPUT_NAME.match(Path(out).name) \
                     and Path(out).name.startswith(f"{self.ident}-"):
                 unread = Path(out)
+        if not self.data and self.decides:
+            # A run the state says not ended, whose launch file is not taken: its process gone,
+            # its processes are stopped and its output removed, as no file will read it now.
+            runs = self.lan.get("tranche") or []
+            if runs and not runs[-1].get("fine"):
+                last = runs[-1]
+                if _alive(last.get("processo"), self.lan.get("sessione"),
+                          last.get("uscita")) is not False:
+                    v.refuse(f"a code session of {self.ident} may be running, process "
+                             f"{last.get('processo')}: nothing is prepared until it has ended.")
+                stop_run(last.get("gruppo"), last.get("segno"), fresh=False)
+                last["fine"] = _now()
+                out = last.get("uscita")
+                if _word(out) and Path(out).parent == outputs_folder() \
+                        and OUTPUT_NAME.match(Path(out).name) \
+                        and Path(out).name.startswith(f"{self.ident}-"):
+                    unread = Path(out)
         # The closed launch's history before the branch and repository a broken file kept:
-        # it is whole in `integrati/`.
-        previous = self.data or self._closed_launch() or self.kept
+        # it is whole in `integrati/`. Not after an alarm, whose launch files are not taken.
+        previous = self.data or (None if alarmed else self._closed_launch()) or self.kept
         if previous and previous.get("ramo") not in (None, mandate["branch"]):
             v.refuse(f"{self.ident} was launched before on the branch {previous.get('ramo')}, "
                      f"and would be on {mandate['branch']} now: a change is one branch.")
@@ -1198,19 +2300,33 @@ class Code:
             v.refuse(f"{self.ident} was launched before in {previous.get('repository')}, and "
                      f"would be in {repo} now: a change changes one repository (R-8), and "
                      "another one is a change of its own.")
-        if self.data:
-            # A run whose end was never written is read before a new launch takes its place.
-            self.recover()
+        survivors: list[int] = []
+        if self.decides and (self.lan.get("tranche") or [{}])[-1].get("fine"):
+            # The processes of the last run, if some outlived it. Those that cannot be stopped
+            # are said, and the launch goes on: its brief and copy are written from the text
+            # this call takes, never from one found, and every stop puts the brief back.
+            last = self.lan["tranche"][-1]
+            survivors = stop_run(last.get("gruppo"), last.get("segno"), fresh=False)
         if not _out(repo, "remote", "get-url", "origin"):
             v.refuse(f"{repo} has no remote `origin`: the branch of the code session is pushed "
                      "there, and its merge request opened on it.")
         notes: list[str] = []
+        if survivors:
+            notes.append("Processes of the last run of the code session still run, and could not "
+                         "be stopped: " + "; ".join(
+                             f"{pid} `{(_command_line(pid) or '?').strip()[:120]}`"
+                             for pid in survivors)
+                         + ". The brief and its copy are written from the brief of this launch, "
+                         "and every stop puts the brief back; stop them, or let them end.")
         if self.broken:
             notes.append(f"{self.file} was not as this command writes it ({self.broken}): a new "
                          "one takes its place, without the history it held.")
         if self.closed_broken:
             notes.append(f"The closed launch's file in `{X.INTEGRATED}/` is not as this command "
                          f"writes it ({self.closed_broken}): its history is not carried over.")
+        branch = mandate["branch"]
+        tree = repo.parent / f"{repo.name}-{self.ident.lower()}"
+        trees = self._trees(repo)
         fetched = _git_in(repo, "fetch", "--prune", "origin")
         if fetched.returncode:
             head = Path(_out(repo, "rev-parse", "--path-format=absolute", "--git-path",
@@ -1235,27 +2351,31 @@ class Code:
                 notes.append(f"The start an earlier launch of {self.ident} recorded, {recorded}, "
                              f"is not in {repo}: the base is {start}, the remote's default "
                              "branch, unless `--base` names another.")
-        branch = mandate["branch"]
-        tree = repo.parent / f"{repo.name}-{self.ident.lower()}"
         remote = f"origin/{branch}"
         has_remote = bool(_out(repo, "rev-parse", "--verify", "-q", f"refs/remotes/{remote}"))
         local = _out(repo, "rev-parse", "--verify", "-q", f"refs/heads/{branch}")
-        trees = self._trees(repo)
         known = bool(previous) and previous.get("ramo") == branch
         from_remote: list[str] = []
         if tree.exists():
             # A rebase stopped in the worktree leaves its `HEAD` detached, and `git worktree
             # list` names no branch: the one it re-applies is read from the rebase (R-22).
             on = trees.get(tree)
-            if on == "":
-                on = rebasing_branch(tree)
             if on is None:
                 v.refuse(f"{tree} exists and is not the worktree of {branch}: remove it or move "
                          "it, and nothing is created.")
+            # Before git runs in it: its git files as git writes them, and as the first call of
+            # the launch before left them (D-2).
+            problem = self.pointers_problem(repo, tree)
+            if problem is not None:
+                self.save_state()
+                v.refuse(f"{problem}: nothing is prepared. " + self.pointers_way_out(repo, tree)
+                         + ".")
+            if on == "":
+                on = rebasing_branch(tree)
             if on != branch:
                 v.refuse(f"{tree} is the code session's worktree, on {on or 'a detached HEAD'} "
-                         f"and not on {branch}: check it out there again (`git -C {tree} switch "
-                         f"{branch}`), and nothing is created until then.")
+                         f"and not on {branch}: check it out there again (`{shown_git(tree)} "
+                         f"switch {branch}`), and nothing is created until then.")
         elif local:
             where = next((t for t, b in trees.items() if b == branch), None)
             if where is not None:
@@ -1314,7 +2434,7 @@ class Code:
             joined_by = "merge"
             if not joined:
                 v.refuse(f"a merge is in progress in {tree} that no `--join-base` made: it is the "
-                         f"person's to conclude or abort (`git -C {tree} merge --abort`), and "
+                         f"person's to conclude or abort (`{shown_git(tree)} merge --abort`), and "
                          "nothing is prepared until then.")
             notes.append(f"A merge of the base is in progress in {tree}"
                          + (f", in conflict in {', '.join(merging)}" if merging else
@@ -1352,8 +2472,8 @@ class Code:
                                              onto).returncode != 0:
                 notes.append(f"{remote} has moved past {onto[:12]}, the commit the rebase "
                              "re-applies on: the push after it will be refused (R-28), unless the "
-                             f"rebase is aborted (`git -C {tree} rebase --abort`, in view, on the "
-                             "person's yes) and the first call made again.")
+                             f"rebase is aborted (`{shown_git(tree)} rebase --abort`, in view, on "
+                             "the person's yes) and the first call made again.")
         elif theirs and local and theirs != local:
             if _git_in(repo, "merge-base", "--is-ancestor", local, theirs).returncode == 0:
                 strangers = _out(repo, "rev-list", "--reverse", f"{local}..{theirs}").split()
@@ -1458,13 +2578,105 @@ class Code:
                          "conflicts with it -- `work.py join` says so at its first step --, the "
                          "base is joined into it on the person's yes: this call again with "
                          "`--join-base`.")
-        links = self._links(repo, tree, notes)
+        commands = brief_commands(text)
+        # The settings files of the worktree, which the code session can write, held to the base
+        # and put back here, as the brief is: said as a fact, and the call goes on. Before the
+        # brief's links are made and the settings read for the subscription, so that neither
+        # goes through a `.claude`, or a settings file, the code session made a link.
+        notes += self.hold_settings(tree, start)
+        links = self._links(repo, tree, notes, commands)
         blocked = off_subscription(tree)
         if blocked:
             notes.append("`--launch` will refuse while Claude Code's settings would take the "
                          "code session off the person's subscription: " + "; ".join(blocked)
                          + ".")
-        self._resources(repo, tree, branch, links)
+        # Said as a fact (risposta 4), and again at `--launch` and `--resume` while the settings
+        # do not declare it whole (`check_sandbox`): what the copy is out of reach by.
+        missing = sandbox_missing(tree)
+        if missing:
+            notes.append(sandbox_notice(missing))
+        record, _ = worktree_pointers(repo, tree)
+        try:
+            fd = self.folder_fd(create=True)
+        except Unsafe as e:
+            v.refuse(f"{e}: nothing is written through it, and nothing is prepared. Put the "
+                     "folder back in its place, and make the call again.")
+        try:
+            # The brief and its copy, from the same text: the brief here, which the code session
+            # reads, and the copy below, once the launch file holds the new launch.
+            found, kept = self.write_brief(fd, text, source)
+            self._resources(repo, tree, branch, links, fd)
+            self._launch_entry(repo, tree, branch, start, no_chg, previous, diverged, strangers,
+                               links, joined, forced, joined_by, brought, rebase, lease)
+            if not self.save(fd):
+                held = "; ".join(self.state["allarme"]["cosa"])
+                v.refuse(f"{self.file} could not be written ({held}): nothing is prepared.")
+        finally:
+            os.close(fd)
+        if self.state is None:
+            self.state = self._new_state()
+        _private(self.place)
+        _write_whole(self.place / COPY, text)
+        _write_whole(self.place / FOLDER_NAME, f"{self.folder}\n")
+        (self.place / REVIEWED).unlink(missing_ok=True)
+        self.state.pop("rivisto", None)
+        if kept is not None:
+            self.state.setdefault("rimessi", []).append({"quando": _now(), "dove": "at the first "
+                                                         "call", "trovato": str(kept)})
+        self.state.update({"repository": str(repo), "ramo": branch, "allarme": None,
+                           "tolta": None,
+                           "lancio": {"inizio": self.launch["inizio"],
+                                      "brief": hashlib.sha256(text.encode("utf-8")).hexdigest(),
+                                      "sessione": None, "comandi": None, "tranche": [],
+                                      "git": record}})
+        # What the worktree's settings files say once held, for `--launch` and `--resume`.
+        self.state["impostazioni"] = {**held_now(tree), **self.held_failed}
+        self.save_state()
+        notes += found
+        taken = {"given": "the one given to this call with `--brief`",
+                 "reviewed": "the one kept at the end of its review"
+                 + (f", on {self.reviewed_on[:10]}" if self.reviewed_on else ""),
+                 "copy": "the copy of the launch before",
+                 "exchange": "the one found in the delivery folder, as 4.13.0 took it -- below "
+                 f"{BRIEF_SINCE} pinned, with none given nor kept"}[source]
+        notes.append(f"The brief of this launch is {taken}: written in {self.folder / X.BRIEF}, "
+                     f"and its copy kept in {self.place / COPY}. What the launch grants, and the "
+                     "lines its stops print to run, come from the copy, and a brief found "
+                     "different from it at a stop, a resume or the launch is put back.")
+        self._prepared(mandate, repo, tree, branch, remote, diverged, over_base, forced, push,
+                       merging, rebase, commands, notes, unread, no_chg)
+        return 0
+
+    def write_brief(self, fd: int, text: str, source: str) -> tuple[list[str], Path | None]:
+        """The first call's brief, written into the delivery folder from the text its copy is
+        kept from. A brief found there that is neither that text nor the copy of the launch
+        before -- written since, by whoever -- is kept in `trovati/`, and its lines said, as at
+        a stop; below 4.14.0 pinned, without `--brief`, the brief found is the launch's, as
+        4.13.0 took it."""
+        found, kind = read_at(fd, X.BRIEF)
+        before = self.copy_text()
+        lines, kept = [], None
+        if found != text and kind != "missing" and found != before and source != "exchange":
+            stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+            kept = self.place / FOUND / f"{stamp}-{X.BRIEF}"
+            _private(kept.parent)
+            _write_whole(kept, found if found is not None else f"<{kind}>\n")
+            lines = [f"The brief found in {self.folder} was neither the one of this launch nor "
+                     f"the copy of the launch before: kept in {kept}, and the brief of this launch "
+                     "written in its place. Who wrote it is not known here. Its lines, as "
+                     + ("the copy has them" if before is not None else "this launch has them")
+                     + " (-) and as they were found (+):"] \
+                + [line.strip() and line[2:] for line in
+                   _differences(before if before is not None else text, found, kind)]
+        if found != text:
+            try:
+                write_at(fd, X.BRIEF, text)
+            except Unsafe as e:
+                v.refuse(f"{self.folder / X.BRIEF}: {e}. Nothing is prepared.")
+        return lines, kept
+
+    def _launch_entry(self, repo, tree, branch, start, no_chg, previous, diverged, strangers,
+                      links, joined, forced, joined_by, brought, rebase, lease) -> None:
         if previous and not self.data:            # a closed launch: its history comes along
             self.data = dict(previous)
             self.data.pop("chiuso", None)
@@ -1513,7 +2725,10 @@ class Code:
             lanci[-1] = entry
         else:
             lanci.append(entry)
-        self.save()
+
+    def _prepared(self, mandate, repo, tree, branch, remote, diverged, over_base, forced, push,
+                  merging, rebase, commands, notes, unread, no_chg) -> None:
+        """What the first call says: its notes, and the commands that come next."""
         if unread is not None:
             try:
                 unread.unlink()
@@ -1526,7 +2741,6 @@ class Code:
                 notes.append(f"Its last run ended without its stop read, and its output, "
                              f"{unread}, could not be removed ({e.strerror or e}): remove it by "
                              "hand, as no file names it now.")
-        commands = brief_commands((self.folder / X.BRIEF).read_text(encoding="utf-8"))
         print(f"{self.ident}: prepared in {tree}, on the branch {branch}.")
         for n in notes:
             print(f"  {n}")
@@ -1551,7 +2765,7 @@ class Code:
                       "that join. Keep the remote, dropping the commits here, and join the base "
                       "again -- the code session resolves its conflicts again --, as commands of "
                       "yours, in view, on the person's yes:")
-                print(f"    keep remote: git -C {tree} reset --keep "
+                print(f"    keep remote: {shown_git(tree)} reset --keep "
                       f"{diverged['remoto_sha'][:12]}")
                 # The same way: a branch re-applied on the base is re-applied again (V-7).
                 print(f"    then this call again with `--join-base {over_base}`")
@@ -1563,17 +2777,17 @@ class Code:
                 # Without the person's `rerere`, which would put back a resolution recorded in
                 # another rebase, one nobody chose in this one: every conflict reaches the code
                 # session with its markers (the owner's choice, 9/11). For this command only.
-                print(f"    join:        git -C {tree} -c rerere.enabled=false rebase "
+                print(f"    join:        {shown_git(tree)} -c rerere.enabled=false rebase "
                       f"{diverged['remoto_sha'][:12]}")
-                print(f"    keep remote: git -C {tree} reset --keep "
+                print(f"    keep remote: {shown_git(tree)} reset --keep "
                       f"{diverged['remoto_sha'][:12]}")
             print("  `--launch` refuses while they diverge with no rebase in progress.")
         print("\nNext, each as a command of yours, in view:")
         if forced and rebase is None and not diverged:
-            print(f"  on the person's yes, forced with lease (V-7): git -C {tree} push "
+            print(f"  on the person's yes, forced with lease (V-7): {shown_git(tree)} push "
                   f"--force-with-lease=refs/heads/{branch}:{forced} origin {branch}")
         elif push and not diverged and merging is None and rebase is None:
-            print(f"  git -C {tree} push -u origin {branch}")
+            print(f"  {shown_git(tree)} push -u origin {branch}")
         if merging is not None:
             print("  The merge of the base first, by the code session; its commit, yours on the "
                   "person's yes, when the code session stops on it; then the push.")
@@ -1590,7 +2804,6 @@ class Code:
                   + (f", by `{how}`" if how else ""))
         print(f"Then: python3 {Path(__file__).resolve()} --root {self.root} code {self.ident} "
               "--launch")
-        return 0
 
     def _closed_launch(self) -> dict:
         old = self.exchange / X.INTEGRATED / self.ident / X.LAUNCH
@@ -1635,14 +2848,18 @@ class Code:
         if r.returncode:
             v.refuse(f"git {' '.join(args)} failed in {repo}: {(r.stderr or '').strip()[:400]}")
 
-    def _links(self, repo: Path, tree: Path, notes: list[str]) -> list[str]:
+    def _links(self, repo: Path, tree: Path, notes: list[str], commands: dict) -> list[str]:
         """The files the brief names that git ignores, linked from the main checkout, never
         copied: no credential is copied under the folder of the repositories."""
         made = []
-        for name in brief_commands((self.folder / X.BRIEF).read_text(encoding="utf-8"))["link"]:
+        for name in commands["link"]:
             rel = PurePosixPath(name)
             if rel.is_absolute() or ".." in rel.parts:
                 notes.append(f"`{name}` is not a path inside the repository: not linked.")
+                continue
+            if rel.parts[:1] == (".claude",):
+                notes.append(f"`{name}` is under `.claude`, whose settings the launch holds to the "
+                             "base: not linked.")
                 continue
             source, target = repo / rel, tree / rel
             if not source.exists():
@@ -1661,19 +2878,21 @@ class Code:
             notes.append(f"{target} linked to {source}: read, never written.")
         return made
 
-    def _resources(self, repo: Path, tree: Path, branch: str, links: list[str]) -> None:
+    def _resources(self, repo: Path, tree: Path, branch: str, links: list[str],
+                   fd: int) -> None:
         """The worktree, its branch and the links in it in `risorse.md`, the moment they exist
-        (D-12, R-9): a link goes with the worktree, and its row says so."""
-        path = self.folder / X.RESOURCES
-        text = path.read_text(encoding="utf-8") if path.is_file() else \
+        (D-12, R-9): a link goes with the worktree, and its row says so. Read and written from
+        the folder, never through a link put in the file's place."""
+        found, _ = read_at(fd, X.RESOURCES)
+        text = found if found is not None else \
             "| Tipo | Percorso o nome | Comando che la toglie |\n|---|---|---|\n"
         rows = [f"| worktree | {tree} | git -C {repo} worktree remove {tree} |",
                 f"| ramo locale | {branch} in {repo} | git -C {repo} branch -D {branch} |"]
         rows += [f"| altro | link {tree / rel} to {repo / rel}, gone with the worktree | "
                  f"rm {tree / rel} |" for rel in links if (tree / rel).is_symlink()]
         added = [r for r in rows if r.split("|")[2].strip() not in text]
-        if added:
-            path.write_text(text.rstrip("\n") + "\n" + "\n".join(added) + "\n", encoding="utf-8")
+        if added or found is None:
+            write_at(fd, X.RESOURCES, text.rstrip("\n") + "\n" + "\n".join(added) + "\n")
 
     # The launch and the resume ───────────────────────────────────────────────
 
@@ -1686,13 +2905,30 @@ class Code:
             v.refuse(f"the launch of {self.ident} is closed: a change asked for after is a new "
                      "launch, prepared by the first call.")
         launch = self.launch
-        if launch.get("sessione"):
-            v.refuse(f"{self.ident} was launched already, session {launch['sessione']}: resume it "
-                     "with `--resume`, or prepare a new launch with the first call.")
+        if launch.get("sessione") or self.session:
+            v.refuse(f"{self.ident} was launched already, session "
+                     f"{self.session or launch['sessione']}: resume it with `--resume`, or "
+                     "prepare a new launch with the first call.")
+        # The copy, from which the launch takes its brief: one prepared without it -- by a
+        # plugin before 4.14.0, or its state folder removed since -- is prepared again.
+        self.refuse_without_copy("a launch")
+        if not self.decides or self.copy_text() is None:
+            v.refuse(f"{self.ident} was prepared with no copy of its brief kept -- by a plugin "
+                     "before 4.14.0, or its copy removed since --: make the first call again, "
+                     "which keeps it. Nothing is launched.")
+        if self.state.get("allarme"):
+            v.refuse("\n".join([f"{self.ident}: nothing is launched.", *self.alarm_lines()]))
+        found = self.mismatch(launch)
+        if found:
+            self.alarm("the launch file: " + "; ".join(found)
+                       + " -- not as the state beside the copy keeps them")
+            self.save_state()
+            v.refuse("\n".join([f"{self.ident}: nothing is launched.", *self.alarm_lines()]))
+        self.check_sandbox("launched")
         rebase = rebase_in(self.tree)
         if rebase is None and merge_in(self.tree) is not None and not launch.get("base"):
             v.refuse(f"a merge is in progress in {self.tree} that no `--join-base` made: it is "
-                     f"the person's to conclude or abort (`git -C {self.tree} merge --abort`), "
+                     f"the person's to conclude or abort (`{shown_git(self.tree)} merge --abort`), "
                      "and nothing is launched until then.")
         diverged = launch.get("divergente")
         if diverged and rebase is None:
@@ -1706,12 +2942,16 @@ class Code:
         if claude_binary() is None:
             v.refuse("`claude` is not on the PATH: the launch needs the command line.")
         self.check_subscription()
-        launch["sessione"] = str(uuid.uuid4())
-        commands = brief_commands((self.folder / X.BRIEF).read_text(encoding="utf-8"))
+        # The brief launched is the copy, the one the person confirmed at "launch?": a brief
+        # found different since the first call is put back, and said.
+        for line in self.restore_brief("at --launch"):
+            print(line)
+        launch["sessione"] = self.lan["sessione"] = str(uuid.uuid4())
+        commands = self.commands()
         rules = granted(v.FRAMEWORK, commands)
         # History, and withheld as every value: a test the brief names may carry one.
         launch["concessi"] = [_withhold(r) for r in rules]
-        launch["comandi"] = commands_print(commands)
+        launch["comandi"] = self.lan["comandi"] = commands_print(commands)
         return self.run(self.first_prompt(commands, rebase), rules, resume=False)
 
     def resume(self, allow: list[Path], reply: Path | None) -> int:
@@ -1721,24 +2961,67 @@ class Code:
             v.refuse(f"the launch of {self.ident} is closed: a change asked for after is a new "
                      "launch, prepared by the first call.")
         launch = self.launch
-        if not launch.get("sessione"):
+        self.refuse_without_copy("a resume")
+        if self.decides and self.copy_text() is None:
+            v.refuse(f"the copy of {self.ident}'s brief is missing from {self.place}: nothing is "
+                     "resumed on a brief nobody can compare. A new launch, the first call, with "
+                     "the brief reviewed and given with `--brief`.")
+        if self.decides and self.state.get("allarme"):
+            v.refuse("\n".join([f"{self.ident}: nothing is resumed.", *self.alarm_lines()]))
+        if not self.session:
             v.refuse(f"{self.ident} is prepared and not launched: `--launch` first.")
         if self.running():
             v.refuse(f"a code session of {self.ident} is running: `--status` says where it is.")
+        if self.decides and (self.runs() or [{}])[-1].get("fine"):
+            # The processes of the last run that outlived it -- a documentation session closed
+            # while it went on stops none --, stopped before anything is resumed (D-3).
+            last = self.runs()[-1]
+            left = stop_run(last.get("gruppo"), last.get("segno"), fresh=False)
+            if left:
+                v.refuse(f"processes of the last run of {self.ident}'s code session still run "
+                         f"({', '.join(map(str, left))}), and could not be stopped: nothing is "
+                         "resumed. Resume again; refused again, a new launch, the first call.")
         if self.recover():
             # A stop nobody had said: said now, above, and the person answers it before any
             # resume (§4). Nothing is launched.
             print("Nothing is resumed: this stop is the person's to answer first, then resume "
                   "with what it asks for.")
             return 0
+        if self.decides:
+            found = self.mismatch(launch)
+            if found:
+                self.alarm("the launch file: " + "; ".join(found)
+                           + " -- not as the state beside the copy keeps them")
+                self.save_state()
+                v.refuse("\n".join([f"{self.ident}: nothing is resumed.",
+                                     *self.alarm_lines()]))
+            # The whole brief held to the copy (R-2): a brief changed since the stop is put
+            # back, said, and resumes nothing in this call (W-9); the resume after finds the
+            # brief of the launch, and goes on.
+            put_back = self.restore_brief("at --resume")
+            if put_back:
+                self.save()
+                self.save_state()
+                v.refuse("\n".join([f"{self.ident}: the brief changed after the launch, and "
+                                     "nothing is resumed in this call: a brief changed after "
+                                     "the launch is a new launch's, from the documentation "
+                                     "session, its brief reviewed. Resumed again, the launch "
+                                     "goes on with the brief put back.", *put_back]))
+        else:
+            print(f"{self.ident}: no copy of the brief is kept for this launch -- made before "
+                  "4.14.0 --: the resume holds its *Commands* to the print in the launch file, "
+                  "as 4.13.0 did.")
+        self.check_sandbox("resumed")
         if claude_binary() is None:
             v.refuse("`claude` is not on the PATH: the resume needs the command line.")
         self.check_subscription()
         last = (launch.get("tranche") or [{}])[-1]
         # Only what the last stop proposed, each written whole (S-5): never a prefix, a pattern
         # or a rule for a push. A file holding one rule alone may span lines, as a commit
-        # message does; otherwise it holds one rule per line.
-        proposed = set(last.get("proposte") or [])
+        # message does; otherwise it holds one rule per line. Read from the state, which the
+        # code session cannot write, where there is one.
+        proposed = set(((self.runs() or [{}])[-1] if self.decides else last).get("proposte")
+                       or [])
         rules: list[str] = []
         for f in allow:
             try:
@@ -1758,9 +3041,10 @@ class Code:
                 answer = reply.read_text(encoding="utf-8").strip()
             except OSError as e:
                 v.refuse(f"--reply {reply}: {e}")
-        commands = brief_commands((self.folder / X.BRIEF).read_text(encoding="utf-8"))
+        commands = self.commands()
         # The *Commands* are held to the launch's: the brief sits in the delivery folder, which
-        # the code session writes, and a command changed since is a new launch's (W-9).
+        # the code session writes, and a command changed since is a new launch's (W-9). With a
+        # copy, they are the copy's, whose print the state keeps.
         if launch.get("comandi") is None:
             v.refuse(f"the launch file of {self.ident} keeps no print of the *Commands* the "
                      "brief had at its launch -- a launch made before this check, or a file rewritten --: "
@@ -1968,14 +3252,15 @@ class Code:
         claude = claude_binary()
         launch = self.launch
         runs = launch.setdefault("tranche", [])
-        sid = launch["sessione"]
+        sid = self.session
         outputs = outputs_folder()
         outputs.mkdir(parents=True, exist_ok=True)
         try:
             outputs.chmod(0o700)               # the person's alone: an output holds what B read
         except OSError:
             pass
-        out = outputs / f"{self.ident}-{sid[:8]}-{len(runs) + 1}.jsonl"
+        number = len(self.runs()) + 1
+        out = outputs / f"{self.ident}-{sid[:8]}-{number}.jsonl"
         settings = {"sandbox": {"autoAllowBashIfSandboxed": False}}
         dirs = _person_allowed_dirs()
         if dirs:
@@ -1984,13 +3269,21 @@ class Code:
         cmd = [claude, "-p", prompt, *(["--resume", sid] if resume else ["--session-id", sid]),
                "--permission-mode", "dontAsk", "--plugin-dir", str(v.FRAMEWORK),
                "--add-dir", str(self.folder), "--settings", json.dumps(settings),
-               "--output-format", "stream-json", "--verbose", "--allowedTools", *rules]
+               "--output-format", "stream-json", "--verbose",
+               "--disallowedTools", *forbidden(v.FRAMEWORK), "--allowedTools", *rules]
+        # The mark every process of this run carries, by which those that outlive it are found.
+        mark = f"{sid[:8]}-{number}-{secrets.token_hex(8)}"
         env = {k: val for k, val in os.environ.items() if k not in DROPPED_ENV}
+        env[MARK_VAR] = mark
         held = [_withhold(r) for r in rules]
         run = {"come": "ripresa" if resume else "lancio", "inizio": _now(), "fine": None,
                "fermata": None, "uscita": str(out),
                "regole": [r for r in held if r not in launch["concessi"]]}
         runs.append(run)
+        kept = None
+        if self.decides:
+            kept = {"inizio": run["inizio"], "fine": None, "uscita": str(out), "proposte": []}
+            self.lan["tranche"].append(kept)
         written = os.open(out, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with open(written, "w", encoding="utf-8") as fo, open(os.devnull) as fi:
             try:
@@ -1999,14 +3292,26 @@ class Code:
                                         start_new_session=True)
             except OSError as e:
                 runs.pop()
+                if kept is not None:
+                    self.lan["tranche"].pop()
                 if not resume:                 # a session never started is no session
                     launch["sessione"] = None
+                    if self.decides:
+                        self.lan["sessione"] = None
+                        self.lan["comandi"] = None
+                        launch["comandi"] = None
                 self.save()
+                self.save_state()
                 out.unlink(missing_ok=True)
                 v.refuse(f"{claude} could not be started: {e}. Nothing is launched.")
         run["processo"] = proc.pid
+        if kept is not None:
+            # Its process group, out of the code session's reach: the processes still alive
+            # when it ends are stopped from it (D-3).
+            kept.update({"processo": proc.pid, "gruppo": proc.pid, "segno": mark})
         self.data["stato"] = "in corso"
         self.save()
+        self.save_state()
         print(f"{self.ident}: the code session runs (session {sid}, run {len(runs)}, process "
               f"{proc.pid}); its output goes to {out}.", flush=True)
         source = None
@@ -2027,9 +3332,14 @@ class Code:
                     proc.wait()
                     break
             time.sleep(0.2)
+        # Every process of the run still alive is stopped before its stop is read: what the
+        # code session left running would write the brief, or its launch file, after the stop
+        # compared them (risposta 1).
+        left = stop_run(proc.pid, mark, fresh=True)
         # The first event is read again from the output by `finish`: a run that ended between
         # two looks, or is read back later, passes the same check (T-2).
-        return self.finish(run, credential=source if source not in (None, "none") else None)
+        return self.finish(run, credential=source if source not in (None, "none") else None,
+                           left=left)
 
     @staticmethod
     def _source(out: Path) -> str | None:
@@ -2054,18 +3364,32 @@ class Code:
     def recover(self) -> bool:
         """A run whose end was never written -- the command that waited for it was closed --
         is closed now from its output, if its process has ended, and its stop said. Whether one
-        was."""
-        runs = self.launch.get("tranche") or []
-        if runs and not runs[-1].get("fine") \
-                and _alive(runs[-1].get("processo"), self.launch.get("sessione"),
-                           runs[-1].get("uscita")) is False:
-            self.finish(runs[-1], credential=None, quiet=False, recovered=True)
-            return True
-        return False
+        was. Which run, and whether it ended, the state says, where there is one: a `fine` the
+        code session wrote in the launch file does not skip its stop (punto 10)."""
+        runs = self.runs()
+        if not (runs and not runs[-1].get("fine")
+                and _alive(runs[-1].get("processo"), self.session,
+                           runs[-1].get("uscita")) is False):
+            return False
+        left = []
+        if self.decides:
+            left = stop_run(runs[-1].get("gruppo"), runs[-1].get("segno"), fresh=False)
+            history = self.launch.setdefault("tranche", [])
+            index = len(runs) - 1
+            if index >= len(history):
+                history.extend({"inizio": runs[-1].get("inizio"), "uscita": runs[-1].get("uscita")}
+                               for _ in range(index + 1 - len(history)))
+            run = history[index]
+        else:
+            run = runs[-1]
+        self.finish(run, credential=None, quiet=False, recovered=True, left=left)
+        return True
 
     def finish(self, run: dict, credential: str | None, quiet: bool = False,
-               recovered: bool = False) -> int:
-        out = self.check_output(run.get("uscita"))
+               recovered: bool = False, left: list[int] | None = None) -> int:
+        kept = self.runs()[-1] if self.decides and self.runs() else None
+        # Where the output is, and when the run began, from the state where there is one.
+        out = self.check_output((kept or run).get("uscita"))
         if credential is None and out is not None and out.is_file():
             source = self._source(out)
             if source not in (None, "none"):
@@ -2081,7 +3405,19 @@ class Code:
                     events.append(e)
                 elif line.strip():
                     other.append(line)
-        stop, said = self.classify(events, run, credential)
+        tree_ok = True
+        if self.decides:
+            # The launch file as it is on disk now: in a stop read by `run`, what is in memory
+            # was read before the run, and a rewrite of the code session's would be replaced
+            # unseen. Then it is written again from memory, as before.
+            found = self.mismatch(self.launch) if recovered \
+                else self.mismatch(*self.disk_launch())
+            if found:
+                self.alarm("the launch file: " + "; ".join(found)
+                           + " -- not as the state beside the copy keeps them")
+            # git is run in the worktree below only where its git files are as they were (D-2).
+            tree_ok = self.pointers_problem(self.repo, self.tree) is None
+        stop, said = self.classify(events, kept or run, credential, tree_ok)
         result = next((e for e in reversed(events) if e.get("type") == "result"), {})
         # With no answer, what the command line wrote outside its events -- an option it
         # refused, an error at its start -- is the only word of the run, and the output that
@@ -2110,18 +3446,33 @@ class Code:
                     _out(self.tree, "rev-parse", "--verify", "-q", "MERGE_HEAD") if joining
                     else None})
         run.pop("processo", None)
+        if kept is not None:
+            kept.update({"fine": run["fine"], "fermata": stop, "proposte": run["proposte"]})
         self.data["stato"] = "fermo"
+        # The brief held to the copy at every stop, also with an alarm (risposta 1).
+        put_back = self.restore_brief("at the stop" + (", read again from its output"
+                                                       if recovered else ""))
         self.save()
+        self.save_state()
         if out is not None and out.is_file():
             out.unlink()
         if not quiet:
             self.say(stop, said, answer, recovered)
+            for line in put_back:
+                print(line)
+            if left:
+                print(f"  processes of this run still run after it, and could not be stopped: "
+                      f"{', '.join(map(str, left))}. The resume waits for them.")
+            for line in self.alarm_lines():
+                print(line)
         return 0
 
-    def classify(self, events: list[dict], run: dict, credential: str | None):
-        """The stop, of the five, and what to say of it."""
+    def classify(self, events: list[dict], run: dict, credential: str | None,
+                 tree_ok: bool = True):
+        """The stop, of the five, and what to say of it. Without `tree_ok`, git is not run in
+        the worktree, whose git files are not as they were: no rebase or merge is read there."""
         said: dict = {"denied": [], "guard": [], "hook": [], "not_b": [], "continue": [],
-                      "denied_raw": []}
+                      "denied_raw": [], "writes": []}
         if credential is not None:
             where = (f"its credential came from `{credential}`" if credential else
                      "its first event did not say where its credential comes from")
@@ -2152,9 +3503,9 @@ class Code:
                     body = c.get("content")
                     texts[str(c.get("tool_use_id"))] = body if isinstance(body, str) else \
                         json.dumps(body, ensure_ascii=False)
-        rebase = rebase_in(self.tree)
+        rebase = rebase_in(self.tree) if tree_ok else None
         said["rebase"] = rebase
-        said["merge"] = merge_in(self.tree)
+        said["merge"] = merge_in(self.tree) if tree_ok else None
         # With a rebase in progress a commit is the commit of its step, which is the
         # documentation session's (R-27); with a merge of the base in progress, the commit that
         # concludes it (V-5).
@@ -2169,7 +3520,12 @@ class Code:
                        given.get("notebook_path") or json.dumps(given, ensure_ascii=False))
             text = texts.get(str(d.get("tool_use_id")), "")
             said["denied_raw"].append(f"{tool}: {what}")
-            if GUARD_SAYS in text:
+            if tool == "Bash" and (GUARD_STOPS_A_READ in text or WRITES_A_FILE.search(what)):
+                # A read that writes a file, never granted (point 8), whether the guard -- by
+                # its words, which read the line as the shell does -- or a rule that denies
+                # stopped it: no rule, said apart.
+                said["writes"].append(what)
+            elif GUARD_SAYS in text:
                 said["guard"].append((tool, what))
             elif "hook error" in text:
                 said["hook"].append((tool, what, text[:300]))
@@ -2199,7 +3555,8 @@ class Code:
                 datetime.fromtimestamp(questions.stat().st_mtime).astimezone() >= began:
             # Said with any stop of this run: the next run reads only its own.
             said["domanda"] = self._last_question(questions)
-        if said["denied"] or said["guard"] or said["hook"] or said["continue"]:
+        if said["denied"] or said["guard"] or said["hook"] or said["continue"] \
+                or said["writes"]:
             return "negata", said
         if failed.startswith("error"):
             said["fine"] = (f"the run ended on an error of its own, `{failed}`, not of the "
@@ -2235,10 +3592,7 @@ class Code:
         the documentation session makes on the person's yes (V-5), in the order of a step of a
         rebase: the generated files it touches regenerated, the question, the commit, the
         preparation, the resume."""
-        try:
-            commands = brief_commands((self.folder / X.BRIEF).read_text(encoding="utf-8"))
-        except OSError:
-            commands = {k: [] for k in COMMAND_KINDS}
+        commands = self.commands()
         t = self.tree
         for what in asked:
             print(f"  denied: Bash `{what}`, the commit that concludes the merge of the base: "
@@ -2248,21 +3602,22 @@ class Code:
                                            if conflicted else "") + ".")
         # In conflict still, or changed by the base the merge joins: one already added with its
         # markers is no longer in conflict, and would enter the merge's commit (as R-25).
-        touched = set(conflicted) | set(_out(t, "diff", "--name-only",
+        touched = set(conflicted) | set(_out(t, "diff", *NO_DRIVERS, "--name-only",
                                              "HEAD...MERGE_HEAD").splitlines())
         held = [(f, how) for f, how in commands["generated"] if f in touched]
         if held:
             print("  Before the question, each shown and run on the person's yes, the generated "
-                  "files of the merge, as the brief names them now:")
+                  "files of the merge, as the copy of the brief names them:")
             for f, how in held:
                 print(f"    (in {t}) {how or '<the command the brief names for it>'}, then "
-                      f"git -C {t} add {f}")
+                      f"{shown_git(t)} add {f}")
         print("  The question to the person, with what the merge would commit, read by you:")
-        print(f"    git -C {t} status --short; git -C {t} diff --cached --stat; each file "
-              f"against the branch, git -C {t} diff --cached HEAD -- <file>, and against the "
-              f"base, git -C {t} diff --cached MERGE_HEAD -- <file>")
+        diff = f"{shown_git(t)} diff {' '.join(NO_DRIVERS)}"
+        print(f"    {shown_git(t)} status --short; {diff} --cached --stat; each file against the "
+              f"branch, {diff} --cached HEAD -- <file>, and against the base, {diff} --cached "
+              "MERGE_HEAD -- <file>")
         print("  On the yes, in view:")
-        print(f"    GIT_EDITOR=true git -C {t} -c rerere.enabled=false commit --no-edit")
+        print(f"    GIT_EDITOR=true {shown_git(t)} -c rerere.enabled=false commit --no-edit")
         if commands["prepare"]:
             print("    the preparation on the merged tree: "
                   + "; ".join(f"(in {t}) {c}" for c in commands["prepare"]))
@@ -2270,8 +3625,8 @@ class Code:
         # a commit pushed meanwhile on the merge request would make the two diverge, and the
         # merge cannot be joined to it by a rebase.
         branch = self.data.get("ramo")
-        print(f"    the push of the merge, at once: git -C {t} push origin {branch}; refused, "
-              f"the remote moved meanwhile: keep the remote, git -C {t} reset --keep "
+        print(f"    the push of the merge, at once: {shown_git(t)} push origin {branch}; refused, "
+              f"the remote moved meanwhile: keep the remote, {shown_git(t)} reset --keep "
               f"origin/{branch}, and join the base again the same way, the first call with "
               "`--join-base merge` (V-6)")
         print("    then resume with neither --allow nor --reply.")
@@ -2281,10 +3636,7 @@ class Code:
         documentation session makes, in its order (§4, R-25, R-27): the generated files the step
         holds in conflict regenerated, the question with what the step would commit, the
         `--continue` on the yes, the preparation once the rebase is finished, the resume."""
-        try:
-            commands = brief_commands((self.folder / X.BRIEF).read_text(encoding="utf-8"))
-        except OSError:
-            commands = {k: [] for k in COMMAND_KINDS}
+        commands = self.commands()
         t = self.tree
         for what in asked:
             print(f"  denied: Bash `{what}`, the commit of the step of the rebase: never a rule "
@@ -2297,38 +3649,39 @@ class Code:
                                          if rebase.conflicted else "") + ".")
         # In conflict still, or changed by the commit the step re-applies: one already added
         # with its markers is no longer in conflict, and would enter the step's commit.
-        touched = set(rebase.conflicted) | set(_out(t, "diff", "--name-only", "REBASE_HEAD~1",
-                                                    "REBASE_HEAD").splitlines())
+        touched = set(rebase.conflicted) | set(_out(t, "diff", *NO_DRIVERS, "--name-only",
+                                                    "REBASE_HEAD~1", "REBASE_HEAD").splitlines())
         held = [(f, how) for f, how in commands["generated"] if f in touched]
         if held:
             print("  Before the question, each shown and run on the person's yes, the generated "
-                  "files of the step, as the brief names them now:")
+                  "files of the step, as the copy of the brief names them:")
             for f, how in held:
                 print(f"    (in {t}) {how or '<the command the brief names for it>'}, then "
-                      f"git -C {t} add {f}")
+                      f"{shown_git(t)} add {f}")
         print("  The question to the person, with what the step would commit, read by you:")
-        print(f"    git -C {t} status --short; git -C {t} diff --cached --stat")
-        print(f"    the files of the step: git -C {t} diff --name-only REBASE_HEAD~1 REBASE_HEAD; "
-              f"each against the remote's side, git -C {t} diff --cached HEAD -- <file>, and "
-              f"against the local commit, git -C {t} diff --cached REBASE_HEAD -- <file>")
+        diff = f"{shown_git(t)} diff {' '.join(NO_DRIVERS)}"
+        print(f"    {shown_git(t)} status --short; {diff} --cached --stat")
+        print(f"    the files of the step: {diff} --name-only REBASE_HEAD~1 REBASE_HEAD; each "
+              f"against the remote's side, {diff} --cached HEAD -- <file>, and against the local "
+              f"commit, {diff} --cached REBASE_HEAD -- <file>")
         print("  On the yes, in view:")
         # The next steps are applied by this command: without `rerere` too, as the join.
-        print(f"    GIT_EDITOR=true git -C {t} -c rerere.enabled=false rebase --continue")
+        print(f"    GIT_EDITOR=true {shown_git(t)} -c rerere.enabled=false rebase --continue")
         if commands["prepare"]:
             print("    if that finished the rebase, the preparation on the final tree: "
                   + "; ".join(f"(in {t}) {c}" for c in commands["prepare"]))
         lease = self.launch.get("lease") if self._rebased() else None
         if self._rebased() and not lease:
-            print(f"    if that finished the rebase on the base, the push: git -C {t} push -u "
+            print(f"    if that finished the rebase on the base, the push: {shown_git(t)} push -u "
                   f"origin {self.data.get('ramo')}")
         if lease:
             # Re-applied on the base (V-7): the branch's commits are rewritten, and the push of
             # them is forced, at the remote's commit the rebase began from.
             branch = self.data.get("ramo")
             print(f"    if that finished the rebase on the base, the push, forced with lease, on "
-                  f"the person's yes: git -C {t} push --force-with-lease=refs/heads/"
+                  f"the person's yes: {shown_git(t)} push --force-with-lease=refs/heads/"
                   f"{branch}:{lease} origin {branch}; refused, the remote moved meanwhile: keep "
-                  f"the remote, git -C {t} reset --keep origin/{branch}, and join the base "
+                  f"the remote, {shown_git(t)} reset --keep origin/{branch}, and join the base "
                   "again, the first call with `--join-base rebase` (V-6)")
         print("    then resume with neither --allow nor --reply.")
 
@@ -2364,6 +3717,12 @@ class Code:
         for what in said.get("not_b", []):
             print(f"  not the code session's, and no question: `{what}`. The documentation "
                   "session pushes and opens the merge request, on the person's yes.")
+        for what in said.get("writes", []):
+            print(f"  denied: Bash `{what}`\n    it writes a file through an option of a command "
+                  "that reads -- git's `--output`, the validator's `--emit-index` --, which the "
+                  "launch never grants, and no rule is proposed for it: on the person's yes to "
+                  "the rest, resume with `--reply` asking it to run the command without that "
+                  "option.")
         if stop == "account":
             print(f"  {said.get('account')}")
         if stop == "fine" and said.get("fine"):
@@ -2387,24 +3746,41 @@ class Code:
 
     def status(self) -> int:
         self.load()
-        self.check_tree()
+        tree_ok = self.check_tree(tolerate=True)
         self.recover()
         launch = self.launch
         runs = launch.get("tranche") or []
         live = self.running()
+        put_back = []
+        if self.decides and not live:
+            # Where the code session does not run, the brief is held to the copy here too.
+            put_back = self.restore_brief("at --status")
+            if put_back:
+                self.save()
+                self.save_state()
         print(f"{self.ident}: {self.data.get('stato')}, worktree {self.tree} on "
               f"{self.data.get('ramo')}, launch {len(self.data['lanci'])}, session "
-              f"{launch.get('sessione') or 'not launched'}, {len(runs)} run(s).")
+              f"{self.session or 'not launched'}, {len(runs)} run(s).")
         if live:
             print(f"  running since {live.get('inizio')}, process {live.get('processo')}.")
         elif runs:
             last = runs[-1]
             print(f"  last stop: `{last.get('fermata')}` at {last.get('fine')}.")
-        rebase = rebase_in(self.tree)
-        if rebase is not None:
-            print(f"  a rebase is in progress, at step {rebase.step} of {rebase.of}.")
-        elif merge_in(self.tree) is not None:
-            print("  a merge of the base is in progress.")
+        if tree_ok:
+            rebase = rebase_in(self.tree)
+            if rebase is not None:
+                print(f"  a rebase is in progress, at step {rebase.step} of {rebase.of}.")
+            elif merge_in(self.tree) is not None:
+                print("  a merge of the base is in progress.")
+        if self.decides:
+            print(f"  the copy of its brief: {self.place / COPY}.")
+        else:
+            print("  no copy of its brief is kept for this launch, made before 4.14.0: it is "
+                  "read as 4.13.0 read it.")
+        for line in put_back:
+            print(line)
+        for line in self.alarm_lines():
+            print(line)
         return 0
 
 
@@ -2431,6 +3807,109 @@ def launch_state(folder: Path, today: date) -> str | None:
             else "code session ended, its stop not read yet (--status)"
     when = _when(last.get("fine"))
     return f"stopped on {last.get('fermata')}" + (f" {ago(when.date(), today)}" if when else "")
+
+
+def closed_on_main(root: Path, idents: set[str]) -> set[str]:
+    """The changes among `idents` the documentation's main line says closed -- `implemented`,
+    `verified`, `rolled-back`, `withdrawn` --, read from `--root`: in the additive mode
+    `origin/main`, or `main` where there is none, as the to-do reads it; outside it the checkout
+    of `--root`. A change the main line does not hold, or that does not read, is not closed."""
+    if not idents:
+        return set()
+    try:
+        project = v.load_project(root)
+        work = v.load_work(root, v.Report(v.load_config(project)[0])) or {}
+    except SystemExit:
+        work = {}
+    refs = ("origin/main", "main") if work.get("mode") == "additive" else ("HEAD",)
+    ref = next((r for r in refs if _out(root, "rev-parse", "--verify", "-q", f"{r}^{{commit}}")),
+               None)
+    if ref is None:
+        return set()
+    # `-z`: a name git would otherwise quote -- a slug with an accent -- is listed as it is.
+    names = [n for n in _out(root, "ls-tree", "-r", "-z", "--name-only", ref).split("\0") if n]
+    closed = set()
+    for ident in idents:
+        for path in names:
+            name = path.rsplit("/", 1)[-1]
+            if not (name.endswith(".md") and re.match(rf"{re.escape(ident)}[-.]", name)):
+                continue
+            meta, _, _ = v.parse_front_matter(_out(root, "show", f"{ref}:{path}") + "\n")
+            if isinstance(meta, dict) and meta.get("id") == ident \
+                    and meta.get("artifact_type") == "change-contract" \
+                    and meta.get("status") in X.CLOSED_CHANGE:
+                closed.add(ident)
+    return closed
+
+
+def sweep_copies(exchange: Path, root: Path) -> list[str]:
+    """The copies of the briefs of this exchange that nothing will read again, removed by the
+    next call of `code`, which runs outside the sandbox. A copy, with the texts found beside it,
+    goes only once its change is closed on the documentation's main line (`closed_on_main`),
+    its delivery folder is in neither `in-arrivo/` nor `integrati/`, the run the state says last
+    has ended and no alarm stands: a folder missing alone is not enough, since a code session
+    can move the folder of another element under the recommended sandbox, and a launch after
+    the close -- to bring the code up to its base -- starts from the copy while the folder is in
+    `integrati/`. The state stays, with the day: a resume or a launch on it is refused, not read
+    as 4.13.0 would. A brief kept at the end of its review and never taken goes when its change
+    is closed, or, once a launch was made, when its folder is in neither place (D-4). What was
+    removed, said."""
+    said = []
+    try:
+        places = sorted(copies_folder().iterdir())
+    except OSError:
+        return said
+    found = []
+    for place in places:
+        try:
+            state = json.loads((place / STATE).read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            continue
+        if not isinstance(state, dict):
+            continue
+        ident, folder = state.get("elemento"), Path(str(state.get("cartella") or ""))
+        if not isinstance(ident, str) or not X.ELEMENT.match(ident) \
+                or folder != exchange / X.INCOMING / ident or place.name != copy_key(folder):
+            continue
+        found.append((place, state, ident))
+
+    def gone(ident: str) -> bool:
+        return not os.path.lexists(exchange / X.INCOMING / ident) \
+            and not os.path.lexists(exchange / X.INTEGRATED / ident)
+
+    def copy_may_go(state: dict, ident: str) -> bool:
+        runs = (state.get("lancio") or {}).get("tranche") or []
+        return isinstance(state.get("lancio"), dict) and not state.get("tolta") \
+            and not state.get("allarme") and not (runs and not runs[-1].get("fine")) \
+            and gone(ident)
+    asked = {ident for place, state, ident in found
+             if (place / REVIEWED).exists() or copy_may_go(state, ident)}
+    closed = closed_on_main(root, asked)
+    for place, state, ident in found:
+        changed = False
+        if (place / REVIEWED).exists() and (ident in closed or (
+                isinstance(state.get("lancio"), dict) and gone(ident))):
+            (place / REVIEWED).unlink(missing_ok=True)
+            state.pop("rivisto", None)
+            changed = True
+            said.append(f"The brief of {ident} kept at the end of its review, and never launched, "
+                        "is removed: " + ("its change is closed on the main line."
+                                          if ident in closed else
+                                          f"its delivery folder is in neither `{X.INCOMING}/` "
+                                          f"nor `{X.INTEGRATED}/`."))
+        if copy_may_go(state, ident) and ident in closed:
+            for name in (COPY, FOLDER_NAME):
+                (place / name).unlink(missing_ok=True)
+            shutil.rmtree(place / FOUND, ignore_errors=True)
+            state["tolta"] = date.today().isoformat()
+            changed = True
+            said.append(f"The copy of the brief of {ident} is removed, with the texts found "
+                        f"beside it: its change is closed on the main line, and its delivery "
+                        f"folder is in neither `{X.INCOMING}/` nor `{X.INTEGRATED}/`. {place} "
+                        "keeps its state alone, with the day.")
+        if changed:
+            _write_whole(place / STATE, json.dumps(state, indent=2, ensure_ascii=False) + "\n")
+    return said
 
 
 def _join_into(folder: Path, target: Path, block: int) -> None:
@@ -2553,18 +4032,26 @@ def main() -> int:
                                                 "the code session's question")
     ap.add_argument("--status", action="store_true", help="with code: whether it runs, and "
                                                           "where it stopped")
+    ap.add_argument("--brief", type=Path, help="with code: the brief, reviewed, in a file of the "
+                                               "documentation session's; alone, it is kept until "
+                                               "the first call, which with --repo writes it into "
+                                               "the delivery folder and keeps its copy")
     args = ap.parse_args()
     if args.command in ("integrate", "code") and not args.ident:
         ap.error(f"{args.command} takes the element's identifier")
     if args.command is None and (args.ident or args.commit):
         ap.error("an identifier and --commit go with integrate")
     forms = [bool(args.repo), args.launch, args.resume, args.status]
-    if args.command == "code" and sum(forms) != 1:
-        ap.error("code takes one of --repo (the first call), --launch, --resume, --status")
+    keep = args.command == "code" and args.brief is not None and not any(forms)
+    if args.command == "code" and sum(forms) != 1 and not keep:
+        ap.error("code takes one of --repo (the first call), --launch, --resume, --status, or "
+                 "--brief alone (the reviewed brief kept)")
     if args.command != "code" and (any(forms) or args.base or args.no_chg or args.allow
-                                   or args.reply or args.join_base):
-        ap.error("--repo, --base, --no-chg, --join-base, --launch, --resume, --allow, --reply "
-                 "and --status go with code")
+                                   or args.reply or args.join_base or args.brief):
+        ap.error("--repo, --base, --no-chg, --join-base, --launch, --resume, --allow, --reply, "
+                 "--status and --brief go with code")
+    if args.brief is not None and (args.launch or args.resume or args.status):
+        ap.error("--brief goes with the first call, --repo, or alone")
     if args.command == "code" and (args.allow or args.reply) and not args.resume:
         ap.error("--allow and --reply go with --resume")
     if args.command == "code" and (args.base or args.no_chg or args.join_base) \
@@ -2588,9 +4075,21 @@ def main() -> int:
                  "list. To declare one, write `exchange: ../_scambio` there, relative to the "
                  "root of the repository.")
     if args.command == "code":
+        for line in sweep_copies(path, root):
+            print(line)
         code = Code(root, path, shown, args.ident)
+        if keep:
+            if not v.rules_hold(project, CODE_SINCE):
+                v.refuse(f"{root} pins {project.get('framework_version')}: the launch of a code "
+                         f"session is a {CODE_SINCE} command, and its brief is not kept.")
+            kept = code.keep_reviewed(code.check_brief_file(args.brief))
+            print(f"{args.ident}: the brief reviewed is kept in {kept}, in the person's state "
+                  f"folder, until the first call writes it into {code.folder} and keeps it as "
+                  "the copy of the launch. Nothing is prepared or launched.")
+            return 0
         if args.repo:
-            return code.prepare(args.repo, args.base, args.no_chg, args.join_base)
+            given = code.check_brief_file(args.brief) if args.brief is not None else None
+            return code.prepare(args.repo, args.base, args.no_chg, args.join_base, given)
         if args.launch:
             return code.start()
         if args.resume:

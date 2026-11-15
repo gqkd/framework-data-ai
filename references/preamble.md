@@ -183,15 +183,15 @@ an objection needed a person, at most three passes, and hands back in a few line
 a person: the critic's reports, which would fill this session after a few rounds, stay out
 of it.
 
-- **a plan** -- the proposal table above, a classification, a brief, any work you are about
-  to ask the person to approve -- before you show it. Write it to a file in your scratchpad,
-  or a brief that goes to the exchange to its place there, pass its path as the one file the
-  reviser may write, with the root of its repository, and show the plan as that file holds it
-  afterwards. Its rows or its numbered points are what the critic answers on: on a plan, where
-  the repository under review pins 4.12.0 or later, or no version that reads, with the
+- **a plan** -- the proposal table above, a classification, a brief, any work you are about to
+  ask the person to approve -- before you show it. Write it to a file in your scratchpad -- from
+  4.13.0 pinned a brief too, given to `exchange.py code` with `--brief` --, pass its path as the
+  one file the reviser may write, with the root of its repository, and show the plan as that file
+  holds it afterwards. Its rows or its numbered points are what the critic answers on: on a plan,
+  where the repository under review pins 4.12.0 or later, or no version that reads, with the
   substance and the errors of fact; what the plan leaves incomplete it lists in a line, for the
-  review of the diff. A brief is the exception, and you say it is one: no review of a diff
-  reads it again, and what it leaves out is an objection.
+  review of the diff. A brief is the exception, and you say it is one: no review of a diff reads
+  it again, and what it leaves out is an objection.
 - **a diff** -- what the run wrote, after the validator and before the two closing blocks.
   Write `git diff` of the files you touched to a file in your scratchpad and pass its path,
   the root of the working tree -- the reviser may write there the files the diff touches, and
