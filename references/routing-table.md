@@ -189,7 +189,7 @@ On the branch of a thread or of a parking line in the additive mode, where the p
 4.12.0 or later, or no version that reads, what is placement or form -- the destination, the
 anchor, the classification of an `ICG`, a cascade or an immutable that only carries what a
 source says -- does not wait: it takes its default, written and noted in
-`_filoni/<slug>/scelte.md`, which the join shows to whoever decides (`references/preamble.md`,
+`_filoni/<slug>/scelte.md`, which the join shows to whoever runs it (`references/preamble.md`,
 *How to propose a write*). A conflict with what is written, an ambiguous classification -- the
 strength of a piece of information --, a decision and the entry it closes, what must not change
 and a content no source gives are substance, and wait as above.

@@ -513,14 +513,15 @@ def threads(t: dict) -> Svg:
     s = Svg("threads", 476 + top, t, "Threads and a join in the additive mode",
             "The main line moves only at a join: threads computed by the to-do and a parking "
             "branch write new files directly and everything a living document should say as "
-            "a pending effect, and an admin's join applies the effects and lands it all.",
+            "a pending effect, and the join, run by whoever holds the action join, applies the "
+            "effects and lands it all.",
             top=top)
     s.header("THE ADDITIVE MODE", "Many people, one documentation",
              "On a thread nothing rewrites a living document: what it should say waits, as an "
              "effect, for the join.")
     MAIN, JOIN, TA, TB, PK = 36, 116, 196, 276, 356
     lanes = ((MAIN, "slate", "MAIN LINE", "main", "moves only at a join"),
-             (JOIN, "coral", "JOIN", "work.py join", "admin, deputy or delegate"),
+             (JOIN, "coral", "JOIN", "work.py join", "whoever holds join"),
              (TA, "blue", "THREAD", "open --thread <t>", "computed by the to-do"),
              (TB, "violet", "THREAD", "open --thread <t>", "taken whole, by one person"),
              (PK, "slate", "PARKING", "open --branch <slug>", "what belongs to no thread"))

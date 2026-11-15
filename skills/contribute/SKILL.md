@@ -5,7 +5,7 @@ description: >
   `.framework/work.yaml` declares `mode: additive`: say what there is to do, take a thread the
   to-do computes, write on its branch what may be written there and the rest as pending effects,
   bring in what a code session delivered, have it reviewed and pushed, and leave it ready; and, for
-  an admin, a deputy or a delegate, run the join that lands the ready threads on the main line.
+  whoever holds `join`, run the join that lands the ready threads on the main line.
   Triggers on "quali filoni ci sono", "cosa c'è da fare nei filoni", "prendo un filone", "apro
   il filone", "chiudo il filone", "lascio il filone", "facciamo il ricongiungimento", "porta i
   filoni su main", "which threads can I take", "take a thread", "close my thread", "run the
@@ -17,7 +17,7 @@ description: >
 
 Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first, then
 `references/additive.md`: what is written where during a thread, the format of the effects, and
-who decides what. This skill is the procedure around them, and restates neither.
+who may do what. This skill is the procedure around them, and restates neither.
 
 ```bash
 F="${CLAUDE_PLUGIN_ROOT:?unset: point it at your framework-data-ai checkout}/skills/audit/scripts"
@@ -34,15 +34,15 @@ name as they give it, one of `people` in `.framework/work.yaml`, never read from
 
 Run `python3 "$F/work.py" --root <documentation> doctor --who "<name>"` and show what it says.
 A `todo` line is something the framework needs and the person installs or fixes -- the one on an
-exchange not declared is the project's, fixed at a join, and only whoever decides gets it --; a
-`note` is a recommendation. It reads files, not the session: say so when it reports a plugin or a
-setting the person believes is otherwise.
+exchange not declared is the project's, fixed at a join, and only whoever holds `join` gets it --;
+a `note` is a recommendation. It reads files, not the session: say so when it reports a plugin or
+a setting the person believes is otherwise.
 
 ## What there is to do
 
 ```bash
 python3 "$F/work.py" --root <documentation> list      # fetches: the to-do reads what the clone has
-python3 "$F/todo.py" --root <documentation>
+python3 "$F/todo.py" --root <documentation> --who "<name>"
 ```
 
 Show, in this order: the threads to take, those with a decision marked as such, each with its
@@ -51,27 +51,34 @@ wait, or one with no code prefixes -- and the known issues a mandate repairs; th
 in whose hands and whether ready -- from 4.13.0 pinned, or no version that reads, a hotfix's
 parking branch ready is not landed by that: a join brings it in only once its code is merged,
 which the to-do does not ask the forge, so a join it suggests for that branch alone may bring
-nothing in --; what waits after a thread or after the join; the changes to
-approve at a join; the entries with no anchors, out of the threads until somebody anchors them
-at a join -- from 4.11.0 pinned every entry with no `affects`, an exception the join clears --;
-the effects waiting, per document; what a join brought and nobody has read; the branches
-without claims, abandoned; from 4.12.0 the hotfixes approved, which are no thread to take --
-from 4.13.0 each with the name of its parking branch and whether it is open: whoever launches
+nothing in; from 4.14.0 pinned, or no version that reads, a mandate's with the thread that holds a
+decision its code rests on, which it lands with --; what waits after a thread or after the join;
+the changes to approve at a join; the entries with no anchors, out of the threads until somebody
+anchors them at a join -- from 4.11.0 pinned every entry with no `affects`, an exception the join
+clears --; the effects waiting, per document; what a join brought and nobody has read; the
+branches without claims, abandoned; from 4.12.0 the hotfixes approved, which are no thread to take
+-- from 4.13.0 each with the name of its parking branch and whether it is open: whoever launches
 its code opens it, and it is the claim (*The hotfix*).
-Recommend one thread, and say why: the oldest decision first when the person decides, otherwise
-the thread whose work unblocks the most. A thread with a decision is for an admin, a deputy or a
-delegate; a contributor takes threads of work only -- from 4.11.0 pinned a mandate's, `mandate:`
-in the to-do, is one --, and prepares a decision without taking it:
-a `DEC` in `proposed`, with the measures and the alternatives in its body, on a parking branch.
-At the join the admin accepts it, and the entry closes, or leaves it proposed.
+Recommend one thread, and say why: the oldest decision first when the person holds `decide`,
+otherwise the thread whose work unblocks the most -- the to-do, with `--who`, says beside each
+thread to take whether it is theirs. Taking a thread wants an action of the main line's roles
+(`references/additive.md`, *Who may do what*), which `open --thread` asks and the to-do names: a
+thread with a decision `decide`, with the roles that hold it beside; a mandate's -- from 4.11.0
+pinned, `mandate:` in the to-do -- `implement`; any other `write`. Whoever does not hold
+`decide` prepares a decision without taking it: a `DEC` in `proposed`, with the measures and the
+alternatives in its body, on a parking branch; at the join whoever runs it accepts it, and the
+entry closes, or leaves it proposed.
 
 The threads are computed, never drawn: do not propose to move an element from one thread to
-another, or to take part of one. What holds a thread together is the anchors its elements forecast
-in `affects`; if that is wrong, the repair is the anchor -- the finest section the work touches,
-a section inside another named `<id>-<rest>` (`references/additive.md`) --, on an entry written
-as an effect, on an approved `CHG` by who decides at a join, proposed on a parking line. From
-4.11.0 pinned an approved `CHG` is a thread alone, and what makes it wait for another is the
-code prefixes of its block in the contribution policy, which who decides narrows, at a join.
+another, or to take part of one -- the one exception, from 4.14.0 pinned, or no version that
+reads, an open decision a launch waits for, decided alone in its thread, the others of the thread
+tied to it only by an anchor left (*A decision the launch waits for*). What holds a thread
+together is the anchors its elements forecast in `affects`; if that is wrong, the repair is the
+anchor -- the finest section the work touches, a section inside another named `<id>-<rest>`
+(`references/additive.md`) --, on an entry written as an effect, on an approved `CHG` by
+whoever runs a join, proposed on a parking line. From 4.11.0 pinned an approved `CHG` is a thread
+alone, and what makes it wait for another is the code prefixes of its block in the contribution
+policy, which whoever runs a join narrows there.
 
 ## Taking a thread
 
@@ -106,18 +113,24 @@ From 4.13.0 pinned, or no version that reads, every code session starts from a d
 session, and nobody opens Claude in the code repository: whoever holds the thread launches it from
 the thread's worktree and answers it there, so nothing is carried by hand, neither the brief out
 nor the delivery back. So whoever writes the code holds the thread -- `code` refuses a `--root`
-whose thread does not hold the change --, and is among `people`, a contributor at least, a person
-who writes only code included. The launch wants the declared exchange and the `claude` CLI on the
-`PATH`: without the CLI -- the desktop app or an extension alone -- say that the launch wants it
-and how to install it, as `doctor` says, and never propose opening the session by hand; without an
-exchange, say that the launch wants one, and that its `exchange:` line is brought to a join. The
-brief never goes into the exchange by your hand: write it in a file of your session, the
-scratchpad, and have it reviewed there (`cycle`, Step 6); at the end of the review keep it, `code
-<CHG> --brief <file>` alone, which puts it in the person's state folder, where it waits while the
-launch waits -- a decision, the person -- and where the copy of the launch then stays. From 4.14.0
-pinned, or no version that reads, `code` refuses a first call with no brief given, kept or copied;
-below, it takes one found in `in-arrivo/<CHG>/` too, as 4.13.0 did. Once the brief is reviewed,
-propose the launch: the code repository, among the folders beside the
+whose thread does not hold the change --, and is among `people` with `implement`, a `developer`
+at least, a person who writes only code included. The launch wants the declared exchange and the
+`claude` CLI on the `PATH`: without the CLI -- the desktop app or an extension alone -- say that
+the launch wants it and how to install it, as `doctor` says, and never propose opening the
+session by hand; without an exchange, say that the launch wants one, and that its `exchange:`
+line is brought to a join. The brief never goes into the exchange by your hand: write it in a
+file of your session, the scratchpad, and have it reviewed there (`cycle`, Step 6); at the end
+of the review keep it, `code <CHG> --brief <file>` alone, which puts it in the person's state
+folder, where it waits while the launch waits -- a decision, the person -- and where the copy of
+the launch then stays. From 4.14.0 pinned, or no version that reads, `code` refuses a first call
+with no brief given, kept or copied; below, it takes one found in `in-arrivo/<CHG>/` too, as
+4.13.0 did. The substance the review hands back goes to the person, and their answers rewrite
+the brief as `cycle` says (Step 6, *The answers to its review*), its new parts read again in one
+pass: a detail or a command into the brief, a decision into a `DEC` on this thread's branch by
+somebody who holds `decide`, a change of the `CHG` a new change that replaces it, at a join; a
+question an open entry already
+asks is decided in that entry's thread, at once (*A decision the launch waits for*, below). Once
+the brief is reviewed, propose the launch: the code repository, among the folders beside the
 documentation that are git repositories -- asked at the first launch of each `CHG`, read back from
 the launch file after --; the worktree the code session works in, `<repository>-<chg>` beside it,
 on a branch with the thread's name, and the branch it starts from, the remote's default or one the
@@ -226,7 +239,90 @@ make to the brief -- the review of the merge request asked it, after the launch 
 goes the way of every brief: written in a file of your session, reviewed (a command changed has
 its pass, and is shown again at "lancio?"), kept or given with `--brief` to the first call, and
 the delivery of the new launch `integrate` joins to the first. A launch made with a plugin before
-4.14.0 has no copy: there, the brief goes back in `in-arrivo/<CHG>/` first, as it was launched.
+4.14.0 has no copy: below 4.14.0 pinned, the brief goes back in `in-arrivo/<CHG>/` first, as it
+was launched; from 4.14.0 pinned, or no version that reads, where the first call takes no brief
+from the exchange, it is written in a file of your session and reviewed whole -- the one in the
+exchange was within the code session's reach -- and given with `--brief`.
+
+**A decision the launch waits for**, where the project pins 4.14.0 or later, or no version that
+reads (`references/additive.md`). Before putting to the person what the review of a mandate's
+brief hands back, read the open registers -- `OPEN.md` of the product and of the platform --: a
+question an open entry already asks is put as that entry -- its question, its alternatives, its
+`default_in_force`, its cost to reverse and, where a hotfix left a line on it (on the main line,
+or still an effect on its parking branch, which the to-do lists among the effects waiting), what
+that hotfix's code does for the incident --, so that whoever answers knows which entry they
+decide. Nothing goes on on its `default_in_force`.
+- **The person holds `decide`, and the entry's thread is free or theirs.** Free, open it, `open
+  --thread <its thread> --who "<name>"`, without asking: it is the way to write the decision just
+  taken, not one question more -- under the sandbox a line to paste, the work on the entry going
+  on in a session started in that thread's worktree --; theirs already, `open` would refuse, and
+  the work goes on in its worktree. There write the `DEC` `accepted`, the person in `approvers`,
+  close the entry and write the cascade as effects, as in any thread with a decision (`resolve`);
+  then its one pass of review, and the push. The entries decided with it (`decide_with`) are
+  decided with it: put their questions at once too, decisions and not confirmations, and where
+  the person cannot answer, the launch waits, as below. The other entries of that thread, tied
+  to it only by an anchor, are left: release each, `work.py release <ID> --who "<name>"`, without
+  asking, and the thread is ready with the one decision taken, its code coming in with it; those
+  left are a thread to take again once that join lands. It is the one exception to a thread taken
+  whole, for an entry a launch waits for.
+- **The entry's thread is somebody else's.** Say who holds it: the decision is theirs, on their
+  branch, and the launch waits until the `DEC` `accepted` is on that branch, pushed. It may decide
+  otherwise than the person here would have answered: the brief follows the `DEC`.
+- **The person does not hold `decide`** -- a `developer`, say --: say who can, the roles that
+  hold `decide` and their people, and that the launch waits for the decision in the entry's
+  thread.
+- **The entry has no `affects`**: it is out of the threads until a join anchors it, and the
+  launch waits for that join, then goes as above.
+- **The entry's thread is not one to take now** -- it waits on its `depends_on`, or after
+  another thread, as the to-do says --: `open` refuses it, and the launch waits until the to-do
+  lists it to take, then goes as above.
+- **A hotfix's brief**: a hotfix does code alone, and closes no open decision nor takes one. A
+  question its review asks that an open entry asks is chosen for the incident alone: in the
+  lightning join by whoever runs it, before the launch; for a hotfix with `no-chg`, or an approved
+  one launched later, by whoever launches it, who launches it without a join. The brief says the
+  choice, taken for the incident, and names the entry -- its `CHG`, where there is one when the
+  brief is written, approved before it, is not edited --; the entry stays open, decided in its own
+  thread as any other, and nothing ties the hotfix's code to that thread: a decision that goes
+  elsewhere later is a mandate that changes the code. A choice of product the change does not
+  take, an answer of the third kind of `cycle` (Step 6, *The answers to its review*), is chosen
+  the same way. Each choice is written down with the hotfix's delivery, as what its code does,
+  which its `documentazione.md` says (`cycle`, Step 6, the brief's *Guardrails*): when the
+  delivery comes onto the parking branch, before `integrate` closes the launch, the effects drawn
+  from it say, on the entry, a line in its prose in §1 of its register -- not a field: the entry's
+  map takes no other key -- saying what the hotfix's code does for the incident, and for a choice
+  of the third kind a new open entry is written beside them, its `default_in_force` the choice
+  made, its number reserved from that branch (`BR003`), so that the brief names no number for it.
+  They land with the branch, only once the code is merged, and the whole review of the join that
+  brings it in reads them beside the delivery. There an entry a `DEC` decided meanwhile takes no
+  line, and a new entry whose question a `DEC` decided meanwhile is closed with that `DEC`; where
+  the code does otherwise than the `DEC`, whoever runs the join writes a `KI` that says so, and
+  the mandate that repairs it changes the code. Where the brief
+  of the lightning join is not at hand -- the hotfix launched later, on another machine --,
+  whoever launches chooses again, and the brief says so: what lands is what the code delivered
+  does. A hotfix withdrawn takes them with its branch, deleted without landing. No `DEC`, so the
+  launch does not wait for one.
+
+Where the launch waits, the brief waits as it stands, kept, `code <CHG> --brief <file>` alone,
+and not launched, on the mandate's thread -- no first call while it waits, since the answers'
+pass has not read it: at the next session take its text back from that copy, whose path the
+call printed, into a file of your session, add what was waited for, and keep it again at the end
+of that pass. A decision of the third kind waits on the thread's branch as a `DEC` `proposed`,
+pushed; on the yes of somebody who holds `decide`, which the person brings you, write it
+`accepted` there, their name in `approvers`, and push. Nothing outside the documentation
+repository keeps count: at the next session, after the fetch, look whether the entry is closed by
+a `DEC` `accepted`, on its thread's branch or on the main line, ask the person whether the yes a
+`DEC` `proposed` waits for has come, and go on from there. Taken at once or after the wait, the
+decision is cited the same way: the brief cites the `DEC` on the line of its *Guardrails* for the
+decisions the code session follows and does not take (`cycle`, Step 6), with the branch that holds
+it until a join brings it to the main line -- at its path in that thread's worktree where it is on
+this machine, and otherwise with what it decides written out in the brief, since the code session
+reads no branch --, and its new parts are reviewed with the other answers, in their one pass,
+which comes once the brief holds every answer, the decisions waited for included. On the mandate's
+branch write `_filoni/<slug>/decisioni.md`, one line per `DEC` another thread holds -- not one of
+this thread's own, which comes in with it and needs no tie --, `- DEC-110: atlas-od-004`, the
+thread that holds it after the colon, commit it and push: the to-do says the two threads go
+together, and the join brings the mandate's in only with that thread, or after it landed (*The
+join*, step 1).
 
 **The code behind its base.** When the join says a merge request waits behind its base, which
 wants it up to date, or in conflict with it (*The join*, step 1), whoever holds the thread
@@ -310,8 +406,9 @@ an entry the main line has closed, as `audit` says; `BR006` a mandate withdrawn 
 moved off a join -- take it out and propose it, a withdrawal as a `DEC` `proposed`, a forecast
 on a parking line --, or, from 4.12.0 pinned, one brought back out of `withdrawn`, which stays
 withdrawn: a new `CHG` carries what it would have done, or `hotfix: true` written or taken off,
-put back as the main line has it -- a hotfix is whoever decides' (*The hotfix*) --; `EFF001` is
-an effects file that does not read, `EFF002` a choices file, `AFF001` an anchor that does not
+put back as the main line has it -- a hotfix is the join's (*The hotfix*) --; `EFF001` is
+an effects file that does not read, `EFF002` a choices file, `EFF003` a decisions file -- or a
+decision named twice, or a line that names this thread --, `AFF001` an anchor that does not
 exist. Where the project asks
 for `require_all`, from 4.12.0 pinned, or no version that reads, the only `AN003` on a thread is on
 `EXC005` or `EXC006`, which can say an exposure on this machine the join never sees: the annotation
@@ -323,7 +420,7 @@ made on the thread.
 Then the review the preamble asks for, on the diff of the
 branch against `origin/main`, effects included, with `_filoni/<slug>/revisione.md` as its log:
 one pass, where the project pins 4.12.0 or later, or no version that reads, and the substance it
-leaves is the contributor's to fix or to bring to the join.
+leaves is yours and the person's to fix, or to bring to the join.
 Then the push, and `work.py --root <thread worktree> sync` whenever the main line has moved --
 on a parking branch not yet complete, `sync --no-push`:
 never `git merge` and never a rebase, which `audit` explains.
@@ -347,13 +444,13 @@ one it says a thread still claims: that thread releases it first. From 4.13.0 pi
 version that reads, the thread writes neither, but for a change with no code to merge (below):
 it is ready once its verification carries the
 line, pushed at once, without waiting for the merge, wherever the code's forge is -- the join
-merges the code, or, on a forge it does not call, whoever decides merges it there when the join
+merges the code, or, on a forge it does not call, whoever runs the join merges it there when it
 asks, at its step 1 --, and the join writes the change `implemented` with the `KI` it repairs
 closed. A change written `implemented`
 on the branch -- a thread taken before the adoption, a change with no code to merge, or a habit
 -- makes the thread ready as before, with each `KI` it repairs closed on the branch as above,
 since the join closes only those of a change it brings in with the line, and the join asks
-whoever decides whether its code is merged before letting it in. A thread of yours that claims
+whoever runs it whether its code is merged before letting it in. A thread of yours that claims
 a `KI` the to-do lists as repaired by a mandate releases it, `work.py release <KI> --who
 "<name>"`: the mandate closes it -- from 4.13.0, the join that brings its code in, or the
 thread of a change written `implemented` on its branch. One left
@@ -361,19 +458,19 @@ open when its mandates land is a node of the to-do
 again. When two threads holding mandates on the same code are opened in
 the same minute, the `open` whose push landed second says so, unless its fetch or its
 computing of the to-do after the push fails, and the other may be told by nothing: agree with
-that person who goes first, and `release` if it is not you. That is the end of a
-contributor's part: the join lands it, and nobody merges a thread by hand -- nor, from 4.13.0,
+that person who goes first, and `release` if it is not you. That is the end of the
+thread's part: the join lands it, and nobody merges a thread by hand -- nor, from 4.13.0,
 its code: the join merges its merge request, or, on a forge `join` does not call, whoever
-decides does, at the join's step 1.
+runs the join does, at its step 1.
 To give a thread up before then, `work.py release <IDs> --who "<name>"`: its branch stays, and
 whoever takes it again finds the work done so far.
 
 ## The join
 
-For an admin, a deputy or a delegate; `join` refuses anybody else. One join at a time, on a
-branch of its own. You run it, commands included: the person says "let's run the join" and
-answers only what is theirs -- the approvals, a conflict, the choices of form, the list to
-anchor, which mandates no thread holds have their code merged, the stages of a roadmap, and
+For whoever holds `join`; `join` refuses anybody else, saying the roles that hold it. One join at
+a time, on a branch of its own. You run it, commands included: the person says "let's run the
+join" and answers only what is theirs -- the approvals, a conflict, the choices of form, the list
+to anchor, which mandates no thread holds have their code merged, the stages of a roadmap, and
 from 4.13.0 whether code on a forge `join` does not call is merged and how to merge where the
 project does not say -- and gives the yes that lands it. Without the sandbox you run every
 command below, `--merge` only after that yes. With it, the commands that reach the remote or
@@ -389,40 +486,47 @@ step 3 is skipped, and the review reads them committed.
 
 1. **The threads landed.** `python3 "$F/work.py" --root <documentation> join --who "<name>"`,
    with the names of the threads to land, or none for all those ready. It shows, thread by
-   thread, what the roles keep to those who decide -- a classification accepted, the evaluation
+   thread, what the roles keep to `decide` and `join` -- a classification accepted, the evaluation
    plan frozen, a change `verified`, a known issue closed without a change, the contribution
    policy -- the effects written outside the forecast, what it brought with no anchor, the
    choices of form it took by default, from its `scelte.md`, and what the checks of the
    branches find on each, with the to-do's whole list to anchor first and the hotfixes the whole
    review reads outside the diff -- approved by a join with one pass since the last one signed
-   `Revisione: completa` --, then merges the threads one by one, in the same run. Where the main
+   `Revisione: completa` --, then merges the threads one by one, in the same run. From 4.14.0
+   pinned, or no version that reads, it shows first and apart the decisions a thread brings to
+   `accepted` whose `approvers` names nobody who holds `join`: taken by a role that holds
+   `decide` alone, they come in without a yes -- where the person does not agree, or the review
+   finds substance on one, that thread stays out, `join --abandon` and a join without it, until
+   it is talked over --; and a mandate's thread whose `decisioni.md` names a decision another
+   thread holds comes in only with that thread, or after it landed -- only after, where its code
+   lands before the review, below --: named alone, `join` refuses it and says why. Where the main
    line pins 4.13.0 or later, or no version that reads, before it merges it asks the forge, with
    `gh` on GitHub, about the code of each thread with a change and of each hotfix's parking
    branch: a merge request of the branch with the thread's name, at the delivery's commit, that
    the forge lets merge now, and the way to merge it -- `merge_method` in `.framework/work.yaml`
-   where its repository admits it, else the one way it admits, else the one whoever decides says
-   once, `--merge-method <way>` --; and it says what `--merge` will merge. One merged at that
+   where its repository admits it, else the one way it admits, else the one whoever runs the join
+   says once, `--merge-method <way>` --; and it says what `--merge` will merge. One merged at that
    commit already counts as merged; one merged at another head comes in, with the commits after
    the delivery said and their diff written in `--out`, a folder in your scratchpad, for the
    review (step 4); a hotfix's comes in only once merged, by the project's own way to
-   production, on every forge. On a forge `join` does not call, whoever decides merges a
+   production, on every forge. On a forge `join` does not call, whoever runs the join merges a
    thread's code there, having read it -- nobody else merges it --, and says whether a thread's
    or a hotfix's code is merged, and at the delivery's commit; there a thread's code lands
    before the review of step 4, where on GitHub it lands after: `--merged <thread>` at that
    commit, `--merged-elsewhere <thread>` at another head -- whose commits nobody read,
-   which whoever decides looks at on the forge, correcting on the join's branch what the
+   which whoever runs the join looks at on the forge, correcting on its branch what the
    documentation does not cover --, and with no answer it waits. `--merged` answers too for a
    change written `implemented` on its thread's branch with no line, which `join` names. On
    GitHub a join merges one merge request per code repository, and the second waits for the next
-   join; one the forge holds merged already takes no turn, nor does an answer of whoever decides
-   on a forge `join` does not call. What
+   join; one the forge holds merged already takes no turn, nor does an answer of whoever runs the
+   join on a forge it does not call. What
    waits -- no `gh`, or no access, which it says with the remedy; a head moved; a draft, a
    conflict, checks or approvals the forge wants; closed; behind its base; a hotfix's not merged;
    the second of a repository -- is said with its way out, and nothing is opened or merged: run
    `join` again with the line it prints, which names the threads without what waits and repeats
    the answers. Closed without a merge, a thread waits for a new delivery, or whoever holds it
    releases it and its mandate is withdrawn at a join; a hotfix whose code will not reach
-   production, whoever decides withdraws at a join, and its parking branch is deleted; nothing is
+   production, whoever runs a join withdraws there, and its parking branch is deleted; nothing is
    released or deleted by itself. Behind its base, or in conflict with it, whoever holds the
    thread brings the code up to date (*The code behind its base*, above): tell that person. Read
    what it showed to the person before anything else: it is to be judged, not filtered. A thread
@@ -435,11 +539,11 @@ step 3 is skipped, and the review reads them committed.
    --; nobody else writes on that branch. If the thread holds the reservation instead, the copy to
    renumber is the one the join wrote itself, which `--finish` shows as `BR003`. A number a merged
    thread created is never renumbered at the join: one found wrong after the merge -- `BR001` or
-   `BR003` at `--finish`, `sync` refusing it -- is for whoever decides, who abandons the join
+   `BR003` at `--finish`, `sync` refusing it -- is for whoever runs the join, who abandons it
    (`join --abandon`) and opens it again without that thread. A conflict it leaves is two texts of
-   which one holds: show both, and ask whoever decides that matter. `--no-threads` opens a join
+   which one holds: show both, and ask whoever runs the join which. `--no-threads` opens a join
    with no thread, for what is written only on a join's branch: `.framework/work.yaml`, an
-   adoption, the contribution policy, annotations, and what only those who decide write -- a
+   adoption, the contribution policy, annotations, and what only whoever runs a join writes -- a
    release, a change `verified`, the freeze of the evaluation plan, an approval, a mandate
    withdrawn or the forecast of an approved one, and from 4.11.0 a mandate no thread held written
    `implemented` once its code is merged (step 5); from 4.12.0 a hotfix (*The hotfix*, below); and
@@ -451,12 +555,17 @@ step 3 is skipped, and the review reads them committed.
    and what reaches the main line with no `affects`, or stops waiting, enters it for the next
    --, and every change a thread brought with no `affects`, which `join` showed. Put back as the
    main line has it a `hotfix: true` a thread wrote or took off, which `join` showed as a
-   `BR006`: a thread's change is a draft a join approves as a mandate, and a hotfix is whoever
-   decides' to call (*The hotfix*). Rewrite the
+   `BR006`: a thread's change is a draft a join approves as a mandate, and a hotfix is the
+   join's to call (*The hotfix*). Rewrite the
    living documents from the effects of the threads merged, each target once, and nothing an
-   effect does not say but the cascade of a decision whoever decides means to accept -- the
-   entry moved, the documents it obliges --; those a thread drew from a delivery without
-   asking, from 4.12.0 pinned, or no version that reads, are read beside its
+   effect does not say but the cascade of a decision whoever runs the join means to accept -- the
+   entry moved, the documents it obliges -- and, from 4.14.0 pinned, or no version that reads,
+   on a question a `DEC` decided since a hotfix's brief, the line its parking branch brings left
+   out, the new entry closed with that `DEC` and a `KI` where the code does otherwise, as *A
+   decision the launch waits for* says -- in that `DEC`'s cascade, where this join accepts it, so
+   that taking the acceptance back takes them too --; those a thread or a parking branch drew from
+   a delivery without asking, and the new entries a parking branch wrote beside them, from 4.12.0
+   pinned, or no version that reads, are read beside its
    `_filoni/<slug>/consegne/<CHG>/documentazione.md`. Where two threads meet, the cards say it:
    `python3 "$F/work.py" --root <join worktree> meetings --out <your scratchpad>/incontri`, once
    the threads are merged and again once the cascades are committed, writes one for each place
@@ -515,15 +624,16 @@ step 3 is skipped, and the review reads them committed.
    which are not in the diff -- the path of each `CHG`, read whole --, the log of each thread and
    parking branch merged, `_filoni/<slug>/revisione.md` in the join's worktree, whose substance
    left open is reviewed again against that diff, and
-   each delivery a thread drew effects from without asking,
-   `_filoni/<slug>/consegne/<CHG>/documentazione.md`, beside which those effects and what the
-   join rewrote from them are read; and, from 4.13.0 pinned, or no version that reads, each
-   diff `join` wrote in `--out` at step 1, the commits a merge request brought after its
-   delivery, read with the documentation of its thread or parking branch: where that does not
-   cover them, the objection is of substance -- on an approved hotfix, whose change is not
-   corrected, what its code does beyond it is a new `CHG` deriving from it. A merge request
-   merged at another head on a forge `join` does not call has no diff: whoever decides has
-   looked at its commits there, at step 1. A substance objection is settled by whoever decides: the
+   each delivery a thread or a parking branch drew effects from without asking,
+   `_filoni/<slug>/consegne/<CHG>/documentazione.md`, beside which those effects, the new
+   entries a parking branch wrote with them and what the join rewrote from them are read; and,
+   from 4.13.0 pinned, or no version that reads, each diff `join` wrote in `--out` at step 1, the
+   commits a merge request brought after its delivery, read with the documentation of its thread
+   or parking branch: where that does not cover them, the objection is of substance -- on an
+   approved hotfix, whose change is not corrected, what its code does beyond it is a new `CHG`
+   deriving from it. A merge request merged at another head on a forge `join` does not call has no
+   diff: whoever runs the join has looked at its commits there, at step 1. A substance objection
+   is settled by whoever runs the join: the
    text corrected, or the act it concerns left for a later join -- the element in draft or
    proposed, or, for an act of step 5 on an element past them, as it stands --, with what step 2
    wrote for it taken back: `git revert --no-edit` of its cascade's commit, which gives back
@@ -534,12 +644,12 @@ step 3 is skipped, and the review reads them committed.
    (`join --abandon`) and opened again. The corrections go to the reviser again, relaunched
    with them, as `agents/reviser.md` says. The reviser's log goes to
    `_filoni/ricongiungimento-<n>/revisione.md`; commit the corrections, the reviser's and those
-   of whoever decides, with the log, since the reviser runs no git -- in a join with no thread
-   the log is all `_filoni/` holds, and `--finish` removes only what is tracked.
+   of whoever runs the join, with the log, since the reviser runs no git -- in a join with no
+   thread the log is all `_filoni/` holds, and `--finish` removes only what is tracked.
 5. **The acts of decision**, committed with the views `check` regenerates: the changes in draft
    the person chooses approved, with their name in `approvers` -- those of the threads and those
-   the to-do lists to approve --; the decisions a contributor proposed accepted, which `join`
-   showed and the to-do lists, or left; a classification accepted; a change `verified`, or
+   the to-do lists to approve --; the decisions proposed accepted, which `join` showed and the
+   to-do lists, or left; a classification accepted; a change `verified`, or
    withdrawn, naming in `withdrawn_by` the accepted `DEC` or the `CHG` that replaces or absorbs
    it; the freeze of the evaluation plan; and from 4.11.0
    the mandates no thread held, whose code is merged, written `implemented`, with each `KI` the
@@ -603,17 +713,35 @@ When it goes wrong:
 `--merge` is the one time anything writes the main line -- and, from 4.13.0, merges the code of
 the threads on the forge --, and the person's yes is its gesture. A
 join takes longer the more threads it lands: for each it reads the branch and runs the
-validator. Changing `.framework/work.yaml`, giving or taking back a delegation, adopting a
-framework version and annotating an expected finding are for an admin alone.
+validator. Changing `.framework/work.yaml` and its roles, giving or taking back a delegation,
+adopting a framework version and annotating an expected finding want `administer`; all but a
+delegation are written on the branch of a join, which wants `join` as well: the main-line job
+reports a join that changes them signed by whoever does not hold `administer`.
 
-**Delegation.** An admin who will be away gives a delegation:
-`work.py delegate --to "<name>" --who "<admin>"`, taken back with `work.py revoke --to "<name>"
---who "<admin, or the delegate>"`.
+**Delegation.** Whoever holds `administer` and will be away gives a delegation, to somebody who
+does not hold `join`: `work.py delegate --to "<name>" --who "<name>"`, which gives `write`,
+`implement`, `decide` and `join` until it is taken back with `work.py revoke --to "<name>" --who
+"<who holds administer, or the delegate>"`.
+
+**The roles.** Who may do what is the main line's `.framework/work.yaml`
+(`references/additive.md`, *Who may do what*): from 4.14.0 pinned, or no version that reads, its
+`roles`; without them, `admins` and `deputies` read as the roles the framework brings. Whoever
+holds `administer` changes them by asking you -- "sara può decidere le OD", "aggiungi un ruolo di
+analista", "marco non fa più ricongiungimenti" --, and no command is there to learn: propose the
+line of `work.yaml` that says it -- the role given or taken, its actions, a new role with its
+name, its people and its actions, the roles written out in place of `admins` and `deputies` the
+first time, with every person keeping what they hold --, and on the yes write it on the branch
+of a join they run, the one open or one opened with no thread for it (`join --no-threads`),
+committed and landed as the join is. Below 4.14.0 pinned `roles` is not read: say so, and that it
+is written on the join that brings the version, or after. Asked by somebody who does not hold
+`administer`, say who does; by somebody who holds it without `join`, that the join that carries
+the line is run by somebody who holds both. Every command reads the roles of the main line, so
+they hold once that join lands.
 
 ## The hotfix
 
-From 4.12.0 pinned, or no version that reads, for an admin, a deputy or a delegate: whoever decides
-says "facciamo una hotfix", and you carry the lightning join, with the commands as for any join
+From 4.12.0 pinned, or no version that reads, for whoever holds `join`: they say "facciamo una
+hotfix", and you carry the lightning join, with the commands as for any join
 (`cycle`, *A hotfix*, says what a hotfix is and what its code goes through):
 
 1. `join --who "<name>" --no-threads`; the hotfixes it lists to review in full are not this
@@ -629,16 +757,22 @@ says "facciamo una hotfix", and you carry the lightning join, with the commands 
    views `check` regenerates; then the brief, in the same join, with the rules of `cycle` (Step 6)
    and one pass of review too -- the one exception to the brief of the round after, since a hotfix
    has no thread and cannot wait for one; from 4.13.0 a hotfix's brief rewritten on another
-   machine that launches it has one pass as well (below);
+   machine that launches it has one pass as well (below); from 4.14.0 pinned, or no version that
+   reads, a choice for the incident its review asks made here and said in the brief, and, where
+   the person answered its review, the pass on the answers, before step 4 (*A decision the
+   launch waits for*);
 4. `check`, `join --finish --who "<name>" --review one-pass`, the `BR` read back and "procedo?",
    and after the yes `join --merge`;
 5. from 4.13.0 pinned, or no version that reads, the launch on the hotfix's brief, proposed as
-   for a thread (*A thread with a change, and its code*), to whoever decides, who carried the
-   join -- not the only way: an approved hotfix anybody may launch, below. First its parking
-   branch, from the main line `--merge` has just moved: `work.py --root <documentation> open
+   for a thread (*A thread with a change, and its code*), to whoever ran the join, who carried
+   it, where they hold `implement`, which `join` does not bring -- not the only way: an approved
+   hotfix anybody who holds `implement` may launch, below. First its parking branch, from the
+   main line `--merge` has just moved: `work.py --root <documentation> open
    --who "<name>" --branch hotfix-<home>-<change>`, with the name the to-do gives beside the
    hotfix, which opens `parcheggio-hotfix-...` and is the claim; where it is there already,
-   somebody else took the hotfix, `open` refuses, and you do not launch, and say so. Under the
+   somebody else took the hotfix, `open` refuses, and you do not launch, and say so. From 4.14.0
+   pinned, or no version that reads, a choice for the incident the brief says is written down
+   there with the delivery (*A decision the launch waits for*). Under the
    sandbox the session of the lightning join writes in the join's worktree and not in the
    branch's: from `open` on, everything goes on in a session started in the branch's worktree,
    as for a thread, and say so; without it the same session may go on. The launch has `--root`
@@ -648,18 +782,22 @@ says "facciamo una hotfix", and you carry the lightning join, with the commands 
 
 The next join with the whole review reads its `CHG` again, and its delivery when it comes; the
 brief keeps its one pass, but for the one more on its *Commands* where the person changes them at
-the launch proposed (`cycle`, Step 6). `join` lists the `CHG`, from the `Revisione:` line
-`--finish` writes, until a join signed `Revisione: completa` lands. After the lightning join a
-hotfix is no thread to take: the to-do lists it apart, `open` refuses it -- from 4.13.0 naming
-its parking branch, the claim of whoever launches its code --, a mandate on the same
-code prefixes waits for it, and whoever decides writes it `implemented` at the first join after its
-code is merged, at step 5, with the known issues it repairs; the to-do says the days since each
-was approved. An objection on a hotfix already in production is a new `CHG` deriving from it, never
-a withdrawal; one whose code will not reach production whoever decides withdraws at a join,
+the launch proposed and, from 4.14.0 pinned, or no version that reads, the one on what the
+person's answers to its review rewrote (`cycle`, Step 6). `join` lists the `CHG`, from the
+`Revisione:` line `--finish` writes, until a join signed `Revisione: completa` lands. After the
+lightning join a hotfix is no thread to take: the to-do lists it apart, `open` refuses it -- from
+4.13.0 naming its parking branch, the claim of whoever launches its code --, a mandate on the same
+code prefixes waits for it, and whoever runs the first join after its code is merged writes it
+`implemented` there, at step 5, with the known issues it repairs; the to-do says the days since
+each was approved. An objection on a hotfix already in production is a new `CHG` deriving from it,
+never a withdrawal; one whose code will not reach production whoever runs a join withdraws there,
 `withdrawn_by` the `DEC` that says so, and the mandates it held stop waiting, the known issues it
-repairs threads to take again. `hotfix: true` is whoever decides', written on a join's branch,
-here or at the first join after an emergency merge: written or taken off on a thread or a parking
-line it is a `BR006`, and a contributor's change stays a draft a join approves as a mandate.
+repairs threads to take again; its parking branch, which lands only once the code is merged,
+never lands, nor the choices for the incident written there: it is deleted
+(`git push <remote> --delete <branch>`), and until then the to-do lists it open, its effects
+waiting. `hotfix: true` is the join's, written on a join's branch, here or at the first join after
+an emergency merge: written or taken off on a thread or a parking line it is a `BR006`, and a
+change written there stays a draft a join approves as a mandate.
 
 From 4.13.0 pinned, or no version that reads, the delivery of a hotfix goes on its parking
 branch, whoever launched it, in `_filoni/<slug>/consegne/<CHG>/`: `documentazione.md`, the
@@ -674,42 +812,42 @@ brought onto the branch. An image is not read:
 what a screenshot shows enters as it is. Then commit, close the launch with `integrate <CHG>` on
 the branch, and push. The branch lands at the first join after its code
 is merged, whoever runs it -- merged at another head, its commits read as a thread's --, and until
-then it waits; there whoever decides carries the verification and the link from the delivery
+then it waits; there whoever runs it carries the verification and the link from the delivery
 folder into the change's §Verification at step 2, a text the review reads, and writes the change
 `implemented` at step 5, with the known issues it repairs. A parking branch named `hotfix-...` is
 read as a hotfix's, landing only
 with that line: open no other one so, and work on one opened so before the adoption goes on a
 parking branch named otherwise.
 
-An approved hotfix, from 4.13.0 pinned, or no version that reads, anybody may launch, a contributor
-too: `open --thread` refuses it and names its parking branch, which you open as above, the claim,
-launching from its worktree. Where this machine has no brief of it -- none kept, no copy of a
-launch before, nor, below 4.14.0 pinned, one in its exchange --, write it again in that session,
+An approved hotfix, from 4.13.0 pinned, or no version that reads, anybody who holds `implement`
+may launch: `open --thread` refuses it and names its parking branch, which you open as above, the
+claim, launching from its worktree. Where this machine has no brief of it -- none kept, no copy of
+a launch before, nor, below 4.14.0 pinned, one in its exchange --, write it again in that session,
 with the rules of `cycle` (Step 6) and one pass of review, as in the lightning join, naming the
 `CHG` in that worktree, and keep it for its first call (`code <CHG> --brief <file>`), never writing
 it into the exchange by hand. Launched so on another machine, a brief of the lightning join that a
-first call wrote into the exchange of whoever decides stays there with nothing delivered, which
-`EXC002` reports once the hotfix is `implemented`. Whoever decides closes it with `exchange.py
---root <main checkout> integrate <CHG>`, a folder with nothing delivered moving with `parts: {}`:
-when `EXC002` reports it so, or before, while the hotfix is `approved`, once the to-do shows its
-parking branch taken and this machine has no worktree of that branch beside the documentation --
-somebody else opened it, elsewhere.
+first call wrote into the exchange of whoever ran the lightning join stays there with nothing
+delivered, which `EXC002` reports once the hotfix is `implemented`. They close it with
+`exchange.py --root <main checkout> integrate <CHG>`, a folder with nothing delivered moving with
+`parts: {}`: when `EXC002` reports it so, or before, while the hotfix is `approved`, once the
+to-do shows its parking branch taken and this machine has no worktree of that branch beside the
+documentation -- somebody else opened it, elsewhere.
 
 With a join already open: where its whole review is done -- step 4, the corrections read again
 included --, the hotfix is written on it, reviewed in one pass on the hotfix alone, and the join
 closed at once, `--review one-pass`. Where it is not, the hotfix goes the way of the next
 paragraph; where that way is closed -- a contribution policy for the code with no
 `exception_reviewers`, where `no-chg` never passes (`AUT006`) --, say how far the review is, and
-whoever decides chooses: finish it, where it is near the end, and the hotfix enters there; or
-`join --abandon` and the lightning join, the threads staying ready for the join after, what was
+whoever runs the join chooses: finish it, where it is near the end, and the hotfix enters there;
+or `join --abandon` and the lightning join, the threads staying ready for the join after, what was
 rewritten written again.
 
-When nobody who decides can be reached, or the join open is not reviewed whole, the code goes with
-`no-chg: hotfix <reference>` in its merge request; below 4.13.0 pinned, at the first join whoever
-decides writes, at step 2, the `SIG`, the `ICG` and a `CHG` with `hotfix: true` that says it was
-authorized after, approved and written `implemented` at step 5. From 4.13.0 pinned, or no version
-that reads, it is launched too, by whoever implements it, from the documentation: first its
-parking branch, `open --who "<name>" --branch hotfix-<reference>`, the reference in lower case
+When nobody who holds `join` can be reached, or the join open is not reviewed whole, the code goes
+with `no-chg: hotfix <reference>` in its merge request; below 4.13.0 pinned, at the first join
+whoever runs it writes, at step 2, the `SIG`, the `ICG` and a `CHG` with `hotfix: true` that says
+it was authorized after, approved and written `implemented` at step 5. From 4.13.0 pinned, or no
+version that reads, it is launched too, by whoever implements it, from the documentation: first
+its parking branch, `open --who "<name>" --branch hotfix-<reference>`, the reference in lower case
 and dashes, pushed empty, its claim; from that branch the number of its `CHG` reserved, as any
 number is, which its brief -- one with no `CHG`: the reference, what breaks, the guardrails, the
 delivery (`cycle`, *A hotfix*), reviewed in one pass -- names, and its folder in the exchange
@@ -743,15 +881,16 @@ of the base and its push.
 
 **Do not write the main line**, nor merge a thread or a join into it by hand: a join landed by a
 fast-forward, or by a merge whose message does not name its branch, is read as text that came
-outside a join, and one with commits after its signature has those read the same way. **Do not rewrite a living
-document on a thread**: write the effect. **Do not take a decision as a contributor**, nor approve a
-change on a thread's branch. **Never force a push** -- the one exception, from 4.13.0, is the
-push with lease of a code branch re-applied on its base, which `code --join-base` prints and the
-person approves (*The code behind its base*) --, and never delete a claim or a reservation by
-hand: no hook stops either, and the project's `ci/refs.yml`, copied from 4.12.0, opens an issue
-for a reservation deleted or moved, a delegation moved and a work branch pushed with force.
-**Do not run `attest.py` to attest**, as the preamble says, even where the rereading is
-optional: `--commit` alone, which writes no stamp, you run once the person has attested.
+outside a join, and one with commits after its signature has those read the same way. **Do not
+rewrite a living document on a thread**: write the effect. **Do not take a decision unless the
+person holds `decide`**, nor approve a change on a thread's branch. **Never force a push** -- the
+one exception, from 4.13.0, is the push with lease of a code branch re-applied on its base, which
+`code --join-base` prints and the person approves (*The code behind its base*) --, and never
+delete a claim or a reservation by hand: no hook stops either, and the project's `ci/refs.yml`,
+copied from 4.12.0, opens an issue for a reservation deleted or moved, a delegation moved and a
+work branch pushed with force. **Do not run `attest.py` to attest**, as the preamble says, even
+where the rereading is optional: `--commit` alone, which writes no stamp, you run once the person
+has attested.
 
 ## Handing back
 

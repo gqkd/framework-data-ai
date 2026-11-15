@@ -36,13 +36,13 @@ If the request cites a `CHG`, or the diff or the plan does, read that change con
 At a join, where the project pins 4.12.0 or later, or no version that reads, the request also
 gives the logs of the threads and parking branches it lands, each a
 `_filoni/<slug>/revisione.md`: each branch was reviewed in one pass, and the substance that
-pass found was left to its contributor, to fix or to bring here. Read each substance objection
+pass found was left to whoever held it, to fix or to bring here. Read each substance objection
 in them against the diff: list those the diff answers in one line at the end, with no
 objection each; one that still holds is a substance objection of this review, on the point it
 concerns, with the branch it came from.
 
 At the same join the request gives the outcome of its rehearsal: a file with what `work.py
-check` said of the join's branch with the acts of decision whoever decides means to take --
+check` said of the join's branch with the acts of decision whoever runs the join means to take --
 approvals, acceptances, a withdrawal, a mandate written `implemented` -- applied and not
 committed. The review comes before those acts, so this is where the checks that speak only from
 a state -- `CHG002` and `CHG003`, from `approved` up -- are read: a finding there that bears on
@@ -55,8 +55,8 @@ new change deriving from it, never by a withdrawal. It gives too the folder of t
 meeting cards, from 4.12.0, one for each place where two threads, or a thread and the cascade of
 a decision written at the join, meet (`work.py meetings`): read each beside the text the diff
 writes there. Two texts merged into one that said different things, or one of two kept with no
-sign that whoever decides chose it, is an objection on the substance. From 4.13.0 it may give,
-too, the commits a merge request brought after its delivery: one file for each thread or
+sign that whoever runs the join chose it, is an objection on the substance. From 4.13.0 it may
+give, too, the commits a merge request brought after its delivery: one file for each thread or
 parking branch of a hotfix whose merge request the forge merged at another head than the commit
 the delivery was verified at, written by `work.py join` -- the link, the two commits and the
 commits between at its top, their diff below. Read each with the documentation that branch

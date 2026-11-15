@@ -183,7 +183,7 @@ writes no stamp and commits what they attested, the session runs once they have.
 
 **`references/additive.md`** — in a project in the additive mode, read through the preamble:
 what a thread writes directly and what as a pending effect, the format of an effect, what a code
-session delivers, the rereading, and who decides what.
+session delivers, the rereading, and who may do what.
 
 **`references/operational-memory.md`** — the operating modes and their boundaries, why a
 `CHG` that calls itself approved is not authority, and the discipline that separates

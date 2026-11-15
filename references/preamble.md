@@ -84,14 +84,14 @@ lost. If the answer is no, it was about the framework.
 | Class | What you may do |
 |---|---|
 | `living` | edit in place. `last_review` and `review_scope` are proposed, never written by the run; a person writes them with `attest.py` |
-| `immutable` | never edit the body. Create a new document with `supersedes`, move the old one to `status: superseded`. The `status` field is the exception and moves in place; on a `CHG` so do `verified_by`, `withdrawn_by` -- what withdrew a mandate that will never be carried out -- and `affects`, its forecast: free in a draft, written or corrected by who decides while the change is `approved`, fixed after. `BR006` says when and where the last two may move |
+| `immutable` | never edit the body. Create a new document with `supersedes`, move the old one to `status: superseded`. The `status` field is the exception and moves in place; on a `CHG` so do `verified_by`, `withdrawn_by` -- what withdrew a mandate that will never be carried out -- and `affects`, its forecast: free in a draft, written or corrected by whoever approves changes -- at a join, in the additive mode -- while the change is `approved`, fixed after. `BR006` says when and where the last two may move |
 | `append-only` | never rewrite a line. Add a linked event |
 
 **In the additive mode the table above is not the whole rule.** Where `.framework/work.yaml`
 declares `mode: additive`, read `references/additive.md` before writing: during a thread a
 living document is not edited in place, and a cascade into one is not carried out in the same
 pass -- both become pending effects on the thread's branch --, the main line is never written,
-and who may decide what is in its table.
+and who may do what is in its table.
 
 **A new identifier is reserved by the skill that writes it.** Where `.framework/work.yaml`
 exists, reserve each new identifier before writing it, from the branch that will write it --
@@ -99,7 +99,7 @@ exists, reserve each new identifier before writing it, from the branch that will
 step of the writing, not one anybody has to remember. A number the branch created and found
 taken -- `BR001`, `BR003`, `sync` refusing it -- is renumbered by the skill of whoever holds the
 branch, `work.py renumber`, without asking, since a number is form, and said in its answer;
-never a thread's number at a join, where it is for whoever decides, as `contribute` says.
+never a thread's number at a join, where it is for whoever runs the join, as `contribute` says.
 With the sandbox, `reserve` and `renumber` leave it where the settings let them out
 (`references/workstation.md`): run each alone, with the absolute path; where the sandbox stops
 one anyway, give the command to paste.
@@ -169,8 +169,8 @@ form*). The table above stays for the rows of substance: those that contradict w
 written, touch what must not change, change the strength of a piece of information, carry a
 decision, or put into the product a content no source gives -- not the person, not a delivery,
 not a document. A row that carries into its default destination what a source says is not
-substance, even when it says what the product does. Whoever decides confirms or changes the
-choices at the join, which shows them and whose review reads them. Outside the additive mode
+substance, even when it says what the product does. Whoever runs the join confirms or changes
+the choices there, as the join shows them and its review reads them. Outside the additive mode
 nothing changes.
 
 ## The review: every plan before it is shown, every diff before it is handed back
@@ -215,8 +215,8 @@ critic reads there the rules the work invokes before saying a procedure exists.
 **On a thread, one pass; at the join, the whole review.** In the additive mode, where the
 project pins 4.12.0 or later, or no version that reads, ask the reviser for one pass on the
 branch of a thread or of a parking line: it fixes the slips and does not relaunch, and what is
-substance goes to the contributor, who fixes it or brings it to the join, written in the
-thread's log. A plan there is the rows of substance of the proposal table and the brief: a
+substance goes to whoever holds the thread, who fixes it or brings it to the join, written in
+the thread's log. A plan there is the rows of substance of the proposal table and the brief: a
 choice of form is noted in `scelte.md`, not shown. The join has the review whole, up to three
 passes, before anybody decides: on everything the threads bring and the texts the join writes,
 with the logs of the threads and parking branches it lands, whose substance left open the
@@ -225,20 +225,20 @@ commit and checked; and, from 4.13.0 pinned, or no version that reads, with the 
 writes in its `--out` folder, or in one it makes and names, one for each thread or parking
 branch of a hotfix whose merge request the forge merged at another head than the delivery's
 commit: the commits that came after the delivery, which the critic reads with the documentation
-that branch brings, what they do that it does not cover being substance, which whoever decides
-corrects on the join's branch -- on a hotfix approved, by a new change deriving from it. On
-another forge, which `join` does not call, nobody reads those commits but whoever decides, who
-looks at them there and corrects the same way. What whoever decides corrects of the substance
-the review hands back, the reviser reads again, relaunched with those corrections, among the
-three passes or, once they are spent, in one more on them alone, and what that one still finds
-leaves the element in draft or proposed for a later join (`contribute`, the join). An act left
-has its cascade taken back by the revert of the commit that holds it alone, which gives back the
-text the review read and is not reviewed again; a revert that conflicts is a correction. A brief
-keeps up to three passes wherever it is written: it reaches no join, and a code session follows
-it to the letter. A hotfix is the one exception the other way, and `cycle` says it: one pass on its
-lightning join, before anybody decides, and one on its brief, written in that join -- from
-4.13.0 pinned, or no version that reads, also on the brief of an approved hotfix written again
-on another machine, whose exchange does not hold it, for the launch from its parking branch
+that branch brings, what they do that it does not cover being substance, which whoever runs the
+join corrects on its branch -- on a hotfix approved, by a new change deriving from it. On
+another forge, which `join` does not call, nobody reads those commits but whoever runs the join,
+who looks at them there and corrects the same way. What whoever runs the join corrects of the
+substance the review hands back, the reviser reads again, relaunched with those corrections,
+among the three passes or, once they are spent, in one more on them alone, and what that one
+still finds leaves the element in draft or proposed for a later join (`contribute`, the join). An
+act left has its cascade taken back by the revert of the commit that holds it alone, which gives
+back the text the review read and is not reviewed again; a revert that conflicts is a correction.
+A brief keeps up to three passes wherever it is written: it reaches no join, and a code session
+follows it to the letter. A hotfix is the one exception the other way, and `cycle` says it: one
+pass on its lightning join, before anybody decides, and one on its brief, written in that join --
+from 4.13.0 pinned, or no version that reads, also on the brief of an approved hotfix written
+again on another machine, whose exchange does not hold it, for the launch from its parking branch
 there, and on the brief of a hotfix with `no-chg`, whose change is written later. The next join
 with the whole review reads its `CHG` again, and its delivery when it comes; the brief keeps its
 one pass, its work done once the code is written and its rules the `CHG`'s. From 4.13.0 pinned,
@@ -248,14 +248,45 @@ hotfix's included, which fixes nothing and hands back every objection, a second 
 pass of its own (`cycle`, Step 6). Where the project pins less, every review is up to three
 passes, as before.
 
+**A brief the person's answers rewrite**, where the project pins 4.14.0 or later, or no version
+that reads, wherever the brief is written. The substance the review of a brief hands back goes to
+the person, and their answers rewrite it: a detail the `CHG` leaves open, and a command -- which
+the person confirms at "lancio?" --, enter the brief; a decision the `CHG` does not take is a
+`DEC` deriving from it, which the brief cites, accepted -- in the additive mode by somebody who
+holds `decide`, and where the person does not, the launch waits for that yes --; an answer that
+changes what the `CHG` says is a new `CHG` that replaces it, the approved one, which is not
+edited, withdrawn naming it in `withdrawn_by` -- in the additive mode at a join --, and the
+launch is the new one's; the question of an open entry is that entry's, decided before the launch
+-- in the additive mode at once, in its own thread, by whoever holds `decide`
+(`references/additive.md`, *A decision a launch waits for*). The skill sorts them, and tells the
+reviser the kind of each and where each `DEC` the brief cites can be read (`cycle`, Step 6, *The
+answers to its review*); in a hotfix's brief nothing is decided: the question of an open entry,
+or a decision the change does not take, is chosen for the incident, and written down where the
+hotfix writes -- a line in the entry's prose, a new open entry whose `default_in_force` is the
+choice made, written with its delivery, as what its code does, and in the additive mode landing
+only once its code is merged --, and the brief says the choice; a hotfix withdrawn before they
+land leaves none of them, and outside the additive mode, where its delivery was integrated
+already, whoever withdraws it takes off the line, and the new entry where it is still open; on
+an entry a `DEC` decided meanwhile there is no line, a new entry whose question a `DEC` decided
+meanwhile is closed with it, and code that does otherwise is a `KI`.
+Then, once the
+brief holds every answer -- a decision the launch waits for included --, the reviser reads the new
+parts alone, relaunched with them: one of the brief's passes where one is left, one more where
+they are spent, and none after it -- a hotfix's brief, which has one, one more on the answers
+alone --, and a command among them is not fixed there: its objections go to the person, as in the
+pass on changed *Commands*. What it finds of substance goes back to the person, with the launch
+proposed; a brief changed after it, but for a command at the launch proposed, is reviewed again
+whole.
+
 If the reviser is not in this session, or says it could not launch the critic, run the
 critic yourself, with this framework's path: fix the objections on the proposal -- none in the
-pass on a brief's changed *Commands*, whose objections go to the person --, run the
+pass on a brief's changed *Commands*, nor on a command among a brief's answers, whose objections
+go to the person --, run the
 validator again, show the others, and ask it again on your corrections and on the points it
 left out only when `agents/reviser.md` would, with the passes it would have -- three at most,
-one where the paragraph above asks for one, on the corrections of whoever decides one more
-once the three are spent, and on a brief's *Commands* the person changed one more, on them
-alone. If the critic is
+one where the paragraphs above ask for one, on the corrections of whoever runs the join one more
+once the three are spent, on the answers that rewrote a brief one more once its passes are
+spent, and on a brief's *Commands* the person changed one more, on them alone. If the critic is
 not in this session either -- the plugin was installed or updated after the session started,
 or the framework is read from a checkout with no plugin enabled -- run a general-purpose
 agent told to read `agents/critic.md` in the framework directory this file sits in, the

@@ -128,14 +128,15 @@ The reviewer must differ from the authenticated contribution author, case-insens
 Changed reason/head/base invalidates the review. Exception tests remain mandatory; a code
 exception cannot pass with an empty test binding. Ordinary human merge review is still due.
 
-A hotfix nobody who decides could authorize in time goes with `no-chg: hotfix <reference>`,
-from 4.12.0 pinned or no version that reads; afterwards -- in the additive mode at the first
-join -- whoever decides writes the `SIG`, the `ICG` and a `CHG` with `hotfix: true` that says
-it was authorized after (`cycle`, *A hotfix*; `contribute`, *The hotfix*). Where the policy of
-the code has no `exception_reviewers`, `no-chg` never passes (`AUT006`): the hotfix is approved
-before its code goes, as any change -- in the additive mode through a lightning join, the join
-open abandoned first, or on that join once its whole review is done, closed at once. Either
-way its code follows the project's road to production, pre-production included.
+A hotfix nobody who approves changes could authorize in time goes with
+`no-chg: hotfix <reference>`, from 4.12.0 pinned or no version that reads; afterwards whoever
+approves changes -- in the additive mode whoever runs the join that brings it in -- writes the
+`SIG`, the `ICG` and a `CHG` with `hotfix: true` that says it was authorized after (`cycle`, *A
+hotfix*; `contribute`, *The hotfix*). Where the policy of the code has no `exception_reviewers`,
+`no-chg` never passes (`AUT006`): the hotfix is approved before its code goes, as any change -- in
+the additive mode through a lightning join, the join open abandoned first, or on that join once
+its whole review is done, closed at once. Either way its code follows the project's road to
+production, pre-production included.
 
 ## GitHub adoption and limits of the supplied assets
 
@@ -208,8 +209,9 @@ written the day the project adopts this version, or any day after. The day it is
 `migrate.py --root <documentation> --adopt` puts the section on the exchange into
 `AGENTS.md`: nothing runs it by itself, and until it runs the report lists the section.
 Adopting 4.13.0 or a later version where the line is missing, the `audit` skill writes it
-before `--adopt`, on the yes of whoever adopts -- in the additive mode an admin, on the branch
-of the join that brings the version --, so that `--adopt` writes that section the same day
+before `--adopt`, on the yes of whoever adopts -- in the additive mode whoever holds
+`administer`, on the branch of the join that brings the version, which they run, holding `join`
+too --, so that `--adopt` writes that section the same day
 (`skills/audit/SKILL.md`, *Adopting a new version of the framework*).
 
 The value is committed and read on every machine with a clone, so an absolute path, one
@@ -309,7 +311,7 @@ written, `verifica.md`, `mr-link.txt` with the line of the merge request (*The c
 launched*, below) and `evidenze/`. It is committed, then `integrate` runs on that branch --
 while the change has no verification yet, or is not written, a `no-chg`, it says the
 verification, `mr-link.txt` and `evidenze/` placed in that folder --, then the branch is
-pushed. At the join that lands the branch, once its code is merged, whoever decides carries
+pushed. At the join that lands the branch, once its code is merged, whoever runs it carries
 them into the change's §Verification with the texts of the join, which its review reads
 (`contribute`, *The hotfix*). The cost is that `evidenze/` enters the history of the
 documentation, which `--finish` does not remove: before it comes onto the branch, the
@@ -372,15 +374,17 @@ linked from the main checkout.
 reviewed in a file of the documentation session's, its scratchpad, never in the exchange, which
 the code session writes; at the end of its review `code <CHG> --brief <file>`, alone, keeps it in
 the person's state folder (below), where it waits while the launch waits -- for a decision, for
-the person -- and the scratchpad may be gone. `--brief` refuses a file in the exchange, in a
-repository beside the documentation other than the documentation, or in the person's
-`allowed_dirs`. The first call takes the brief given with `--brief`, else the one kept, else the
-copy of the launch before; from 4.14.0 pinned, or no version that reads, it refuses with none of
-them, and below it, with none given nor kept, it takes the brief found in `in-arrivo/<CHG>/`
-before the copy, as 4.13.0 did. It writes that text into `in-arrivo/<CHG>/`
-and keeps it as the copy of the launch, the two from the same text; it prints the preparation
-and the generated files, not the tests, which the documentation session shows the person at
-"launch?".
+the person -- and the scratchpad may be gone. Where it waits for a decision, from 4.14.0 pinned,
+or no version that reads, it is kept as it stands, the pass on the person's answers still to come,
+and no first call takes it before that pass (`cycle`, Step 6, *The answers to its review*).
+`--brief` refuses a file in the exchange, in a repository beside the documentation other than the
+documentation, or in the person's `allowed_dirs`. The first call takes the brief given with
+`--brief`, else the one kept, else the copy of the launch before; from 4.14.0 pinned, or no
+version that reads, it refuses with none of them, and below it, with none given nor kept, it takes
+the brief found in `in-arrivo/<CHG>/` before the copy, as 4.13.0 did. It writes that text into
+`in-arrivo/<CHG>/` and keeps it as the copy of the launch, the two from the same text; it prints
+the preparation and the generated files, not the tests, which the documentation session shows the
+person at "launch?".
 
 **The first call**, `--repo`, prepares the worktree, and launches nothing nor runs the preparation
 the brief names. It reads the mandate -- the version pinned, the brief, the change `approved` at

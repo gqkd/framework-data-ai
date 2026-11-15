@@ -110,19 +110,22 @@ no `gh`, no access, a head moved or behind its base, a merge request the forge d
 merge, closed, not merged for a hotfix, or the second of a repository -- is said with its way
 out, and nothing is opened or merged: `join` again without it, as for a number in conflict;
 nothing is released or deleted by itself (V-3). A code branch behind its base, or in conflict
-with it, is brought up to date by whoever holds the thread: the brief back in `in-arrivo/`, its
-launch closed at the integration, the base joined into the branch on the person's yes,
-`exchange.py code --join-base` -- or, where the code is merged by a rebase, the branch
-re-applied on the base, `--join-base rebase`, and its push forced with lease (V-7) --, a new
-launch that verifies it again, and its delivery integrated again (V-5). Each merge message
-carries a `merge-request:` line -- the thread, the change, the link, the delivery's commit,
-how, and the head it was merged at where `gh` read one merged at another --, which `--finish`
-signs only once each change it names is `implemented` on the join's branch (V-2). `--merge`,
-after every refusal of its own -- one more, a signature that
-lacks the lines its merges carry, a `--finish` made by a plugin older than 4.13.0, which a
-`--finish` with this one signs again -- and before the documentation, merges on
-the forge with `--match-head-commit`: refused there, or left by the forge for later (a merge
-queue), the documentation does not land, and what was merged stays merged and is said.
+with it, is brought up to date by whoever holds the thread, its launch closed at the
+integration: a first call, `exchange.py code --join-base`, which writes the brief again from the
+copy of its launch -- one launched with a plugin before 4.14.0 has none, and its brief is given
+to that call from a file of the documentation session, reviewed whole, `--brief <file>`, never
+one in the exchange; below 4.14.0 pinned it goes back in `in-arrivo/` --, joins the base into the
+branch on the person's yes -- or, where the code is merged by a rebase, the branch re-applied on
+the base, `--join-base rebase`, and its push forced with lease (V-7) --, a new launch that
+verifies it again, and its delivery integrated again (V-5). Each merge message carries a
+`merge-request:` line -- the thread, the change, the link, the delivery's commit, how, and the
+head it was merged at where `gh` read one merged at another --, which `--finish` signs only once
+each change it names is `implemented` on the join's branch (V-2). `--merge`, after every refusal
+of its own -- one more, a signature that lacks the lines its merges carry, a `--finish` made by a
+plugin older than 4.13.0, which a `--finish` with this one signs again -- and before the
+documentation, merges on the forge with `--match-head-commit`: refused there, or left by the forge
+for later (a merge queue), the documentation does not land, and what was merged stays merged and
+is said.
 
 WHAT IT NEVER DOES. It never pushes the main line -- but for `join --merge`, which lands a join
 on the yes of whoever holds `join`, the gesture, given with their name, and merges
@@ -1829,10 +1832,17 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
 GITHUB_PR = re.compile(r"https://([^/\s]+)/([^/\s]+)/([^/\s]+)/pull/(\d+)/?")
 # Who brings a code branch up to date with its base (V-5): the documentation session, joining
 # the base into it on the person's yes, and the code session verifying it again. The delivery
-# was integrated, and its launch closed with it: the brief goes back to `in-arrivo/` first.
+# was integrated, and its launch closed with it: the first call of a new one writes the brief
+# from the copy the launch kept, out of the code session's reach -- never one carried into the
+# exchange by hand --; a launch made before 4.14.0 has no copy, and its brief, reviewed whole,
+# is given to that call (`--brief`), which from 4.14.0 pinned takes no other.
 BASE_WAY = ("whoever holds the thread brings the code's branch up to date on the person's yes: "
-            "the brief back in `in-arrivo/<CHG>/` -- its launch closed at the integration --, "
             "`exchange.py --root <thread worktree> code <CHG> --repo <repository> --join-base`, "
+            "whose first call writes the brief again from the copy of its launch -- its launch "
+            "closed at the integration; one launched with a plugin before 4.14.0 has no copy, "
+            "and its brief, reviewed whole, is given to that call from a file of the "
+            "documentation session, `--brief <file>`, never from the exchange, or, below 4.14.0 "
+            "pinned, put back in `in-arrivo/<CHG>/` --, and "
             "which joins the base into the branch -- or re-applies the branch on it, where the "
             "code is merged by a rebase: `--join-base rebase` --, a new launch that verifies it "
             "again, and the "

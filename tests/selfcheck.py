@@ -31,6 +31,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import textwrap
 import time
 import types
 import zipfile
@@ -343,6 +344,55 @@ def _skill_references():
         for ref in sorted(set(re.findall(r"`((?:references|scripts)/[\w./-]+)`", body))):
             if not (d / ref).exists() and not (ROOT / ref).exists():
                 problems.append(f"{d.name}: points at {ref}, which does not exist")
+    return problems
+
+
+# THE LIMIT OF A SKILL'S DESCRIPTION. The Agent Skills specification gives a description at most
+# 1024 characters, and a client that holds to it may cut what is past them or refuse the skill:
+# what goes first is the end, where the phrases that trigger it are. `requirement` carried 1317
+# until 4.14.0, with every check green, since nothing here measured it. Measured as YAML reads
+# the front matter, the folded lines joined and the line break a folded block ends with kept, the
+# stricter of the two readings.
+DESCRIPTION_LIMIT = 1024
+
+
+def _descriptions_over(skills: Path) -> list[str]:
+    """Each skill under `skills` whose description is past `DESCRIPTION_LIMIT`, with its length."""
+    out = []
+    for d in sorted(p for p in skills.iterdir() if (p / "SKILL.md").exists()):
+        text = (d / "SKILL.md").read_text(encoding="utf-8")
+        head = (yaml.safe_load(text[4:text.find("\n---", 4) + 1]) or {}
+                if text.startswith("---\n") else {})
+        said = str(head.get("description") or "") if isinstance(head, dict) else ""
+        if len(said) > DESCRIPTION_LIMIT:
+            out.append(f"{d.name}: its description is {len(said)} characters as YAML reads it, "
+                       f"past the {DESCRIPTION_LIMIT} the Agent Skills specification allows; a "
+                       "client may cut the end, where the phrases that trigger it are")
+    return out
+
+
+@check("every skill's description is at most 1024 characters as YAML reads it, the limit of the Agent Skills specification, and one past it is reported")
+def _skill_descriptions_within_the_limit():
+    problems = _descriptions_over(ROOT / "skills")
+    # The measure, tried on two skills written as these are, a folded block of words: one whose
+    # description reads one character past the limit is reported, one at the limit is not.
+    with tempfile.TemporaryDirectory() as tmp:
+        for name, size in (("over", DESCRIPTION_LIMIT + 1), ("at", DESCRIPTION_LIMIT)):
+            # The folded block reads as its words joined by a space, and a line break at its end.
+            words = ("trigger " * size)[:size - 1].rstrip()
+            words += "x" * (size - 1 - len(words))
+            folded = "\n".join("  " + line for line in textwrap.wrap(words, 90))
+            (Path(tmp) / name).mkdir()
+            (Path(tmp) / name / "SKILL.md").write_text(
+                f"---\nname: {name}\ndescription: >\n{folded}\n---\n\n# {name}\n",
+                encoding="utf-8")
+        said = _descriptions_over(Path(tmp))
+        if not any(s.startswith("over:") for s in said):
+            problems.append(f"a description of {DESCRIPTION_LIMIT + 1} characters is not "
+                            "reported: the limit is not measured")
+        if any(s.startswith("at:") for s in said):
+            problems.append(f"a description of {DESCRIPTION_LIMIT} characters is reported: the "
+                            "limit is measured past what YAML reads")
     return problems
 
 

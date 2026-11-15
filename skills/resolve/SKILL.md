@@ -88,7 +88,10 @@ choice, it is not decidable, and rewriting it is the first thing to do.
 **Say what is happening today.** `Default in force` is the field the template calls the one
 whose absence makes the whole file useless. A decision not taken does not mean nothing is
 happening: something is happening by default, and often the default is the decision nobody
-noticed making.
+noticed making. Where a hotfix left a line in the entry's prose saying what its code does for the
+incident -- in the additive mode also one still an effect on its parking branch, which the to-do
+lists among the effects waiting --, say that too: a decision that goes elsewhere is a mandate that
+changes that code.
 
 **Give the cost to reverse, concretely.** Not "high" but what it would take: a migration, a
 renegotiation, a rewrite of two components. This is what makes the user able to decide fast
@@ -162,16 +165,20 @@ in the architecture:
 
 ## In the additive mode
 
-Only an admin, a deputy or a delegate decides (`references/additive.md`): to a contributor, say
-so, and offer to prepare the decision instead: a `DEC` in `proposed`, with the measures and the
-alternatives in its body and the entry in `derives_from`, on a parking branch, which an admin
-accepts or leaves at the join. An entry that forecasts more anchors
+Deciding wants `decide`, which the main line's roles give (`references/additive.md`, *Who may
+do what*): to somebody who does not hold it, say so, with the roles that do, and offer to prepare
+the decision instead: a `DEC` in `proposed`, with the measures and the alternatives in its body
+and the entry in `derives_from`, on a parking branch, which whoever runs the join accepts or
+leaves there. An entry that forecasts more anchors
 than `thresholds.od_affects` is worth splitting before deciding: propose it, and anchor every
 entry the split creates at the finest section the work touches -- from 4.12.0 pinned, or no
 version that reads, always, and on a thread noted in `_filoni/<slug>/scelte.md`
 (`references/additive.md`).
 A decision is taken on the thread that holds its entry, which `work.py open
---thread` takes whole, or at a join, accepting one a contributor proposed. The `DEC` is a new file, and the entry's `status` and `closed_by` move on
+--thread` takes whole -- from 4.14.0 pinned, or no version that reads, but for an entry the launch
+of a mandate waits for, decided alone (`contribute`, *A decision the launch waits for*) --, or at
+a join, accepting one proposed. The `DEC` is a new file, with the person who decides in
+`approvers`, and the entry's `status` and `closed_by` move on
 the thread's branch; the entry moving from §1 to §4 of its register and the rest of the cascade
 -- `ARC`, `PBR`, `PLATFORM` -- are pending effects, which the join applies.
 

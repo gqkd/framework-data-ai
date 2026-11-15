@@ -39,10 +39,14 @@ The groups in Part II are `GP1` … `GP6`, *group of processes*. The processes a
 One person can hold several roles, but the process has to distinguish which responsibility
 is being exercised.
 
-In the additive mode `.framework/work.yaml` also names `admins`, `deputies` and `people`. Those
-are permissions in the documentation repository -- who decides an open decision, approves a
-change, runs a join -- and not these responsibilities, though the `ADMIN` is usually among the
-`admins`. `references/additive.md` has the table. `P-07` holds for the code; the documentation of
+In the additive mode `.framework/work.yaml` also names `people` and their roles -- from 4.14.0
+pinned, or no version that reads, `roles`, each with the actions it can take, `write`,
+`implement`, `decide`, `join` and `administer`; without them `admins` and `deputies`. Those are
+permissions in the documentation repository -- who decides an open decision, approves a change,
+runs a join --, and not these responsibilities: a project may call a role `product-owner` and
+give it what a `UB` does, and the framework does not tie the two, though the `ADMIN` usually
+holds `administer`. `references/additive.md` has the actions and the roles (*Who may do
+what*). `P-07` holds for the code; the documentation of
 a thread lands at a join, by the `contribute` skill.
 
 ---

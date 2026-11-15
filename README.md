@@ -107,7 +107,7 @@ the repository, and the brief assembles, it does not compose
 | `templates/` | One template per artifact, each with its anti-patterns at the bottom |
 | `schemas/` | The artifact catalog and what each type is allowed to be. `artifact-types.yaml` is the source; `generate.py` projects it into the JSON Schemas, into `FRAMEWORK.md §7` and into `templates/README.md` |
 | `skills/` | The skills themselves. `audit/` also carries the gate: `scripts/validate.py`, `scripts/migrate.py`, `scripts/attest.py` (how a person attests a reading; with `--commit`, which the session runs once they have, the attestations committed on their own), `scripts/exchange.py` (what waits in the exchange between sessions; `code`, from 4.13.0, which prepares, launches and resumes the code session from the documentation session; and `integrate`, which closes one element), `scripts/work.py` (documentation written on branches: claims, reservations, delegations, bringing a branch up to date, threads and joins, `check`, the offline round of views and validator, `renumber`, which gives a number a branch created and found taken the next one, `meetings`, the cards of where the threads of a join meet, and `doctor`, what a machine has), `scripts/todo.py` (in the additive mode, what there is to do and the threads computed from the main line) and `checks.yaml` |
-| `agents/` | The subagents the plugin ships, invoked as `framework-data-ai:critic` and `framework-data-ai:reviser`. `critic.md` is an external reviewer, read only, that reviews every plan before it is presented and every diff before it is committed or merged, each objection classed as on the proposal, on the substance or out of scope. `reviser.md` stands between a session and the critic: it fixes the objections on the proposal in the files it may write, has its fixes reviewed again when they were many, an objection needed a person or the critic said it left some out, at most three passes -- one on the branch of a thread or of a parking line, from 4.12.0 pinned or with no version that reads, where the join reviews again, at the join one more on the corrections of whoever decides once the three are spent, and from 4.13.0 one more on a brief's *Commands* the person changed --, and hands back in a few lines what a person has to settle |
+| `agents/` | The subagents the plugin ships, invoked as `framework-data-ai:critic` and `framework-data-ai:reviser`. `critic.md` is an external reviewer, read only, that reviews every plan before it is presented and every diff before it is committed or merged, each objection classed as on the proposal, on the substance or out of scope. `reviser.md` stands between a session and the critic: it fixes the objections on the proposal in the files it may write, has its fixes reviewed again when they were many, an objection needed a person or the critic said it left some out, at most three passes -- one on the branch of a thread or of a parking line, from 4.12.0 pinned or with no version that reads, where the join reviews again, at the join one more on the corrections of whoever runs it once the three are spent, from 4.13.0 one more on a brief's *Commands* the person changed, and from 4.14.0 one on the parts of a brief the person's answers rewrote, one more where its passes are spent --, and hands back in a few lines what a person has to settle |
 | `hooks/` | What the plugin brings into every session where it is installed as a plugin, not through the symlink. `guard.py` is the write guard: in the working folder, Write, Edit and NotebookEdit reach only the session's repository and its worktrees, the exchange, Claude Code's own folders and the `allowed_dirs` option, never a repository's git folder; for the code session `exchange.py code` launched, never Claude Code's settings files either, and, on Bash, no command that writes a file through an option of a read -- git's `--output`, the validator's `--emit-index`. `session_start.py`, at the start of a session in a project of the framework, says the plugin's version against the latest release and the version the project pins -- asking the person to accept an older one, with the commands to update it -- and, in the additive mode, the to-do in a few lines. See `references/workstation.md` |
 | `references/` | Shared by the skills: the common preamble, the routing table, the operating-mode and evidence rules, the contribution trust boundary, the adoption procedure, what a workstation needs, and the rule of the additive mode |
 | `src/framework_data_ai/` | Shared reading and resolution, the artifact contracts and a separate code-observation layer, used by the opt-in verification profiles. Loaded from this checkout; no package installation required |
@@ -227,7 +227,7 @@ marketplace by URL. Nothing above requires this.
 <!-- generated: cost -->
 *Generated from the skills themselves. Edit those, not this line.*
 
-**10 skills**, whose names and descriptions are about 9,313 characters, so roughly **2,328 tokens** loaded into every session at four characters each, whether or not a skill runs. Each one costs another two to three thousand when it does.
+**10 skills**, whose names and descriptions are about 8,988 characters, so roughly **2,247 tokens** loaded into every session at four characters each, whether or not a skill runs. Each one costs another two to three thousand when it does.
 <!-- /generated -->
 
 ### If you have client documents to read
@@ -329,7 +329,7 @@ confirm one, it says so. It will not fill in something plausible.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/threads-dark.png">
-  <img alt="The main line moves only at a join. Threads computed by the to-do and a parking branch write new files directly and every change to a living document as a pending effect; the join, run by an admin, a deputy or a delegate, applies the effects and lands everything on the main line." src="docs/readme/threads.png">
+  <img alt="The main line moves only at a join. Threads computed by the to-do and a parking branch write new files directly and every change to a living document as a pending effect; the join, run by whoever holds the action join, applies the effects and lands everything on the main line." src="docs/readme/threads.png">
 </picture>
 
 A project is in the additive mode when `.framework/work.yaml` on its main line declares
@@ -343,25 +343,28 @@ The threads are computed, never drawn. `todo.py` reads the registers of the main
 puts in one thread what has to be written together: the work whose forecasts in `affects`
 meet, on one anchor, on a section and one named inside it, or on a whole document and any of
 its sections; the entries decided together. From 4.11.0 a mandate approved is a thread by
-itself, for whoever among the `people` writes its code: it waits for the decisions and the
-changes it derives from and for what its increments require, not for a known issue it derives
-from and none of them requires -- open, it is a node anybody may take while every mandate that
-repairs it waits; once one is to do, nobody takes it, the to-do lists it with every mandate
-to do that repairs it, and the thread of the one it lists alone closes it, or the thread that
-claimed it before --; two mandates sharing a code prefix of the contribution policy are two
-threads, and whoever opens one makes the other wait; and an entry with no `affects` is listed
-to be anchored at the next join. Below 4.11.0 a mandate meets the other nodes by its `affects`
-and its whole block, and work that declares none touches its whole product. What a person
-writes for the threads is `affects` and, for a mandate from 4.11.0, the code prefixes of its
-block. A thread is taken whole with `work.py open --thread`, and what belongs to no thread goes
-on a parking branch with `work.py open --branch`. The join is run by an admin, a deputy or a
-delegate: `work.py join` merges the ready threads into a branch of its own, the living
-documents are rewritten there from the effects, the whole is reviewed before anybody decides,
-the changes are approved after the review, and `join --merge` lands it on the main line by a
-merge of its own, the one push of the main line the tooling makes, on the person's yes. The
-`contribute` skill carries all of it, commands included;
-[`references/additive.md`](references/additive.md) is the rule, with what may still reach the
-main line outside a join and the table of who decides what.
+itself, for whoever among the `people` holds `implement` and writes its code: it waits for the
+decisions and the changes it derives from and for what its increments require, not for a known
+issue it derives from and none of them requires -- open, it is a node anybody who holds `write`
+may take while every mandate that repairs it waits; once one is to do, nobody takes it, the to-do
+lists it with every mandate to do that repairs it, and the thread of the one it lists alone closes
+it, or the thread that claimed it before --; two mandates sharing a code prefix of the
+contribution policy are two threads, and whoever opens one makes the other wait; and an entry with
+no `affects` is listed to be anchored at the next join. Below 4.11.0 a mandate meets the other
+nodes by its `affects` and its whole block, and work that declares none touches its whole product.
+What a person writes for the threads is `affects` and, for a mandate from 4.11.0, the code
+prefixes of its block. A thread is taken whole with `work.py open --thread`, and what belongs to
+no thread goes on a parking branch with `work.py open --branch`. Who may do what is five actions
+-- `write`, `implement`, `decide`, `join`, `administer` -- held by the roles of
+`.framework/work.yaml`, each with the actions it lists, whatever its name -- the framework brings
+four, three of them read from `admins`, `deputies` and the other `people` where no `roles` are
+written --, and the commands ask them. The join is run by whoever holds `join`: `work.py join`
+merges the ready threads into a branch of its own, the living documents are rewritten there from
+the effects, the whole is reviewed before anybody decides, the changes are approved after the
+review, and `join --merge` lands it on the main line by a merge of its own, the one push of the
+main line the tooling makes, on the person's yes. The `contribute` skill carries all of it,
+commands included; [`references/additive.md`](references/additive.md) is the rule, with what may
+still reach the main line outside a join and the actions and roles of who may do what.
 
 ## The gate
 

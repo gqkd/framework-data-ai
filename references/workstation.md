@@ -29,7 +29,7 @@ one the to-do and the validator apply (`validate.rules_hold`).
 - **`gh`**, where the project's workflows or a skill open pull requests -- from 4.13.0 the
   documentation session opens the merge request of the code with it, on GitHub -- and, where
   the project pins 4.13.0 or later, or no version that reads, for whoever runs a join in the
-  additive mode, an admin, a deputy or a delegate, logged in: on GitHub a join reads with it the
+  additive mode, who holds `join`, logged in: on GitHub a join reads with it the
   merge request of each thread with a change, and merges its code, and reads where the code of
   a hotfix was merged. Without it, or without access, `join` says so with the remedy and opens
   and merges nothing; run again with the line it prints, it lands the others, and those threads
@@ -154,8 +154,8 @@ session is opened by hand, as before. To implement, a machine needs, besides wha
 
 - **the exchange declared**, `exchange: ../_scambio` in `.framework/sessions.yaml`: the brief
   waits there and the delivery comes back there. It is the project's, committed: in the additive
-  mode an admin, a deputy or a delegate writes it at a join, and outside it the documentation
-  session proposes it;
+  mode whoever runs a join writes it there, and outside it the documentation session proposes
+  it;
 - **`claude`, the command line of Claude Code**, on the PATH (*What to install*, above);
 - **Linux, macOS or WSL**: on Windows outside WSL `code` refuses, since it watches the code
   session's process with POSIX calls, and there asking whether a process runs ends it. Tried on
@@ -178,18 +178,19 @@ session is opened by hand, as before. To implement, a machine needs, besides wha
   machine where they implement; managed settings that set one are above anything the launch can
   pass, and leave that machine without the launch.
 
-Whoever runs a join in the additive mode, an admin, a deputy or a delegate, needs `gh` as well,
-logged in, where the code is on GitHub (*What to install*, above); on another forge, whoever
-decides merges a thread's code there, at the join's first step, and says that it is merged, and
+Whoever runs a join in the additive mode, who holds `join`, needs `gh` as well, logged in,
+where the code is on GitHub (*What to install*, above); on another forge, whoever runs the join
+merges a thread's code there, at the join's first step, and says that it is merged, and
 says too whether a hotfix's code, merged by the project's own way, is.
 
 `work.py doctor` checks them (*How to check a machine*, below): `claude` on the PATH, a `todo`
 when it is missing; the exchange declared, a `todo` outside the additive mode and, in it, for
 whoever `--who` names among those who may run the join that declares it; `gh` on the PATH and an
 access its files declare -- `hosts.yml` in its configuration folder, or a token in `GH_TOKEN`,
-`GITHUB_TOKEN` or `GH_ENTERPRISE_TOKEN` --, a `todo` in the additive mode for those who decide,
-read without the network, so that whether the access holds is what `gh` says when the join uses
-it; the `merge_method` declared, as a note; and whether the launch leaves the sandbox (below).
+`GITHUB_TOKEN` or `GH_ENTERPRISE_TOKEN` --, a `todo` in the additive mode for those who hold
+`join`, read without the network, so that whether the access holds is what `gh` says when the join
+uses it; the `merge_method` declared, as a note; and whether the launch leaves the sandbox
+(below).
 
 What else the launch does on the machine, as the trial of 4.13.0 saw it:
 

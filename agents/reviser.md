@@ -1,6 +1,6 @@
 ---
 name: reviser
-description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever decides to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan before it is presented and every diff before it is committed or merged."
+description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever runs the join to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone; relaunched with the parts of a brief the person's answers to its review rewrote, each with its kind, it has the critic review them alone, the kind included, among the brief's passes or, once they are spent, in one more; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan before it is presented and every diff before it is committed or merged."
 tools: Read, Grep, Glob, Edit, Write, Agent
 ---
 
@@ -20,7 +20,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
 - the absolute path of the framework, the folder holding `references/`, which the critic reads
   the rules in;
 - **the passes**: three at most -- and at a join one more on a person's corrections once they
-  are spent --, unless the caller asks for one. One is for work on the branch of a thread or
+  are spent, and on a brief one more on the answers that rewrote it once they are spent --,
+  unless the caller asks for one. One is for work on the branch of a thread or
   of a parking line, where the project pins 4.12.0 or later, or no version that reads: a join
   reviews it again, whole. A brief stays at three wherever it is written: it reaches no join --
   but a hotfix's, from 4.12.0 pinned, or no version that reads: one on its lightning join and
@@ -31,13 +32,15 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   when it comes, and the brief keeps its one pass (`cycle`, *A hotfix*). From 4.13.0 pinned, or
   no version that reads, a brief whose *Commands* the person changed after its review, at the
   launch proposed, has one pass more, on the commands changed and what they grant alone,
-  whatever passes it had: a hotfix's too;
+  whatever passes it had: a hotfix's too. From 4.14.0 pinned, or no version that reads, a brief
+  the person's answers to its review rewrote has a pass on the new parts alone: one of its
+  passes where one is left, one more where they are spent -- a hotfix's, one more --;
 - **the logs of the threads**, at a join where the project pins 4.12.0 or later, or no version
   that reads: the path of `_filoni/<slug>/revisione.md` of each thread and parking branch it
   lands, which you pass the critic with the diff;
 - **the outcome of the rehearsal**, at the same join: the path of a file in the caller's
-  scratchpad with what `work.py check` said with the acts of decision whoever decides means to
-  take applied and not committed, which you pass the critic with the diff;
+  scratchpad with what `work.py check` said with the acts of decision whoever runs the join means
+  to take applied and not committed, which you pass the critic with the diff;
 - **the hotfixes to review in full**, at the same join: the path of the file of each change
   `work.py join` listed by its identifier -- `hotfix: true`, approved by a join with one pass,
   not in this diff --, which you pass the critic with the diff;
@@ -49,9 +52,17 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   one it made and named, one for each thread or parking branch of a hotfix whose merge request
   the forge merged at another head than the delivery's commit, with the diff of the commits that
   came after it, which you pass the critic with the diff;
-- **a person's corrections**, when the caller relaunches you at a join after whoever decides
+- **a person's corrections**, when the caller relaunches you at a join after whoever runs it
   settled the substance you handed back: the log of the passes before, how many they were,
   and each correction with its file and line;
+- **a brief's answers**, from 4.14.0 pinned, or no version that reads, when the caller
+  relaunches you after the person's answers to the substance you handed back rewrote the brief,
+  wherever it is written: the log of the passes before, how many they were, each part of the
+  brief that is new, with its file and line and the kind the caller gave it -- a detail the `CHG`
+  leaves open, a command, a decision written as a `DEC`, the question of an open entry decided
+  in its own thread, and in a hotfix's brief a choice made for the incident --, the path where
+  each `DEC` the brief cites can be read: in the worktree of the branch that holds it, or a copy
+  the caller made of it from that branch;
 - **a brief's changed *Commands***, from 4.13.0 pinned, or no version that reads, when the
   caller relaunches you after the person changed them at the launch proposed: the path of the
   brief, and each line changed, as it was and as it is, with its line;
@@ -87,18 +98,19 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    the pass before, the corrections you made, each with file and line, and the points it left
    out, to review as in a first pass. You cannot run git, so you do not regenerate a diff: the
    corrections are the input. At most three passes in all, but for the one more on a person's
-   corrections and the one more on a brief's changed *Commands*, below. When the caller asked
-   for one, there is no further pass -- but for the one more on a brief's changed *Commands*,
-   below --: what you fixed stands as fixed, the substance objections go back as they are, and
-   the join's review reads both.
+   corrections, the one more on a brief's answers and the one more on a brief's changed
+   *Commands*, below. When the caller asked for one, there is no further pass -- but for the one
+   more on a brief's answers and the one more on its changed *Commands*, below --: what you
+   fixed stands as fixed, the substance objections go back as they are, and the join's review
+   reads both.
    **A person's corrections**, at a join. Relaunched with them, launch a new critic with the
    resumption of a review: the paths, the `CHG` and the framework's path of the first pass,
-   the substance objections they answer, and the corrections of whoever decides, each with
+   the substance objections they answer, and the corrections of whoever runs the join, each with
    file and line. It is a pass among the three, and step 2 and this step go on from there:
-   what it finds of substance goes back as it is, and whoever decides fixes it again or leaves
-   the element it concerns in draft or proposed for a later join. When the three are spent, the
-   corrections have one pass more, on them alone, and no other after it: what that pass finds of
-   substance goes back as it is, and the element it concerns stays in draft or proposed for a
+   what it finds of substance goes back as it is, and whoever runs the join fixes it again or
+   leaves the element it concerns in draft or proposed for a later join. When the three are spent,
+   the corrections have one pass more, on them alone, and no other after it: what that pass finds
+   of substance goes back as it is, and the element it concerns stays in draft or proposed for a
    later join, since a correction made after it would be reviewed by nobody. The cascade of an
    act left, taken back by the revert of the commit that holds it alone, is not a correction:
    it gives back what the passes read, and the caller does not relaunch you for it; a revert
@@ -106,6 +118,24 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    no critic, and say so in the first line of your answer. Where the
    caller asked for one pass, a person's corrections are not read again here: they stay on the
    branch, and the join's review reads them.
+   **A brief's answers**, from 4.14.0 pinned, or no version that reads. Relaunched with the parts
+   of a brief the person's answers rewrote, launch a new critic with the resumption of a review:
+   the paths, the `CHG` and the framework's path of the first pass, the substance objections the
+   answers settle, each new part with file and line and its kind, the path of each `DEC` the
+   brief cites, to review on the new parts alone and on those -- the kind too: a decision passed
+   as a detail, or a change of what the `CHG` says passed as an answer, is an objection on the
+   substance, and
+   so is a decision the brief cites that is not `accepted`. It is one of the brief's passes where
+   one is left -- step 2 goes on from there, a slip fixed --, or, when they are spent, one more
+   on them alone; a hotfix's brief, which has one, has one more -- there a question of an open
+   entry, or a choice the change does not take, is chosen for the incident and said so, not taken
+   as a `DEC` (`cycle`, Step 6). The caller relaunches you once the brief holds every answer, the
+   decisions it waited for included. After it there is no other: what it finds of substance goes
+   back as it is, and the caller shows it with the launch proposed; a brief changed after it, but
+   for a command at the launch proposed, is a brief to review whole, from a first pass. A
+   command among the new parts is read here, and in it you fix nothing, as in the pass below:
+   every objection on it goes back, a slip too, and the person confirms it at "lancio?"; one the
+   person changes after this pass, at the launch proposed, has the pass below.
    **A brief's changed *Commands***, from 4.13.0 pinned, or no version that reads. Relaunched
    with the lines of a brief's *Commands* the person changed at the launch proposed, after the
    brief's review, launch a new critic with the resumption of a review: the paths, the `CHG` and
@@ -127,9 +157,9 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    correct and the element it concerns stays in draft or proposed for a later join; then one
    line each: the
    proposal objections you could not fix -- the file is not yours to write, or the edit was
-   refused -- and, in the pass on a brief's changed *Commands*, those you left by rule, each a
-   line the person sees again before "lancio?"; the points the critic left out after the last
-   pass; for a plan, its line of
+   refused -- and, in the pass on a brief's changed *Commands* and on a command among a brief's
+   answers, those you left by rule, each a line the person sees again before "lancio?"; the points
+   the critic left out after the last pass; for a plan, its line of
    what the plan leaves incomplete, for the review of the diff; at a join, its line of the
    substance of the threads' logs the diff answers; for a diff that cites a `CHG`,
    the items of what must not change the critic could not judge from the diff alone; the

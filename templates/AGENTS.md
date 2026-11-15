@@ -150,26 +150,29 @@ is carried by hand (the framework's `cycle`, Step 6, *The launch*).
 > adds it.
 
 This project writes its documentation in threads that a script computes, each on a branch of
-its own, and lands them on the main line together, at a join that an admin runs. Never write
-the main line. On a thread's branch write new files, new entries in the open registers, parking
-lines and changes of state -- but a `CHG` withdrawn, and the `affects` of an approved one, are
-written at a join, by who decides; anything else a living document should say -- an edit, a line the
+its own, and lands them on the main line together, at a join. What each person may do is an
+action of the roles of `.framework/work.yaml` -- `write`, `implement`, `decide`, `join`,
+`administer` --, which the commands ask: take a decision only for somebody who holds `decide`,
+and what is written at a join only for whoever runs it, who holds `join`. Never write the main
+line. On a thread's branch write new files, new entries in the open registers, parking lines and
+changes of state -- but a `CHG` withdrawn, and the `affects` of an approved one, are written at a
+join, by whoever runs it; anything else a living document should say -- an edit, a line the
 mandatory updates below ask for, a step of a cascade -- is a pending effect in
 `_filoni/<thread>/effetti.md`. What belongs to no thread goes on a parking branch, which the
 person opens; the parking line of rule 4 too, which here waits for that branch: say it in the
 answer, and write it there. A parking branch is pushed only when what it carries is complete:
 from its first commit pushed, the next join lands it whole. Rule 5 for a living document, the mandatory
 updates and the Definition of Done below hold here as effects: a change is done on a thread
-when its effects are written, and `verified` is for whoever decides, at a join. Where this
+when its effects are written, and `verified` is for whoever runs a join, there. Where this
 project pins 4.13.0 or later, or no version that reads, a thread does not write its change
 `implemented`, unless the change has no code to merge: it is ready once the change's
 verification carries the line of its merge request, and the join merges the code and writes
 it. A parking branch named `hotfix-...` is read as a hotfix's: open no other one so. Where this
 project pins 4.12.0 or later, or no version that reads, a choice that is placement, form or
 the classification of an `ICG` is not asked on a thread: take the default, write it, and note
-it in `_filoni/<thread>/scelte.md`, which the join shows to whoever decides; what is substance
+it in `_filoni/<thread>/scelte.md`, which the join shows to whoever runs it; what is substance
 is asked. `FRAMEWORK_PATH/references/additive.md` has the table, the
-format of an effect and of a choice, and who decides what.
+format of an effect and of a choice, and who may do what.
 Between two joins the living documents are behind:
 before reading one as current, look at the effects waiting on it, which the to-do lists per
 document. If this session did not start with the to-do in its context, run it:
@@ -205,16 +208,21 @@ delivery when it comes (the framework's `cycle`, *A hotfix*). Where this project
 later, or no version that reads, a brief whose *Commands* the person changes at the launch
 proposed has one pass more, on the commands changed and what they grant alone, whatever passes it
 had, a hotfix's included, which fixes nothing and hands back every objection, a second change with
-a pass of its own.
+a pass of its own. Where this project pins 4.14.0 or later, or no version that reads, a brief the
+person's answers to its review rewrite has a pass on the new parts alone, once it holds every
+answer -- one of its passes where one is left, one more where they are spent, a hotfix's one
+more, and none after it --, which fixes nothing in a command among them and hands its objections
+to the person; a brief changed after it, but for a command at the launch proposed, is reviewed
+again whole (the framework's `cycle`, Step 6, *The answers to its review*).
 
 If the reviser is not available, or cannot launch the critic, run the critic yourself, with
 the absolute path of `FRAMEWORK_PATH`, or a general-purpose agent told to follow
 `FRAMEWORK_PATH/agents/critic.md` with read-only tools, and say so; fix the objections on the
-proposal -- none in the pass on a brief's changed *Commands*, whose objections go to the
-person --, show the others, and ask again on your corrections and on the points it left out
-only when `FRAMEWORK_PATH/agents/reviser.md` would, with the passes it would have. If you
-cannot run a subagent at all, say that the review did not run. A review that did not run is
-said, never skipped in silence.
+proposal -- none in the pass on a brief's changed *Commands*, nor on a command among a brief's
+answers, whose objections go to the person --, show the others, and ask again on your corrections
+and on the points it left out only when `FRAMEWORK_PATH/agents/reviser.md` would, with the passes
+it would have. If you cannot run a subagent at all, say that the review did not run. A review that
+did not run is said, never skipped in silence.
 
 Write only inside this repository and its worktrees, the exchange -- `_scambio` beside the
 repositories, and the folder `.framework/sessions.yaml` declares, if it declares one -- and

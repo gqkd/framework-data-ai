@@ -140,8 +140,8 @@ and what has to change.
 
 ## In the additive mode
 
-Saying yes or no to a release, freezing the `EVP` and marking a change `verified` are for an
-admin, a deputy or a delegate (`references/additive.md`), and so is where they are written:
+Saying yes or no to a release, freezing the `EVP` and marking a change `verified` want `join`
+(`references/additive.md`, *Who may do what*), and so is where they are written:
 the branch of a join, opened with `work.py join --no-threads` when no thread is ready. There the
 `REL`, the `RLM` and a new `EVR` are new files, and what a release changes in living documents --
 the `RB`, the stage of `RMP` delivered, `ARC#current` -- is rewritten, as the join rewrites.

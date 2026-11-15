@@ -127,8 +127,9 @@ with that one until the decision is accepted on the main line, and `work.py join
 only with that thread, or after it landed -- only after, where its code lands before the join's
 review: on a forge `join` does not call, or answered `--merged` or `--merged-elsewhere`. A thread
 no longer open, the decision not accepted on the main line, is said as such: the decision is
-taken again, and one taken differently wants a new launch. A parking branch ties nothing: a hotfix's code rests
-on the choice its change makes for the incident, and the open decision stays open.
+taken again, and one taken differently wants a new launch. A parking branch ties nothing: a
+hotfix's code rests on a choice made for the incident, which its brief says and its parking
+branch writes down, and the open decision stays open.
 
 Read only, and no network: the main line and the remote branches as this clone has them, after
 whatever fetch was last made. Exit 0, or 2 when the repository does not allow it.
@@ -819,8 +820,8 @@ def compute(root: Path, remote: str, main: str) -> dict:
         # brings it in only with that thread, or after it landed -- only after, where its code
         # lands before the join's review --, and a thread no longer open is a decision to take
         # again (`tied_said`, `work.py` `_tied`). Never a parking branch's --
-        # a hotfix's code is tied to no decision's thread, and its change says the choice made
-        # for the incident.
+        # a hotfix's code is tied to no decision's thread, and its brief says the choice made
+        # for the incident, which its parking branch writes down.
         t["tied"] = [(dec, other) for dec, other in decisions_on(root, t["ref"])
                      if main_tree.decisions.get(dec) != "accepted"] \
             if tie_on and not t["parking"] else []

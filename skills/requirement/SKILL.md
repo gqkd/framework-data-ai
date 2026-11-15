@@ -1,21 +1,17 @@
 ---
 name: requirement
 description: >
-  Bring new information into the Data & AI documentation framework: a functional requirement, a
-  decision taken, a definition, a commitment, a constraint, a customer request, an incident, a
-  correction of something already written, or a new value for something already recorded -- a
-  threshold in an `EVP`, a date, a number. An unfinished thought that is not a requirement yet
-  goes to the parking lot of `OPEN.md`, which is one of this skill's destinations and not a
-  refusal. Classifies it, writes it into its one authoritative document, propagates the linked
-  updates, and flags contradictions with what is already there. Use whenever the user states
-  something worth recording, even when they name no file at all. Triggers on "abbiamo deciso",
-  "il cliente vuole", "hanno chiesto", "aggiungi che", "registra che", "un cliente attivo è",
-  "in realtà il dato arriva ogni ora", "non possiamo far uscire i dati dall'UE", "serve anche
-  che", "requisito", "aggiungi questo requisito", "aggiorna l'EVP", "alza la soglia", "aggiungi
+  Record new information in the Data & AI documentation: a requirement, a decision taken, a
+  definition, a commitment, a constraint, a customer request, an incident, a correction or a new
+  value of something written -- an `EVP` threshold, a date, a number. An unfinished thought goes
+  to the parking lot of `OPEN.md`. Writes it into its one authoritative document with the linked
+  updates, and flags contradictions. Use whenever the user states something worth recording,
+  even naming no file, or asks to update the documentation after a conversation or a change.
+  Triggers on "abbiamo deciso", "il cliente vuole", "hanno chiesto", "aggiungi che", "registra
+  che", "un cliente attivo è", "in realtà il dato arriva ogni ora", "non possiamo far uscire i
+  dati dall'UE", "serve anche che", "requisito", "aggiorna l'EVP", "alza la soglia", "aggiungi
   al parcheggio", "we decided", "the customer wants", "add that", "record that", "actually it
-  works like this", "new requirement", "raise the threshold", "park this for now". Use it also
-  when the user asks to update the documentation after a conversation, or to fix the files
-  because something changed.
+  works like this", "new requirement", "raise the threshold", "park this for now".
 ---
 
 # requirement
@@ -130,7 +126,7 @@ map it shows (`references/additive.md`).
 roadmap has one (`RMP001` reports a heading without a row). Placing it in a stage is not
 this skill's: the stages are kept by `cycle`, at the next opening of a cycle -- on a thread or
 a parking line, where the project pins 4.12.0 or later, or no version that reads, by the join,
-which asks whoever decides --. It does not become a `CHG` and does not get built. That path
+which asks whoever runs it --. It does not become a `CHG` and does not get built. That path
 runs through intake, triage and the `ICG`, which is the `cycle` skill.
 Skipping it is how a product becomes the sum of the last things anyone asked for.
 

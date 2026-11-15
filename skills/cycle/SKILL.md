@@ -120,8 +120,9 @@ came out of it, so a candidate routed back into discovery, and every triage a us
 after reading, left nothing behind at all.
 
 **Propose the classification, do not decide it.** The `ICG` is written `status: proposed`
-and becomes `accepted` when the user says so -- in the additive mode, when an admin, a deputy or
-a delegate says so: a contributor's stays proposed, and the join shows one accepted on a thread.
+and becomes `accepted` when the user says so -- in the additive mode, when somebody who holds
+`decide` says so: one written by somebody who does not stays proposed, and the join shows one
+accepted on a thread.
 On a thread, where the project pins 4.12.0 or later, or no version that reads, the classification
 the rules above give is written without asking and noted in `_filoni/<slug>/scelte.md`; an
 ambiguity that only a decision settles stays a question. A gate crossed automatically is a gate that
@@ -159,7 +160,7 @@ works" but what is observed, measured or asserted.
 
 A `CHG` starts at `status: draft` and becomes `approved` when the user approves it. Only an
 approved one authorizes anything. In the additive mode a change stays in draft on the thread:
-an admin, a deputy or a delegate approves it at a join (`references/additive.md`), and its brief
+whoever runs a join approves it there (`references/additive.md`), and its brief
 comes in the round after -- a hotfix's excepted, below. It carries `affects` in its front
 matter, the documents it is expected to touch -- at the finest section, as
 `references/additive.md` says, and from 4.12.0 pinned, or
@@ -178,28 +179,30 @@ gives the true classification; its `CHG` is short, the three sections, `hotfix: 
 `affects`. Routed `none` or `product`, it goes as below; routed `architecture` or `both`, it wants
 a minimal `DEC` in its `derives_from`, written with it -- in the additive mode in the same join
 --, and `CHG005` says one missing. In
-the additive mode whoever decides says "facciamo una hotfix" and `contribute` carries the lightning
-join (*The hotfix*): a join with no thread, the `SIG` where it is not there yet, the `ICG` and the
-`CHG` deriving from the signal, the change's block with its
+the additive mode whoever holds `join` says "facciamo una hotfix" and `contribute` carries the
+lightning join (*The hotfix*): a join with no thread, the `SIG` where it is not there yet, the
+`ICG` and the `CHG` deriving from the signal, the change's block with its
 code prefixes in the contribution policy where the project has one, one pass of review before the
 approval, and the brief written right after it in the same join, with the rules of Step 6 and one
 pass too -- the exception to the round after, since a hotfix cannot wait a round and has no thread
 --; the next join with the whole review reads the `CHG` again, and its delivery when it comes,
 and the brief keeps its one pass, its work done once the code is written and its rules the
 `CHG`'s -- but for the one more on its *Commands*, where the person changes them at the launch
-proposed (Step 6, *The commands*). Outside the mode it is approved as any
-change, and its brief written at once. `hotfix: true` is written by whoever decides -- in the
-additive mode on a join's branch, written or taken off on a thread or a parking line being a
-`BR006` --. An objection
+proposed (Step 6, *The commands*), and, from 4.14.0 pinned, or no version that reads, the one on
+what the person's answers to its review rewrote (Step 6, *The answers to its review*). Outside
+the mode it is approved as any change, and its brief written at once. `hotfix: true` is written by
+whoever approves it -- in the additive mode whoever runs the join, on its branch, written or taken
+off on a thread or a parking line being a `BR006` --. An objection
 on a hotfix already in production, `approved` or `implemented`, is settled by a new `CHG` that
 derives from it, never by a withdrawal, which would say it is never to be carried out;
 `rolled-back` only where its code is taken out. One whose code will not reach production is
 withdrawn, at a join in the additive mode, `withdrawn_by` the `DEC` that says so. When
-nobody who decides can be reached, the code goes with `no-chg: hotfix <reference>` in its merge
-request, and afterwards -- in the additive mode, below 4.13.0 pinned at the first join; from
+nobody who can approve it can be reached, the code goes with `no-chg: hotfix <reference>` in its
+merge request, and afterwards -- in the additive mode, below 4.13.0 pinned at the first join; from
 4.13.0 pinned, or no version that reads, at the one that brings in its parking branch, not the
-first after the merge where the branch is late (below) -- whoever decides writes the `SIG`, the
-`ICG` and a `CHG` with `hotfix: true` that says it was authorized after.
+first after the merge where the branch is late (below) -- whoever approves changes, in the
+additive mode whoever runs that join, writes the `SIG`, the `ICG` and a `CHG` with `hotfix: true`
+that says it was authorized after.
 
 **A hotfix's code session**, from 4.13.0 pinned, or no version that reads, is launched as any (Step
 6, *The launch*), and nothing of it is carried by hand. In the additive mode a hotfix has no
@@ -210,26 +213,27 @@ becomes `parcheggio-hotfix-...`, pushed empty, and is the hotfix's claim: a seco
 name is refused, and then somebody else has the hotfix -- launch nothing, and say so. The code's
 branch takes its name, and `code` runs with `--root` on its worktree. The hotfix of a lightning
 join is launched there once `join --merge` has landed it (`contribute`, *The hotfix*); an approved
-hotfix anybody can launch the same way, and on a machine with no brief of it -- none kept, no copy
-of a launch before, nor, below 4.14.0 pinned, one in its exchange --, the brief is written again in
-that session, naming the `CHG` in that worktree, by Step 6 and with one pass of review, as the
-lightning join's, and kept for its first call. When the code session delivers, open its merge
-request on the person's yes, as for any launch, and bring the whole delivery onto the branch, in
-`_filoni/<slug>/consegne/<CHG>/`: `documentazione.md`, from which you write the effects,
-`verifica.md`, `evidenze/` -- which enters the history of the documentation with it: read its text
-files first, and a file that carries the value of a credential is said to the person, who deletes
-or cleans it in the exchange before it comes onto the branch, deleting `evidenze/` too where it is
-left empty, which git would not keep and `integrate` would find missing; an image is not read --
-and `mr-link.txt`, with the line `Merge request: <link> @ <commit>`, the commit the head of the
-code's branch is at then. Commit, close the launch with `integrate` on the branch, and push; a
-change asked after, on the merge request, is a new launch on the same branch (Step 6, *The
-launch*), whose delivery comes onto it the same way. The branch lands at the first join after its
-code is merged, by the project's own way to production, never by a join, whoever runs it -- `join`
-asks the forge, on GitHub, or, on a forge it does not call, whoever decides, and a branch whose
-code is not merged waits --, where whoever decides brings the verification and the link from that
-folder into the change's §Verification, with the texts of the join, which its review reads, and
-does the checks. Outside the additive mode there are no branches: an approved hotfix's delivery is
-integrated as any change's, and one with `no-chg` once its change is written.
+hotfix anybody who holds `implement` can launch the same way, and on a machine with no brief
+of it -- none kept, no copy of a launch before, nor, below 4.14.0 pinned, one in its exchange --,
+the brief is written again in that session, naming the `CHG` in that worktree, by Step 6 and with
+one pass of review, as the lightning join's, and kept for its first call. When the code session
+delivers, open its merge request on the person's yes, as for any launch, and bring the whole
+delivery onto the branch, in `_filoni/<slug>/consegne/<CHG>/`: `documentazione.md`, from which you
+write the effects, `verifica.md`, `evidenze/` -- which enters the history of the documentation
+with it: read its text files first, and a file that carries the value of a credential is said to
+the person, who deletes or cleans it in the exchange before it comes onto the branch, deleting
+`evidenze/` too where it is left empty, which git would not keep and `integrate` would find
+missing; an image is not read -- and `mr-link.txt`, with the line
+`Merge request: <link> @ <commit>`, the commit the head of the code's branch is at then. Commit,
+close the launch with `integrate` on the branch, and push; a change asked after, on the merge
+request, is a new launch on the same branch (Step 6, *The launch*), whose delivery comes onto it
+the same way. The branch lands at the first join after its code is merged, by the project's own
+way to production, never by a join, whoever runs it -- `join` asks the forge, on GitHub, or, on a
+forge it does not call, whoever runs it, and a branch whose code is not merged waits --, where
+whoever runs the join brings the verification and the link from that folder into the change's
+§Verification, with the texts of the join, which its review reads, and does the checks. Outside
+the additive mode there are no branches: an approved hotfix's delivery is integrated as any
+change's, and one with `no-chg` once its change is written.
 
 With `no-chg`, at the same versions, the documentation session writes a brief with no change:
 its *Mandate* the reference and what breaks, its *Guardrails* all but the change's line, its
@@ -243,7 +247,7 @@ before the launch: the brief names it, its folder in the exchange carries it, an
 written later takes it. In the additive mode it is reserved from the parking branch, by
 `work.py reserve`, which refuses outside a work branch, and at the join that brings that branch
 in, once its code is merged -- not the first join after the merge, where the branch is late: the
-change waits for it --, whoever decides writes the `SIG`, the `ICG` and the change with that
+change waits for it --, whoever runs it writes the `SIG`, the `ICG` and the change with that
 number -- `BR003` takes a number reserved for a branch the join merges --, before the effects
 the branch brings, and approves it and writes it `implemented` at step 5. Outside the mode it is
 the first number free when the brief is written: two elements can take the same one, and the
@@ -277,7 +281,7 @@ A change that belongs to no increment is legal, and the digest places it after e
 say so when the person chooses it. On a thread, where the project pins 4.12.0 or later, or no
 version that reads, do not ask: write the increment its decisions or issues derive from -- none
 where there is not one only -- and note it in `_filoni/<slug>/scelte.md`, which the join shows
-to whoever decides.
+to whoever runs it.
 
 ## Step 5 · The cycle plan
 
@@ -317,7 +321,7 @@ says what each field means; what follows is when to touch them.
      report what does not agree.
 
   In the additive mode, where the project pins 4.12.0 or later, or no version that reads, a
-  thread writes no stage, so the first time is a join's: it asks whoever decides whether to
+  thread writes no stage, so the first time is a join's: it asks whoever runs it whether to
   set them up, when a thread or a parking branch brings a change to a roadmap without them,
   and follows these four steps on its branch (`contribute`, the join).
 
@@ -326,7 +330,7 @@ attests it, as for any other (`LC006`). That is the reason to touch the stages a
 of the cycles, and not every day. In the additive mode it is a pending effect, and the stages
 change at a join; where the project pins 4.12.0 or later, or no version that reads, a thread
 or a parking line does not touch the `delivery_stages`, nor asks whether their sequence still
-holds: the join asks whoever decides, when a branch it lands brings a new increment or an
+holds: the join asks whoever runs it, when a branch it lands brings a new increment or an
 effect on that roadmap, and one that leaves the roadmaps as they were asks nothing
 (`contribute`, the join). The rest of this step -- the increments, their breaking down, `state:
 delivered` -- stays on the branch: what it changes in `RMP.md` as pending effects, the entries
@@ -342,6 +346,13 @@ compose.
 Mandate            CHG-NNN §what-changes
 Guardrails         CHG-NNN §what-must-not-change
                    products/<p>/OPEN.md and platform/OPEN.md, the decisions it may not take
+                   DEC-NNN, decided for this change, which it follows and does not take: its
+                   path, or what it decides; an entry it closes is decided, where OPEN.md
+                   still reads it open
+                   in a hotfix's brief, a choice made for the incident on an entry it names,
+                   or on a choice of product the change does not take: followed, the entry
+                   left open, not decided, and documentazione.md says what the code does
+                   for it
                    a copy of credentials only in your scratchpad, never under the folder of
                    the repositories, named by its path and its keys, never their values,
                    deleted when you close unless your person asks to keep it, and your
@@ -409,6 +420,72 @@ first call writes the brief of its launch -- given, kept, or the copy -- and kee
 same way one found that is neither; below 4.14.0 pinned, with none given nor kept, it takes the one
 found, as 4.13.0 did. Tell the person as a fact. Show each line a stop prints before it runs, and
 run it only on the person's yes.
+
+**The answers to its review**, where the project pins 4.14.0 or later, or no version that reads.
+What the review of a brief hands back of substance goes to the person, and their answers rewrite
+the brief before the launch is proposed. Sort them, and tell the reviser the kind of each, which
+its review reads as well:
+1. a detail the `CHG` leaves open -- "the counts are compared with the week before" --: into the
+   brief;
+2. a command -- "the test is `python3 -m unittest -q`" --: into the brief, as *The commands*
+   says, and the person confirms it at "lancio?";
+3. a decision the `CHG` does not take and no open entry asks -- "a customer with no data in the
+   last 7 days gets no score, not zero", a choice of product --: a `DEC` deriving from the `CHG`,
+   which the brief cites, written `accepted` on the person's word as `resolve` writes one -- in
+   the additive mode on the thread's branch, where the person, who holds it, holds `decide`: where
+   they do not, it is written `proposed` and pushed, and `accepted` there only on the yes of
+   somebody who does, which the person brings, named in `approvers` (`BR004`), the launch waiting
+   for that yes. An answer that changes what
+   the `CHG` says -- what changes, what must not change -- is no answer but the `CHG` to change:
+   an approved one is not edited, so a new `CHG` replaces it, by Step 4, and the first is
+   withdrawn naming it in `withdrawn_by` -- in the additive mode both at a join, by whoever runs
+   it, the withdrawal once the mandate's thread is released or joined (`references/additive.md`,
+   *Who may do what*) --, and the launch is the new change's, on a brief of its own;
+4. the question of an open entry -- "where does the SQL run", which an open `OD` asks --: that
+   entry's, put to the person as the entry, its question, its alternatives, its
+   `default_in_force`, its cost to reverse and, where a hotfix left a line on it (on the main
+   line, or in the additive mode still an effect on its parking branch, which the to-do lists
+   among the effects waiting), what that hotfix's code does for the incident, and decided before
+   the launch -- outside the additive mode by `resolve`, on the person's answer; in it at once,
+   in the entry's own thread, by whoever holds `decide`, as `contribute` says (*A decision the
+   launch waits for*) --; nothing
+   goes on on its `default_in_force`. The brief cites the `DEC` on the line of its *Guardrails*
+   for the decisions the code session follows and does not take, as for type 3, with the branch
+   that holds it until a join brings it to
+   the main line -- at its path in that thread's worktree where it is on this machine, and
+   otherwise with what it decides written out, since the code session reads no branch.
+
+A hotfix does code alone, and closes no open decision nor takes one: in its brief a question of
+the third or the fourth kind is chosen for the incident alone, by whoever approves it -- in the
+additive mode whoever runs its lightning join --, or by whoever launches it, for one with
+`no-chg` or one launched later, and the brief says so; the entry stays open, with a line in its
+prose saying what the hotfix's code does for the incident -- not a field: the entry's map takes
+no other key --, and a choice of the third kind becomes a new open entry, its `default_in_force`
+the choice made, so that it is decided as any other. Both are written with the hotfix's
+delivery, as what its code does, which its `documentazione.md` says: in the additive mode on its
+parking branch, landing only once its code is merged (`contribute`, *A decision the launch
+waits for*); outside it when the delivery is integrated. Where they land, as where they are
+integrated, an entry a `DEC` decided meanwhile takes no line, a new entry whose question a `DEC`
+decided meanwhile is closed with that `DEC`, and code that does otherwise than the `DEC` is a
+`KI`, whose repair changes the code. A hotfix withdrawn before its delivery lands leaves none of
+them -- outside the additive mode, where it was integrated already, whoever withdraws it takes
+off the line, and the new entry where it is still open --, and where the
+brief of the lightning join is not at hand, whoever launches the hotfix later chooses again, and
+the brief says so.
+
+Then, once the brief holds every answer -- where the launch waits for a decision, the pass waits
+with it --, the reviser reads the new parts of the brief alone, relaunched with them, each with
+its kind, and with where each `DEC` the brief cites can be read -- the worktree of the branch that
+holds it, or a copy of it from that branch in your scratchpad --: one of its three passes
+where one is left, one more where they are spent, and none after it; a hotfix's brief, which has
+one, has one more, on the answers alone. What it finds of substance goes back to the person, shown
+with the launch proposed, who decides whether to launch on it. A brief changed after that pass
+-- an answer to what it handed back, a decision taken otherwise --, but for a command changed at
+the launch proposed, below, is a brief written again, reviewed whole, with the passes of a brief.
+A command among the answers is read in
+that pass, which fixes nothing in it and hands back what it finds, as the pass of *The commands*
+does; a command the person changes after it, at the launch proposed, has the pass of
+*The commands*.
 
 **Where the brief goes.** When `.framework/sessions.yaml` declares `exchange:` and the project pins
 a version below 4.13.0, write the brief to `<exchange>/in-arrivo/CHG-NNN/brief.md`, creating the
@@ -562,7 +639,9 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    launch on the same branch: the brief with what to change and why at its end, reviewed, kept or
    given with `--brief` to the first call; a new launch with no change of the brief -- to bring
    the code up to its base -- starts from the copy by itself. A launch made with a plugin before
-   4.14.0 has no copy: there, the brief goes back in `in-arrivo/<CHG>/` first.
+   4.14.0 has no copy: below 4.14.0 pinned, the brief goes back in `in-arrivo/<CHG>/` first; from
+   4.14.0 pinned, or no version that reads, it is written in a file of your session, reviewed
+   whole, and given with `--brief`.
 
 With the sandbox, every call of `code` leaves it where the settings let it out, by the third
 entry of `sandbox.excludedCommands`, `python3 *exchange.py* code *` (`references/workstation.md`):
@@ -593,8 +672,9 @@ whoever implements a change holds its thread, and this skill does not open it --
 does (*Taking a thread*), where nobody holds it. Where the person holds it, start from its
 worktree. The brief is written there, with the path of the `CHG` there and its review, and the
 launch leaves from that worktree, `--root` on it. Where `open --thread` refuses -- a mandate
-that waits, a thread in somebody else's hands --, launch nothing, and say why. An approved
-hotfix has no thread: anybody launches it from its parking branch (*A hotfix*, Step 4).
+that waits, a thread in somebody else's hands, a person who does not hold `implement` --, launch
+nothing, and say why. An approved hotfix has no thread: anybody who holds `implement` launches
+it from its parking branch (*A hotfix*, Step 4).
 
 Two levels of evaluation exist and merging them is a costly mistake. **Task acceptance** is
 `CHG §how-we-know-it-worked` plus the validator plus the project's tests: did this change

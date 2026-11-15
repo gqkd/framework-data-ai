@@ -162,7 +162,7 @@ Propose a diff and wait for everything else. In particular:
   wrong, the repair is a new document with `supersedes`, and the old one moves to
   `status: superseded`. The `status` field is the only one you may touch in place, and on a
   `CHG` the fields that move with it -- `verified_by`, `withdrawn_by`, `affects` --, the last
-  two as who decides writes them (`BR006`).
+  two as whoever approves changes writes them -- at a join, in the additive mode (`BR006`).
 
 ## What you must never do
 
@@ -519,11 +519,12 @@ the main line has already closed: put the two decisions side by side for the per
 choose. `BR003` is a number written without a reservation: renumbered the same way. On a join's
 branch only the join's own numbers are renumbered: `join` leaves out, before merging, a thread
 whose new number is taken or not reserved for it, and a number a merged thread created is never
-renumbered there -- whoever decides abandons the join (`join --abandon`) and opens it again
+renumbered there -- whoever runs the join abandons it (`join --abandon`) and opens it again
 without that thread, which `renumber` refusing it says. `BR006` is a mandate withdrawn, or its
 forecast moved, when or where it may not be: say which of its cases it is, and leave the move to
-who decides, at a join; from 4.12.0 pinned, or no version that reads, also `hotfix: true` written
-or taken off on a thread or a parking line, which whoever decides writes, on a join's branch.
+whoever runs a join, there; from 4.12.0 pinned, or no version that reads, also `hotfix: true`
+written or taken off on a thread or a parking line, which whoever runs a join writes, on its
+branch.
 From 4.12.0 pinned, or no version that reads, it is also a mandate brought back out of `withdrawn`:
 it stays withdrawn, and what it would have done comes back as a new `CHG`, deriving from it or from
 the decision. `ci/branches.yml` runs the same comparison on every pull request, and opens an issue
@@ -668,8 +669,8 @@ validator reports a missing or edited section: the list is where it shows.
 **Adopting 4.13.0 or a later version, two lines come first, and they are this skill's to
 write.** From 4.13.0 a change is implemented by a code session that a documentation session
 launches on its brief in the exchange, and in the additive mode a join merges the code of a
-thread before its documentation lands -- on a forge it does not call, whoever decides merges it
-there, at the join's first step --: the exchange declared is a requirement to implement
+thread before its documentation lands -- on a forge it does not call, whoever runs the join
+merges it there, at its first step --: the exchange declared is a requirement to implement
 (`references/contributions.md`, *The exchange between sessions*), and the way a join merges is
 the project's to say. `migrate.py --adopt` writes neither -- in this version it writes, as
 before, `framework.yaml` and the framework's sections of `AGENTS.md` --, so where the project
@@ -681,15 +682,16 @@ moves to 4.13.0 or later, before `--adopt`, write the lines that are missing:
   `rebase`, the way the project's code repositories merge a merge request. Outside the mode it
   is not written: nothing reads it there, and the validator reports it (`WK002`).
 
-In the additive mode the values are the admin's, who alone adopts: ask the admin for the way of
-merging, and for the place where it is not `_scambio`, rather than reading either off a forge
-or a repository. A `merge_method` the admin leaves out is not a finding: a join then merges the
-code the one way its repository admits, or asks whoever decides once. There both lines go in
-the worktree of the join that brings the project to 4.13.0, on the admin's yes, committed on
+In the additive mode the values are theirs who hold `administer`, who alone adopt, on the branch
+of a join they run, which wants `join` too (`references/additive.md`, *Who may do what*): ask
+them for the way of merging, and for the place where it is not `_scambio`, rather than reading
+either off a forge or a repository. A `merge_method` they leave out is not a finding: a join then
+merges the code the one way its repository admits, or asks whoever runs it once. There both lines
+go in the worktree of the join that brings the project to 4.13.0, on their yes, committed on
 that branch before `--adopt`, which in that mode adopts only what a commit holds. Outside the
 mode the `exchange:` line is proposed on the person's yes, before `--adopt` too. Written first,
 the exchange makes the section of `AGENTS.md` on it one that `--adopt` writes rather than skips.
-In the additive mode tell the admin, too, that from that version whoever writes the code holds
+In the additive mode tell them, too, that from that version whoever writes the code holds
 its thread, so a person who writes only code enters `people` before implementing (`contribute`,
 *A thread with a change, and its code*).
 
