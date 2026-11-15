@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 THREADS = "_filoni"
 EFFECTS = "effetti.md"
 CHOICES = "scelte.md"
+DECISIONS = "decisioni.md"
 REVIEW = "revisione.md"
 DELIVERIES = "consegne"
 
@@ -199,3 +200,43 @@ def read_choices(text: str) -> tuple[list[Choice], list[tuple[int, str]]]:
             continue
         choices.append(Choice(n, *cells))
     return choices, problems
+
+
+# THE DECISIONS A MANDATE'S CODE RESTS ON, FROM 4.14.0. The brief of a mandate may cite a `DEC`
+# taken for it on the branch of another thread -- an open decision its review asked, decided at
+# once by whoever may (`decide`), in the thread that holds it. The code then rests on a decision
+# no join has brought yet, and the thread of the mandate says so in
+# `_filoni/<slug>/decisioni.md`, one line per decision, the name of the thread that holds it
+# after the colon:
+#
+#     - DEC-110: atlas-od-004
+#
+# The to-do says the two threads go together, and the join brings the mandate's in only with
+# that thread, or after it landed -- only after, where its code lands before the join's review
+# --; a thread no longer open, the decision not accepted, is a decision to take again. `join
+# --finish` and `--merge` read the ties again, and `--finish` drops the file with `_filoni/`. A title,
+# `# ...`, before the first line, and blank lines anywhere, may stand; nothing else. A line
+# naming the thread whose file it is ties nothing: the reader of the file says it (`EFF003`).
+DECISION_LINE = re.compile(r"^-\s+(?P<dec>DEC-\d+):\s+(?P<thread>[a-z0-9][a-z0-9-]*)\s*$")
+
+
+def read_decisions(text: str) -> tuple[list[tuple[str, str]], list[tuple[int, str]]]:
+    """The decisions in the text, each `(DEC, thread)`, and what in it cannot be read, by line."""
+    found: list[tuple[str, str]] = []
+    problems: list[tuple[int, str]] = []
+    seen: dict[str, int] = {}
+    for n, line in enumerate(text.splitlines(), 1):
+        if not line.strip() or (line.startswith("# ") and not found):
+            continue
+        m = DECISION_LINE.match(line.strip())
+        if m is None:
+            problems.append((n, "a line that is not `- DEC-<number>: <thread>`, the decision and "
+                                "the name of the thread that holds it, as the to-do names it."))
+            continue
+        if m.group("dec") in seen:
+            problems.append((n, f"{m.group('dec')} again, already at line {seen[m.group('dec')]}: "
+                                "one line per decision."))
+            continue
+        seen[m.group("dec")] = n
+        found.append((m.group("dec"), m.group("thread")))
+    return found, problems

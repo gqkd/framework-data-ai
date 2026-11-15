@@ -194,6 +194,16 @@ PIN_LINE_CODE_SINCE = "4.12.0"
 # them. Below, an empty block beside another is still `EXC003`, as a second integration was a
 # folder joined by hand.
 JOINED_SINCE = "4.13.0"
+# Where `.framework/work.yaml` may write `roles`, who may do what, and the commands, `BR004`,
+# the quiet of `LC006` and `PR005` on a join and the main-line job read the actions from it
+# (`_branches.ACTIONS`): below it the key is not read -- `WK001`, as a validator of before says
+# it -- and the roles are those `admins` and `deputies` give, read as the built-in ones, which
+# is what they gave before.
+ROLES_SINCE = "4.14.0"
+# Where a mandate's thread says in `_filoni/<slug>/decisioni.md` the decisions its code rests on,
+# taken on the branch of another thread, and `EFF003` reads it; `work.py join` and the to-do
+# read the same version.
+DECISIONS_SINCE = "4.14.0"
 # The version whose rules this run reads, in place of the one the project declares: set by
 # `--rules-version`, which `migrate.py` passes so that what the project will be told once it
 # declares the version of arrival is seen before the number is written. The rules only:
@@ -384,7 +394,25 @@ def load_exchange(root: Path) -> tuple[str | None, Path | None]:
     return str(data["exchange"]).strip(), place
 
 
-def load_work(root: Path, report: "Report") -> dict | None:
+def roles_read(project: dict | None) -> bool:
+    """Whether `roles` in `.framework/work.yaml` is read: where the project pins `ROLES_SINCE`
+    or later, or no version that reads. The commands and the checks read it here, each with the
+    pin of the commit whose `work.yaml` it reads."""
+    return rules_hold(project or {}, ROLES_SINCE)
+
+
+def _project_quietly(root: Path) -> dict:
+    """`framework.yaml`, or an empty map: for a reader of `work.yaml` that is not handed the
+    project, read here and quietly -- `load_project` stops on what it cannot read, and the
+    validator, which reads it first, says so."""
+    try:
+        data = yaml.safe_load((root / "framework.yaml").read_text(encoding="utf-8")) or {}
+    except (OSError, UnicodeError, yaml.YAMLError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def load_work(root: Path, report: "Report", project: dict | None = None) -> dict | None:
     """`.framework/work.yaml`, the declaration that documentation is written on branches.
 
     None where the file does not exist, which is every project that does not work that way.
@@ -393,6 +421,11 @@ def load_work(root: Path, report: "Report") -> dict | None:
     not stop this one.
     What does not parse still stops, because a declaration that cannot be read is the one
     that would leave `BR003` silent and read as satisfied.
+
+    `roles`, from `ROLES_SINCE` pinned -- `project`, or the `framework.yaml` beside `root` --:
+    a mapping of roles, each `people` and `can`, whose shape stops as `admins` does, an action
+    or a key of a role this version does not know a `WK001`. Below it, the key a validator of
+    before does not know, `WK001` as there.
     """
     path = root / _branches.WORK
     if not path.exists():
@@ -431,35 +464,104 @@ def load_work(root: Path, report: "Report") -> dict | None:
                    f"`{key}` is not a key this version reads, so it does nothing here. This "
                    f"file holds: {', '.join(sorted(_branches.WORK_KEYS))}. A newer version may "
                    "read it; until the project declares that version, it is only text.")
-    check_roles(data, root, report)
+    pin = project if project is not None else _project_quietly(root)
+    roles_on = roles_read(pin)
+    if data.get("roles") is not None and not roles_on:
+        # What a validator of the version pinned says of it, a key it does not know: the rules
+        # follow the pin, and an annotation written for one must not turn into an `AN001` here.
+        report.add("WK001", _branches.WORK,
+                   f"`roles` is read from {ROLES_SINCE} pinned, and the project pins "
+                   f"{RULES_VERSION or pin.get('framework_version')}"
+                   ": until it declares that version, it does nothing here, and who may do "
+                   "what is read from `admins` and `deputies`. Write it at the join that adopts "
+                   f"{ROLES_SINCE}, or after.")
+    elif data.get("roles") is not None:
+        _read_roles(path, data["roles"], report)
+    check_roles(data, root, report, roles_on)
     return data
 
 
-def check_roles(work: dict, root: Path, report: "Report") -> None:
+def _read_roles(path: Path, roles, report: "Report") -> None:
+    """The shape of `roles`, which stops where it does not read -- a declaration of who may do
+    what read as no declaration at all would leave everybody refused, or `BR004` silent --, and
+    what in it this version does not know, `WK001`: the next version may add an action, or a key
+    to a role, and must not stop this one."""
+    if not isinstance(roles, dict):
+        sys.exit(f"{path}: `roles` is a mapping, each role by its name: "
+                 "`<role>: {people: [...], can: [...]}`.")
+    for name, role in roles.items():
+        if not isinstance(role, dict):
+            sys.exit(f"{path}: `roles.{name}` is a mapping, `{{people: [...], can: [...]}}`.")
+        for key in ("people", "can"):
+            if role.get(key) is not None and not isinstance(role[key], (list, dict) if key ==
+                                                            "people" else list):
+                sys.exit(f"{path}: `roles.{name}.{key}` is a list, and a single value would read "
+                         "as no list at all.")
+        for key in sorted(set(map(str, role)) - set(_branches.ROLE_KEYS)):
+            report.add("WK001", _branches.WORK,
+                       f"`roles.{name}.{key}` is not a key of a role this version reads, so it "
+                       f"does nothing here. A role holds: {', '.join(_branches.ROLE_KEYS)}.")
+        unknown = [str(a) for a in as_list(role.get("can")) if str(a) not in _branches.ACTIONS]
+        if unknown:
+            report.add("WK001", _branches.WORK,
+                       f"`roles.{name}` can {', '.join(f'`{a}`' for a in unknown)}, which "
+                       f"{'is not an action' if len(unknown) == 1 else 'are not actions'} this "
+                       f"version reads, so it gives nothing here. The actions: "
+                       f"{', '.join(_branches.ACTIONS)}.")
+
+
+def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False) -> None:
     """`WK002`: the roles, and the additive mode, as `.framework/work.yaml` declares them, hold
     together.
 
-    An admin or a deputy is among the people, or no `--who` can name them. In the additive mode
-    only the admins, the deputies and whoever holds a delegation decide, and `work.py join`
-    refuses where nobody is named: a mode with nobody to decide is a mode in which everything
-    waits, and one with no exchange is one where nothing a code session learned arrives.
-    Outside the mode the deputies, the rereading and the thresholds do nothing, and a file that
-    sets them reads as though they did.
+    Whoever a role names is among the people, or no `--who` can name them. In the additive mode
+    somebody holds `join` and somebody `administer` -- without `roles`, an admin: `work.py join`
+    refuses whoever does not hold `join`, a mode with nobody to run a join is a mode in which
+    everything waits, and one with no exchange is one where nothing a code session learned
+    arrives. With `roles` read (`roles_on`), `admins` and `deputies` are read no more, and a file
+    that keeps them reads as though they still counted. Outside the mode the deputies, the
+    roles, the rereading and the thresholds do nothing, and a file that sets them reads as
+    though they did.
     """
     people = _branches.names(work.get("people"))
     admins, deputies = _branches.names(work.get("admins")), _branches.names(work.get("deputies"))
-    stray = sorted((admins | deputies) - people) if people else []
-    if stray:
-        report.add("WK002", _branches.WORK,
-                   f"{', '.join(stray)} {'is' if len(stray) == 1 else 'are'} among the admins or "
-                   "the deputies and not among the people: `--who` accepts only the people, so "
-                   "a role nobody can act under is no role.")
+    written = _branches.roles_written(work, roles_on)
+    if written:
+        named = {n for held, _ in _branches.role_table(work, True).values() for n in held or ()}
+        stray = sorted(named - people) if people else []
+        if stray:
+            report.add("WK002", _branches.WORK,
+                       f"{', '.join(stray)} {'is' if len(stray) == 1 else 'are'} named in "
+                       "`roles` and not among the people: `--who` accepts only the people, so "
+                       "a role nobody can act under is no role.")
+        kept = [k for k in ("admins", "deputies") if work.get(k) is not None]
+        if kept:
+            report.add("WK002", _branches.WORK,
+                       f"{' and '.join(f'`{k}`' for k in kept)} beside `roles`, which is what "
+                       "is read: say them as roles -- `admin`, which can every action, "
+                       "`product-owner`, which can all but `administer` --, and take "
+                       f"{'them' if len(kept) > 1 else 'it'} off.")
+    else:
+        stray = sorted((admins | deputies) - people) if people else []
+        if stray:
+            report.add("WK002", _branches.WORK,
+                       f"{', '.join(stray)} {'is' if len(stray) == 1 else 'are'} among the admins "
+                       "or the deputies and not among the people: `--who` accepts only the "
+                       "people, so a role nobody can act under is no role.")
     if work.get("mode") == "additive":
         if not people:
             report.add("WK002", _branches.WORK,
                        "`mode: additive` with no `people`: anybody is accepted as `--who`, and "
                        "a join, which names who made it, refuses to run.")
-        if not admins:
+        if written:
+            for action, what in (("administer", "changes `work.yaml`, gives a delegation or "
+                                                "adopts a version"),
+                                 ("join", "runs a join, approves a change or lands a thread")):
+                if not _branches.holders(work, set(), action, True):
+                    report.add("WK002", _branches.WORK,
+                               f"`mode: additive` and nobody holds `{action}` in `roles`: "
+                               f"nobody {what}, and everything waits.")
+        elif not admins:
             report.add("WK002", _branches.WORK,
                        "`mode: additive` with no `admins`: nobody decides an open decision, "
                        "approves a change or joins the threads, and everything waits.")
@@ -475,7 +577,7 @@ def check_roles(work: dict, root: Path, report: "Report") -> None:
                        "thread.")
     else:
         idle = [k for k in ("deputies", "rereading", "thresholds", "merge_method")
-                if work.get(k) is not None]
+                + (("roles",) if roles_on else ()) if work.get(k) is not None]
         if idle:
             report.add("WK002", _branches.WORK,
                        f"{', '.join(f'`{k}`' for k in idle)} without `mode: additive`: read only "
@@ -565,8 +667,8 @@ def load_annotations(root: Path) -> tuple[list[dict], bool, str | None]:
 
 # The checks of the exchange that `require_all` does not count: its upkeep, the state and the
 # shape of a working folder that differs on every machine and that CI never sees. A ruling on
-# them would go into a file every machine shares, which in the additive mode only an admin
-# writes, at a join. Still warnings, still annotatable. Not what exposes something -- `EXC005`, a
+# them would go into a file every machine shares, which in the additive mode only whoever holds
+# `administer` writes, at a join. Still warnings, still annotatable. Not what exposes something -- `EXC005`, a
 # credential in the list or a copy of one under the projects folder, and `EXC006`, which says
 # among other names an exchange inside a git repository, where one `git add` publishes what is
 # in it --, nor `EXC008`, which reads the value committed, the same on every machine.
@@ -1868,11 +1970,12 @@ def read_joins(repo: Repository) -> dict[str, str]:
     `Ricongiungimento-di:`, and lands with a merge of its own whose message names its branch.
     What it brought is what the signed commit reaches and the merge's first parent does not: the
     threads' commits, the join's merges and rewriting -- not a commit made on its branch after it
-    was signed, which no signature covers. The signer is somebody who decides, as the main-line
-    job asks: an admin or a deputy in the `work.yaml` of the merge's first parent, or whoever a
-    delegation this clone holds names, given before the merge -- one given later does not make
-    an earlier join quiet, and one revoked since is not seen: what that delegate landed is then
-    read as text that reached the main line outside a join.
+    was signed, which no signature covers. The signer holds `join`, as the main-line job asks:
+    by a role in the `work.yaml` of the merge's first parent, read with the version that commit
+    pins (`roles_read`) -- below `ROLES_SINCE`, an admin or a deputy --, or by a delegation this
+    clone holds, given before the merge -- one given later does not make an earlier join quiet,
+    and one revoked since is not seen: what that delegate landed is then read as text that
+    reached the main line outside a join.
 
     This runs without knowing which branch is the main line. A join that reached it without a
     merge naming it -- a fast-forward -- brings nothing here: its text is read as any other, and
@@ -1905,7 +2008,7 @@ def read_joins(repo: Repository) -> dict[str, str]:
         return {}
     brought: dict[str, str] = {}
     behind: set[str] = set()             # what the first parents seen so far reach: closed
-    roles: dict[str | None, dict] = {}
+    roles: dict[tuple, tuple[dict, bool]] = {}
     tags = _git(["for-each-ref", "--format=%(taggerdate:iso-strict)%00%(contents)%1e",
                  _branches.DELEGATION_REF.rstrip("/")], repo.root)
     delegations: list[tuple[str, datetime]] = []
@@ -1934,15 +2037,21 @@ def read_joins(repo: Repository) -> dict[str, str]:
             continue                     # not the landing of a join
         walk([first], set(), behind)
         inside = walk(others, behind)
-        oid = repo.oid(first, _branches.WORK)
+        # The roles and the pin of the first parent, read together: a join that writes `roles`
+        # and the version that reads them does not make its own signer one who joins.
+        oid = (repo.oid(first, _branches.WORK), repo.oid(first, "framework.yaml"))
         if oid not in roles:
-            try:
-                work = yaml.safe_load(repo.blob(first, _branches.WORK) or "") or {}
-            except yaml.YAMLError:
-                work = {}
-            roles[oid] = work if isinstance(work, dict) else {}
-        deciders = _branches.deciders(roles[oid], {to for to, since in delegations
-                                                   if since <= repo.when(merge)})
+            read = []
+            for rel in (_branches.WORK, "framework.yaml"):
+                try:
+                    data = yaml.safe_load(repo.blob(first, rel) or "") or {}
+                except yaml.YAMLError:
+                    data = {}
+                read.append(data if isinstance(data, dict) else {})
+            roles[oid] = (read[0], roles_read(read[1]))
+        deciders = _branches.deciders(roles[oid][0], {to for to, since in delegations
+                                                      if since <= repo.when(merge)},
+                                      roles[oid][1])
         for sha in [s for s in inside if s in signed]:
             if not signed[sha] & deciders:
                 continue
@@ -4701,7 +4810,7 @@ def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, sc
                and branch[len(prefix):].startswith(_branches.JOIN))
     # On a join's branch, what `work.py renumber` refuses there, and what is done instead.
     at_join = (" On a join's branch only a number the join itself wrote is renumbered: one a "
-               "thread it merged created is for whoever decides, who abandons the join "
+               "thread it merged created is for whoever runs the join, who abandons it "
                "(`work.py join --abandon`) and opens it again without that thread."
                if on_join else "")
 
@@ -4805,7 +4914,7 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
     longer wait, and one of them may have needed its work. Those three in any mode.
 
     In the additive mode, two more. The withdrawal, what withdrew it and the forecast of an
-    approved change are written by who decides, on the branch of a join: said on any other
+    approved change are acts of `join`, written by whoever runs it on its branch: said on any other
     branch -- "not a join", the name a pull request job leaves empty included, as `BR005`
     reads it. And on a join, a change withdrawn that a thread this join merged has carried out,
     or that a thread still open holds: the thread first -- released or joined --, and work a
@@ -4820,11 +4929,11 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
     one brought back out of it, unless its `withdrawn_by` or its `affects` moved too. What it
     would have done comes back as a new `CHG`, deriving from it or from the decision.
 
-    FROM 4.12.0, A HOTFIX IS WHOEVER DECIDES' (`HOTFIX_SINCE`), in the additive mode: `hotfix:
+    FROM 4.12.0, A HOTFIX IS AN ACT OF `join` (`HOTFIX_SINCE`), in the additive mode: `hotfix:
     true` is written on the branch of a join -- the lightning one, or the one that regularises an
     emergency merge --, and written or taken off on any other branch, on a new change as on one
-    the main line holds, it is said. A contributor's change is a draft a join approves as a
-    mandate; one marked a hotfix there would be no thread to take, with no brief and no code
+    the main line holds, it is said. A change written on a thread is a draft a join approves as
+    a mandate; one marked a hotfix there would be no thread to take, with no brief and no code
     under way, and would hold the mandates on its code prefixes for code nobody writes.
     """
     try:
@@ -4891,17 +5000,17 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
                             f"{' (withdrawn by ' + by + ')' if status == 'withdrawn' and by else ''}"
                             " on a branch that is not a join. In the "
                             "additive mode a mandate is withdrawn, what withdrew it named and "
-                            "the forecast of an approved one written by who decides, on the "
-                            "branch of a join: a contributor proposes a withdrawal as a `DEC` "
-                            "`proposed`, and a forecast on a parking line")
+                            "the forecast of an approved one written by whoever runs the join, "
+                            "on its branch -- an act of `join` --: a thread or a parking branch "
+                            "proposes a withdrawal as a `DEC`, and a forecast on a parking line")
         if additive and not on_join and rules_hold(project or {}, HOTFIX_SINCE):
             marked = a.meta.get("hotfix") is True
             if was and all(marked != (o is not None and o.meta.get("hotfix") is True)
                            for o in was):
                 said.append(f"{'is marked' if marked else 'has'} `hotfix: true`"
                             f"{'' if marked else ' taken off'} on a branch that is not a join. "
-                            "A hotfix is whoever "
-                            "decides': the field is written on the branch of a join -- the "
+                            "A hotfix is an act of `join`: "
+                            "the field is written on the branch of a join -- the "
                             "lightning one, or the one that regularises an emergency merge --, "
                             "and a change written on a thread or a parking line is a draft a "
                             "join approves as a mandate. "
@@ -4927,7 +5036,8 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
             if owner and owner not in joined:        # branch names, as `JOINED` writes them
                 said.append(f"is withdrawn while {owner}, a thread this join does not merge, "
                             "holds it. The thread first: released (`work.py release`, or "
-                            "`release --theirs` by an admin) or joined, then the withdrawal")
+                            "`release --theirs` by whoever holds `join`) or joined, then the "
+                            "withdrawal")
         if newly_withdrawn and a.id:
             by = set(ids(a.meta.get("withdrawn_by")))
             waiting = sorted(c.id for c in changes if c is not a and c.id and c.id not in by
@@ -5078,7 +5188,7 @@ CHOICES_SINCE = "4.12.0"
 def check_choices(root: Path, report: Report, project: dict | None = None) -> None:
     """`EFF002`: the choices of form each thread took by default, in the table the join shows.
 
-    A row that does not read is a choice the join does not show, and whoever decides confirms
+    A row that does not read is a choice the join does not show, and whoever runs it confirms
     what they never saw. What a choice may be, and whether its default is the right one, is
     not checked: that is the join's to read.
     """
@@ -5094,6 +5204,35 @@ def check_choices(root: Path, report: Report, project: dict | None = None) -> No
             continue
         for line, problem in problems:
             report.add("EFF002", rel, f"line {line}: {problem}")
+
+
+def check_decisions(root: Path, report: Report, project: dict | None = None) -> None:
+    """`EFF003`: the decisions a mandate's thread says its code rests on, in the lines the to-do
+    and the join read -- `_filoni/<slug>/decisioni.md`, from `DECISIONS_SINCE` pinned.
+
+    A line that does not read is a decision the join does not see, and the code that rests on it
+    would be merged without it: a join that left out the thread holding it, or kept its decision
+    `proposed`, would not keep the mandate out. Whether the decision exists, and on which branch,
+    is not checked here: it is on another thread's branch until a join brings it, and `join`
+    asks that thread for it.
+    """
+    folder = root / _effects.THREADS
+    if not folder.is_dir() or not rules_hold(project or {}, DECISIONS_SINCE):
+        return
+    for path in sorted(folder.glob(f"*/{_effects.DECISIONS}")):
+        rel = path.relative_to(root).as_posix()
+        try:
+            found, problems = _effects.read_decisions(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError) as e:
+            report.add("EFF003", rel, f"cannot be read: {e}")
+            continue
+        for line, problem in problems:
+            report.add("EFF003", rel, f"line {line}: {problem}")
+        for dec, thread in found:
+            if thread == path.parent.name:
+                report.add("EFF003", rel, f"{dec}: {thread} is this thread. The file names the "
+                           "decisions another thread holds; one this thread takes is on its own "
+                           "branch, and lands with it.")
 
 
 def _anchor_problem(path: str, anchor: str | None, living: dict, registry: dict) -> str | None:
@@ -5223,23 +5362,32 @@ DECIDED = {"decision-record": {"accepted"},
 def check_approvers(root: Path, bases: list[str], before: list["_branches.View"],
                     head: "_branches.View", report: Report) -> None:
     """`BR004`: in the additive mode, a decision or an approval this branch brings names in
-    `approvers` somebody who decides.
+    `approvers` somebody who may take it.
 
     Only the decisions the branch brings to `accepted` and the changes it brings to `approved`
     or past it, against every point where it left the main line: one already there is not read
-    again. The mode and the roles are those of `.framework/work.yaml` at those points, and the
-    delegations those this clone holds now, so that a join which changes `admins` does not
-    authorize itself. Declared, not proven, like `--who`: a warning, which a person reads.
+    again. A decision wants `decide`, whatever it derives from -- an open decision, or a change,
+    which it may withdraw: the withdrawal is written on the change, at a join, and whoever runs
+    it sees the decision apart before the merge --; a change approved, or past it, wants `join`.
+    The mode and the roles are those of `.framework/work.yaml` at those points, read with the
+    version each pins (`roles_read`), and the delegations those this clone holds now, so that a
+    join which changes the roles does not authorize itself. Without `roles`, `decide` and `join`
+    are both the admins', the deputies' and the delegates', as before. Declared, not proven, like
+    `--who`: a warning, which a person reads.
     """
     try:
-        works = [_branches.work_at(root, b) for b in bases]
-        if not any(w.get("mode") == "additive" for w in works):
+        works = [(_branches.work_at(root, b), roles_read(_branches.project_at(root, b)))
+                 for b in bases]
+        if not any(w.get("mode") == "additive" for w, _ in works):
             return
         delegated = _branches.delegates(root)
     except _branches.BranchError as e:
         refuse(f"--base: {e}. Nothing was checked.")
         return
-    deciders = set().union(*(_branches.deciders(w, delegated) for w in works))
+    allowed = {action: set().union(*(_branches.holders(w, delegated, action, on)
+                                     for w, on in works))
+               for action in ("decide", "join")}
+    said_by = next((w, on) for w, on in works if w.get("mode") == "additive")
     for a in sorted(head.arts, key=lambda a: a.rel):
         decided = DECIDED.get(a.type, set())
         status = a.meta.get("status")
@@ -5250,15 +5398,18 @@ def check_approvers(root: Path, bases: list[str], before: list["_branches.View"]
                    for b in view.arts) for view in before):
             continue
         named = {str(n) for n in as_list(a.meta.get("approvers"))}
-        if named & deciders:
+        action = "decide" if a.type == "decision-record" else "join"
+        if named & allowed[action]:
             continue
         report.add("BR004", a.rel,
                    f"{a.id or a.rel} is `{status}` on this branch, and its `approvers` "
-                   f"({', '.join(sorted(named)) or 'nobody'}) names none of those who decide "
-                   f"in the additive mode where it left the main line: "
-                   f"{', '.join(sorted(deciders)) or 'nobody is named'}. Only an admin, a "
-                   "deputy or a delegate accepts a decision or approves a change; a contributor "
-                   "leaves it `proposed` or `draft`, for the join.")
+                   f"({', '.join(sorted(named)) or 'nobody'}) names nobody who may "
+                   + ("accept a decision" if action == "decide" else "approve a change")
+                   + f" where it left the main line: "
+                   f"{_branches.holding(said_by[0], delegated, action, said_by[1])}. Whoever "
+                   f"does not hold `{action}` leaves "
+                   + ("the decision `proposed`" if action == "decide" else "the change `draft`")
+                   + ", for the join.")
 
 
 def projects_folder(root: Path) -> Path:
@@ -5735,13 +5886,14 @@ def main() -> int:
     check_stack(arts, report)
     check_cross_product(arts, report)
     check_roadmap(arts, report, project)
-    work = load_work(root, report)
+    work = load_work(root, report, project)
     exchange = check_exchange(root, *exchange_declared, arts, references, repo, work, report,
                               project)
     if not (args.emit_index and not args.check):
         check_generated_regions(root, arts, report)  # a run that rewrites them has the answer
     check_effects(root, arts, registry, report)
     check_choices(root, report, project)
+    check_decisions(root, report, project)
     check_affects(arts, registry, report)
     if args.base is not None:
         check_branch(root, args.base, arts, registry, scan, repo, work, report, project)

@@ -5,6 +5,7 @@
     python3 todo.py --root . --json
     python3 todo.py --root . --summary          # the few lines the SessionStart hook shows
     python3 todo.py --root . --out <file>
+    python3 todo.py --root . --who "Name"       # which threads to take are theirs to take
 
 THE THREADS ARE COMPUTED, NEVER DRAWN. Nobody -- no person, no agent -- proposes which pieces of
 work go together: a script does, from the registers, the contribution policy and the version
@@ -100,7 +101,7 @@ carries the line of its merge request, `Merge request: <link> @ <commit>` -- the
 commit of the code's branch the delivery was verified at, forty characters --, the last such
 line where there are several. A change written `implemented` on the branch -- before the
 adoption, or one with no code to merge --, or closed there otherwise, is done as before, and the
-join asks whoever decides whether its code is merged before it lets it in, naming the state
+join asks whoever runs it whether its code is merged before it lets it in, naming the state
 written; the page and the summary say so.
 The to-do reads the line and asks nothing of the forge; `work.py join` asks it, at its first
 step. A hotfix is no thread, and is listed with the name of its parking branch, where whoever
@@ -108,6 +109,26 @@ launches its code delivers it, and which is its claim: `open --branch hotfix-<ho
 A parking branch named so, `parcheggio-hotfix-...`, is ready once a `consegne/<CHG>/mr-link.txt`
 of its delivery carries the same line, the last of the file, and not before -- its own commit is
 not enough --; the join brings it in only once that code is merged.
+
+WHO TAKES WHAT, from the main line's roles (`branches.ACTIONS`; `roles` where the main line pins
+4.14.0 or later, or no version that reads, `admins` and `deputies` read as the built-in roles
+otherwise): a thread with a decision wants `decide`, a mandate's `implement`, any other `write`,
+as `work.py open --thread` asks. The to-do says beside a thread with a decision the roles that
+hold `decide`, and with `--who` whether each thread to take is that person's to take.
+
+THE DECISIONS A MANDATE'S CODE RESTS ON, where the main line pins 4.14.0 or later, or no version
+that reads (`v.DECISIONS_SINCE`). An open decision the review of a mandate's brief asked is
+decided at once by whoever holds `decide`, in its own thread -- where that thread holds other
+decisions tied to it only by an anchor, they are left: their claims released, the thread is
+ready with the one decided, and the others wait for that join, "after thread X", then are a
+thread to take again. The mandate's thread says the `DEC` and the thread that holds it in
+`_filoni/<slug>/decisioni.md` (`effects.read_decisions`); the to-do says the open thread goes
+with that one until the decision is accepted on the main line, and `work.py join` brings it in
+only with that thread, or after it landed -- only after, where its code lands before the join's
+review: on a forge `join` does not call, or answered `--merged` or `--merged-elsewhere`. A thread
+no longer open, the decision not accepted on the main line, is said as such: the decision is
+taken again, and one taken differently wants a new launch. A parking branch ties nothing: a hotfix's code rests
+on the choice its change makes for the incident, and the open decision stays open.
 
 Read only, and no network: the main line and the remote branches as this clone has them, after
 whatever fetch was last made. Exit 0, or 2 when the repository does not allow it.
@@ -138,9 +159,9 @@ APART_SINCE = "4.11.0"
 # The first version whose to-do keeps a hotfix out of the threads: an approved change with
 # `hotfix: true` has its brief from the lightning join that approved it and its code under way, so
 # nobody takes it as a thread -- from `LINK_SINCE` whoever launches its code takes it with its
-# parking branch --; whoever decides writes it `implemented` at the first join after its code is
-# merged, and until then it holds the mandates that share its code prefixes, as a mandate a thread
-# holds does. One whose code will not reach production whoever decides withdraws, at a join: it is
+# parking branch --; whoever runs the first join after its code is merged writes it `implemented`,
+# and until then it holds the mandates that share its code prefixes, as a mandate a thread
+# holds does. One whose code will not reach production whoever runs a join withdraws there: it is
 # then no node, and holds nothing.
 HOTFIX_SINCE = "4.12.0"
 # The first version whose mandate's thread is ready with the line of its merge request in the
@@ -640,6 +661,31 @@ def claims(root: Path) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
+def decisions_on(root: Path, ref: str) -> list[tuple[str, str]]:
+    """The decisions a thread's branch says its code rests on, each `(DEC, thread)`, from the
+    `_filoni/<slug>/decisioni.md` it holds (`DECISIONS_SINCE`); a line that does not read, or
+    that names the thread whose file it is, is `EFF003`'s to say -- and `join`'s to show before
+    the merge --, and is not read here."""
+    found: list[tuple[str, str]] = []
+    for path in git(root, "ls-tree", "-r", "--name-only", "--full-tree", ref, "--",
+                    f"{B.prefix(root)}{E.THREADS}").split("\n"):
+        if path.endswith(f"/{E.DECISIONS}"):
+            own = path.split("/")[-2]
+            found += [x for x in E.read_decisions(git(root, "show", f"{ref}:{path}"))[0]
+                      if x not in found and x[1] != own]
+    return found
+
+
+def needs(thread: dict) -> str:
+    """The action taking a thread wants (`work.py open --thread`): `decide` where it holds a
+    decision, `implement` where it is a mandate's, `write` otherwise."""
+    if any(n.kind == "decision" for n in thread["nodes"]):
+        return "decide"
+    if any(n.kind == "mandate" or bare(n.key).startswith("CHG-") for n in thread["nodes"]):
+        return "implement"
+    return "write"
+
+
 def effects_on(root: Path, ref: str) -> list:
     where = B.prefix(root)
     listed = git(root, "ls-tree", "-r", "--name-only", "--full-tree", ref, "--",
@@ -690,6 +736,14 @@ def compute(root: Path, remote: str, main: str) -> dict:
     apart = v.rules_hold(pinned if isinstance(pinned, dict) else {}, APART_SINCE)
     hotfix_on = v.rules_hold(pinned if isinstance(pinned, dict) else {}, HOTFIX_SINCE)
     link_on = v.rules_hold(pinned if isinstance(pinned, dict) else {}, LINK_SINCE)
+    # From 4.14.0: who may take what, by the main line's roles (`v.ROLES_SINCE`), and the
+    # decisions a mandate's code rests on, on another thread's branch (`v.DECISIONS_SINCE`).
+    roles_on = v.roles_read(pinned if isinstance(pinned, dict) else {})
+    tie_on = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.DECISIONS_SINCE)
+    try:
+        delegated = B.delegates(root)
+    except B.BranchError:
+        delegated = set()
     nodes, drafts = nodes_of(main_tree, policy, apart)
 
     # Threads open: a work branch with claims, or a parking branch. The others are abandoned,
@@ -740,7 +794,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
             if line:
                 t["links"][i] = line
         # The changes claimed written `implemented` -- or closed otherwise -- on the branch with
-        # no line, each with the state written: done, and the join asks whoever decides whether
+        # no line, each with the state written: done, and the join asks whoever runs it whether
         # their code is merged, naming that state.
         t["implemented"] = {i: tree.changes[i].meta.get("status") for i in ids
                             if link_on and bare(i).startswith("CHG-") and tree is not None
@@ -761,6 +815,15 @@ def compute(root: Path, remote: str, main: str) -> dict:
             return tree.closed(i) or i in t["links"]
         t["ready"] = own > 0 and all(done(i) for i in pending) \
             and (not t["hotfix"] or bool(t["links"]))
+        # The decisions its code rests on, held by another thread and not landed: the join
+        # brings it in only with that thread, or after it landed -- only after, where its code
+        # lands before the join's review --, and a thread no longer open is a decision to take
+        # again (`tied_said`, `work.py` `_tied`). Never a parking branch's --
+        # a hotfix's code is tied to no decision's thread, and its change says the choice made
+        # for the incident.
+        t["tied"] = [(dec, other) for dec, other in decisions_on(root, t["ref"])
+                     if main_tree.decisions.get(dec) != "accepted"] \
+            if tie_on and not t["parking"] else []
         t["effects"] = len(found)
         stamp = git(root, "log", "-1", "--format=%cI", t["ref"]).strip()
         t["age_days"] = (now - datetime.fromisoformat(stamp)).days if stamp else 0
@@ -855,6 +918,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
             "unanchored": unanchored, "abandoned": abandoned, "effects": effects,
             "hotfixes": hotfixes, "hotfix_days": hotfix_days, "link_on": link_on,
             "ready": ready, "join": join, "unread": unread, "tree": main_tree,
+            "trees": trees, "work": work, "roles_on": roles_on, "delegated": delegated,
             "repaired": repaired_by(nodes),
             # A repaired issue a thread claimed before -- while its change waited, before the
             # change was approved, or before the adoption -- is said with that thread, which
@@ -914,11 +978,61 @@ def describe(n: Node, tree: Tree) -> str:
     return f"{kind}: {titles}{repairs}"
 
 
+def roles_with(r: dict, action: str) -> str:
+    """The roles of the main line that hold `action`, by name, and a delegation where it gives
+    it: what the to-do says beside a thread."""
+    work = r.get("work") or {}
+    held = [name for name, (people, can) in B.role_table(work, r.get("roles_on", False)).items()
+            if action in can and (people is None or people)]
+    if action in B.DELEGATION:
+        held.append("a delegation")
+    return ", ".join(held) or "nobody"
+
+
+def takes(r: dict, t: dict) -> bool | None:
+    """Whether the person the to-do was asked for (`--who`) may take the thread `t`; None where
+    it was asked for nobody."""
+    who = r.get("who")
+    if not who:
+        return None
+    return B.can(r.get("work") or {}, r.get("delegated") or set(), who, needs(t),
+                 r.get("roles_on", False))
+
+
+def tied_said(r: dict, t: dict) -> str:
+    """The threads an open thread goes with, for the decisions its code rests on, as `work.py
+    join` reads them: with that thread, or after it landed -- only after, where the code lands
+    before the join's review --; a thread no longer open, the decision not accepted on the main
+    line, is a decision to take again."""
+    tied = t.get("tied") or []
+    if not tied:
+        return ""
+    prefix = r.get("prefix", "work/")
+    gone = sorted({f"{prefix}{o}" for _, o in tied if f"{prefix}{o}" not in r.get("open", {})})
+    return (" -- with " + ", ".join(f"{prefix}{other} ({dec})" for dec, other in tied)
+            + ": its code rests on "
+            + ("that decision" if len(tied) == 1 else "those decisions")
+            + ", and `join` brings it in only with "
+            + ("that thread" if len({o for _, o in tied}) == 1 else "those threads")
+            + ", or after it landed -- only after, where its code lands before the join's "
+            "review: on a forge `join` does not call, or answered `--merged` or "
+            "`--merged-elsewhere`"
+            + (f"; {', '.join(gone)} {'is' if len(gone) == 1 else 'are'} no open thread and "
+               "the main line does not hold the decision accepted: it is taken again, and one "
+               "taken differently wants a new launch on a brief that cites it" if gone else ""))
+
+
 def markdown(r: dict) -> str:
     if not r["additive"]:
         return f"The main line ({r['base']}) does not declare `mode: additive`: no to-do here.\n"
     tree = r["tree"]
     out = [f"# To do, from {r['base']}", ""]
+    if r.get("who"):
+        people = B.names((r.get("work") or {}).get("people"))
+        out.append(f"For {r['who']}: the threads to take say whether they are yours to take, "
+                   "by the roles of the main line"
+                   + (f" -- {r['who']} is not among the people of `.framework/work.yaml`, and "
+                      "takes none" if people and r["who"] not in people else "") + ".")
     out.append(f"Join: **{r['join']}**" + (f" -- ready: {', '.join(r['ready'])}" if r["ready"] else ""))
     if r["unanchored"]:
         out.append(f"To anchor, at the next join: **{len(r['unanchored'])}**")
@@ -940,17 +1054,21 @@ def markdown(r: dict) -> str:
             if t["ready"] and closed:
                 line += (" -- " + ", ".join(f"{i} `{s}`" for i, s in sorted(closed.items()))
                          + " on its branch with no line of its merge request: `join` asks "
-                         "whoever decides whether its code is merged")
+                         "whoever runs it whether its code is merged")
             out.append(f"- {name}: {what}; in the hands of {', '.join(who) or '-'}; "
-                       f"{'ready' if t['ready'] else 'not ready'}{line}; effects waiting: "
-                       f"{t['effects']}")
+                       f"{'ready' if t['ready'] else 'not ready'}{line}{tied_said(r, t)}; "
+                       f"effects waiting: {t['effects']}")
         out.append("")
     out.append("## Threads to take")
     if not r["threads"]:
         out.append("- none")
     for t in r["threads"]:
-        flag = " (with a decision: an admin, a deputy or a delegate takes it)" if any(
-            n.kind == "decision" for n in t["nodes"]) else ""
+        flag = (f" (with a decision: taking it wants `decide`, held by "
+                f"{roles_with(r, 'decide')})" if needs(t) == "decide" else "")
+        mine = takes(r, t)
+        if mine is not None:
+            flag += (" -- yours to take" if mine else
+                     f" -- not yours: it wants `{needs(t)}`, held by {roles_with(r, needs(t))}")
         big = (f" -- over {r['limits']['items_per_thread']} elements: what holds it together is "
                "below" if sum(len(n.ids) for n in t["nodes"]) > r["limits"]["items_per_thread"] else "")
         out.append(f"### {t['name']}{flag}{big}")
@@ -968,7 +1086,7 @@ def markdown(r: dict) -> str:
         out.append("")
     if r.get("hotfixes"):
         out.append("## Hotfixes: no thread to take; `implemented` at the first join after the "
-                   "merge of their code, by whoever decides"
+                   "merge of their code, by whoever runs the join"
                    + ("; whoever launches the code of one opens its parking branch, its claim, "
                       "where the delivery goes" if r.get("link_on") else ""))
         days = r.get("hotfix_days", {})
@@ -977,8 +1095,8 @@ def markdown(r: dict) -> str:
                        + _parking(r, n)
                        + ("" if n.declared else " -- no code paths in the contribution policy: "
                           "nothing says which files it changes, and nothing waits for it"))
-        out.append("  One whose code will not reach production whoever decides withdraws at a "
-                   "join, `withdrawn_by` the `DEC` that says so: the mandates it holds stop "
+        out.append("  One whose code will not reach production whoever runs a join withdraws "
+                   "there, `withdrawn_by` the `DEC` that says so: the mandates it holds stop "
                    "waiting, and the known issues it repairs are threads to take again.")
         out.append("")
     if r["after_join"]:
@@ -988,11 +1106,11 @@ def markdown(r: dict) -> str:
         out.append("")
     if r.get("repaired"):
         out.append("## Known issues an approved mandate to do repairs: closed, `closed_by` the "
-                   + ("change, by whoever decides at the join that writes it `implemented` -- "
+                   + ("change, by whoever runs the join that writes it `implemented` -- "
                       "the one that brings in the code of a mandate listed alone for one, or "
                       "after a hotfix's code is merged" if r.get("link_on") else
                       "change, by the thread of a mandate listed alone for one -- for a hotfix, "
-                      "by whoever decides at the join that writes it `implemented`"))
+                      "by whoever runs the join that writes it `implemented`"))
         held = r.get("repaired_held", {})
         out += [f"- {k}: {', '.join(cs)}" + (f" -- claimed by {held[k]}, which releases it: "
                                              + ("the join of its mandate closes it"
@@ -1043,13 +1161,21 @@ def summary(r: dict) -> str:
     for name, t in sorted(r["open"].items()):
         who = sorted({w for _, w in t["claims"]}) or ["-"]
         lines.append(f"- open: {name} ({', '.join(who)}){' ready' if t['ready'] else ''}"
+                     + (", with " + ", ".join(
+                         r.get("prefix", "work/") + o
+                         + ("" if r.get("prefix", "work/") + o in r["open"] else
+                            " (no open thread: the decision is taken again)")
+                         for _, o in t["tied"]) if t.get("tied") else "")
                      + (", a hotfix's: `join` brings it in once its code is merged on the forge"
                         if t["ready"] and t.get("hotfix") else "")
                      + (", with a change closed on its branch with no line of its merge request: "
-                        "`join` asks whoever decides whether its code is merged"
+                        "`join` asks whoever runs it whether its code is merged"
                         if t["ready"] and t.get("implemented") else ""))
     for t in r["threads"][:10]:
-        lines.append(f"- to take: {t['name']} ({', '.join(i for n in t['nodes'] for i in n.ids)})")
+        mine = takes(r, t)
+        lines.append(f"- to take: {t['name']} ({', '.join(i for n in t['nodes'] for i in n.ids)})"
+                     + ("" if mine is None else ", yours" if mine else
+                        f", not yours: it wants `{needs(t)}`"))
     if len(r["threads"]) > 10:
         lines.append(f"- and {len(r['threads']) - 10} more threads to take")
     for n in r.get("hotfixes", []):
@@ -1076,12 +1202,17 @@ def as_json(r: dict) -> dict:
     tree = r["tree"]
     return {"additive": True, "base": r["base"], "join": r["join"], "ready": r["ready"],
             "threads": [{"name": t["name"], "why": t["why"], "notes": t.get("notes", []),
-                         "mixed": t["mixed"], "nodes": [n.as_dict(tree) for n in t["nodes"]]}
+                         "mixed": t["mixed"], "nodes": [n.as_dict(tree) for n in t["nodes"]],
+                         "needs": needs(t),
+                         **({} if takes(r, t) is None else {"yours": takes(r, t)})}
                         for t in r["threads"]],
             "open": {k: {"claims": [i for i, _ in t["claims"]], "who": sorted({w for _, w in t["claims"]}),
                          "parking": t["parking"], "ready": t["ready"], "effects": t["effects"],
                          "merge_requests": {c: {"link": link, "commit": sha}
-                                            for c, (link, sha) in t.get("links", {}).items()}}
+                                            for c, (link, sha) in t.get("links", {}).items()},
+                         "with": [{"decision": dec, "thread": f"{r['prefix']}{other}",
+                                   "thread_open": f"{r['prefix']}{other}" in r["open"]}
+                                  for dec, other in t.get("tied", [])]}
                      for k, t in r["open"].items()},
             "after_thread": [{"ids": i["node"].ids, "threads": i["threads"]} for i in r["after_thread"]],
             "after_join": [n.ids for n in r["after_join"]], "waiting": r["waiting"],
@@ -1105,11 +1236,14 @@ def main() -> int:
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--summary", action="store_true", help="the lines the SessionStart hook shows")
     ap.add_argument("--out", type=Path, help="write the to-do to this file")
+    ap.add_argument("--who", help="the name of a person: which threads to take are theirs to take, "
+                                  "by the roles of the main line")
     args = ap.parse_args()
     root = args.root.resolve()
     if not root.is_dir() or not git(root, "rev-parse", "--show-toplevel"):
         v.refuse(f"{root}: not a directory inside a git repository.")
     r = compute(root, args.remote, args.main)
+    r["who"] = (args.who or "").strip() or None
     text = (json.dumps(as_json(r), indent=2, ensure_ascii=False) + "\n" if args.json
             else summary(r) if args.summary else markdown(r))
     if args.out:

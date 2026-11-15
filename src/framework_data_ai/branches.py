@@ -38,11 +38,44 @@ WORK = ".framework/work.yaml"
 # The keys this version reads. Unlike `sessions.yaml`, an unknown key is a warning and not a
 # stop, so that the next version can add one without stopping this one. `mode: additive` is the
 # switch of the additive mode; `admins` and `deputies` say who decides in it, `rereading`
-# whether a join waits for an attested reading, `thresholds` when the to-do suggests a join, and,
-# from 4.13.0, `merge_method` how a join merges on the forge the code of a thread it brings in.
-# Only `mode` and `admins` mean anything without the mode: the rest is read under it.
+# whether a join waits for an attested reading, `thresholds` when the to-do suggests a join,
+# from 4.13.0 `merge_method` how a join merges on the forge the code of a thread it brings in,
+# and from 4.14.0 pinned `roles`, who may do what, in place of `admins` and `deputies` (`ROLES`,
+# below). Only `mode` and `admins` mean anything without the mode: the rest is read under it.
 WORK_KEYS = {"branch_prefix", "people", "mode", "admins", "deputies", "rereading", "thresholds",
-             "merge_method"}
+             "merge_method", "roles"}
+
+# ROLES, WHERE THE PROJECT PINS 4.14.0 OR LATER, OR NO VERSION THAT READS (`validate.ROLES_SINCE`).
+# What a person may do on the framework is one of five actions, by the moment it is done at:
+# `write`, bringing information in and working a thread or a parking branch; `implement`, taking
+# the thread of a mandate or the parking branch of a hotfix, whose code a session is launched
+# for; `decide`, closing a question -- a `DEC` accepted, an `OD` closed, a `KI` closed without a
+# repair --; `join`, running a join and what is written there, approvals and withdrawals of a
+# `CHG`, a release, a claim of somebody else released; `administer`, `work.yaml` itself, the
+# delegations, an adoption, the annotations. Whoever runs a join decides the directions of the
+# product, so `join` brings `decide` with it; the others are apart. A role is a free name, the
+# people who hold it and the actions it can take, and a person holding several has their union.
+# Every person of `people`, whatever role, rereads and attests, leaves their own thread and
+# deletes their own parking branch: nothing a command refuses.
+#
+# This module does not read the version pinned: whoever calls it says whether `roles` is read
+# (`read_roles`), from the pin of the same commit whose `work.yaml` it hands over, as it hands
+# over the roles -- so that a branch that pins the version and writes the roles does not
+# authorize itself.
+ACTIONS = ("write", "implement", "decide", "join", "administer")
+# The four roles the framework brings, in the order of the matrix. Where `roles` is not read --
+# not written, or a pin below the version that reads it -- the keys of before are read as three
+# of them: `admins` as `admin`, `deputies` as `product-owner`, every other person as
+# `developer`, which can what a contributor could; nobody is a `contributor`, who decides.
+BUILT_IN = {"admin": ACTIONS,
+            "product-owner": ("write", "implement", "decide", "join"),
+            "contributor": ("write", "implement", "decide"),
+            "developer": ("write", "implement")}
+# What a delegation (`work.py delegate`) gives until it is revoked: everything but `administer`,
+# as "decides as an admin" gave before.
+DELEGATION = ("write", "implement", "decide", "join")
+# The keys of one role.
+ROLE_KEYS = ("people", "can")
 # The values of `merge_method`, as the forge names its three ways to merge a merge request.
 MERGE_METHODS = ("merge", "squash", "rebase")
 
@@ -87,8 +120,8 @@ def landing(subject: str) -> str | None:
 # A parking branch, after the prefix: a thread without elements, for what belongs to no thread --
 # new information, a new entry, a line in `LOG`, parking lines --, checked as a thread is.
 PARKING = "parcheggio-"
-# A delegation: who stands in for an admin until it is revoked, named by a slug of the name,
-# since a ref carries no spaces and the names in `people` do. The whole name is in the message.
+# A delegation: who holds the actions of `DELEGATION` until it is revoked, named by a slug of
+# the name, since a ref carries no spaces and the names in `people` do. The whole name is in the message.
 DELEGATION_REF = "refs/tags/delega/"
 
 
@@ -147,16 +180,115 @@ def delegates(root: Path) -> set[str]:
     return {f["to"] for f in map(message_fields, listed.split("\0")) if f.get("to")}
 
 
-def deciders(work: dict | None, delegated: set[str]) -> set[str]:
-    """Who decides in the additive mode: the admins, the deputies and whoever holds a delegation."""
+def roles_written(work: dict | None, read_roles: bool) -> bool:
+    """Whether the roles are those `roles` writes: read, and written as a mapping."""
+    return read_roles and isinstance((work or {}).get("roles"), dict)
+
+
+def role_table(work: dict | None, read_roles: bool) -> dict[str, tuple[set[str] | None, set[str]]]:
+    """Each role, with the people who hold it and the actions it can take, `join` bringing
+    `decide`. The roles `roles` writes, where it is read; otherwise the three built-in ones the
+    keys of before give, whose `developer` holds None for its people: every person of `people`,
+    or anybody where it names nobody (`actions_of`). What does not read -- a role that is not a mapping, an action this
+    version does not know -- gives nothing: the validator says it (`WK001`, `WK002`)."""
     work = work or {}
-    return names(work.get("admins")) | names(work.get("deputies")) | delegated
+    if roles_written(work, read_roles):
+        out = {}
+        for name, role in work["roles"].items():
+            role = role if isinstance(role, dict) else {}
+            can = {str(a) for a in as_list(role.get("can")) if str(a) in ACTIONS}
+            out[str(name)] = (names(role.get("people")), can | ({"decide"} if "join" in can else set()))
+        return out
+    admins, deputies = names(work.get("admins")), names(work.get("deputies"))
+    return {"admin": (admins, set(BUILT_IN["admin"])),
+            "product-owner": (deputies - admins, set(BUILT_IN["product-owner"])),
+            "developer": (None, set(BUILT_IN["developer"]))}
+
+
+def actions_of(work: dict | None, delegated: set[str], person: str, read_roles: bool) -> set[str]:
+    """What `person` may do: the union of the actions of the roles they hold, and of a
+    delegation they hold."""
+    work = work or {}
+    out: set[str] = set()
+    for people, can_do in role_table(work, read_roles).values():
+        if people is None:
+            # The built-in developer: every person of `people`, or anybody where `people` names
+            # nobody -- as every command accepted anybody as `--who` there. An admin or a deputy
+            # holds more, and this adds nothing to them.
+            listed = names(work.get("people"))
+            if not listed or person in listed:
+                out |= can_do
+        elif person in people:
+            out |= can_do
+    if person in delegated:
+        out |= set(DELEGATION)
+    return out
+
+
+def can(work: dict | None, delegated: set[str], person: str, action: str,
+        read_roles: bool) -> bool:
+    """Whether `person` may take `action`."""
+    return action in actions_of(work, delegated, person, read_roles)
+
+
+def holders(work: dict | None, delegated: set[str], action: str, read_roles: bool) -> set[str]:
+    """The people, by name, who may take `action`: whoever `people`, a role or a delegation
+    names and `actions_of` gives it."""
+    work = work or {}
+    named = names(work.get("people")) | names(work.get("admins")) | names(work.get("deputies")) \
+        | set(delegated)
+    for people, _ in role_table(work, read_roles).values():
+        named |= people or set()
+    return {n for n in named if can(work, delegated, n, action, read_roles)}
+
+
+def deciders(work: dict | None, delegated: set[str], read_roles: bool = False) -> set[str]:
+    """Who runs a join, and decides with it: the holders of `join`. Without `roles` -- not
+    written, or not read below the version that reads it -- the admins, the deputies and
+    whoever holds a delegation, as before."""
+    return holders(work, delegated, "join", read_roles)
+
+
+def holding(work: dict | None, delegated: set[str], action: str, read_roles: bool) -> str:
+    """Who holds `action`, as a refusal or a finding says it: the roles that can take it, each
+    with its people, and a delegation where it gives it -- and, where `roles` is not what is
+    read, that the roles are the built-in ones read from `admins` and `deputies`."""
+    work = work or {}
+    rows = []
+    for name, (people, can_do) in role_table(work, read_roles).items():
+        if action not in can_do:
+            continue
+        if people is None:
+            rows.append(f"{name} (every other person)")
+        elif people:
+            rows.append(f"{name} ({', '.join(sorted(people))})")
+    said = (f"`{action}` is held by the role{'s' if len(rows) > 1 else ''} "
+            + (", ".join(rows[:-1]) + " and " + rows[-1] if len(rows) > 1 else rows[0])
+            if rows else f"`{action}` is held by no role")
+    if action in DELEGATION:
+        said += (", and by a delegation" + (f" ({', '.join(sorted(delegated))})" if delegated
+                                             else ", which whoever holds `administer` gives"))
+    if not roles_written(work, read_roles):
+        said += ("; the roles are the built-in ones, read from `admins` and `deputies`, as "
+                 + ("`roles` is not read at the version pinned" if work.get("roles") is not None
+                    else "`.framework/work.yaml` writes no `roles`"))
+    return said
 
 
 def work_at(root: Path, ref: str) -> dict:
     """`.framework/work.yaml` as `ref` holds it; empty where it does not, or does not parse."""
+    return _yaml_at(root, ref, WORK)
+
+
+def project_at(root: Path, ref: str) -> dict:
+    """`framework.yaml` as `ref` holds it, the version it pins with it; empty where it does not,
+    or does not parse -- a pin that does not read, which has the rules of the reader."""
+    return _yaml_at(root, ref, "framework.yaml")
+
+
+def _yaml_at(root: Path, ref: str, rel: str) -> dict:
     try:
-        text = str(git(root, "show", f"{ref}:{prefix(root)}{WORK}"))
+        text = str(git(root, "show", f"{ref}:{prefix(root)}{rel}"))
         data = yaml.safe_load(text) or {}
     except (BranchError, yaml.YAMLError):
         return {}

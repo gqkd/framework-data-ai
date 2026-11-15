@@ -12671,7 +12671,8 @@ def _additive_roles():
                 (b, ("revoke", "--to", "Junior", "--who", "Anna Rossi"), 2, "a revocation by a third person"),
                 (b, ("revoke", "--to", "Junior", "--who", "Junior"), 0, "the delegate giving it up")):
             rc, out = _work(where, *args)
-            if rc != want or (why == "a revocation by a third person" and "not an admin" not in out):
+            if rc != want or (why == "a revocation by a third person"
+                              and "does not hold `administer`" not in out):
                 problems.append(f"{why} gave exit {rc}, expected {want}: {out[-200:]!r}")
             if why == "a delegation by an admin":
                 held = _g(a, "ls-remote", "origin", "refs/tags/delega/junior").stdout
@@ -12681,6 +12682,214 @@ def _additive_roles():
                                     f"say it: {listed[-200:]!r}")
         if _g(a, "ls-remote", "origin", "refs/tags/delega/junior").stdout.strip():
             problems.append("a revoked delegation is still on the remote")
+    return problems
+
+
+@check("from 4.14.0 work.yaml may say roles, who may do what among five actions: without roles the keys of before read as the built-in roles and give what they gave, roles below the version are not read, WK001 and WK002 say what does not hold, BR004 wants decide of a decision and join of an approval, and EFF003 reads decisioni.md")
+def _roles_in_work_yaml():
+    # `roles` is the 4.14.0 reading of who may do what: five actions, `join` bringing
+    # `decide`, and the keys of before read as three built-in roles where `roles` is not read,
+    # which is the proof that a project without it sees nothing move. Each case below fails if
+    # the rule it reads is taken away.
+    problems = []
+    val = _load(VALIDATE, "validate")
+    B = val._branches
+    since = val.ROLES_SINCE
+    major, minor, _ = (int(n) for n in since.split("."))
+    before = f"{major}.{minor - 1}.0"
+
+    # Nothing changes without `roles`: `decide` and `join` are the admins', the deputies' and
+    # the delegates', `administer` the admins', `write` and `implement` everybody's -- as the
+    # admins, the deputies and a delegation gave before, read whether the pin reads `roles` or
+    # not; and a `roles` written is not read below the version.
+    for work, given in (
+            ({"people": ["A", "D", "J"], "admins": ["A"], "deputies": ["D"]}, set()),
+            ({"people": ["A", "D", "J"], "admins": ["A"], "deputies": ["D"]}, {"J"}),
+            ({"people": ["A", "J"], "admins": ["A"]}, set()),
+            ({"admins": ["A"], "deputies": ["D"]}, {"X"}),
+            ({"people": ["A", "J"], "admins": ["A"],
+              "roles": {"x": {"people": ["J"], "can": ["join"]}}}, set())):
+        old = set(work.get("admins", [])) | set(work.get("deputies", [])) | given
+        for read in ((False, True) if "roles" not in work else (False,)):
+            for action in ("decide", "join"):
+                got = B.holders(work, given, action, read)
+                if got != old:
+                    problems.append(f"without roles read, `{action}` is held by {sorted(got)}, "
+                                    f"where admins, deputies and delegates are {sorted(old)}: "
+                                    f"{work}")
+            if B.deciders(work, given, read) != old:
+                problems.append(f"deciders() is not who held it before: {work}")
+            if B.holders(work, given, "administer", read) != set(work.get("admins", [])):
+                problems.append(f"`administer` is not the admins' without roles: {work}")
+            for person in set(work.get("people", [])) | {"Somebody"}:
+                listed = work.get("people")
+                want = not listed or person in listed
+                for action in ("write", "implement"):
+                    if B.can(work, given, person, action, read) != want:
+                        problems.append(f"{person} {'cannot' if want else 'can'} `{action}` "
+                                        f"without roles read: {work}")
+    # With `roles` read: the union of a person's roles, `join` bringing `decide`, a delegation
+    # giving all but `administer`.
+    work = {"people": ["anna", "luca", "sara", "marco", "vera", "ugo"],
+            "roles": {"admin": {"people": ["anna"], "can": list(B.ACTIONS)},
+                      "product-owner": {"people": ["luca"], "can": ["write", "implement", "join"]},
+                      "contributor": {"people": ["sara"], "can": ["write", "implement", "decide"]},
+                      "developer": {"people": ["marco", "vera"], "can": ["write", "implement"]},
+                      "analyst": {"people": ["vera"], "can": ["write", "decide"]}}}
+    for person, given, want in (("anna", set(), set(B.ACTIONS)),
+                                ("luca", set(), {"write", "implement", "decide", "join"}),
+                                ("sara", set(), {"write", "implement", "decide"}),
+                                ("marco", set(), {"write", "implement"}),
+                                ("vera", set(), {"write", "implement", "decide"}),
+                                ("ugo", set(), set()),
+                                ("marco", {"marco"}, set(B.DELEGATION))):
+        got = B.actions_of(work, given, person, True)
+        if got != want:
+            problems.append(f"with roles, {person} ({sorted(given) or 'no delegation'}) holds "
+                            f"{sorted(got)}, expected {sorted(want)}")
+    said = B.holding(work, {"marco"}, "decide", True)
+    if not all(x in said for x in ("`decide`", "contributor (sara)", "analyst (vera)",
+                                   "product-owner (luca)", "a delegation (marco)")) \
+            or "developer" in said:
+        problems.append(f"who holds `decide` is not said by the roles that hold it: {said!r}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        repo = _Repo(tmp / "keys")
+        repo.write("OPEN.md", _open_register({"OD-001": "open"}))
+        repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        roles = ("roles:\n  admin: {people: [anna], can: [write, implement, decide, join, "
+                 "administer]}\n  product-owner: {people: [luca], can: [write, implement, "
+                 "decide, join]}\n  contributor: {people: [sara], can: [write, implement, "
+                 "decide]}\n")
+        head = "mode: additive\npeople: [anna, luca, sara]\n"
+
+        def findings(text: str, pinned: str = since) -> tuple[int, list, str]:
+            repo.write("framework.yaml", f"framework_version: {pinned}\n")
+            repo.write(".framework/work.yaml", text)
+            code, out, err = repo.validate()
+            return code, [(f["code"], f["message"]) for f in (out or {}).get("findings", [])
+                          if f["code"] in ("WK001", "WK002")], err
+
+        for text, pinned, want, why in (
+                (head + roles, since, [], "roles that hold together"),
+                (head + roles.replace("decide]}", "decide, approve]}"), since,
+                 ["`approve`"], "an action this version does not read"),
+                (head + roles.replace("contributor: {people: [sara],",
+                                      "contributor: {colour: red, people: [sara],"), since,
+                 ["roles.contributor.colour"], "a key of a role this version does not read"),
+                (head + roles.replace("[sara]", "[sara, nobody]"), since,
+                 ["named in `roles` and not among the people"], "a role naming a stranger"),
+                (head + roles.replace(", administer]}", "]}"), since,
+                 ["nobody holds `administer`"], "nobody who administers"),
+                (head + "roles:\n  contributor: {people: [sara], can: [write, decide, "
+                 "administer]}\n", since, ["nobody holds `join`"], "nobody who joins"),
+                (head + "admins: [anna]\n" + roles, since, ["say them as roles"],
+                 "admins beside roles"),
+                ("people: [anna, luca, sara]\n" + roles, since, ["`roles` without `mode: additive`"],
+                 "roles outside the mode"),
+                # Below the version the key is one the version pinned does not read: what a
+                # validator of that version says, and nothing of what the roles would say.
+                (head + "admins: [anna]\n" + roles.replace("[sara]", "[sara, nobody]"), before,
+                 [f"read from {since} pinned"], "roles below the version that reads them")):
+            code, got, err = findings(text, pinned)
+            said = " ".join(m for _, m in got)
+            if code == 2 or len(got) != len(want) or not all(w in said for w in want):
+                problems.append(f"{why}: {got or err[-200:]}")
+        # Below the version only the key is said, and the admins of before are read.
+        for text, reason, why in (
+                (head + "admins: [anna]\nroles: [admin]\n", "`roles` is a mapping",
+                 "roles as a list"),
+                (head + "admins: [anna]\nroles:\n  admin: everything\n",
+                 "`roles.admin` is a mapping", "a role as a single value"),
+                (head + "admins: [anna]\nroles:\n  admin: {people: anna, can: [join]}\n",
+                 "`roles.admin.people` is a list", "the people of a role as a single name")):
+            code, _, err = findings(text)
+            if code == 0 or reason not in err or "Traceback" in err:
+                problems.append(f"{why} did not stop the validator, saying {reason!r}: "
+                                f"{err[-200:]!r}")
+            code, got, err = findings(text, before)
+            if code == 2 or [c for c, _ in got] != ["WK001"]:
+                problems.append(f"{why}, below the version that reads roles, stopped the "
+                                f"validator or said more than the key: {got or err[-200:]}")
+
+        # EFF003: the decisions a mandate's code rests on, one line each, from the version.
+        repo.write(".framework/work.yaml", head + roles)
+        for pinned, text, want in (
+                (since, "# Decisioni\n\n- DEC-110: a-od-004\n- DEC-111: a-od-009\n", []),
+                (since, "- DEC-110 a-od-004\n- DEC-111: a-od-004\n- DEC-111: a-od-009\nloose\n",
+                 ["is not `- DEC-<number>: <thread>`", "DEC-111 again", "is not `- DEC"]),
+                (since, "- DEC-110: t\n", ["is this thread"]),
+                (before, "a line that is no decision\n", None)):
+            repo.write("framework.yaml", f"framework_version: {pinned}\n")
+            repo.write("_filoni/t/decisioni.md", text)
+            code, out, err = repo.validate()
+            got = [f for f in (out or {}).get("findings", []) if f["code"] == "EFF003"]
+            said = " ".join(f["message"] for f in got)
+            if want is None:
+                if got or out is None:
+                    problems.append(f"EFF003 where the project pins {pinned}: "
+                                    f"{said[:300] or err[-200:]!r}")
+            elif len(got) != len(want) or not all(w in said for w in want):
+                problems.append(f"EFF003 pinned at {pinned}: {len(got)} findings, expected "
+                                f"{want}: {said[:600] or err[-200:]!r}")
+        shutil.rmtree(repo.path / "_filoni")
+
+        # BR004 from the version: a decision wants `decide`, whatever it derives from, and a
+        # change approved or past it wants `join`; the finding names the roles that hold it.
+        br = _Repo(tmp / "branch")
+        br.write("framework.yaml", f"framework_version: {since}\n")
+        br.write(".framework/work.yaml", "mode: additive\npeople: [anna, luca, sara, marco]\n"
+                 "admins: [anna]\n" + roles + "  developer: {people: [marco], can: [write, "
+                 "implement]}\n")
+        br.write("OPEN.md", _open_register({"OD-001": "open"}))
+        br.write("changes/CHG-002.md", _fm(
+            schema="framework/change-contract/v1", artifact_type="change-contract",
+            lifecycle="immutable", status="approved", id="CHG-002", products="[all]",
+            owners="[o]", created="2026-06-01", approvers="[anna]") + "# CHG-002\n")
+        br.commit("base", "2026-06-01T09:00:00+02:00")
+        br.git("checkout", "-q", "-b", "work/x")
+
+        def br004(rel: str, text: str) -> list[str]:
+            br.write(rel, text)
+            br.commit(f"{rel}", "2026-06-02T09:00:00+02:00")
+            out = br.validate("--base", "main")[1] or {}
+            (br.path / rel).unlink()
+            br.commit(f"{rel} gone", "2026-06-02T09:30:00+02:00")
+            return [f["message"] for f in out.get("findings", []) if f["code"] == "BR004"]
+        chg = lambda by: _fm(
+            schema="framework/change-contract/v1", artifact_type="change-contract",
+            lifecycle="immutable", status="approved", id="CHG-005", products="[all]",
+            owners="[o]", created="2026-06-02", approvers=by) + "# CHG-005\n"
+        for rel, text, want, why in (
+                ("decisions/DEC-001.md", _decision("DEC-001", "OD-001", approvers="[sara]"), 0,
+                 "a decision on an open entry by a role with `decide` and without `join`"),
+                ("decisions/DEC-001.md", _decision("DEC-001", "OD-001", approvers="[marco]"), 1,
+                 "a decision by a role without `decide`"),
+                ("decisions/DEC-003.md", _decision("DEC-003", "CHG-002", approvers="[sara]"), 0,
+                 "a decision deriving from a change, by a role with `decide`"),
+                ("changes/CHG-005.md", chg("[sara]"), 1,
+                 "a change approved by a role with `decide` and without `join`"),
+                ("changes/CHG-005.md", chg("[luca]"), 0, "a change approved by a role with `join`")):
+            got = br004(rel, text)
+            if len(got) != want:
+                problems.append(f"{why}: {len(got)} BR004, expected {want}: {got}")
+            elif got and ("contributor (sara)" not in got[0] if "DEC" in rel else
+                          "product-owner (luca)" not in got[0] or "contributor" in got[0]):
+                problems.append(f"{why}: the finding does not name the roles that hold the "
+                                f"action: {got[0]!r}")
+        # Below the version, the same roles are not read: the admins decide, and sara does not.
+        br.git("checkout", "-q", "main")
+        br.write("framework.yaml", f"framework_version: {before}\n")
+        br.commit("pinned before", "2026-06-03T09:00:00+02:00")
+        br.git("checkout", "-q", "-b", "work/y")
+        if len(br004("decisions/DEC-001.md",
+                     _decision("DEC-001", "OD-001", approvers="[sara]"))) != 1:
+            problems.append("below the version that reads roles, a decision by a role of "
+                            "`roles` gave no BR004: the roles were read")
+        if br004("decisions/DEC-001.md", _decision("DEC-001", "OD-001", approvers="[anna]")):
+            problems.append("below the version that reads roles, a decision by an admin gave "
+                            "BR004")
     return problems
 
 
@@ -12845,7 +13054,7 @@ def _ci_recognises_joins():
                  "a pull request in the additive mode"),
                 ("1", [], "people: [Admin]\n", "a.md", "", "a pull request outside the mode"),
                 ("1", ["Admin"], additive, "a.md", "", "a join GitHub ties to a pull request"),
-                ("0", ["Dep"], additive, ".framework/work.yaml", "by an admin only",
+                ("0", ["Dep"], additive, ".framework/work.yaml", "does not hold `administer`",
                  "a deputy's join that changes the roles"),
                 ("0", ["Admin"], additive, ".framework/work.yaml", "", "an admin's join that "
                  "changes the roles")):
@@ -12939,7 +13148,7 @@ def _ci_recognises_joins():
                                   str(t / "subject.txt"), str(t / "tip.txt"),
                                   str(t / "branch.txt"), str(same)],
                                  capture_output=True, text=True).stdout
-            if "as a join by Junior" not in out or "by an admin only" not in out:
+            if "as a join by Junior" not in out or "does not hold `administer`" not in out:
                 problems.append(f"a join by somebody who made themselves an admin in it, changing "
                                 f"the roles, went unsaid: {out.strip()!r}")
             # A merge that brings more than the branch it merges, under the subject `join --merge`
@@ -12989,6 +13198,69 @@ def _ci_recognises_joins():
                 problems.append(f"the main-line job read a merge that dropped a commit of the main "
                                 f"line as the one join --merge leaves (exit {r.returncode}): "
                                 f"{r.stderr[-200:]!r}")
+    return problems
+
+
+@check("from 4.14.0 the main-line job reads the roles and the version the main line pinned before the commit: a join by whoever holds join by a role is a join, and named for the validator, rules changed by whoever does not hold administer are said, and below the version the roles are not read")
+def _ci_reads_roles():
+    # The job's own Python, as `_ci_recognises_joins` runs it, with the pin of the first parent
+    # beside its roles. Without the roles read, a join run by whoever holds `join` by a role
+    # would be an alert, and every document it rewrote a finding.
+    problems = []
+    since = _load(VALIDATE, "validate").ROLES_SINCE
+    major, minor, _ = (int(n) for n in since.split("."))
+    wf = yaml.safe_load((ROOT / "ci" / "branches.yml").read_text(encoding="utf-8"))
+    run = next(st["run"] for st in wf["jobs"]["main"]["steps"]
+               if str(st.get("name", "")).startswith("how each commit"))
+    script = run[run.index("<<'JOIN'\n") + 9:run.index("\nJOIN\n")]
+    if 'git -C docs show "$parent:framework.yaml" > "/tmp/pin-$sha.yaml"' not in run \
+            or '"/tmp/pin-$sha.yaml" >> /tmp/alerts.md' not in run:
+        problems.append("the job does not hand its Python the version the first parent pins")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        (t / "s.py").write_text(script)
+        (t / "delegations.txt").write_text("")
+        roles = ("mode: additive\npeople: [anna, luca, sara]\nroles:\n"
+                 "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+                 "  product-owner: {people: [luca], can: [write, implement, decide, join]}\n"
+                 "  contributor: {people: [sara], can: [write, implement, decide]}\n")
+
+        def job(by: list[str], pinned: str | None, changed: str = "a.md",
+                subject: str = "Merge work/ricongiungimento-3 into main") -> tuple[str, str]:
+            (t / "join.txt").write_text("\n".join(["", *by, ""]))
+            (t / "work.yaml").write_text(roles)
+            (t / "pin.yaml").write_text("" if pinned is None else
+                                        f"framework_version: {pinned}\n")
+            (t / "changed.txt").write_text(changed + "\n")
+            (t / "subject.txt").write_text(subject + "\n")
+            (t / "tip.txt").write_text("\n".join(["", *by, ""]))
+            (t / "branch.txt").write_text("")
+            (t / "same.txt").write_text("same\n")
+            out = subprocess.run([sys.executable, str(t / "s.py"), "abc123", "0",
+                                  *(str(t / f) for f in ("join.txt", "work.yaml",
+                                                         "delegations.txt", "changed.txt",
+                                                         "subject.txt", "tip.txt", "branch.txt",
+                                                         "same.txt", "pin.yaml"))],
+                                 capture_output=True, text=True)
+            return out.stdout + out.stderr, (t / "branch.txt").read_text()
+        for by, pinned, changed, want, named, why in (
+                (["luca"], since, "a.md", "", "work/ricongiungimento-3",
+                 "a join by a product owner, who holds `join` by a role"),
+                (["luca"], None, "a.md", "", "work/ricongiungimento-3",
+                 "a join by a product owner, the first parent pinning nothing"),
+                (["sara"], since, "a.md", "as a join by sara", "",
+                 "a join by a contributor, who decides and does not join"),
+                (["luca"], f"{major}.{minor - 1}.0", "a.md", "as a join by luca", "",
+                 "a join by a role, below the version that reads roles"),
+                (["luca"], since, ".framework/work.yaml", "does not hold `administer`",
+                 "work/ricongiungimento-3", "rules changed by whoever holds `join` and not "
+                 "`administer`"),
+                (["anna"], since, ".framework/work.yaml", "", "work/ricongiungimento-3",
+                 "rules changed by whoever holds `administer`")):
+            out, branch = job(by, pinned, changed)
+            if (want and want not in out) or (not want and out.strip()) or branch != named:
+                problems.append(f"{why}: the job said {out.strip()!r} and named {branch!r} for "
+                                f"the validator")
     return problems
 
 
@@ -15291,7 +15563,8 @@ def _hotfix_is_whoever_decides():
         else:
             d = said[0]
             line = next((x for x in page.splitlines() if x.startswith("- mandate: CHG-001")), "")
-            if f"-- approved {d} days ago" not in line or "withdraws at a join" not in page:
+            if f"-- approved {d} days ago" not in line \
+                    or "whoever runs a join withdraws there" not in page:
                 problems.append(f"the hotfix in markdown: {line!r}")
             if f"- hotfix: CHG-001, approved {d} days ago, `implemented`" not in summary:
                 problems.append(f"the hotfix in the summary: {summary[-400:]!r}")
@@ -15698,6 +15971,370 @@ def _only_git(where: Path) -> Path:
     return where
 
 
+@check("from 4.14.0 the commands read the main line's roles: open wants write, implement or decide, join and release --theirs want join, delegate and revoke administer, each refusal naming the roles that hold it; a decision taken on a thread by whoever only decides is shown apart at the join; the to-do says who takes what; a mandate's code tied to a decision another thread holds comes in only with it or after it; and the open decisions left of a thread come back after its join")
+def _roles_and_ties_in_threads():
+    # The plan's case, with the matrix's roles and two more: anna admin, luca product owner,
+    # sara contributor, marco developer, vera an analyst who writes and decides, ugo with no
+    # role. A thread with a decision, one of work, a mandate, two decisions on one anchor (the
+    # one a launch waits for and one left), and two decided together.
+    problems = []
+    val = _load(VALIDATE, "validate")
+    since = val.ROLES_SINCE
+    major, minor, _ = (int(n) for n in since.split("."))
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        origin = tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                       env={**os.environ, **_WORK_ENV})
+        seed = _Repo(tmp / "seed")
+        seed.write("framework.yaml", f"framework_version: {since}\n")
+        seed.write(".framework/work.yaml",
+                   "mode: additive\npeople: [anna, luca, sara, marco, vera, ugo]\nroles:\n"
+                   "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+                   "  product-owner: {people: [luca], can: [write, implement, decide, join]}\n"
+                   "  contributor: {people: [sara], can: [write, implement, decide]}\n"
+                   "  developer: {people: [marco], can: [write, implement]}\n"
+                   "  analyst: {people: [vera], can: [write, decide]}\n")
+        seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        seed.write("products/a/OPEN.md", _register({
+            "OD-001": {"status": "open", "affects": "[products/a/OPEN.md#OD-001]"},
+            "KI-002": {"status": "open", "affects": "[products/a/OPEN.md#KI-002]"},
+            "OD-004": {"status": "open", "affects": "[products/a/OPEN.md#OD-004]"},
+            "OD-007": {"status": "open", "affects": "[products/a/OPEN.md#OD-004]"},
+            "OD-008": {"status": "open", "affects": "[products/a/OPEN.md#OD-008]",
+                       "decide_with": "[OD-009]"},
+            "OD-009": {"status": "open", "affects": "[products/a/OPEN.md#OD-009]"}}))
+        seed.write("products/a/changes/CHG-003.md", _fm(
+            schema="framework/change-contract/v1", artifact_type="change-contract",
+            lifecycle="immutable", status="approved", id="CHG-003", products="[a]",
+            owners="[o]", created="2026-06-01", approvers="[anna]") + "# CHG-003\n")
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        a = tmp / "projects" / "docs"
+        a.parent.mkdir()
+        subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True,
+                       env={**os.environ, **_WORK_ENV})
+        heads = lambda: _g(a, "ls-remote", "--heads", "origin").stdout
+
+        def todo(*extra: str) -> str:
+            _work(a, "list")
+            return subprocess.run([sys.executable, str(TODO), "--root", str(a), *extra],
+                                  capture_output=True, text=True).stdout
+
+        # The marks of the to-do, before anything is taken.
+        page = todo("--who", "marco")
+        held_by = "held by admin, product-owner, contributor, analyst, a delegation"
+        if f"### a-od-001 (with a decision: taking it wants `decide`, {held_by}) -- not yours: " \
+                f"it wants `decide`" not in page or "### a-ki-002 -- yours to take" not in page:
+            problems.append(f"the to-do for marco does not say which threads are his to take, "
+                            f"and which roles hold `decide`: {page[:900]!r}")
+        if "### a-od-001 (with a decision" not in todo() or "yours" in todo():
+            problems.append("the to-do for nobody marks a thread as somebody's")
+        data = json.loads(todo("--json", "--who", "vera"))
+        mine = {t["name"]: (t["needs"], t.get("yours")) for t in data.get("threads", [])}
+        if mine.get("a-chg-003") != ("implement", False) or mine.get("a-od-001") != ("decide", True) \
+                or mine.get("a-ki-002") != ("write", True):
+            problems.append(f"the to-do's JSON for vera: {mine}")
+
+        # Each action a command checks: refused to whoever does not hold it, with the roles that
+        # do, and let to whoever does.
+        for args, want, says, why in (
+                (("open", "--who", "marco", "--thread", "a-od-001"), 2,
+                 ["does not hold `decide`", "contributor (sara)", "analyst (vera)",
+                  "product-owner (luca)"], "a decision taken by a developer"),
+                (("open", "--who", "vera", "--thread", "a-chg-003"), 2,
+                 ["does not hold `implement`", "developer (marco)"],
+                 "a mandate taken by an analyst, who does not implement"),
+                (("open", "--who", "ugo", "--thread", "a-ki-002"), 2, ["does not hold `write`"],
+                 "a thread of work taken by somebody with no role"),
+                (("open", "--who", "ugo", "--branch", "notes", "--no-worktree"), 2,
+                 ["does not hold `write`"], "a parking branch opened by somebody with no role"),
+                (("open", "--who", "vera", "--branch", "hotfix-a-chg-003", "--no-worktree"), 2,
+                 ["does not hold `implement`"], "the parking branch of a hotfix by an analyst"),
+                (("open", "--who", "vera", "--branch", "notes", "--no-worktree"), 0, [],
+                 "a parking branch opened by an analyst, who writes"),
+                (("open", "--who", "marco", "--branch", "hotfix-a-chg-003", "--no-worktree"), 0,
+                 [], "the parking branch of a hotfix opened by a developer, who implements"),
+                (("open", "--who", "marco", "--thread", "a-ki-002"), 0, [],
+                 "a thread of work taken by a developer"),
+                (("open", "--who", "sara", "--thread", "a-od-001"), 0, [],
+                 "a decision taken by a contributor"),
+                (("open", "--who", "sara", "--thread", "a-od-004"), 0, [],
+                 "two decisions on one anchor taken by a contributor"),
+                (("open", "--who", "sara", "--thread", "a-od-008"), 0, [],
+                 "two decisions decided together taken by a contributor"),
+                (("open", "--who", "marco", "--thread", "a-chg-003"), 0, [],
+                 "a mandate taken by a developer"),
+                (("release", "OD-001", "--who", "marco", "--theirs"), 2,
+                 ["does not hold `join`", "product-owner (luca)"],
+                 "somebody else's claim released by a developer"),
+                (("release", "OD-008", "--who", "sara"), 2,
+                 ["decided together with OD-009"],
+                 "one of two decisions decided together left by itself"),
+                (("release", "OD-008", "OD-009", "--who", "luca", "--theirs"), 0, [],
+                 "an abandoned thread released by a product owner"),
+                (("delegate", "--to", "marco", "--who", "luca"), 2,
+                 ["does not hold `administer`", "admin (anna)"],
+                 "a delegation given by a product owner"),
+                (("delegate", "--to", "luca", "--who", "anna"), 2, ["already holds `join`"],
+                 "a delegation to whoever holds `join` by a role"),
+                (("delegate", "--to", "marco", "--who", "anna"), 0, [], "a delegation by an admin"),
+                (("open", "--who", "marco", "--thread", "a-od-008", "--no-worktree"), 0, [],
+                 "a decision taken by a developer holding a delegation"),
+                (("release", "OD-008", "OD-009", "--who", "marco"), 0, [],
+                 "two decisions decided together left together"),
+                (("revoke", "--to", "marco", "--who", "luca"), 2,
+                 ["does not hold `administer`"], "a delegation taken back by a product owner"),
+                (("revoke", "--to", "marco", "--who", "marco"), 0, [],
+                 "a delegation given up by its holder"),
+                (("open", "--who", "marco", "--thread", "a-od-008", "--no-worktree"), 2,
+                 ["does not hold `decide`"], "a decision taken by a developer, the delegation "
+                 "given up"),
+                (("join", "--who", "sara"), 2, ["does not hold `join`", "admin (anna)"],
+                 "a join run by a contributor")):
+            rc, out = _work(a, *args)
+            if rc != want or not all(s in out for s in says):
+                problems.append(f"{why}: exit {rc}, expected {want}, saying {says}: "
+                                f"{out[-400:]!r}")
+        # `doctor` asks what a join needs only of whoever holds `join`.
+        bare = {"GH_CONFIG_DIR": str(tmp / "no-gh"), "GH_TOKEN": "", "GITHUB_TOKEN": "",
+                "GH_ENTERPRISE_TOKEN": ""}
+        for who, mark in (("luca", "todo  `gh` declares no access"),
+                          ("sara", "note  `gh` declares no access")):
+            out = _work(a, "doctor", "--who", who, env=bare)[1]
+            if mark not in out:
+                problems.append(f"doctor for {who} does not say {mark!r}: {out[-600:]!r}")
+
+        # The threads written. sara decides OD-001 and OD-004, and leaves OD-007 -- tied to
+        # OD-004 by the anchor alone -- since a launch waits for OD-004 only: the thread is
+        # ready with the decision taken, and OD-007 waits for its join. marco's mandate rests on
+        # the decision of OD-004, on sara's branch.
+        decs = {}
+        for thread, entry, who in (("a-od-001", "OD-001", "sara"), ("a-od-004", "OD-004", "sara")):
+            tree = a.parent / f"docs--{thread}"
+            rc, out = _work(tree, "reserve", "DEC", "--who", who)
+            dec = re.search(r"Reserved: (DEC-\d+)", out)
+            if not tree.is_dir() or not dec:
+                problems.append(f"no worktree or no DEC reserved on {thread}: {out[-200:]!r}")
+                return problems
+            decs[entry] = dec.group(1)
+            reg = tree / "products" / "a" / "OPEN.md"
+            reg.write_text(reg.read_text().replace(f"  {entry}:\n    status: open",
+                                                   f"  {entry}:\n    status: decided"))
+            (tree / "decisions").mkdir(exist_ok=True)
+            (tree / "decisions" / f"{dec.group(1)}.md").write_text(
+                _decision(dec.group(1), entry, products="[a]", approvers=f"[{who}]"))
+            _commit_all(tree, f"{entry} decided")
+            _g(tree, "push", "-q", "origin", f"work/{thread}")
+        rc, out = _work(a, "release", "OD-007", "--who", "sara")
+        if rc:
+            problems.append(f"sara could not leave OD-007 of the thread she decides OD-004 in: "
+                            f"{out[-300:]!r}")
+        # A `decisioni.md` that ties nothing: a line naming its own thread, and one that does not
+        # read. The to-do reads no tie from it, and the join shows both lines before the merge.
+        mine = a.parent / "docs--a-od-001" / "_filoni" / "a-od-001"
+        mine.mkdir(parents=True)
+        (mine / "decisioni.md").write_text(f"- {decs['OD-001']}: a-od-001\nnot a line\n")
+        _commit_all(a.parent / "docs--a-od-001", "a decisioni.md that ties nothing")
+        _g(a.parent / "docs--a-od-001", "push", "-q", "origin", "work/a-od-001")
+        chg = a.parent / "docs--a-chg-003"
+        text = (chg / "products" / "a" / "changes" / "CHG-003.md").read_text()
+        (chg / "products" / "a" / "changes" / "CHG-003.md").write_text(
+            text.replace("status: approved", "status: implemented"))
+        (chg / "_filoni" / "a-chg-003").mkdir(parents=True)
+        (chg / "_filoni" / "a-chg-003" / "decisioni.md").write_text(
+            f"# Decisioni\n\n- {decs['OD-004']}: a-od-004\n")
+        _commit_all(chg, "CHG-003 implemented, on the decision of OD-004")
+        _g(chg, "push", "-q", "origin", "work/a-chg-003")
+
+        data = json.loads(todo("--json"))
+        opened = data.get("open", {})
+        after = [i["ids"] for i in data.get("after_thread", [])]
+        if not opened.get("work/a-od-004", {}).get("ready") \
+                or opened.get("work/a-od-004", {}).get("claims") != ["OD-004"] \
+                or ["OD-007"] not in after:
+            problems.append(f"the thread left with its one decision taken is not ready, or the "
+                            f"decision left does not wait for it: {opened.get('work/a-od-004')}, "
+                            f"after {after}")
+        tie = opened.get("work/a-chg-003", {}).get("with")
+        if tie != [{"decision": decs["OD-004"], "thread": "work/a-od-004",
+                    "thread_open": True}] \
+                or opened.get("work/a-od-001", {}).get("with") != [] \
+                or f"with work/a-od-004 ({decs['OD-004']})" not in todo():
+            problems.append(f"the to-do does not say the mandate goes with the thread of its "
+                            f"decision: {tie}")
+
+        # The join: the mandate only with the thread of its decision, held accepted there, and
+        # never before its review on a forge `join` does not call; the decision a contributor
+        # took shown apart.
+        nothing = lambda: "ricongiungimento" not in heads()
+        tied = chg / "_filoni" / "a-chg-003" / "decisioni.md"
+        tied.write_text(tied.read_text() + "- DEC-999: a-od-004\n")
+        _commit_all(chg, "a decision the other thread does not hold")
+        _g(chg, "push", "-q", "origin", "work/a-chg-003")
+        rc, out = _work(a, "join", "--who", "luca", "a-chg-003", "a-od-004")
+        if rc != 1 or "DEC-999, which work/a-od-004 does not hold accepted (not there)" not in out \
+                or not nothing():
+            problems.append(f"a mandate whose decision the thread it names does not hold came "
+                            f"in, or a join opened: exit {rc}, {out[-400:]!r}")
+        tied.write_text(f"# Decisioni\n\n- {decs['OD-004']}: a-od-004\n")
+        _commit_all(chg, "the decision of OD-004 alone")
+        _g(chg, "push", "-q", "origin", "work/a-chg-003")
+        for args, says, absent, why in (
+                (("a-chg-003",), [f"rests on {decs['OD-004']}, which work/a-od-004 holds and this "
+                                  "join does not bring: name both", "Nothing was opened or "
+                                  "merged. To go on without what waits: `join --who \"luca\" "
+                                  "--no-threads"], [],
+                 "a mandate without the thread of its decision"),
+                (("a-chg-003", "--merged", "a-chg-003"),
+                 ["its code is merged before this join's review, so it waits for the join after "
+                  "the one that lands work/a-od-004"], ["name both"],
+                 "a mandate whose code lands before the review, without the thread of its "
+                 "decision"),
+                (("a-chg-003", "a-od-004", "--merged", "a-chg-003"),
+                 ["brings to this join, and is merged before this join's review"], [],
+                 "a mandate whose code lands before the review, with the thread of its decision"),
+                (("a-chg-003", "a-od-004"), ["CHG-003 is written `implemented`"], ["rests on"],
+                 "a mandate with the thread of its decision")):
+            rc, out = _work(a, "join", "--who", "luca", *args)
+            if rc != 1 or not all(s in out for s in says) or any(s in out for s in absent) \
+                    or not nothing():
+                problems.append(f"{why}: exit {rc}, a join opened, or not said {says}: "
+                                f"{out[-600:]!r}")
+        # Its merge request on a forge `join` does not call: the code lands before the review,
+        # and the mandate waits for the join after the one that lands its decision.
+        doc = chg / "products" / "a" / "changes" / "CHG-003.md"
+        written = doc.read_text()
+        doc.write_text(written + "\n## Verification\n\nMerge request: "
+                       "https://forge.example/acme/app/merge_requests/3 @ " + "a" * 40 + "\n")
+        _commit_all(chg, "CHG-003 delivered on another forge")
+        _g(chg, "push", "-q", "origin", "work/a-chg-003")
+        rc, out = _work(a, "join", "--who", "luca", "a-chg-003", "a-od-004")
+        if rc != 1 or "brings to this join, and is merged before this join's review" not in out \
+                or not nothing():
+            problems.append(f"a mandate whose merge request is on a forge `join` does not call "
+                            f"came in with the thread of its decision: exit {rc}, {out[-600:]!r}")
+        doc.write_text(written)
+        _commit_all(chg, "CHG-003 with no line of its merge request again")
+        _g(chg, "push", "-q", "origin", "work/a-chg-003")
+        rc, out = _work(a, "join", "--who", "luca", "a-od-001", "a-od-004")
+        apart = f"{decs['OD-001']} accepted by sara, who does not hold `join`"
+        if rc or apart not in out or "accepted by luca" in out:
+            problems.append(f"the join did not show apart the decision a contributor took "
+                            f"(exit {rc}): {out[:1200]!r}")
+        if f"_filoni/a-od-001/decisioni.md: {decs['OD-001']} said held by a-od-001, this " \
+                "thread -- not read as a tie" not in out \
+                or "_filoni/a-od-001/decisioni.md line 2: a line that is not" not in out:
+            problems.append(f"the join did not show the lines of a decisioni.md that tie "
+                            f"nothing: {out[-1500:]!r}")
+        # The join open, named again with the mandate whose code lands before the review: it
+        # waits, and nothing more is merged.
+        rc, out = _work(a, "join", "--who", "luca", "a-od-001", "a-od-004", "a-chg-003",
+                        "--merged", "a-chg-003")
+        if rc != 1 or "Nothing was merged. To go on without what waits" not in out \
+                or "opened or merged" in out:
+            problems.append(f"the open join named again with a mandate that waits: exit {rc}, "
+                            f"{out[-600:]!r}")
+        # Read again before the join is signed: a mandate merged in it, whose decision a
+        # correction on the join's branch left `proposed`, keeps it from being signed. Merged
+        # here by hand, as `join` merges a thread, and taken back after.
+        jt = a.parent / "docs--ricongiungimento-1"
+        corrected = jt / "decisions" / f"{decs['OD-004']}.md"
+        corrected.write_text(corrected.read_text().replace("status: accepted", "status: proposed"))
+        _commit_all(jt, "a correction: the decision of OD-004 left proposed")
+        mandate = _g(chg, "rev-parse", "HEAD").stdout.strip()
+        _g(jt, "merge", "--no-ff", "-q", "-m", "Join work/ricongiungimento-1: merge "
+           f"work/a-chg-003\n\njoined: work/a-chg-003 {mandate}\n", mandate)
+        rc, out = _work(a, "join", "--who", "luca", "--finish", "--review", "full")
+        if rc != 2 or f"{decs['OD-004']} (proposed), which the code of work/a-chg-003 rests " \
+                "on" not in out:
+            problems.append(f"a mandate merged in a join whose decision a correction left "
+                            f"proposed did not keep it from being signed: exit {rc}, "
+                            f"{out[-600:]!r}")
+        _g(jt, "reset", "-q", "--hard", "HEAD~2")
+        for step in (("--finish", "--review", "full"), ("--merge",)):
+            rc, out = _work(a, "join", "--who", "luca", *step)
+            if rc:
+                problems.append(f"join {step[0]} by a product owner: exit {rc}: {out[-300:]!r}")
+                return problems
+        # Landed: the decision left is a thread to take again, and the mandate's decision is on
+        # the main line, so the mandate comes in by itself.
+        data = json.loads(todo("--json"))
+        names = [t["name"] for t in data.get("threads", [])]
+        if "a-od-007" not in names \
+                or data.get("open", {}).get("work/a-chg-003", {}).get("with"):
+            problems.append(f"after the join, the decision left is not a thread to take, or the "
+                            f"mandate still goes with a thread: {names}, "
+                            f"{data.get('open', {}).get('work/a-chg-003')}")
+        rc, out = _work(a, "join", "--who", "luca", "a-chg-003")
+        if rc != 1 or "rests on" in out or "CHG-003 is written `implemented`" not in out:
+            problems.append(f"after its decision landed, the mandate was held back: exit {rc}, "
+                            f"{out[-400:]!r}")
+        # A decision said held by a thread no longer open, and not accepted on the main line:
+        # taken again, and the mandate waits.
+        tied.write_text("# Decisioni\n\n- DEC-998: a-od-004\n")
+        _commit_all(chg, "a decision a thread landed without")
+        _g(chg, "push", "-q", "origin", "work/a-chg-003")
+        rc, out = _work(a, "join", "--who", "luca", "a-chg-003")
+        if rc != 1 or "DEC-998, which neither the main line holds accepted nor an open thread " \
+                "work/a-od-004 holds" not in out or "no open thread" not in todo():
+            problems.append(f"a mandate tied to a thread no longer open came in, or the to-do "
+                            f"did not say it: exit {rc}, {out[-400:]!r}")
+
+        # Below the version, the main line's roles are not read: the admins decide.
+        seed.git("fetch", "-q", "origin")
+        seed.git("reset", "-q", "--hard", "origin/main")
+        seed.write("framework.yaml", f"framework_version: {major}.{minor - 1}.0\n")
+        seed.write(".framework/work.yaml", (seed.path / ".framework" / "work.yaml").read_text()
+                   + "admins: [anna]\n")
+        seed.commit("pinned before", "2026-06-05T09:00:00+02:00")
+        seed.git("push", "-q", "origin", "main")
+        rc, out = _work(a, "open", "--who", "sara", "--thread", "a-od-007", "--no-worktree")
+        if rc != 2 or "read from `admins` and `deputies`" not in out:
+            problems.append(f"below the version that reads roles, a contributor of `roles` took a "
+                            f"decision: exit {rc}, {out[-300:]!r}")
+        rc, out = _work(a, "open", "--who", "anna", "--thread", "a-od-007", "--no-worktree")
+        if rc:
+            problems.append(f"below the version that reads roles, an admin could not take a "
+                            f"decision: {out[-300:]!r}")
+        # Below the version `release` asks no role of `--theirs` and reads no `decide_with`.
+        for args, why in (
+                (("release", "OD-007", "--who", "marco", "--theirs"),
+                 "somebody else's claim released by a developer"),
+                (("open", "--who", "anna", "--thread", "a-od-008", "--no-worktree"),
+                 "two decisions decided together taken again by an admin"),
+                (("release", "OD-008", "--who", "anna"),
+                 "one of two decisions decided together left by itself")):
+            rc, out = _work(a, *args)
+            if rc:
+                problems.append(f"below the version that reads roles, {why}: exit {rc}, "
+                                f"{out[-300:]!r}")
+        # And the join sets apart no decision taken by whoever does not hold `join`: anna
+        # writes, as approver, sara, whom `roles` would make a contributor.
+        rc, out = _work(a, "open", "--who", "anna", "--thread", "a-od-007")
+        tree = a.parent / "docs--a-od-007"
+        rc, out = _work(tree, "reserve", "DEC", "--who", "anna") if tree.is_dir() else (rc, out)
+        dec = re.search(r"Reserved: (DEC-\d+)", out)
+        if not dec:
+            problems.append(f"below the version, no worktree or no DEC reserved on a-od-007: "
+                            f"{out[-300:]!r}")
+            return problems
+        reg = tree / "products" / "a" / "OPEN.md"
+        reg.write_text(reg.read_text().replace("  OD-007:\n    status: open",
+                                               "  OD-007:\n    status: decided"))
+        (tree / "decisions").mkdir(exist_ok=True)
+        (tree / "decisions" / f"{dec.group(1)}.md").write_text(
+            _decision(dec.group(1), "OD-007", products="[a]", approvers="[sara]"))
+        _commit_all(tree, "OD-007 decided")
+        _g(tree, "push", "-q", "origin", "work/a-od-007")
+        rc, out = _work(a, "join", "--who", "anna", "a-od-007")
+        if rc or "does not hold `join`" in out:
+            problems.append(f"below the version that reads roles, the join set apart a decision "
+                            f"by the roles of `roles`, or did not open (exit {rc}): {out[-600:]!r}")
+    return problems
+
+
 @check("from 4.13.0 a thread with a change is ready with the line of its merge request, and join brings its code in: asked of the forge with gh at step 1 -- a head moved, a merge request the forge does not let merge, merged already, merged at another head with its diff written, the way to merge -- a hotfix's parking branch only once its code is merged, another forge by whoever decides, no gh or no access said and waiting; --finish signs what it found, and --merge merges the code before the documentation, a refusal of the forge landing nothing")
 def _join_brings_code_in():
     problems = []
@@ -15835,7 +16472,7 @@ def _join_brings_code_in():
             problems.append(f"the to-do's page, the hotfix's branch with no line: {page[-900:]!r}")
         five = [x for x in page.splitlines() if x.startswith("- work/q-chg-005:")]
         if not five or "ready -- CHG-005 `implemented` on its branch with no line of its merge " \
-                "request: `join` asks whoever decides whether its code is merged" not in five[0]:
+                "request: `join` asks whoever runs it whether its code is merged" not in five[0]:
             problems.append(f"the to-do's page, a change implemented with no line: "
                             f"{five or page[-900:]!r}")
         before = _load(TODO, "todo_before_the_line")
@@ -15857,8 +16494,9 @@ def _join_brings_code_in():
         # No `gh`: what is on GitHub waits, the rest does not; another forge is asked.
         join(env=no_gh, says=(
             "`gh`, GitHub's command line, is not on the PATH", "work/q-chg-001 waits",
-            "work/q-chg-003 waits", f"For whoever decides -- work/q-chg-002: {lab} is on a forge",
-            "--merged q-chg-002", "For whoever decides -- work/q-chg-005: CHG-005 is written "
+            "work/q-chg-003 waits", f"For whoever runs the join -- work/q-chg-002: {lab} is on a "
+            "forge", "--merged q-chg-002", "For whoever runs the join -- work/q-chg-005: CHG-005 "
+            "is written "
             "`implemented` on its branch with no line of its merge request",
             "Nothing was opened or merged. To go on without what waits: `join --who \"Owner\" "
             "q-chg-002 q-chg-005`, with the answers."), not_says=(f"work/{hot}",))
@@ -15873,7 +16511,7 @@ def _join_brings_code_in():
             f"{pr[1]} is at 999999999999, not at the delivery's commit aaaaaaaaaaaa",
             f"{pr[3]}: merged on the forge at the delivery's commit dddddddddddd already",
             "CHG-005: written `implemented` on its branch with no line of its merge request, its "
-            "code merged or none, as whoever decides says",
+            "code merged or none, as whoever runs the join says",
             "`join --who \"Owner\" q-chg-002 q-chg-003 q-chg-005 --merged q-chg-002 --merged "
             "q-chg-005`."))
         edit(hot, f"_filoni/{hot}/consegne/CHG-004/mr-link.txt",
@@ -15928,7 +16566,7 @@ def _join_brings_code_in():
         said = join("--merged-elsewhere", "q-chg-002", "--merged", "q-chg-005", "--merge-method",
                     "rebase", "--out", str(out), want=0, says=(
                         f"{lab}: merged at another head than the delivery's commit "
-                        "bbbbbbbbbbbb, as whoever decides says", "were read by nobody",
+                        "bbbbbbbbbbbb, as whoever runs the join says", "were read by nobody",
                         "written `implemented`", "merges the code on the forge before"))
         tree = a.parent / "docs--ricongiungimento-1"
         messages = _g(a, "log", "--merges", "--format=%B", "origin/main..work/ricongiungimento-1"
@@ -16079,7 +16717,7 @@ def _join_code_on_github():
             hot = "work/parcheggio-hotfix-q-chg-007"
             play(state="CLOSED", branch=hot)
             got = work._code_check(p, roles, args, hot, link, sha, [out])
-            if "whoever decides withdraws the hotfix at a join, `withdrawn_by` the `DEC` that " \
+            if "whoever runs a join withdraws the hotfix there, `withdrawn_by` the `DEC` that " \
                     f"says so, and its parking branch is deleted: `git push origin --delete {hot}`" \
                     not in got.get("wait", ""):
                 problems.append(f"step 1, a hotfix's merge request closed: {got}")
@@ -16743,6 +17381,52 @@ def _join_text_owes_no_reading():
     return problems
 
 
+@check("from 4.14.0 what a join brought is quiet for LC006 and PR005 when its signer holds join by a role of the first parent, read with the version that commit pins; a signer who only decides, or one whose role is not read below the version, is not")
+def _join_quiet_by_role():
+    # `read_joins` asks who signed a join and what the main line before it said of them: with
+    # `roles`, the holders of `join`, read with the pin of that same commit -- so a join that
+    # writes the roles and the version does not make its own signer one who joins.
+    problems = []
+    since = _load(VALIDATE, "validate").ROLES_SINCE
+    major, minor, _ = (int(n) for n in since.split("."))
+
+    def ago(days: float) -> str:
+        return (datetime.now().astimezone() - timedelta(days=days)).isoformat(timespec="seconds")
+
+    roles = ("mode: additive\npeople: [anna, luca, sara]\nrereading: optional\nadmins: [anna]\n"
+             "roles:\n"
+             "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+             "  product-owner: {people: [luca], can: [write, implement, decide, join]}\n"
+             "  contributor: {people: [sara], can: [write, implement, decide]}\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        for pinned, signer, quiet, why in (
+                (since, "luca", True, "a join signed by a product owner, who holds `join` by a role"),
+                (since, "sara", False, "a join signed by a contributor, who decides and does "
+                 "not join"),
+                (f"{major}.{minor - 1}.0", "luca", False, "a join signed by a role below the "
+                 "version that reads roles, by nobody who is an admin or a deputy"),
+                (f"{major}.{minor - 1}.0", "anna", True, "a join signed by an admin below the "
+                 "version that reads roles")):
+            repo = _Repo(Path(tmp) / f"{pinned}-{signer}")
+            repo.write("framework.yaml", f"framework_version: {pinned}\n")
+            repo.write(".framework/work.yaml", roles)
+            repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+            repo.write("products/p/PBR.md", _brief("p", "2026-06-01 09:00", body="First."))
+            repo.commit("base", "2026-06-01T09:00:00+02:00")
+            repo.git("checkout", "-q", "-b", "work/ricongiungimento-1")
+            repo.write("products/p/PBR.md", _brief("p", "2026-06-01 09:00", body="Rewritten."))
+            repo.commit(f"join 1\n\nRicongiungimento-di: {signer}", ago(2))
+            repo.git("checkout", "-q", "main")
+            repo.git("merge", "-q", "--no-ff", "-m", "Merge work/ricongiungimento-1 into main",
+                     "work/ricongiungimento-1",
+                     env={"GIT_AUTHOR_DATE": ago(1.9), "GIT_COMMITTER_DATE": ago(1.9)})
+            owed = [f["path"] for f in repo.findings("LC006")]
+            if quiet == bool(owed):
+                problems.append(f"{why}: LC006 {'spoke' if owed else 'was quiet'} on what the "
+                                f"join brought: {owed}")
+    return problems
+
+
 @check("work.py doctor says what a machine has of what references/workstation.md asks")
 def _doctor_reads_a_machine():
     problems = []
@@ -16848,7 +17532,7 @@ def _doctor_reads_a_machine():
             ("no exchange declared, for an admin",
              lambda: repo.write(".framework/sessions.yaml", "{}\n"),
              lambda: repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n"), 1,
-             "by an admin, a deputy or a delegate: yours to do"),
+             "by whoever holds `join`: yours to do"),
             ("no exchange declared, for a contributor",
              lambda: repo.write(".framework/sessions.yaml", "{}\n"),
              lambda: repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n"), 0,
@@ -16856,7 +17540,7 @@ def _doctor_reads_a_machine():
             ("no exchange declared, with no name",
              lambda: repo.write(".framework/sessions.yaml", "{}\n"),
              lambda: repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n"), 0,
-             "a delegate: `--who` says whether that is you"),
+             "holds `join`: `--who` says whether that is you"),
             ("no exchange declared, nor `_scambio` on this machine",
              lambda: (repo.write(".framework/sessions.yaml", "{}\n"),
                       (tmp / "projects" / "_scambio").rmdir()),
@@ -16908,7 +17592,7 @@ def _doctor_reads_a_machine():
                      "Junior" if name.endswith("for a contributor") else "Owner")
             rc, out = run(*(() if name.endswith("with no name") else ("--who", given)))
             if name.endswith("for a contributor") \
-                    and "a delegate, not from this machine" not in out:
+                    and "holds `join`, not from this machine" not in out:
                 problems.append(f"{name}: the line is not a note for whoever decides elsewhere: "
                                 f"{out[-500:]!r}")
             if rc != want or says not in out or (says_hooks and says_hooks not in out):
@@ -16926,7 +17610,7 @@ def _doctor_reads_a_machine():
         repo.write(".framework/work.yaml", team)
         repo.write(".framework/sessions.yaml", "{}\n")
         rc, out = run("--who", "Owner")
-        if "a deputy or a delegate: yours to do" not in out:
+        if "whoever holds `join`: yours to do" not in out:
             problems.append(f"no exchange declared, the mode on the main line alone: "
                             f"{out[-500:]!r}")
         # The pin as the hook at the start of a session reads it: the main line's, where it

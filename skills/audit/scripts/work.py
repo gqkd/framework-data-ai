@@ -44,10 +44,32 @@ are never deleted, and a number reserved and not used stays burned; claims are r
 `release`, when a person says so, and by `join --close`, by role, for what a join landed.
 
 A DELEGATION IS A TAG TOO. `delega/<slug of the name>`, annotated with who gave it, to whom and
-when: in the additive mode the person it names decides as an admin does, until it is revoked.
-Only an admin gives one, since deputies are declared beforehand for the day the admin cannot
-act; the admin or the delegate takes it back. A delegation is not a role in `work.yaml`, which
-only an admin changes, and so it needs no join to start.
+when: in the additive mode the person it names holds `write`, `implement`, `decide` and `join`,
+as an admin does but for `administer`, until it is revoked. Only whoever holds `administer`
+gives one, since the roles that stand in -- a deputy, from 4.14.0 any role with `join` -- are
+declared beforehand for the day nobody else can act; whoever holds `administer`, or the
+delegate, takes it back. A delegation is not a role in `work.yaml`, which only `administer`
+changes, and so it needs no join to start.
+
+WHO MAY DO WHAT is the main line's `.framework/work.yaml`: from 4.14.0 pinned there, or no
+version that reads, its `roles`, each with the actions it can take; without them, or below,
+`admins` and `deputies` read as the built-in roles `admin` and `product-owner`, and every other
+person as `developer` (`branches.ACTIONS`). `open` wants `write` for a thread of work or a
+parking branch, `implement` for a mandate's thread or a hotfix's parking branch, `decide` for a
+thread with a decision; `join` and, from 4.14.0, `release --theirs` want `join`; `delegate` and
+`revoke` want `administer`. Each refusal says the action that is missing and the roles that hold
+it. From 4.14.0 too, `release` refuses to leave an open decision while an entry it is decided
+with (`decide_with`) stays claimed on the same branch: the two are decided together, or left
+together.
+
+THE DECISIONS A MANDATE'S CODE RESTS ON, from 4.14.0 pinned, or no version that reads: a
+mandate's thread whose `_filoni/<slug>/decisioni.md` names a `DEC` another thread holds, not yet
+accepted on the main line, comes into a join only with that thread, holding it accepted, or after
+it landed -- only after, where its code lands before the join's review: on a forge `join` does
+not call, or answered `--merged` or `--merged-elsewhere`; a thread no longer open, the decision
+not accepted, is a decision to take again (`_tied`). `--finish` and `--merge` read the ties again
+on the join's branch and stop on a decision it does not hold accepted -- one a correction left
+`proposed` --, so that the code is not merged on a decision the join left out (`_untied`).
 
 THE BRANCH IS BROUGHT UP TO DATE BY MERGING THE MAIN LINE INTO IT, never by a rebase: a rebase
 needs a forced push and rewrites the commits the exchange and the history name. Commits pushed to
@@ -74,11 +96,11 @@ delivery carries the same line. At its first step, for each thread to merge and 
 branch of a hotfix, `join` asks the forge with `gh`, on GitHub: a merge request of the branch with the
 thread's name, at the delivery's commit, that the forge lets merge now, with the way of
 `merge_method` in `work.yaml` where its repository admits it -- else the one it admits, or the one
-whoever decides says once with `--merge-method`. Merged there already at that commit, it counts
+whoever runs the join says once with `--merge-method`. Merged there already at that commit, it counts
 as merged. Merged at another head, it comes in, with the commits after the delivery said and
 their diff written in `--out`, for the review of the join. A hotfix's comes in only once merged:
 its code goes to production by the project's way, never by a join. On another forge whoever
-decides says, `--merged` or `--merged-elsewhere`; `--merged` too for a change written
+runs the join says, `--merged` or `--merged-elsewhere`; `--merged` too for a change written
 `implemented` -- or closed otherwise, its state said -- on its thread's branch with no line --
 before the adoption, or with no code --, which nothing else tells `join` is merged (V-1). One
 merge request per code repository is merged by a join, and a thread kept out takes the turn of
@@ -103,7 +125,7 @@ the forge with `--match-head-commit`: refused there, or left by the forge for la
 queue), the documentation does not land, and what was merged stays merged and is said.
 
 WHAT IT NEVER DOES. It never pushes the main line -- but for `join --merge`, which lands a join
-on the yes of an admin, a deputy or a delegate, the gesture, given with their name, and merges
+on the yes of whoever holds `join`, the gesture, given with their name, and merges
 the code it brings on the forge --, never
 forces a push, never deletes a reservation, never decides which of two texts holds, and never
 deduces who is working from `git config`: `--who` is the person's name, as they give it.
@@ -409,14 +431,14 @@ def _computed_thread(p: Project, name: str) -> dict:
             v.refuse(f"{name} is the hotfix {T.bare(hotfix.key)}, which is no thread to take: "
                      "whoever launches its code opens its parking branch, `open --branch "
                      f"{T.hotfix_branch(hotfix)}`, which is its claim and where its delivery "
-                     "goes, and launches from that worktree. Whoever decides writes it "
-                     "`implemented` at the first join after its code is merged, with the known "
+                     "goes, and launches from that worktree. Whoever runs the first join after "
+                     "its code is merged writes it `implemented`, with the known "
                      "issues it repairs; until then a mandate on the same code waits for it.")
         if hotfix is not None:
             v.refuse(f"{name} is the hotfix {T.bare(hotfix.key)}, which is no thread to take: its "
                      "brief was written by the lightning join that approved it, and its code is "
-                     "under way. Whoever decides writes it `implemented` at the first join after "
-                     "its code is merged, with the known issues it repairs; until then a mandate "
+                     "under way. Whoever runs the first join after its code is merged writes it "
+                     "`implemented`, with the known issues it repairs; until then a mandate "
                      "on the same code waits for it.")
         v.refuse(f"{name} is not a thread the to-do computes now. The threads to take: "
                  f"{', '.join(t['name'] for t in r.get('threads', [])) or 'none'}.")
@@ -449,16 +471,25 @@ def cmd_open(p: Project, args) -> int:
                  "threads; here, name the elements.")
     if additive and args.thread:
         thread = _computed_thread(p, args.thread)
-        delegated = {c.get("to") for c in p.held(B.DELEGATION_REF).values() if c.get("to")}
-        if any(n.kind == "decision" for n in thread["nodes"]) \
-                and who not in B.deciders(roles, delegated):
-            v.refuse(f"{args.thread} holds a decision, and only an admin, a deputy or a delegate "
-                     "decides: a contributor implements.")
+        # What taking it wants (`T.needs`): `decide` for a thread with a decision, `implement`
+        # for a mandate's, `write` for the others -- the roles of the main line.
+        action = T.needs(thread)
+        needs(p, roles, who, action, f"{args.thread} " + {
+            "decide": "holds a decision, which is taken on its branch",
+            "implement": "is a mandate's, whose code a session is launched for",
+            "write": "is a thread of work"}[action] + f": taking it wants `{action}`")
         ids = [i.replace("/", ":") for n in thread["nodes"] for i in n.ids]
     elif additive and ids:
         v.refuse("In the additive mode a thread is taken whole, as the to-do computes it: "
                  "`open --thread <name>`, or no element for a parking branch. "
                  "`todo.py` lists the threads to take.")
+    elif additive:
+        # A parking branch wants `write`; the parking branch of a hotfix, whose code a session
+        # is launched for from it, `implement`.
+        hotfix = args.branch.startswith("hotfix-") or args.branch.startswith(B.PARKING + "hotfix-")
+        needs(p, roles, who, "implement" if hotfix else "write",
+              f"{'the parking branch of a hotfix, where its code is delivered' if hotfix else 'a parking branch'}"
+              f" wants `{'implement' if hotfix else 'write'}`")
     # In the additive mode a piece of work without an element is a parking branch, and it is
     # known by its name: no claims is also what a thread whose claims were released looks like.
     short = args.branch
@@ -746,7 +777,7 @@ def _reserve_numbers(p: Project, who: str, branch: str, prefix: str, product: st
 
 
 # Files a renumbering does not rewrite, though the branch changed them: the review's log is
-# appended to and never rewritten, and a delivered policy is an admin's to carry at a join.
+# appended to and never rewritten, and a delivered policy is for whoever runs a join to carry.
 NOT_RENUMBERED = ("revisione.md", "contribution-policy.json")
 # What a number a merged thread created calls for, found wrong at a join: `join` leaves out
 # before merging a thread whose new number is taken or not its own, so this is what is left.
@@ -763,7 +794,7 @@ def cmd_renumber(p: Project, args) -> int:
     with no reservation --, and never for a thread at a join: `join` leaves out, before merging
     it, a thread that creates a number the join already created or one with no reservation of
     its own, and the thread goes back to whoever holds it; one found after the merge is for
-    whoever decides (`AT_JOIN`). On a join's branch it renumbers only what the join itself
+    whoever runs the join (`AT_JOIN`). On a join's branch it renumbers only what the join itself
     created.
 
     It reserves the number first (the network), then renames the files whose name carries the
@@ -925,7 +956,7 @@ def cmd_renumber(p: Project, args) -> int:
     for rel in elsewhere:
         say(f"  {rel}: a bare {old} left, the number of its own product")
     claimed = p.held(B.CLAIM_REF).get(f"{product}/{old}" if product else old)
-    not_changed = [f"{rel}, appended to or an admin's to carry" for rel in left]
+    not_changed = [f"{rel}, appended to or for whoever runs a join to carry" for rel in left]
     not_changed += [f"{rel}, not text it can read" for rel in unread]
     not_changed += ["the messages of commits that name it", "other branches",
                     f"the exchange, where a folder named {old} is one machine's"]
@@ -997,8 +1028,8 @@ def _say_list(p: Project, data: dict) -> None:
     rows, orphans = data["branches"], data["claims_without_branch"]
     delegations, landed = data["delegations"], data["landed"]
     for name, c in delegations.items():
-        say(f"delegation: {name} decides as an admin, given by {c.get('who', '?')} on "
-            f"{c.get('when', '?')}.")
+        say(f"delegation: {name} holds {', '.join(f'`{a}`' for a in B.DELEGATION)}, given by "
+            f"{c.get('who', '?')} on {c.get('when', '?')}.")
     if not rows:
         say(f"No work branch on {p.remote} under {p.prefix}.")
     for r in rows:
@@ -1201,6 +1232,14 @@ def cmd_release(p: Project, args) -> int:
     p.fetch()
     claims = p.held(B.CLAIM_REF)
     tags = [p.element(w, known=False)[1] for w in args.ids]
+    roles = main_roles(p)
+    # In the additive mode, from `v.ROLES_SINCE` pinned on the main line: somebody else's claim
+    # is released by whoever holds `join`, for a thread abandoned; from `v.DECISIONS_SINCE`
+    # (§3.1): an open decision is not left without the entries it is decided with
+    # (`decide_with`), which its thread holds.
+    additive = roles.get("mode") == "additive"
+    gated = additive and roles_on(p)
+    together = additive and v.rules_hold(B.project_at(p.root, p.base), v.DECISIONS_SINCE)
     for tag in tags:
         if tag not in claims:
             v.refuse(f"{tag} has no claim on {p.remote}.")
@@ -1209,6 +1248,27 @@ def cmd_release(p: Project, args) -> int:
             v.refuse(f"{tag} is claimed by {holder}, not by {who}. Releasing somebody else's "
                      "claim removes the one thing that tells others it is taken: do it only "
                      "with them, and say so with `--theirs`.")
+        if holder != who and gated:
+            needs(p, roles, who, "join", f"{tag} is claimed by {holder}: releasing somebody "
+                  "else's claim, for a thread abandoned, is an act of `join`")
+    if together:
+        # The decisions a person leaves of a thread they decide part of -- an open decision a
+        # launch waits for, decided alone, the others of its thread tied to it only by an
+        # anchor --: never one decided together with an entry that stays held on that branch.
+        main = p.view(p.base)
+        going = set(tags)
+        for tag in tags:
+            branch = claims[tag].get("branch")
+            kept = {t for t, c in claims.items() if c.get("branch") == branch
+                    and t not in going}
+            partners = {str(x) for x in v.as_list(main.entries.get(tag, {}).get("decide_with"))}
+            partners |= {k for k, row in main.entries.items()
+                         if tag in {str(x) for x in v.as_list(row.get("decide_with"))}}
+            tied = sorted(partners & kept)
+            if tied:
+                v.refuse(f"{tag} is decided together with {', '.join(tied)} (`decide_with`), "
+                         f"which {branch} keeps: they are decided together, on one branch. "
+                         "Release them together, or decide them together.")
     outcome, said = p.push([f":{B.CLAIM_REF}{t}" for t in tags],
                            {f"{B.CLAIM_REF}{t}": None for t in tags}, ("--atomic",))
     if outcome != "ok":
@@ -1226,6 +1286,28 @@ def main_roles(p: Project) -> dict:
     on a branch that changes them. A file that cannot be read there reads as empty, and the
     refusals that follow say what is missing."""
     return B.work_at(p.root, p.base)
+
+
+def delegated(p: Project) -> set[str]:
+    """Whoever the delegations the last fetch brought name."""
+    return {c.get("to") for c in p.held(B.DELEGATION_REF).values() if c.get("to")}
+
+
+def roles_on(p: Project) -> bool:
+    """Whether the main line's `roles` is read: where the main line pins `v.ROLES_SINCE` or
+    later, or no version that reads -- the pin of the commit whose `work.yaml` is read, so that
+    neither this checkout nor a branch that adopts the version and writes the roles changes who
+    may do what before a join lands them."""
+    return v.roles_read(B.project_at(p.root, p.base))
+
+
+def needs(p: Project, roles: dict, who: str, action: str, what: str) -> None:
+    """Refuse, saying the action that is missing and the roles that hold it, unless `who` holds
+    `action` on the main line. `what` says what wants it."""
+    on, given = roles_on(p), delegated(p)
+    if not B.can(roles, given, who, action, on):
+        v.refuse(f"{who} does not hold `{action}` on {p.base}, and {what}. "
+                 f"{B.holding(roles, given, action, on)}.")
 
 
 def main_person(p: Project, roles: dict, name: str | None, flag: str) -> str:
@@ -1247,12 +1329,13 @@ def cmd_delegate(p: Project, args) -> int:
         v.refuse(f"{B.WORK} on {p.base} does not declare `mode: additive`, or cannot be read "
                  "there, and only that mode reads a delegation: here it would say somebody "
                  "decides and change nothing.")
-    if who not in B.names(roles.get("admins")):
-        v.refuse(f"{who} is not among the admins of {B.WORK} on {p.base}: only an admin gives a "
-                 "delegation. A deputy is declared there beforehand, by an admin.")
+    # A delegation is given by whoever holds `administer`, since the roles that stand in --
+    # a deputy, a product owner -- are declared beforehand for the day nobody else can act.
+    needs(p, roles, who, "administer", "a delegation is given with it")
     to = main_person(p, roles, args.to, "--to")
-    if to in B.names(roles.get("admins")) | B.names(roles.get("deputies")):
-        v.refuse(f"{to} already decides, as an admin or a deputy: a delegation adds nothing.")
+    if B.can(roles, set(), to, "join", roles_on(p)):
+        v.refuse(f"{to} already holds `join`, by a role, and with it `decide`: a delegation "
+                 "adds nothing.")
     name = B.slug(to)
     if not name:
         v.refuse(f"`{to}` gives no name a ref can carry.")
@@ -1271,8 +1354,8 @@ def cmd_delegate(p: Project, args) -> int:
     if outcome != "ok":
         git(p.root, "tag", "-d", f"delega/{name}", check=False)
         v.refuse(f"the delegation did not go through ({said}); nothing was given.")
-    say(f"{to} decides as an admin until the delegation is revoked: `revoke --to \"{to}\"`, by "
-        f"an admin or by {to}.")
+    say(f"{to} holds {', '.join(f'`{a}`' for a in B.DELEGATION)} until the delegation is "
+        f"revoked: `revoke --to \"{to}\"`, by whoever holds `administer` or by {to}.")
     return 0
 
 
@@ -1284,9 +1367,9 @@ def cmd_revoke(p: Project, args) -> int:
     # them is the one most worth taking back. Found by the name it was given to, not by its
     # slug, which two names can share.
     to = (args.to or "").strip()
-    if who != to and who not in B.names(roles.get("admins")):
-        v.refuse(f"{who} is not an admin on {p.base}, and the delegation is {to}'s: an admin "
-                 "takes it back, or the delegate gives it up.")
+    if who != to:
+        needs(p, roles, who, "administer", f"the delegation is {to}'s: whoever holds "
+              "`administer` takes it back, or the delegate gives it up")
     found = [t for t, c in p.held(B.DELEGATION_REF).items() if c.get("to") == to]
     if not found:
         v.refuse(f"{to} holds no delegation on {p.remote}.")
@@ -1297,7 +1380,7 @@ def cmd_revoke(p: Project, args) -> int:
         v.refuse(f"the revocation {'may not have gone' if outcome == 'unknown' else 'did not go'} "
                  f"through ({said}): run `list` to see what the remote holds.")
     git(p.root, "tag", "-d", f"delega/{name}", check=False)
-    say(f"Revoked: {to} no longer decides as an admin.")
+    say(f"Revoked: {to} no longer holds what the delegation gave.")
     return 0
 
 
@@ -1402,16 +1485,14 @@ def _default_review(p: Project, branch: str) -> str:
 
 
 def _joiner(p: Project, args) -> tuple[dict, str]:
-    """The main line's roles, and the person, who decides there."""
+    """The main line's roles, and the person, who holds `join` there."""
     p.fetch()
     roles = main_roles(p)
     if roles.get("mode") != "additive":
         v.refuse(f"{B.WORK} on {p.base} does not declare `mode: additive`: a join lands threads, "
                  "and there are none here.")
     who = main_person(p, roles, args.who, "--who")
-    delegated = {c.get("to") for c in p.held(B.DELEGATION_REF).values() if c.get("to")}
-    if who not in B.deciders(roles, delegated):
-        v.refuse(f"{who} is not an admin, a deputy or a delegate on {p.base}: a join is theirs.")
+    needs(p, roles, who, "join", "a join is run with it")
     return roles, who
 
 
@@ -1496,6 +1577,22 @@ def _not_implemented(p: Project, ref: str, signed: bool = False) -> list[str]:
                    if states.get(line[1]) not in ("implemented", "verified")})
 
 
+def _untied(p: Project, ref: str) -> list[str]:
+    """From `v.DECISIONS_SINCE`: the decisions the threads `ref` merged say their code rests on
+    (`_filoni/<slug>/decisioni.md`, at the commit each was merged) that `ref` does not hold
+    accepted -- a correction after the review left one `proposed`, or its thread is not in the
+    join --: that code would be merged on a decision the join leaves out, which `_tied` read only
+    when the threads were merged. A parking branch ties nothing."""
+    if not v.rules_hold(B.project_at(p.root, p.base), v.DECISIONS_SINCE):
+        return []
+    states = {a.id: a.meta.get("status") for a in p.view(ref).arts
+              if a.type == "decision-record" and isinstance(a.id, str)}
+    return sorted({f"{dec} ({states.get(dec) or 'not written'}), which the code of {name} rests "
+                   f"on" for name, sha in _joined(p, ref)
+                   if not name[len(p.prefix):].startswith(B.PARKING)
+                   for dec, _ in T.decisions_on(p.root, sha) if states.get(dec) != "accepted"})
+
+
 def _signed_tip(p: Project, ref: str) -> bool:
     """Whether the last commit of the join's branch carries its trailer: what lands is signed
     whole, a `sync` or a correction after `--finish` included."""
@@ -1570,14 +1667,26 @@ def _branch_findings(p: Project, name: str, ref: str) -> list[str]:
     return said + ([f"and {len(found) - 10} more findings of the branches"] if len(found) > 10 else [])
 
 
-def _before_merging(p: Project, r: dict, names: list[str], every: list[str]) -> None:
-    """What the threads bring that the roles keep to those who decide (§10), the effects each
+def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
+                    roles: dict | None = None) -> None:
+    """What the threads bring that the roles keep to whoever holds `join` (§10), the effects each
     wrote outside what it forecast -- first those another thread of this join forecast --, what
     it brought with no anchor, the choices of form it took by default in its `scelte.md`, with
     the lines of it that do not read, and what the checks of the branches find on each: shown
-    to the admin before anything is merged, to be read, not judged here."""
+    to whoever runs the join before anything is merged, to be read, not judged here.
+
+    From `v.ROLES_SINCE` pinned on the main line, the decisions a thread brings to `accepted`
+    whose `approvers` names nobody who holds `join` come first, apart: taken by a role that holds
+    `decide` alone, they come in without a yes, and whoever runs the join who does not agree, or
+    a review that finds substance on one, keeps that thread out until it is talked over. From
+    `v.DECISIONS_SINCE`, the lines of a `decisioni.md` that do not read, or name the thread
+    itself, come next: ties the join does not see (`EFF003`)."""
     tree = r.get("tree")
     where = B.prefix(p.root)
+    roles = roles if roles is not None else main_roles(p)
+    apart = roles_on(p)
+    joiners = B.holders(roles, delegated(p), "join", True) if apart else set()
+    tie_on = v.rules_hold(B.project_at(p.root, p.base), v.DECISIONS_SINCE)
     try:
         policy = json.loads(git(p.root, "show", f"{p.base}:{where}.framework/contribution-policy.json",
                                 check=False).stdout or "{}")
@@ -1604,13 +1713,13 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str]) -> 
         declared[name] = anchors
     for name in names:
         ref = f"refs/remotes/{p.remote}/{name}"
-        said = []
+        said, taken = [], []
         changed = set(git(p.root, "diff", "--name-only", f"{p.base}...{ref}").stdout.split())
         if f"{where}.framework/contribution-policy.json" in changed:
             said.append("the contribution policy changes on the thread's branch")
         for path in sorted(c for c in changed if c.endswith("/contribution-policy.json")
                            and f"/{E_THREADS}/" in f"/{c}"):
-            said.append(f"a contribution policy delivered, {path}: an admin or whoever stands in "
+            said.append(f"a contribution policy delivered, {path}: whoever runs the join "
                         "carries it into `.framework/`, after reading it")
         before = {a.rel.replace("\\", "/"): a for a in p.view(p.base).arts}
         for a in p.view(ref).arts:
@@ -1622,12 +1731,20 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str]) -> 
             if now == was:
                 continue
             if a.type == "impact-classification" and now == "accepted":
-                said.append(f"{a.id or rel} accepted: a classification is confirmed by who decides")
+                said.append(f"{a.id or rel} accepted: a classification is confirmed by whoever "
+                            "holds `decide`")
             elif a.type == "change-contract" and now == "verified":
                 said.append(f"{a.id or rel} verified")
             elif a.type == "decision-record" and now == "proposed" and was is None:
                 said.append(f"{a.id or rel} proposed: accept it -- and write its cascade on the "
                             "join's branch -- or leave it proposed")
+            elif a.type == "decision-record" and now == "accepted" and apart:
+                named = {str(n) for n in v.as_list(a.meta.get("approvers"))}
+                if not named & joiners:
+                    taken.append(f"{a.id or rel} accepted by {', '.join(sorted(named)) or 'nobody'}"
+                                 ", who does not hold `join`: it comes in without a yes. Not "
+                                 "agreed, or with substance in the review, the thread stays out "
+                                 "until it is talked over")
         # The evaluation plan: one already there that changes -- its thresholds are decisions --
         # and an evaluation report new on the thread that records a freeze of it.
         for a in p.view(ref).arts:
@@ -1647,10 +1764,10 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str]) -> 
                 closers = sorted(thread_view.closers(k))
                 if not any(c.startswith("CHG-") for c in closers):
                     said.append(f"{k} closed by {', '.join(closers) or 'its row'}, not by a "
-                                "change: a commit, or kept as it is, which only who decides "
-                                "can say")
+                                "change: a commit, or kept as it is, which whoever runs the "
+                                "join says")
         # What the thread brought with no anchor -- an entry still open, a change in draft or
-        # approved, with no `affects` --: written at this join, by whoever decides, before
+        # approved, with no `affects` --: written at this join, by whoever runs it, before
         # anything is approved. A skill writes the anchor always; this is the exception.
         unanchored = [f"{k} brought with no anchor: write its `affects` at this join"
                       for k, row in sorted(thread_view.entries.items())
@@ -1672,6 +1789,17 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str]) -> 
             chosen += [f"choice taken by default -- {c.what}: {c.taken} (alternatives: "
                        f"{c.alternatives}; why: {c.why})" for c in choices]
             chosen += [f"{path} line {line}: {problem}" for line, problem in unread]
+        # The decisions its code rests on (from `v.DECISIONS_SINCE`): a line of `decisioni.md`
+        # that does not read, or names this thread, is a tie the to-do and `_tied` do not see
+        # (`EFF003`), and the code would come in without the decision it rests on.
+        untied = []
+        for path in (x for x in listed if tie_on and x.endswith(f"/{E.DECISIONS}")):
+            found, unread = E.read_decisions(git(p.root, "show", f"{ref}:{path}").stdout)
+            own = path.split("/")[-2]
+            untied += [f"{path} line {line}: {problem} The line is not read as a tie (`EFF003`)"
+                       for line, problem in unread]
+            untied += [f"{path}: {dec} said held by {own}, this thread -- not read as a tie"
+                       for dec, there in found if there == own]
         outside = []
         for path in (x for x in listed if x.endswith(f"/{E.EFFECTS}")):
             for eff in E.read(git(p.root, "show", f"{ref}:{path}").stdout)[0]:
@@ -1682,7 +1810,7 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str]) -> 
                     continue
                 outside.append((not other, f"effect on {eff.target}, outside the forecast"
                                 + (f" -- {', '.join(other)} forecast it" if other else "")))
-        said = ([line for _, line in sorted(outside)] + said + unanchored + chosen
+        said = (taken + untied + [line for _, line in sorted(outside)] + said + unanchored + chosen
                 + _branch_findings(p, name, ref))
         if said:
             say(f"{name}, before it is merged:")
@@ -1697,7 +1825,7 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str]) -> 
 
 # A merge request on GitHub, the one forge `join` calls, through `gh`: its link names the host,
 # the repository and the number. Any other link is a forge `join` does not call, where whoever
-# decides says whether the code is merged, and at which commit.
+# runs the join says whether the code is merged, and at which commit.
 GITHUB_PR = re.compile(r"https://([^/\s]+)/([^/\s]+)/([^/\s]+)/pull/(\d+)/?")
 # Who brings a code branch up to date with its base (V-5): the documentation session, joining
 # the base into it on the person's yes, and the code session verifying it again. The delivery
@@ -1769,7 +1897,7 @@ def _codes_of(p: Project, r: dict, name: str) -> tuple[list[tuple[str, str, str]
     branch of a hotfix's from `mr-link.txt` in the delivery folders it holds --, or why it
     waits. The to-do makes a hotfix's branch ready only with them; a thread, with them or with
     its changes written `implemented`, or closed otherwise, on its branch with no line, whose
-    code step 1 asks whoever decides about (V-1)."""
+    code step 1 asks whoever runs the join about (V-1)."""
     links = r.get("open", {}).get(name, {}).get("links", {})
     found = [(c, link, sha) for c, (link, sha) in sorted(links.items())]
     if not found and _is_hotfix(p, name):
@@ -1785,23 +1913,24 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
                 out: list) -> dict:
     """Step 1 for one merge request. `{"how": ...}` where it comes in -- `merge`, `squash` or
     `rebase`, merged by `--merge`; `merged` or `merged-elsewhere`, on the forge already --,
-    `{"wait": why}` where it waits for a later join, `{"ask": question}` where whoever decides
-    says; `"said"`, what to tell in either case, and `"merges"`, where `--merge` merges it, what
+    `{"wait": why}` where it waits for a later join, `{"ask": question}` where whoever runs the
+    join says; `"said"`, what to tell in either case, and `"merges"`, where `--merge` merges it, what
     it will do. `out` holds the folder the diffs go to, made when the first is written."""
     hotfix = _is_hotfix(p, name)
     short = name[len(p.prefix):]
     m = GITHUB_PR.fullmatch(link)
     if m is None:
-        # Another forge (R-18, R-23): the person merges there, and whoever decides says.
+        # Another forge (R-18, R-23): the person merges there, and whoever runs the join says.
         if name in args.merged:
             return {"how": "merged", "said": [f"{link}: merged at the delivery's commit "
-                                              f"{sha[:12]}, as whoever decides says"]}
+                                              f"{sha[:12]}, as whoever runs the join says"]}
         if name in args.merged_elsewhere:
             return {"how": "merged-elsewhere", "said": [
                 f"{link}: merged at another head than the delivery's commit {sha[:12]}, as "
-                "whoever decides says, on a forge `join` does not call: the commits after the "
-                "delivery were read by nobody. Whoever decides looks at them on the forge and, "
-                "where the documentation does not cover them, corrects it on the join's branch"
+                "whoever runs the join says, on a forge `join` does not call: the commits after "
+                "the delivery were read by nobody. Whoever runs the join looks at them on the "
+                "forge and, where the documentation does not cover them, corrects it on the "
+                "join's branch"
                 + (HOTFIX_NOTE if hotfix else "")]}
         return {"ask": f"{name}: {link} is on a forge `join` does not call. Is its code merged, "
                        f"and at the delivery's commit {sha[:12]}? At that commit, `--merged "
@@ -1831,7 +1960,7 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
         # Nothing automatic (V-3): what waits is said with its way out.
         return {"wait": f"{link} is closed without being merged. "
                         + (f"The hotfix's branch waits for its code merged; if that code will "
-                           "not reach production, whoever decides withdraws the hotfix at a join, "
+                           "not reach production, whoever runs a join withdraws the hotfix there, "
                            "`withdrawn_by` the `DEC` that says so, and its parking branch is "
                            f"deleted: `git push {p.remote} --delete {name}`" if hotfix else
                            "The thread waits for a new delivery -- a new launch on its branch, its "
@@ -1878,7 +2007,7 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
                 + (f", not the `merge_method: {key}` of {B.WORK}" if key else
                    f", and {B.WORK} says no `merge_method`")]
     elif given in allowed:
-        how, said = given, [f"{link}: to be merged with {given}, as whoever decides says"]
+        how, said = given, [f"{link}: to be merged with {given}, as whoever runs the join says"]
     else:
         return {"ask": f"how to merge {link}: {B.WORK} says "
                        + (f"`merge_method: {key}`, which {owner}/{repo} does not admit"
@@ -1947,7 +2076,7 @@ def _code_gate(p: Project, r: dict, roles: dict, who: str, args, pending: list[s
                already: list[tuple[str, ...]] = ()) -> dict[str, list[str]] | None:
     """Step 1, from 4.13.0: what each thread to merge brings of code, asked of the forge. The
     `merge-request:` lines each merge message carries, by thread; None, after saying why, where
-    a thread waits or whoever decides is asked -- and then nothing is opened or merged."""
+    a thread waits or whoever runs the join is asked -- and then nothing is opened or merged."""
     if not r.get("link_on"):
         return {}
     lines: dict[str, list[str]] = {}
@@ -1956,7 +2085,8 @@ def _code_gate(p: Project, r: dict, roles: dict, who: str, args, pending: list[s
     tells: dict[str, list[str]] = {}
     merges: dict[str, list[str]] = {}
     # What takes a turn of its code repository (V-4): a merge request `--merge` merges, and one
-    # whose way to merge whoever decides is asked, so that the command said holds once answered.
+    # whose way to merge whoever runs the join is asked, so that the command said holds once
+    # answered.
     turns: dict[str, list[tuple[str, str]]] = {}
     out = [args.out] if args.out else []
     for name in pending:
@@ -1967,13 +2097,14 @@ def _code_gate(p: Project, r: dict, roles: dict, who: str, args, pending: list[s
         told = tells.setdefault(name, [])
         # A change written `implemented` -- or closed otherwise, its state said -- on the branch
         # with no line (V-1): before the adoption, or a change with no code. Nothing tells `join`
-        # its code is merged: whoever decides does.
+        # its code is merged: whoever runs the join does.
         short = name[len(p.prefix):]
         closed = r.get("open", {}).get(name, {}).get("implemented", {})
         for element, state in sorted(closed.items()):
             if name in args.merged:
                 told.append(f"{element}: written `{state}` on its branch with no line of its "
-                            "merge request, its code merged or none, as whoever decides says")
+                            "merge request, its code merged or none, as whoever runs the join "
+                            "says")
             else:
                 asks.append(f"{name}: {element} is written `{state}` on its branch with no "
                             "line of its merge request -- the way before 4.13.0, or a change "
@@ -2032,7 +2163,7 @@ def _code_gate(p: Project, r: dict, roles: dict, who: str, args, pending: list[s
         for line in why:
             say(f"  - {line}")
     for question in asks:
-        say(f"For whoever decides -- {question}.")
+        say(f"For whoever runs the join -- {question}.")
     nothing = f"Nothing was {'merged' if opened else 'opened or merged'}"
     rest = " ".join(n[len(p.prefix):] for n in wanted if n not in waits)
     if not waits:
@@ -2046,6 +2177,60 @@ def _code_gate(p: Project, r: dict, roles: dict, who: str, args, pending: list[s
     return None
 
 
+def _tied(p: Project, r: dict, who: str, args, wanted: list[str], merged: set[str],
+          opened: bool = False) -> bool:
+    """From `v.DECISIONS_SINCE`: whether each thread to merge comes in with the decisions its
+    code rests on (`_filoni/<slug>/decisioni.md`, as the to-do read it) -- landed on the main
+    line, or held accepted by a thread this join brings too. Where the code lands before the
+    review -- on a forge `join` does not call, or answered `--merged` or `--merged-elsewhere` --,
+    only landed: the decision has to be reviewed before code that rests on it is merged. Says
+    why, and the command without what waits, where one does not; nothing is opened or merged
+    then. `--finish` and `--merge` read the ties again (`_untied`)."""
+    joining = set(wanted) | merged
+    waits: dict[str, list[str]] = {}
+    for name in [n for n in wanted if n not in merged]:
+        t = r.get("open", {}).get(name, {})
+        early = name in args.merged or name in args.merged_elsewhere or any(
+            GITHUB_PR.fullmatch(link) is None for link, _ in t.get("links", {}).values())
+        for dec, other in t.get("tied", []):
+            there = f"{p.prefix}{other}"
+            held = (r.get("trees", {}).get(there).decisions.get(dec)
+                    if r.get("trees", {}).get(there) is not None else None)
+            if there not in r.get("open", {}):
+                waits.setdefault(name, []).append(
+                    f"its code rests on {dec}, which neither the main line holds accepted nor "
+                    f"an open thread {there} holds: the decision is taken again, in the thread "
+                    "of its entry, and one taken differently wants a new launch on a brief that "
+                    "cites it")
+            elif there not in joining:
+                waits.setdefault(name, []).append(
+                    f"its code rests on {dec}, which {there} holds and this join does not "
+                    "bring: " + ("its code is merged before this join's review, so it waits "
+                                 f"for the join after the one that lands {there}" if early else
+                                 "name both, or it waits for the join that brings that thread, "
+                                 "or a later one"))
+            elif held != "accepted":
+                waits.setdefault(name, []).append(
+                    f"its code rests on {dec}, which {there} does not hold accepted "
+                    f"({held or 'not there'}): it waits until the decision is taken there")
+            elif early:
+                waits.setdefault(name, []).append(
+                    f"its code rests on {dec}, which {there} brings to this join, and is merged "
+                    "before this join's review -- on a forge `join` does not call, or as "
+                    "`--merged` or `--merged-elsewhere` says --: it waits for the join after "
+                    f"the one that lands {there}")
+    if not waits:
+        return True
+    for name, why in waits.items():
+        say(f"{name} waits for a later join:")
+        for line in why:
+            say(f"  - {line}")
+    rest = " ".join(n[len(p.prefix):] for n in wanted if n not in waits)
+    say(f"Nothing was {'merged' if opened else 'opened or merged'}. To go on without what "
+        f"waits: `join --who \"{who}\" {rest or '--no-threads'}{_answers(p, args)}`.")
+    return False
+
+
 def _join_start(p: Project, who: str, args, roles: dict) -> int:
     held = p.held(B.CLAIM_REF).get(JOIN_CLAIM)
     r = T.compute(p.root, p.remote, p.main)
@@ -2056,10 +2241,22 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
     if not_ready:
         v.refuse(f"not ready: {', '.join(not_ready)}. A join merges the threads that are ready: "
                  f"{', '.join(ready) or 'none now'}.")
+    # The decisions a mandate's code rests on, held by another thread: both come in, or the
+    # mandate waits (`_tied`), before anything is opened. The threads an open join merged are
+    # read from its local branch where this clone has one, as below: its merges are pushed only
+    # by `--finish`.
+    in_join: set[str] = set()
+    if held:
+        own = held.get("branch", "")
+        mine = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{own}",
+                   check=False).stdout.strip()
+        in_join = {n for n, _ in _joined(p, own if mine else f"refs/remotes/{p.remote}/{own}")}
+    if not _tied(p, r, who, args, wanted, in_join, bool(held)):
+        return 1
     if not wanted and not args.no_threads and not held:
         v.refuse("no thread is ready. `--no-threads` opens a join with no thread, for what is "
                  "written only on a join's branch: `work.yaml`, an adoption, the contribution "
-                 "policy, annotations, and what only those who decide write -- a release, a "
+                 "policy, annotations, and what only whoever holds `join` writes -- a release, a "
                  "change verified, the freeze of the evaluation plan, an approval, a mandate "
                  "withdrawn or the forecast of an approved one, and from 4.11.0 a mandate no "
                  "thread held written implemented once its code is merged; from 4.12.0 a "
@@ -2153,7 +2350,7 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
             "by the full review with the diff (`contribute`, the join).")
         for change, by in hot:
             say(f"  - {change}, approved by {by}")
-    _before_merging(p, r, todo_now, sorted(done | set(todo_now)))
+    _before_merging(p, r, todo_now, sorted(done | set(todo_now)), roles)
     again = (f"--who \"{who}\" " + (" ".join(n[len(p.prefix):] for n in sorted(set(wanted)))
                                      or "--no-threads") + _answers(p, args))
     for name in todo_now:
@@ -2207,7 +2404,7 @@ def _what_is_left(branch: str, tree: Path, project: dict) -> str:
             f"`{E_THREADS}/*/effetti.md`, with the cascade of each act to take in a commit of "
             "its own, `join: the cascade of <ID>`, confirm or "
             f"change the choices in `{E_THREADS}/*/{E.CHOICES}`, anchor what is listed to "
-            "anchor, ask whoever decides about the stages of a roadmap a branch brings a new "
+            "anchor, ask whoever runs the join about the stages of a roadmap a branch brings a new "
             "increment or an effect to, `work.py check`, and commit. The rehearsal: the acts of "
             "decision applied without a commit, `check`, and what they and `check` wrote taken "
             "away. The review, before anybody decides, with what the rehearsal said"
@@ -2220,7 +2417,7 @@ def _what_is_left(branch: str, tree: Path, project: dict) -> str:
                "(`merge-request:` in its merge) written `implemented`, with the known issues it "
                "repairs closed" if code else "")
             + " -- committed with the views. `check`, then `join --finish`, and `join --merge` "
-            "on the yes of whoever decides"
+            "on the yes of whoever runs the join"
             + (", which merges the code on the forge before the documentation lands." if code
                else "."))
 
@@ -2247,6 +2444,15 @@ def _join_finish(p: Project, who: str, review: str | None = None) -> int:
                  f"{'; '.join(left)}. Write each `implemented` at the acts of decision, with the "
                  "known issues it repairs, and commit -- or, to leave its thread out, `join "
                  "--abandon` and a join without it. Nothing was signed.")
+    # The decisions a mandate's code rests on, read again (§3.1): one a correction left
+    # `proposed` keeps that code out.
+    loose = _untied(p, branch)
+    if loose:
+        v.refuse(f"not accepted on {branch}: {'; '.join(loose)}. A mandate's code comes in only "
+                 "with the decisions it rests on: accepted on the join's branch, and committed -- "
+                 "or, the decision left out, `join --abandon` and a join without the mandate's "
+                 "thread, which waits for that decision -- taken again, and different, it wants "
+                 "a new launch on a brief that cites it. Nothing was signed.")
     # Signed again too where the review given is not the one the last signature says: what lands
     # carries the review it had; and where the last signature lacks a `merge-request:` line the
     # join's merges carry -- made by a plugin older than 4.13.0 --, which `--merge` reads.
@@ -2378,6 +2584,12 @@ def _join_merge(p: Project, who: str) -> int:
                  f"{'; '.join(left)}. Write each `implemented`, commit, `join --finish`, and "
                  "`--merge` again -- or, to leave its thread out, `join --abandon` and a join "
                  "without it. Nothing was merged.")
+    loose = _untied(p, remote_branch)
+    if loose:
+        v.refuse(f"not accepted on {branch}: {'; '.join(loose)}. A mandate's code comes in only "
+                 "with the decisions it rests on: accept each, commit, `join --finish`, and "
+                 "`--merge` again -- or, the decision left out, `join --abandon` and a join "
+                 "without the mandate's thread. Nothing was merged.")
     _merge_code(p, who, remote_branch)
     git(main, "merge", "--no-ff", "-q", "-m", f"Merge {branch} into {p.main}", tip)
     head = git(main, "rev-parse", "HEAD").stdout.strip()
@@ -2656,7 +2868,8 @@ def _outside(p: Project, out: Path, what: str) -> Path:
 def cmd_meetings(p: Project, args) -> int:
     """`meetings --out <dir>`, SINCE 4.12.0: at a join, one card for each place where two of
     the threads it merged meet, for the skill to read at step 2, where two texts that differ
-    are put to whoever decides, and to hand to the review at step 4 (`contribute`, the join).
+    are put to whoever runs the join, and to hand to the review at step 4 (`contribute`, the
+    join).
     Offline, and it writes nothing in the repository: the cards in `--out`, outside it -- the
     session's scratchpad --, and, while it reads them, the trees of the threads in `$TMPDIR`.
 
@@ -2799,7 +3012,8 @@ def cmd_meetings(p: Project, args) -> int:
         (out / f"incontro-{n}.md").write_text(
             "\n".join([f"# Meeting {n} of {branch}: {title}", "",
                        "Two texts that are the same become one, said; two that differ are put "
-                       "to whoever decides, with where each comes from. Nothing here decides.",
+                       "to whoever runs the join, with where each comes from. Nothing here "
+                       "decides.",
                        "", *lines]).rstrip() + "\n", encoding="utf-8")
     if not cards:
         say(f"No meeting among the {len(merged)} threads merged on {branch}: no card written.")
@@ -3462,11 +3676,14 @@ def cmd_doctor(p: Project, args) -> int:
         "alone, and is not seen here.")
     # The roles of the main line as the last fetch left it, this checkout's where it does not
     # read: whoever may run a join is asked what a join needs.
-    roles = main_roles(p) or p.work
+    main = main_roles(p)
+    roles = main or p.work
     additive = roles.get("mode") == "additive"
-    delegated = {c.get("to") for c in p.held(B.DELEGATION_REF).values() if c.get("to")}
     who = (args.who or "").strip()
-    decides = bool(who) and who in B.deciders(roles, delegated)
+    # Whoever holds `join`, as the main line's roles give it -- this checkout's, with its pin,
+    # where the main line's `work.yaml` does not read --: what a join needs is asked of them.
+    pin = B.project_at(p.root, p.base) if main else v._project_quietly(p.root)
+    decides = bool(who) and B.can(roles, delegated(p), who, "join", v.roles_read(pin))
     if code_on:
         claude = shutil.which("claude")
         line(bool(claude), "`claude`, the command line of Claude Code, is "
@@ -3498,7 +3715,7 @@ def cmd_doctor(p: Project, args) -> int:
             method = roles.get("merge_method")
             say(f"note  `merge_method: {method}` in {B.WORK}: the way a join merges the code"
                 if method else f"note  no `merge_method` in {B.WORK}: a join merges the code the "
-                "one way its repository admits, or asks whoever decides once")
+                "one way its repository admits, or asks whoever runs the join once")
 
     # The settings files: the sandbox and the bypass mode, recommended and not required.
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
@@ -3606,8 +3823,8 @@ def cmd_doctor(p: Project, args) -> int:
              "checks of the validator. " + (
                  "From 4.13.0 it is a requirement to implement: the code session is launched "
                  "on its brief there, and delivers there. " if code_on else "") + (
-                 "In the additive mode it is declared at a join, `exchange: ../_scambio`, by an "
-                 "admin, a deputy or a delegate" + (": yours to do" if decides else
+                 "In the additive mode it is declared at a join, `exchange: ../_scambio`, by "
+                 "whoever holds `join`" + (": yours to do" if decides else
                                                      ", not from this machine" if who else
                                                      ": `--who` says whether that is you")
                  if additive else "Declare it, `exchange: ../_scambio`." if code_on else
@@ -3759,23 +3976,27 @@ def main() -> int:
                                       "what is new against the main line, this branch's row")
     ck.add_argument("--json", action="store_true")
 
-    rl = sub.add_parser("release", help="remove claims, never reservations")
+    rl = sub.add_parser("release", help="remove claims, never reservations; from 4.14.0, in the "
+                                        "additive mode, an open decision only with the entries "
+                                        "it is decided with that its branch holds")
     rl.add_argument("ids", nargs="+")
     rl.add_argument("--who", required=True)
     rl.add_argument("--theirs", action="store_true",
-                    help="release a claim somebody else made, with them")
+                    help="release a claim somebody else made, with them; from 4.14.0, in the "
+                         "additive mode, by whoever holds `join`")
 
     s = sub.add_parser("sync", help="bring this work branch up to date: its own remote commits, "
                                      "then the main line")
     s.add_argument("--continue", dest="cont", action="store_true")
     s.add_argument("--no-push", action="store_true")
 
-    d = sub.add_parser("delegate", help="let a person decide as an admin, until revoked")
+    d = sub.add_parser("delegate", help="let a person write, implement, decide and join, until "
+                                        "revoked")
     d.add_argument("--to", required=True, help="the person, among the people")
-    d.add_argument("--who", required=True, help="the admin giving it")
+    d.add_argument("--who", required=True, help="who gives it, holding `administer`")
     j = sub.add_parser("join", help="in the additive mode: land the threads that are ready")
     j.add_argument("threads", nargs="*", help="the threads to merge; all those ready if none")
-    j.add_argument("--who", required=True, help="an admin, a deputy or a delegate")
+    j.add_argument("--who", required=True, help="who runs it, holding `join`")
     j.add_argument("--no-threads", action="store_true",
                    help="a join with no thread: for work.yaml, an adoption, the policy, annotations, "
                         "a release, approvals")
@@ -3802,7 +4023,7 @@ def main() -> int:
                         "new temporary folder where not given")
     rv = sub.add_parser("revoke", help="take a delegation back, or give one's own up")
     rv.add_argument("--to", required=True, help="the person holding it")
-    rv.add_argument("--who", required=True, help="an admin, or the delegate")
+    rv.add_argument("--who", required=True, help="who holds `administer`, or the delegate")
     d = sub.add_parser("doctor", help="what this machine has of what references/workstation.md "
                                       "asks; read only and offline")
     d.add_argument("--who", help="the name you work under, to check it is among the people")

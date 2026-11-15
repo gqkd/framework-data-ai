@@ -17,8 +17,10 @@
 # is to see it within minutes: the pull request carries a red check, and a commit that reached
 # the main line outside a pull request, or a merge that produced text neither side had, opens
 # an issue. In the additive mode so does whatever reached the main line other than by the join
-# of somebody who decides -- a pull request included -- and rules changed by somebody who is
-# not an admin. Where the plan has branch protection, make the `pull-request` job a required
+# of somebody who holds `join` -- a pull request included -- and rules changed by somebody who
+# does not hold `administer`: the roles of `.framework/work.yaml` before the commit, `roles`
+# where that commit pins 4.14.0 or later, or no version that reads, and `admins` and `deputies`
+# read as the built-in roles otherwise, as `skills/audit/scripts/work.py` reads them. Where the plan has branch protection, make the `pull-request` job a required
 # check as well; this file stays the same. In the additive mode a join reaches the main line by
 # a local merge, with no pull request, and a protection that requires a pull request, a check
 # or a linear history refuses its push: on a main line protected that way either the requirement
@@ -156,7 +158,7 @@ jobs:
             commits=""
           fi
           V=framework-data-ai/skills/audit/scripts/validate.py
-          # Who stands in for an admin now: the delegations `work.py delegate` pushed.
+          # Who holds `join` by a delegation now: the delegations `work.py delegate` pushed.
           git -C docs for-each-ref refs/tags/delega/ --format='%(contents)' > /tmp/delegations.txt || true
           for sha in $commits; do
             if ! merged=$(gh api "repos/$REPO/commits/$sha/pulls" \
@@ -168,16 +170,16 @@ jobs:
             # in a trailer of the commit `work.py join --finish` makes: reached from the merge's
             # second parent and not from its first, since a commit added after it -- the main
             # line brought in again -- leaves the trailer below the tip. The roles are read from
-            # the first parent: from the merge itself, a join that changes `admins` would
-            # authorize itself.
+            # the first parent, with the version it pins: from the merge itself, a join that
+            # changes the roles, or the version that reads them, would authorize itself.
             : > "/tmp/join-$sha.txt"; : > "/tmp/work-$sha.yaml"; : > "/tmp/changed-$sha.txt"
             : > "/tmp/subject-$sha.txt"; : > "/tmp/tip-$sha.txt"; : > "/tmp/branch-$sha.txt"
-            : > "/tmp/same-$sha.txt"
+            : > "/tmp/same-$sha.txt"; : > "/tmp/pin-$sha.yaml"
             if git -C docs rev-parse -q --verify "$sha^2" > /dev/null; then
               git -C docs log --format='%(trailers:key=Ricongiungimento-di,valueonly)' \
                 "$sha^1..$sha^2" > "/tmp/join-$sha.txt" || true
               # Who signed the tip of what was merged: the join's name goes to the validator
-              # only when the commit on top is the one signed by who decides.
+              # only when the commit on top is the one signed by whoever holds `join`.
               git -C docs log -1 --format='%(trailers:key=Ricongiungimento-di,valueonly)' \
                 "$sha^2" > "/tmp/tip-$sha.txt" || true
               # And only when the merge is what `join --merge` leaves: what it merged holds the
@@ -191,17 +193,19 @@ jobs:
             git -C docs log -1 --format=%s "$sha" > "/tmp/subject-$sha.txt" || true
             if [ -n "$parent" ]; then
               git -C docs show "$parent:.framework/work.yaml" > "/tmp/work-$sha.yaml" 2> /dev/null || true
+              git -C docs show "$parent:framework.yaml" > "/tmp/pin-$sha.yaml" 2> /dev/null || true
               git -C docs diff --name-only "$parent" "$sha" > "/tmp/changed-$sha.txt" || true
             fi
             python3 - "$sha" "$merged" "/tmp/join-$sha.txt" "/tmp/work-$sha.yaml" \
               /tmp/delegations.txt "/tmp/changed-$sha.txt" "/tmp/subject-$sha.txt" \
               "/tmp/tip-$sha.txt" "/tmp/branch-$sha.txt" "/tmp/same-$sha.txt" \
-              >> /tmp/alerts.md <<'JOIN'
+              "/tmp/pin-$sha.yaml" >> /tmp/alerts.md <<'JOIN'
           import re
           import sys
           import yaml
           sha, merged, joins, work, delegations, changed, subject, tip, branch, same = \
               sys.argv[1:11]
+          pin = sys.argv[11] if len(sys.argv) > 11 else ""
           def lines(path):
               try:
                   return [l.strip() for l in open(path, encoding="utf-8") if l.strip()]
@@ -209,15 +213,41 @@ jobs:
                   return []
           def names(value):
               return {str(n) for n in value} if isinstance(value, (dict, list)) else set()
-          try:
-              declared = yaml.safe_load(open(work, encoding="utf-8")) or {}
-          except (OSError, yaml.YAMLError):
-              declared = {}
-          declared = declared if isinstance(declared, dict) else {}
+          def read(path):
+              try:
+                  data = yaml.safe_load(open(path, encoding="utf-8")) or {}
+              except (OSError, yaml.YAMLError):
+                  data = {}
+              return data if isinstance(data, dict) else {}
+          declared = read(work)
           additive = declared.get("mode") == "additive"
-          admins = names(declared.get("admins"))
-          deciders = admins | names(declared.get("deputies")) | {
-              l[3:].strip() for l in lines(delegations) if l.startswith("to:")}
+          # `roles` is read where the first parent pins 4.14.0 or later, or no version that reads
+          # as three numbers, as `validate.rules_hold` reads it; below, `admins` and `deputies`.
+          said_pin = read(pin).get("framework_version") if pin else None
+          number = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", said_pin.strip())
+                    if isinstance(said_pin, str) else None)
+          roles_on = number is None or tuple(map(int, number.groups())) >= (4, 14, 0)
+          delegates = {l[3:].strip() for l in lines(delegations) if l.startswith("to:")}
+          def holders(action):
+              """Who may take `action` -- `join` or `administer`, the two read here -- as
+              `branches.holders` gives it: by a role, or by a delegation, which gives all but
+              `administer`."""
+              roles = declared.get("roles")
+              if roles_on and isinstance(roles, dict):
+                  out = set()
+                  for role in roles.values():
+                      role = role if isinstance(role, dict) else {}
+                      can = role.get("can")
+                      can = {str(a) for a in (can if isinstance(can, list) else
+                                              [] if can is None else [can])}
+                      if action in can:
+                          out |= names(role.get("people"))
+              else:
+                  out = names(declared.get("admins")) | (
+                      set() if action == "administer" else names(declared.get("deputies")))
+              return out | (set() if action == "administer" else delegates)
+          deciders = holders("join")
+          admins = holders("administer")
           by = lines(joins)
           joined = additive and bool(set(by) & deciders)
           outside = (f"- `{sha}` reached the main line outside a pull request: nobody reviewed "
@@ -226,7 +256,7 @@ jobs:
           # merge reads as a thread's: every living document the join rewrote is a `BR005`, a
           # mandate it withdrew a `BR006`, and under `require_all` each an `AN003`. Only for the
           # merge `join --merge` leaves, "Merge <branch> into <line>", of a join's branch, whose
-          # tip is signed by who decides, holds the main line before it and has the merge's tree:
+          # tip is signed by whoever holds `join`, holds the main line before it and has the merge's tree:
           # a merge by hand that dropped anything of the line or brought anything else, whatever
           # its subject, and commits after the signature are read as before, and a merge that
           # produced text is still named by `LC006`.
@@ -242,23 +272,23 @@ jobs:
           if joined:
               pass
           elif additive and by:
-              print(f"- `{sha}` reached the main line as a join by {', '.join(by)}, who is not "
-                    "an admin, a deputy or a delegate in the `.framework/work.yaml` of the main "
-                    "line before it.")
+              print(f"- `{sha}` reached the main line as a join by {', '.join(by)}, who does "
+                    "not hold `join` -- by a role or a delegation -- in the "
+                    "`.framework/work.yaml` of the main line before it.")
           elif merged == "?":
               print(f"- `{sha}`: GitHub did not say which pull request it came from; look at it by hand.")
           elif additive and merged != "0":
               print(f"- `{sha}` reached the main line through a pull request, not a join: in the "
-                    "additive mode the main line changes at a join, where an admin or whoever "
-                    "stands in reads what each thread brings.")
+                    "additive mode the main line changes at a join, where whoever holds `join` "
+                    "reads what each thread brings.")
           elif merged == "0":
               print(outside)
           rules = sorted(set(lines(changed)) & {".framework/work.yaml", "framework.yaml",
                                                 ".framework/expected-findings.yaml"})
           if additive and by and rules and not set(by) & admins:
-              print(f"- `{sha}` changes {', '.join(rules)} in a join by {', '.join(by)}, who is not "
-                    "an admin: the people and their roles, the framework's version and the "
-                    "expected findings are changed by an admin only.")
+              print(f"- `{sha}` changes {', '.join(rules)} in a join by {', '.join(by)}, who does "
+                    "not hold `administer`: the people and their roles, the framework's version "
+                    "and the expected findings are changed by whoever holds it only.")
           JOIN
             # The tree after this commit, validated whole and against the main line before it,
             # and the tree before it, so that only what this commit brought is said: a new error
@@ -321,7 +351,7 @@ jobs:
             echo
             cat /tmp/alerts.md
             echo
-            echo "Nothing was reverted. A commit outside a pull request is reviewed now; a merge that produced text is reread, and its living documents attested, in a new piece of work; two decisions on one entry are put side by side by whoever decides that matter. In the additive mode, what reached the main line other than by a join of somebody who decides -- or rules changed by somebody who is not an admin -- is read by an admin, who keeps it, saying why, or brings it back through a join."
+            echo "Nothing was reverted. A commit outside a pull request is reviewed now; a merge that produced text is reread, and its living documents attested, in a new piece of work; two decisions on one entry are put side by side by whoever decides that matter. In the additive mode, what reached the main line other than by a join of somebody who holds \`join\` -- or rules changed by somebody who does not hold \`administer\` -- is read by whoever holds \`administer\`, who keeps it, saying why, or brings it back through a join."
           } > /tmp/issue.md
           title="Main line: reached without being seen"
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" \
