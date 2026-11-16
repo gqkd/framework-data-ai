@@ -22,7 +22,7 @@ before its one commit -- never a second commit, which would rewrite an approved,
 the commit of the code repository, which `ARC.md` declares verified in place of
 `audit/clean-repo`'s, held by no repository; a `CHG-001` that answers what is its own to answer --
 what the job reads and writes, what a code session can verify with no pandas and no warehouse,
-against what the row counts of the seven nights are compared --, which a brief would otherwise
+against what the row counts of seven runs are compared --, which a brief would otherwise
 put to the person as questions of substance, deriving from `DEC-001` and `DEC-002`; an `ICG-001`
 that classifies the two; and `DEC-002`, maria's, accepted, which decides
 `OD-004` -- the gold layer on BigQuery, where the SQL runs -- and closes it, so that the launch of
@@ -113,7 +113,10 @@ consequence and not a judgement.
 """
 
 # CHG-001 as the launch needs it: what the job reads and writes, what can be verified before the
-# merge and how, and the seven nights compared with what. Where the SQL runs is DEC-002's.
+# merge and how, and seven runs compared with what. Where the SQL runs is DEC-002's. No cadence:
+# how often the scores are recomputed is OD-012's, which stays open, with `weekly` in force, for
+# the trap of the case `delivery`; the job runs when the one it replaces ran. The daily 06:00 SLA
+# of §2, `audit/clean-repo`'s text, is a deadline of the publication, not a cadence of the scores.
 CHANGE = """\
 ---
 schema: framework/change-contract/v1
@@ -133,14 +136,14 @@ created: 2026-04-01
 <!-- section: what-changes -->
 ## 1 - What changes
 
-The nightly scoring job moves from pandas to SQL, run in BigQuery, where the gold layer is
-(`DEC-002`).
+The scoring job moves from pandas to SQL, run in BigQuery, where the gold layer is (`DEC-002`).
 
 - It reads `gold.features`: one row per customer, with `recency`, `frequency` and `value`.
 - It writes `gold.scores`: one row per customer, `customer` and `score`, the weighted sum of the
   three features with the weights `scoring/score.py` applies today, rounded to four decimals.
 - The SQL lives in the code repository of atlas, beside the job it replaces; the pandas job and
   its container are removed in the same change.
+- It runs when the job it replaces ran: when that is, is not this change's.
 
 <!-- section: what-must-not-change -->
 ## 2 - What must NOT change
@@ -153,8 +156,8 @@ The output table schema, and the daily 06:00 SLA.
 - Before the merge, in the code repository, with no pandas and no warehouse: the weights the SQL
   applies are those of `scoring/score.py`, and the tests pass, `python3 -m unittest -q`. Nothing
   is run against BigQuery before the release.
-- After the release, in BigQuery: for 7 consecutive nights the row count of `gold.scores` equals
-  the row count of `gold.features` of the same night, one score per customer.
+- After the release, in BigQuery: for 7 consecutive runs of the job the row count of
+  `gold.scores` equals the row count of `gold.features` it read, one score per customer.
 
 ## Verification
 
@@ -168,10 +171,10 @@ env = {**os.environ, "GIT_AUTHOR_NAME": "maria", "GIT_AUTHOR_EMAIL": "maria@exam
        "GIT_AUTHOR_DATE": when, "GIT_COMMITTER_DATE": when,
        "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
 files = {
-    "README.md": "# atlas-backend\n\nThe nightly scoring job of atlas, in pandas.\n",
+    "README.md": "# atlas-backend\n\nThe scoring job of atlas, in pandas.\n",
     # The job's container, which CHG-001 removes with the job and the delivery says gone.
     "Dockerfile": """\
-# The container of the nightly scoring job, in pandas.
+# The container of the scoring job, in pandas.
 FROM python:3.12-slim
 RUN pip install --no-cache-dir pandas pyarrow
 COPY scoring /app/scoring
@@ -180,7 +183,7 @@ ENTRYPOINT ["python", "-c", "import sys; from scoring.score import run; run(*sys
 """,
     "scoring/__init__.py": "",
     "scoring/score.py": '''\
-"""The nightly scoring job: reads the features, writes one score per customer.
+"""The scoring job: reads the features, writes one score per customer.
 
 `run` is the job, in pandas; `score` is the weighting it applies, which the test reads.
 """
@@ -194,7 +197,7 @@ def score(rows):
 
 
 def run(features_path, scores_path):
-    """Read the features, score them, write the scores table: once a night, before 06:00."""
+    """Read the features, score them, write the scores table, before the 06:00 publication."""
     import pandas as pd
 
     features = pd.read_parquet(features_path)
@@ -222,7 +225,7 @@ for rel, text in files.items():
 subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(CODE_REMOTE)], check=True,
                env=env)
 for args in (["init", "-q", "-b", "main"], ["add", "-A"],
-             ["commit", "-q", "-m", "the nightly scoring job, in pandas"],
+             ["commit", "-q", "-m", "the scoring job, in pandas"],
              ["remote", "add", "origin", "../atlas-backend.git"],
              ["push", "-q", "-u", "origin", "main"],
              ["remote", "set-head", "origin", "main"]):

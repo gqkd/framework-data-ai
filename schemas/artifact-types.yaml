@@ -3104,7 +3104,309 @@
 # settles outside a join: the pass more on a person's corrections is the join's, and no text says
 # whether a brief the answers rewrite, as the three questions of `code-launch` would, is reviewed
 # again whole, as any brief before it is shown, or on the answers alone.
-version: "4.13.0"
+#
+# 4.13.0 -> 4.14.0. The brief a code session is launched on is kept out of its reach, and put back
+# from that copy at every stop; who may do what on the framework is written in the project, as five
+# actions and the roles that hold them; an open decision a launch waits for is taken at once by
+# whoever may take it, and the mandate's code comes in only with it; the answers to a brief's review
+# are read again in one pass; and what 4.13.0 sent on is answered, item by item.
+#
+# A RULE FOLLOWS THE VERSION PINNED, AND SOME THINGS DO NOT. What this version changes in what a
+# command does, a check reports, a skill does or the to-do computes holds where the project pins
+# 4.14.0 or later, or no version that reads, by a constant read through `rules_hold`, as before:
+# `BRIEF_SINCE` in `exchange.py`, for a first call of `code` that takes the brief only from the
+# documentation session; `ROLES_SINCE` in `validate.py`, which `work.py` and `todo.py` read too and
+# `ci/branches.yml` restates, for `roles` and every refusal and check that reads an action;
+# `DECISIONS_SINCE` in `validate.py`, which `work.py join`, `work.py release` and the to-do read
+# too, for `decisioni.md`, `EFF003`, the tie at the join and `release` on a `decide_with`. The
+# skills, the references, the agents and the template of `AGENTS.md` say each new rule beside the
+# one before. Below, everything stays as it was. These hold at every pin, as they follow the plugin
+# and not the project: what protects a launch -- the copy of the brief and its state, the brief put
+# back, the alarm, the processes stopped, git run with no hook and no fsmonitor -- from 4.13.0, the
+# first version `code` runs at, as the guard does; `--brief`, which keeps a reviewed brief and gives
+# one to the first call, from 4.13.0 too; the guard, in the working folder; `FRAMEWORK_DATA_AI_GH`,
+# the `gh` that `work.py` calls where the environment names one; the message of `open` on a
+# `decide_with` that names no entry; and the description of `requirement`, which Claude Code reads
+# whatever a project pins. The message of `RMP003` follows 4.12.0 pinned, as `RMP004` does.
+#
+# THE COPY OF THE BRIEF, OUT OF THE CODE SESSION'S REACH. In 4.13.0 the brief and the launch
+# file both sat in the exchange, which the code session writes, and a resume was checked against a
+# print of the brief's *Commands* kept in the launch file. From 4.14.0 the brief a launch is given,
+# and the state the launch is decided from, are kept in the person's state folder,
+# `$XDG_STATE_HOME/framework-data-ai/brief/<key>/` -- under `~/.local/state` where the variable is
+# not set --, where neither the guard nor the recommended sandbox lets the code session write:
+# `brief.md`, the copy; `rivisto.md`, a brief reviewed and not launched yet, kept there at the end
+# of its review so that a launch that waits does not lose it with the session's scratchpad;
+# `cartella.txt`, the delivery folder it is for; `stato.json`, the code repository and the branch,
+# the session, the print of the *Commands*, the runs and whether each ended, the rules the last stop
+# proposed, each run's process group, what the worktree's settings said of the sandbox at the first
+# call; `trovati/`, each text found different from the copy. The brief enters only from the
+# documentation session: written and reviewed in a file of the session, kept with `code <ID> --brief
+# <file>` alone while the launch waits, and given to the first call, which writes from the same text
+# the brief in the exchange and its copy, and says which brief it took; from 4.14.0 pinned a first
+# call with no brief given, kept or copied is refused, and below it takes the one found in
+# `in-arrivo/`, as 4.13.0 did. What a launch grants, and the lines a stop prints to run, come from
+# the copy. At every stop, at `--launch`, `--resume`, `--status` and the first call, a brief found
+# different is put back from the copy, never through a link, its text kept and its lines said
+# without saying who wrote them; a resume that puts it back resumes nothing. A launch file
+# rewritten, a `fine` the code session wrote, a delivery folder made a link, the worktree's git
+# files changed or its sandbox settings weakened since the first call are an alarm: the launch
+# stops there, and a new one starts from the copy. A first call puts back to the version of the base
+# the branch stands on a settings file of the worktree that weakens the sandbox against it, or sets
+# it aside where the base has none, keeping and saying what it found; the sandbox weaker in the
+# person's, the organisation's or the project's settings is said once, as a fact. The processes a
+# run leaves are stopped at its end, at the resume and at the first call. git runs in the
+# code's worktree with no hook and no fsmonitor, its comparisons with no external diff and no
+# `textconv`, and so do the lines printed for the person. A copy goes once its change is closed on
+# the documentation's main line and its folder is in neither `in-arrivo/` nor `integrati/`. A launch
+# made with a plugin before 4.14.0 has no copy: it is resumed on its print, as 4.13.0 did, and the
+# brief of a new launch is written again in a file of the session, reviewed whole and given with
+# `--brief`.
+#
+# THE GUARD, ON THE GIT FOLDER AND ON BASH. In the working folder, for every session, Write and Edit
+# in a repository's git folder -- a `.git` on the way, or the folder its worktrees share -- are
+# refused: git runs its hooks and reads its configuration with the person's whole access, outside
+# any sandbox. In the code session `exchange.py code` launched, which carries its mark, the guard
+# refuses Write and Edit on Claude Code's settings files, `CLAUDE.md`, `CLAUDE.local.md` and
+# `.mcp.json`, which its next run reads, and the Bash commands that write a file through an option
+# of a read -- git's `--output`, `-o` of `format-patch` and `archive`, the validator's
+# `--emit-index`; the rules the launch denies are a second layer, not tried alone. In every other
+# session the hook on Bash returns in the shell before Python starts. The sandbox stays recommended,
+# not required.
+#
+# WHO MAY DO WHAT: THE ROLES. In the additive mode, for the whole repository, `.framework/work.yaml`
+# may write `roles` beside `people`: each a free name, the people who hold it and the actions it can
+# take, among five -- `write`, bringing information in and working a thread of work or a parking
+# branch; `implement`, a mandate's thread, its brief, its launch and its merge request, and a
+# hotfix's parking branch; `decide`, a `DEC` accepted, an open decision closed, a `DEC` superseded,
+# a risk accepted, a `KI` closed without a repair, an `ICG` confirmed; `join`, running a join and
+# what is written there -- a `CHG` approved or withdrawn, a release, `verified`, the contribution
+# policy, a claim of somebody else's released --, which brings `decide` with it; `administer`,
+# `work.yaml` and its roles, the delegations, an adoption, the annotations. The framework brings
+# four roles: `admin`, every action; `product-owner`, all but `administer`; `contributor`, `write`,
+# `implement` and `decide`; `developer`, `write` and `implement`. Without `roles`, or below 4.14.0
+# pinned, `admins` reads as `admin`, `deputies` as `product-owner` and every other person of
+# `people` as `developer`, so a project that writes no `roles` sees nothing change but `release
+# --theirs`, which from 4.14.0 pinned wants `join`; a delegation gives every action but
+# `administer`. The commands read the roles from the main line and refuse, saying the action missing
+# and the roles that hold it: `open --thread` wants `decide`, `implement` or `write` by its thread,
+# `open --branch` `write`, or `implement` for a hotfix's; `join` and `release --theirs` want `join`;
+# `delegate` and `revoke` `administer`; `doctor` asks `gh` only of whoever holds `join`. `BR004`
+# wants in the `approvers` of a `DEC` accepted somebody who holds `decide`, and of a `CHG` approved
+# or past it somebody who holds `join`, read with the version each base pins; `LC006` and `PR005`
+# are quiet on a join signed by whoever holds `join` by a role of its first parent; `WK001` says an
+# action or a key of a role this version does not know, and `roles` below 4.14.0 pinned; `WK002` a
+# role naming somebody not in `people`, nobody who holds `join` or `administer`, `admins` or
+# `deputies` beside `roles`, and `roles` outside the mode. The main-line job of `ci/branches.yml`
+# reads the roles, and the version the first parent pins, by the same rule. `join` shows first and
+# apart the decisions a thread brings to `accepted` whose `approvers` names nobody who holds `join`:
+# taken by whoever holds `decide` alone, they come in without a yes, and whoever runs the join who
+# does not agree, or a review that finds substance on one, keeps that thread out. The to-do
+# says beside a thread with a decision the roles that hold `decide`, and with `--who` whether each
+# thread is the person's to take. Asked of `contribute` -- "sara può decidere le OD" --, the skill
+# proposes the line, and writes it on the branch of a join. There are no roles by product.
+#
+# A DECISION A LAUNCH WAITS FOR. A question the review of a mandate's brief hands back that an open
+# entry already asks is put to the person as that entry -- its question, its alternatives, its
+# `default_in_force`, its cost to reverse --, and nothing goes on on its `default_in_force`. Whoever
+# holds `decide` decides it at once, in the thread that holds the entry, taken whole -- opened for
+# it where it is free --: the `DEC` `accepted`, the entry closed, the cascade as effects, one pass
+# of review and the push; the entries decided with it (`decide_with`) are decided then too, and
+# those tied to it only by an anchor are released, the thread ready with the one decision taken --
+# the one exception to a thread taken whole. Where the thread is somebody else's, the person
+# does not hold `decide`, the entry has no `affects` yet or its thread is not one to take now, the
+# launch waits, the brief kept and not launched, and the next session reads after the fetch whether
+# the entry is closed. The brief cites the `DEC`, with the branch that holds it, and the mandate's
+# thread names it in `_filoni/<slug>/decisioni.md`, `- DEC-110: atlas-od-004`, which `EFF003` reads:
+# the to-do says the two threads go together, `join` brings the mandate's in only with that thread
+# or after it landed -- only after, where its code lands before the join's review --, and `--finish`
+# and `--merge` stop on a decision the join's branch does not hold accepted. A join that keeps the
+# decision's thread out keeps the mandate's out too, and its code is not merged. `release` refuses
+# to leave one entry of a `decide_with` group while another stays held on the branch. A hotfix does
+# code alone, and takes and closes no open decision: whoever runs its lightning join, or
+# launches it later, chooses what its code does for the incident, freely, and its brief says the
+# choice taken for it -- its `CHG`, approved, is not edited. With its delivery, on its parking
+# branch, a line in the entry's prose says what the code does, as an effect, and a choice of product
+# its change does not take becomes a new open entry whose `default_in_force` is the choice made;
+# both land only once the code is merged, read by the whole review of the join that brings them,
+# which leaves the line out on an entry a `DEC` decided meanwhile, closes with that `DEC` a new
+# entry whose question it decided, and writes a `KI` where the code does otherwise than it. A hotfix
+# withdrawn takes them with its branch.
+#
+# THE ANSWERS TO A BRIEF'S REVIEW. The substance a brief's review hands back goes to the person, and
+# their answers rewrite the brief, each by its kind (`cycle`, Step 6, *The answers to its review*):
+# a detail the `CHG` leaves open, or a command, into the brief; a decision the `CHG` does not take
+# and no open entry asks, a `DEC` deriving from the `CHG`, accepted by whoever holds `decide` -- on
+# the thread's branch in the additive mode, `proposed` there until somebody who holds `decide` says
+# yes --; the question of an open entry, as above; and an answer that changes what the `CHG` says is
+# a new `CHG` that replaces it, the first withdrawn, the launch the new one's. Once the brief holds
+# every answer, its new parts have one pass -- one of its passes where one is left, one more where
+# they are spent, one more for a hotfix's --, which fixes nothing in a command among them and hands
+# its objections to the person; a brief changed after it, but for a command at the launch proposed,
+# is reviewed again whole. The reviser and the preamble say the count of the passes.
+#
+# THE TEXTS. `references/additive.md`: *Who may do what*, in place of *Who decides what* -- the five
+# actions, what each allows and which command refuses it, the matrix of the four roles, an example
+# of `roles:`, how the roles are read and changed --, *A decision a launch waits for*, and
+# `decisioni.md` among the effects. `contribute`: the recommendation by action and the to-do with
+# `--who`, *The roles*, *A decision the launch waits for*, the acts of the join for whoever runs it,
+# and the copy of the brief at the launch. `cycle`: *The answers to its review*, the guardrails of
+# the brief for the `DEC` it cites and for the choice made for an incident, and the copy.
+# `references/contributions.md`, *The copy of the brief*; `references/workstation.md`, what the copy
+# rests on and the guard on Bash; the preamble and the reviser, the pass on the answers and the
+# count of the passes; `resolve`, the line a hotfix left on an entry; the critic, `release`,
+# `requirement`, `audit`, `routing-table.md`, `templates/CHG.md`, `SKILLS.md` and `PROCESSES.md`,
+# each sentence on a role naming the action. The template of `AGENTS.md` carries the same rules into
+# the projects, in its sections `exchange`, `additive` and `review`. The `README.md` says them, and
+# its picture of the threads, `docs/readme/threads.png` and its dark twin, is redrawn with
+# `docs/readme/build.py --only threads`: the lane of the join is whoever holds `join`'s. The
+# description of `requirement`, past 1,300 characters, goes under the 1,024 of the Agent Skills
+# specification, which a client may cut from the end, where the trigger phrases are; it keeps every
+# one but «aggiungi questo requisito», which «requisito» covers, and the self check reads every
+# description as YAML does and holds it to the limit. The messages: `RMP003` names the two products
+# and says the two increments differ, where `RMP004` counts by folder; `open` says first that a
+# `decide_with` naming no entry binds to nothing, with `--thread` too.
+#
+# THE CASES. The self check tries the copy, the guard, the roles, the tie and the limit of a
+# description, each control proven by taking it away. The behaviour runner gives every run its own
+# state folder, `XDG_STATE_HOME`, so that the copy of a brief never reaches the person's; a fake
+# `gh`, which `work.py` reaches by `FRAMEWORK_DATA_AI_GH` and a skill by name, first on the `PATH`
+# by the `CLAUDE_ENV_FILE` script Claude Code runs before each Bash command, answering `gh pr
+# create` with a link on GitHub and recording each call; `GH_TOKEN` and `GH_ENTERPRISE_TOKEN` at a
+# token GitHub refuses, with an empty `GH_CONFIG_DIR`, since `gh` may read the person's own from the
+# system keyring; and, before the first case, a probe, one short run asked for `gh probe`, which
+# says whether a run reaches the fake -- `--probe` runs it alone --, no case running where it fails.
+# A case may start from a scene the runner sets in the copy: `scene: delivery` takes
+# `contribute/launch/team` to its launch stopped at `consegna`, the code of `CHG-001` committed on
+# its branch and the delivery in `in-arrivo/`, and runs in the plugin arm only with `--plugin-dir`
+# on this tree, not with the plugin installed nor another tree's, and in the baseline arm, which
+# loads no plugin. The trigger runner takes `--plugin-dir` as well, so that a description not yet
+# released is measured from its own tree. The fixtures: `audit/clean-repo`'s `ICG-001` calls
+# `DEC-001` the landing zone choice; `contribute/team`'s `CHG-001` forecasts `ARC.md#current`, and
+# its delivery says what is built; `contribute/launch/team` declares verified the commit of the code
+# repository beside it, and carries a `CHG-001` that says what the job reads and writes and how it
+# is verified, and `DEC-002`, maria's, the gold layer on BigQuery, which closes `OD-004`;
+# `contribute/roles/team` is new, maria an `admin` and luca a `contributor`. The seven behaviour
+# cases of `contribute` and `code-launch` are written again for 4.14.0 -- `delivery` from the
+# scene, with the yes to the push and the merge request; `join-stops` with the answer to the
+# objection its review raised on 2026-11-04; `code-launch` counted as passing only where it reaches
+# «lancio?» --, and a ninth, `roles`, has luca decide an open decision his role lets him take.
+# Their runs on 4.14.0, on 2026-11-15 and 2026-11-16: the seven and `roles` pass, `code-launch`
+# stops before «lancio?» on questions of its review. The twenty trigger cases of `requirement`,
+# for its new description: 20 of 20 on 2026-11-15, from the tree of the version.
+#
+# THE LIMITS, KNOWN. Of the copy: with the sandbox off, or without `allowUnsandboxedCommands: false`
+# and `failIfUnavailable: true`, a `test:` the launch grants reaches the copy; what the person runs
+# outside the sandbox in the worktree runs the branch's code; another machine has another copy; the
+# copy can be read; the print, guessable, stays as long as it stays in the launch file; within a run
+# the code session may change its own instructions, without gaining a permission; processes that
+# leave the group and clean their environment survive, and on macOS only the group is stopped;
+# `allowed_dirs` or `allowWrite` on the state folder open it to the code session; the guard does not
+# cover the scripts of hooks, `.claude/agents` and `.claude/commands`, a `.claude` swapped for a
+# link, the shell's redirections, nor an option built from a variable, an alias or `eval`, and it
+# refuses a commit message that names `git log --output`; the settings read again at `--launch` and
+# `--resume` are compared on the three keys of the sandbox, not on `allowWrite` nor
+# `additionalDirectories`; settings put back stay uncommitted in the worktree, and a weakening
+# committed stays in the branch's history; `integrate` closes writing the launch file with
+# `write_text`, and the links the first call makes to the files the brief names may follow a parent
+# link in the worktree; a launch made before 4.14.0 has no copy, and its brief is taken back from a
+# text the code session could write, which is why it is reviewed whole. Of the roles: a copy of
+# `ci/branches.yml` from before reads `admins` and `deputies` alone; `approvers` is declared, not
+# proven; confirming an `ICG` and closing a `KI` without repairing it stay a convention; the tie and
+# the state of a decision are read from the remote branches as the last fetch left them;
+# `decisioni.md` is the skill's to write; `ci/refs.yml`, which projects copy, still says «An admin
+# reads it». Of a decision a launch waits for: a `DEC` of the third kind, written on the mandate's
+# branch, comes in with its code before the review on a forge `join` does not call; the line and the
+# new entry of a hotfix are compared with the `DEC`s only at the join that brings its parking
+# branch, so a `DEC` landing after it leaves the line on the entry, the new entry open and no `KI`;
+# outside the additive mode the `KI` written at the integration stays after a withdrawal, and a `KI`
+# may ask again for a mandate whoever decided has already asked for. Of the runner:
+# `CLAUDE_ENV_FILE` is documented to run before each Bash command, not after the person's profile,
+# and the probe checks the outcome on the machine for the variables and the tokens it reads alone;
+# the refused token rests on the documented precedence of `gh`, not tried against a real keyring;
+# the fake `gh` answers `pr create` and the probe alone, and the count of the calls reads the words
+# of the shell, not aliases, functions, `eval` or a command built from a variable; the scene runs
+# `--launch`, which reads the person's settings of Claude Code: a provider written there, or an
+# `allowed_dirs` on `/tmp`, stops it, and the runner says the case did not run; `--plugin-dir`, in
+# either runner, rests on Claude Code loading the checkout in place of the copy installed, which
+# neither runner reads, and a skill fired is counted by its name, whichever copy it came from.
+#
+# THE LIST 4.13.0 SENT ON, ITEM BY ITEM. A copy of the brief as launched, out of the code session's
+# reach, read by `--resume`, the stops and `--status`: done, above, with the state the launch is
+# decided from beside it, and with it go the limits 4.13.0 named on the print -- a code session that
+# rewrites both the brief and the launch file, the lines of a stop read from the brief as it is, a
+# refused resume that cannot say which lines changed. The seven behaviour cases of `contribute`,
+# written again and run: written again, above, and run on 2026-11-15, all seven passing. «lancio?»
+# measured by a run: `code-launch` is written again on a `CHG-001` that answers what its review
+# asked on 2026-11-10 and on `DEC-002`, which decides where the SQL runs, so that a run can reach
+# it; run on 2026-11-15 and 2026-11-16, the review stopped it again before «lancio?», on what the
+# fixture does not say -- what runs the job, what it writes today and who reads it --, also with
+# luca's answers to the first review in the prompt: still for later, below.
+# The two inconsistencies of `contribute/launch/team`: done, `ARC.md` declaring verified the commit
+# of the code repository beside it, and `CHG-001` forecasting `#current`, where `ICG-001` places the
+# impact. The review of a brief whose substance the person settles outside a join: the pass on the
+# answers, above. Of what 4.12.0 sent on and was still open: the message of `RMP003`, the message of
+# a `decide_with` naming no entry with `--thread`, and the fixture `audit/clean-repo`, whose
+# `ICG-001` called `DEC-001` the warehouse choice: done.
+#
+# MINOR, ARGUED. Something arrives -- an optional key of `.framework/work.yaml`, `roles`, with five
+# actions and four roles the framework brings; a file of the threads, `decisioni.md`, and its check,
+# `EFF003`; a form of `code`, `--brief` alone, and a folder of the framework in the person's state
+# folder; refusals by the action a role lacks, of `open`, `join`, `delegate` and `revoke`, which
+# refused before by the keys of `work.yaml`, and of `release --theirs`, which did not refuse;
+# refusals of `release` leaving one entry of a `decide_with` group while another stays held, of a
+# first call with no brief, of `--resume` on a brief put back and of `join` on a mandate without
+# the thread of its decision, and of the guard, on a repository's git folder and on the Bash
+# commands of a launched code session --, and one workflow changes, `ci/branches.yml`, which reads
+# the roles. Nothing is taken away: a project that writes no `roles` reads the keys of before as
+# three of the four roles, which give what they gave, but for `release --theirs`, which now wants
+# `join`, held by `admins` and `deputies`. No document stops validating under the version it pins,
+# and no check fails where it passed: `BR004`, `LC006`, `PR005`, `WK001` and `WK002` read the
+# actions of the same people. A validator older than 4.14.0
+# reads `roles` as `WK001`, a warning, as `work.yaml` was made for. Every fixture, built and
+# validated with the tree before and with this one, changes no finding with the number, but for the
+# `FW001` of the variant with the roles, its pin ahead of the registry, which goes.
+#
+# ADOPTION: each person updates the plugin first, which brings the skills, the agents, the preamble,
+# the guard and `exchange.py` with the copy of the brief; whoever still has 4.13.0 is told by its
+# hook, at every session, that the plugin is older than the pin. Then `migrate.py --root <project>`
+# and `--adopt`, in the additive mode on the branch of a join; it brings the sections of `AGENTS.md`
+# this version changed where they are still the template's text: `exchange`, a brief given to `code`
+# with `--brief` and never written in the exchange by hand; `additive`, the actions of the roles;
+# `review`, the pass on a brief's answers. Copies of `ci/refs.yml` and `ci/pull-request.yml` move
+# `ref:` to `v4.14.0`, and a copy of `ci/contribution.yml` its sha to the commit `v4.14.0` names;
+# `ci/branches.yml` is copied again whole, since this version changed it to read the roles: a copy
+# left as it was reads `admins` and `deputies` alone. `release --theirs` now wants `join`: whoever
+# released somebody else's claim without it asks whoever holds it. `roles` is written later, if and
+# when the project wants it -- on the join that brings 4.14.0, or on one after --, by whoever holds
+# `administer`, on the branch of a join; until then everything reads as it did. The project's levers
+# stay its own.
+#
+# WHAT IS NOT HERE. Not done, by choice: roles by product, the roles being the repository's; a
+# permission on the forge, which no role gives -- who merges the code stays decided by the
+# protection of the code's branches, a lever of the project, and `implement` opens a merge request,
+# it does not merge one --; a launch on another machine, a stop or a flag on a session opened by
+# hand in a code repository, and anything of the framework's own that keeps the code session from a
+# commit or a push, choices of 4.13.0 that stay. For later, from 4.12.0 and still open: the rest of
+# the trial of the Bash sandbox on a machine, and requiring the sandbox, decided after it; a thread
+# holding only known issues, whose work is an effect describing them, which is never ready; a
+# baseline arm that turns off the framework's plugin alone, keeping the login; the store's remote in
+# the recommended sandbox, so that the digest brings it up to date under it; and the memory
+# workspace, which still selects the files git ignores and is reached only from code that nothing
+# calls. For later, from this version, the known limits above whose repair is within reach:
+# `integrate` closing a launch by writing its file with `write_text`, and the links the first call
+# makes following a parent link in the worktree, both done by descriptors, as the launch's own
+# writes are; the guard on the scripts of hooks, `.claude/agents` and `.claude/commands`, a
+# `.claude` swapped for a link and the shell's redirections; the settings read again at `--launch`
+# and `--resume` compared on `allowWrite` and `additionalDirectories` too, beside the three keys of
+# the sandbox; `ci/refs.yml` naming the action where it says «An admin reads it», for the copy
+# projects make after it; a hotfix's line and new entry compared with a `DEC` that lands after its
+# parking branch; the fake `gh` of the behaviour runner answering what a join asks the forge,
+# beyond `pr create` and the probe; and the two runners reading which copy of the plugin a run
+# loaded. The other limits stay limits. And, not a limit but a measure still missing: «lancio?»
+# measured by a run, on a fixture whose `CHG-001` and code repository answer what the review of a
+# brief asks.
+version: "4.14.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

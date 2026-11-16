@@ -4,6 +4,7 @@
     python evals/trigger/run.py --skill resolve
     python evals/trigger/run.py --skill none          # the shared negatives, once
     python evals/trigger/run.py --case "risolviamo*" --runs 3
+    python evals/trigger/run.py --skill requirement --plugin-dir .   # the plugin of this tree
 
 WHAT IT MEASURES, AND WHY IT IS NOT A BOOLEAN. Asking "did `audit` fire" per skill hides
 the failure that matters: the skills overlap, and a prompt going to the wrong one is worse
@@ -26,6 +27,15 @@ plugin first, from a checkout:
 
     ln -s $PWD ~/.claude/skills/framework-data-ai      # loads as framework-data-ai@skills-dir
     claude plugin details framework-data-ai            # should list every skill in skills/
+
+A DESCRIPTION NOT YET RELEASED IS MEASURED FROM ITS OWN TREE, with `--plugin-dir` on that tree,
+passed to every run, as the behaviour runner does, for Claude Code to load the plugin of that
+checkout in place of the one installed, so that a description a version changes is measured
+before the plugin a person has installed carries it. The skills scored are those of the tree this
+runner is in, which is why the two are the same tree. The runner does not read which copy a run
+loaded, and counts a skill by its name, whichever plugin it came from: where the copy installed
+-- the link above -- stays loaded beside the checkout, a run sees two descriptions of the same
+skill and either may fire, and the number is not the new description's alone.
 
 WHY NOT `claude plugin eval`. Because it is in early access and refuses to run on this
 account. It is the right tool the day it opens: it reads `evals/**/case.yaml`, resolves
@@ -89,8 +99,11 @@ UNUSABLE = re.compile(r"session limit|usage limit|rate limit|credit balance|"
 UNAVAILABLE = "<unusable>"
 
 
-def one_run(prompt: str, fixture: Path, timeout: int) -> list[str]:
-    """Return the framework skills this prompt invoked, in the order they fired.
+def one_run(prompt: str, fixture: Path, timeout: int,
+            plugin_dir: Path | None = None) -> list[str]:
+    """Return the framework skills this prompt invoked, in the order they fired. `plugin_dir`,
+    absolute, is passed to `claude --plugin-dir`, for the skills of that checkout to load in
+    place of the plugin installed, which nothing here reads (the module's docstring).
 
     The stream is read as it arrives and the run is killed on the first skill, which is
     the whole answer: what happens after is the skill doing its job, and doing it costs
@@ -110,7 +123,8 @@ def one_run(prompt: str, fixture: Path, timeout: int) -> list[str]:
     env = {k: v for k, v in os.environ.items() if k != "CLAUDECODE"}
     p = subprocess.Popen(
         ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
-         "--disallowedTools", *DENY],
+         "--disallowedTools", *DENY]
+        + (["--plugin-dir", str(plugin_dir)] if plugin_dir else []),
         cwd=cwd, env=env, stdin=subprocess.DEVNULL,
         stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, bufsize=1)
 
@@ -174,7 +188,16 @@ def main() -> int:
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--workers", type=int, default=1)
     ap.add_argument("--json", type=Path, help="write the full result here")
+    ap.add_argument("--plugin-dir", type=Path,
+                    help="pass this checkout to every run, for Claude Code to load its skills in "
+                         "place of the plugin installed, which the runner does not read: a "
+                         "description not yet released is measured from its own tree, with this "
+                         "runner from the same tree")
     args = ap.parse_args()
+    plugin_dir = args.plugin_dir.resolve() if args.plugin_dir else None
+    if plugin_dir and not (plugin_dir / ".claude-plugin" / "plugin.json").is_file():
+        sys.exit(f"--plugin-dir {plugin_dir}: no .claude-plugin/plugin.json there, so no run "
+                 "would load the descriptions this measures")
 
     if args.skill and args.skill not in SKILLS | {"none"}:
         sys.exit(f"unknown skill {args.skill!r}. One of: none, {', '.join(sorted(SKILLS))}")
@@ -220,9 +243,11 @@ def main() -> int:
         return Path(args.fixture or fmap.get(want) or default)
 
     jobs = [(c, i) for c in cases for i in range(args.runs)]
+    print(f"plugin: {plugin_dir or 'the one installed'}")
     with ThreadPoolExecutor(max_workers=args.workers) as ex:
         fired = list(ex.map(
-            lambda j: one_run(j[0]["prompt"], fixture_for(j[0]), args.timeout), jobs))
+            lambda j: one_run(j[0]["prompt"], fixture_for(j[0]), args.timeout, plugin_dir),
+            jobs))
 
     per: dict[str, list[list[str]]] = {}
     for (c, _), f in zip(jobs, fired):

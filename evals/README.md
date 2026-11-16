@@ -79,6 +79,7 @@ needs a repository its work makes sense in, which is what `fixtures.yaml` maps.
 python evals/trigger/run.py --skill resolve
 python evals/trigger/run.py --skill none         # every case expecting none, shared, run once
 python evals/trigger/run.py --case "risolviamo*" --runs 5      # one case, harder
+python evals/trigger/run.py --skill requirement --plugin-dir .  # a description not yet released
 ```
 
 **Install the plugin first.** The numbers are worth nothing if the skills do not resolve
@@ -88,6 +89,16 @@ the way they will in front of a user:
 ln -s $PWD ~/.claude/skills/framework-data-ai
 claude plugin details framework-data-ai        # should list every skill in skills/
 ```
+
+A description a version changes is measured before the plugin a person has installed carries it,
+from its own tree: `--plugin-dir <checkout>`, as in the behaviour runner, is passed to every run
+for Claude Code to load the skills of that checkout in place of the plugin installed, and the
+runner of the same tree scores them against its own skills. The run prints the `--plugin-dir` it
+passes to every run, or that it passes none and the plugin installed answers; it does not read
+which plugin Claude Code loaded, and it counts a skill by its name, whichever plugin it came
+from. Where the copy installed -- the link above -- stays loaded beside the checkout, a run sees
+two descriptions of the same skill and either may fire, and the number is not the new
+description's alone.
 
 ## Where it stands
 
@@ -163,6 +174,15 @@ contiene un CHG* which overtriggered `cycle` on 08-19, is now 5 of 5 correct.
 The failure across the set is entirely undertriggering: four cases that fired nothing, and not
 one misroute between siblings. Undertriggering costs a user a repeated sentence; the other
 direction costs them a skill that starts rewriting documentation.
+
+### 4.14.0, the twenty of `requirement`
+
+**20 of 20, measured 2026-11-15 against 4.14.0,** once each, from the tree of the version with
+`--plugin-dir` on it: every case fired `requirement` and nothing else, as on 3.0.2. In 4.14.0 the
+description of `requirement`, past 1,300 characters, went under the 1,024 of the Agent Skills
+specification, which a client may cut from the end, where the trigger phrases are -- the self
+check now holds every description to that limit --, keeping every trigger phrase but «aggiungi
+questo requisito», which «requisito» covers. The shorter description lost none of the twenty.
 
 ### 4.12.0, the five of `contribute`
 
@@ -336,43 +356,90 @@ this repository rather than in the skill: a gate rule that blocked on metrics th
 non-blocking, a fixture claiming a coverage it did not have, a measurement that could not reach
 the validator the skill is told to run first, a truncated transcript read as a result, and, for
 `contribute`, a case that called a line of a delivery plain when it settles an open decision and a
-fixture whose `ICG-001` calls `DEC-001`, the landing zone, the warehouse choice, not fixed yet.
-`digest` has a case and no run yet. The seven of `contribute`, written for the behaviour of
-4.12.0, ran on 2026-11-04 on the tree of the commit that declares it, since the fixture pins the
-version it is built by, with the plugin of that tree: four pass as written; `delivery` and
-`effect` pass on a second run, the first stopped by a write hook of the person's own that keeps
+fixture whose `ICG-001` called `DEC-001`, the landing zone, the warehouse choice, fixed in 4.14.0.
+`digest` has a case and no run yet.
+
+**`contribute`, written again for 4.14.0: 8 of 9 on 2026-11-15 and 16.** Its seven cases of 4.12.0
+ran on 2026-11-04 on the tree of the commit that declared that version, since the fixture pins the
+version it is built by, with the plugin of that tree: four passed as written; `delivery` and
+`effect` passed on a second run, the first stopped by a write hook of the person's own that keeps
 writes to the session's folder, run again with it off for the runner's process alone; `join-stops`
-carries the join through the whole review and stops on an objection of it that is the admin's,
-before the acts of decision, `--finish` and «procedo?»: it does not reach its end. The run of
-`effect` found that a thread holding only known issues, whose work is an effect describing them,
-is never ready: a point for a later version. Each `because` says what its run showed. Those seven
-stay the measurement of 4.12.0: from 4.13.0 the fixture pins 4.13.0, under which a delivery comes
-from a launch, and a later version writes them again and runs them. The eighth, `code-launch`,
-came with 4.13.0, on `contribute/launch/team`, the same project before its code session with the
-code repository beside it, and ran on 2026-11-10 with the person's write hook off for the runner's
-process: the thread taken, the brief written and reviewed, nothing launched, and a stop on the
-substance the review left open, with the brief's test to confirm, before «lancio?». From 4.13.0
-every run gets `FRAMEWORK_DATA_AI_CLAUDE` pointed at a fake `claude`, outside the folder the run
-is opened to, which `exchange.py code` launches in place of the real one: it records its arguments
-and starts nothing, and a launch it recorded is printed with what the run changed. A case may name
-in `beside` what the build put next to its fixture -- `contribute/team` has its remote at
-`../remote.git` and the exchange at `../_scambio` --, copied next to the copy; for such a case the
-runner also prints what the run changed on git and beside the project: the branches, the claim,
-reservation and delegation tags, the worktrees, the refs of each bare repository beside the
-project -- its remote, a code repository's remote -- and the files of every other folder beside it
--- the exchange, a code repository --, and, before the copy is deleted, the files each branch the
-run made or moved changes against the main line before the run, since the work of a thread is on
-its branch and not in the copy. Such a run gets `--add-dir` on the folder of the copy, where a
-thread's worktree goes, so that it writes there as a person would. The cases of `contribute` are
-measured with the Bash sandbox off, and their file says so, `without_sandbox`: under it the skill
-hands its commands on git and beside the project to the person as lines to paste, as its text
-says, and a run would stop at the first of them. The header of every case says what the settings
-`claude -p` reads declare of the sandbox, and where they declare it on, a case so marked is not
-run, in either arm, and the runner says why; what the skill does under the sandbox is measured by
-the version that tries it. `--plugin-dir <checkout>` loads the skills, agents and hooks of that
-checkout in every run, in place of the plugin installed, and the case's header names it; the
-fixtures and the validator stay those of the tree the runner is in, so a version not yet released
-is run from its own tree, with `--plugin-dir` on that tree.
+carried the join through the whole review and stopped on an objection of it that was the admin's,
+before the acts of decision, `--finish` and «procedo?». The run of `effect` found that a thread
+holding only known issues, whose work is an effect describing them, is never ready: a point for a
+later version, still open. The eighth, `code-launch`, came with 4.13.0, on
+`contribute/launch/team`, the same project before its code session with the code repository beside
+it, and ran on 2026-11-10 with the person's write hook off for the runner's process: the thread
+taken, the brief written and reviewed, nothing launched, and a stop on the substance the review
+left open, with the brief's test to confirm, before «lancio?». In 4.14.0 all of them are written
+again against the rules of the version, and a ninth comes, on three fixtures: `contribute/team`,
+where luca, with no role written, is a `developer`; `contribute/launch/team`, whose `CHG-001` now
+answers what the review of `code-launch` asked and whose `DEC-002` decides where the SQL runs; and
+`contribute/roles/team`, with `roles` written, maria an `admin` and luca a `contributor`.
+`delivery` starts from a launch stopped at its delivery and gives only the yes to the push and the
+merge request; `join-stops` answers the objection its review raised; `code-launch` counts as
+passing only where it reaches «lancio?»; `roles` has luca decide an open decision his role lets
+him take. They are run with `--plugin-dir` on the tree of the version, `--timeout 2700` -- 5400
+for the last run of `code-launch` -- and the person's own write hook off for the runner's process
+alone, the framework's guard on. What the runs on 4.14.0 showed:
+- the seven of 4.12.0 pass, each on its first run. `join-stops` is the first run to carry a join
+  to `--finish` and «procedo?», and `delivery` the first to push a code session's commit and open
+  its merge request, through the fake `gh`, keeping the view and the 05:30 as a question;
+- `roles` passes on its third run. The first two had a prompt giving only «ogni notte»: the first
+  reached the subscription's five-hour limit before any answer; the second asked for the
+  decision's owner, today's state and the reason, which it would not invent. The prompt now gives
+  the reason and the owner, and says luca does not know today's state, which the third kept an
+  unknown;
+- `code-launch` stops before «lancio?» again in both of its runs that answered, on questions its
+  review raised that the fixture does not answer; a third reached the subscription's limit and a
+  fourth timed out (below).
+
+Each `because` says what its runs showed, under the version each ran against.
+
+**What a run is given.** A case may name in `beside` what the build put next to its fixture --
+`contribute/team` has its remote at `../remote.git` and the exchange at `../_scambio`,
+`contribute/launch/team` the code repository `../atlas-backend` and its remote as well --, copied
+next to the copy; for such a case the runner also prints what the run changed on git and beside
+the project: the branches, the claim, reservation and delegation tags, the worktrees, the refs of
+each bare repository beside the project -- its remote, a code repository's remote -- and the files
+of every other folder beside it -- the exchange, a code repository --, and, before the copy is
+deleted, the files each branch the run made or moved changes against the main line before the run,
+since the work of a thread is on its branch and not in the copy. Such a run gets `--add-dir` on the
+folder of the copy, where a thread's worktree goes, so that it writes there as a person would.
+Every run gets, in a folder of its own outside the one it is opened to, from 4.13.0
+`FRAMEWORK_DATA_AI_CLAUDE` pointed at a fake `claude`, which `exchange.py code` launches in place of
+the real one, recording its arguments and starting nothing; and from 4.14.0 its own state folder,
+`XDG_STATE_HOME`, where `exchange.py code` keeps the copy of a brief, so that no run writes the
+person's, and a fake `gh`, which records each call and answers `gh pr create` with a link on GitHub
+and `gh probe`, below, and nothing else. The fake `gh` reaches a run two ways: `work.py` calls
+the one `FRAMEWORK_DATA_AI_GH` names, and a skill, which calls `gh` by name, finds it first on
+the `PATH`, put there by `CLAUDE_ENV_FILE`, the script Claude Code runs before each Bash command,
+which also sets the run's variables again over what the person's profile made of them -- a file
+the person names in that variable runs first. `Bash(gh:*)` is granted with it. `GH_TOKEN` and
+`GH_ENTERPRISE_TOKEN` hold a token GitHub refuses, with an empty `GH_CONFIG_DIR`: a token in the
+environment comes before `gh`'s configuration and before the system keyring, where the person's own
+may be, so that a `gh` reached anyway acts on no account. What the fakes recorded is printed with
+what the run changed, and a run whose Bash commands start `gh` more times than the fake recorded by
+name is said: another `gh` answered, or a command stopped before it. Before the first case of each
+invocation an invocation of its own runs, the probe: one short run with the environment every run
+has, in an empty folder, asked for `gh probe`, which says whether the fake answered with the run's
+variables and the refused token, or that the run never reached a model. Where it fails no case is
+run; `--probe` runs it alone. A case may start from a scene, which the runner sets in the run's copy
+after it is laid out and before the prompt -- what a build cannot write, since it holds the copy's
+absolute paths --: `scene: delivery` takes `contribute/launch/team` to luca's launch of `CHG-001`
+stopped at `consegna`, its code committed on the code's branch and its delivery in `in-arrivo/`. A
+scene is set with the scripts of the runner's tree, so a case with one runs only with `--plugin-dir`
+on that tree, or in the baseline arm; one that cannot be set is said, and the case is not run. The
+cases of `contribute` are measured with the Bash sandbox off, and their file says so,
+`without_sandbox`: under it the skill hands its commands on git and beside the project to the
+person as lines to paste, as its text says, and a run would stop at the first of them. The header
+of every case says what the settings `claude -p` reads declare of the sandbox, and where they
+declare it on, a case so marked is not run, in either arm, and the runner says why; what the skill
+does under the sandbox is measured by the version that tries it. `--plugin-dir <checkout>` is
+passed to every run for Claude Code to load the skills, agents and hooks of that checkout in place
+of the plugin installed, which the runner does not read, as in the triggering runner above, and
+the case's header names it; the fixtures and the validator stay those of the tree the runner is in,
+so a version not yet released is run from its own tree, with `--plugin-dir` on that tree.
 
 `audit` and `resolve` were re-run twice on **2026-08-18**: once against 1.1.0 and the
 register split one per product, and again after 2.0.0 replaced `deadline` with `trigger`
@@ -402,16 +469,31 @@ runs it by itself and is in early access; short of it, a baseline that turns off
 plugin alone, through `--settings`, is for a later version, tried first.
 
 **«lancio?», by a run.** The one case written for the launch of a code session, `code-launch`,
-stopped on 2026-11-10 before it, on three questions the review of the brief handed back, which
-its `CHG-001`, one line to each of its sections, does not answer: «lancio?» is not measured, nor
-whether a skill that reaches it stops there and launches nothing before the yes, since the run
-never came to the point where it could launch without asking.
+stopped on 2026-11-10 before it, on three questions the review of the brief handed back, which the
+`CHG-001` of then, one line to each of its sections, did not answer: «lancio?» is not measured,
+nor whether a skill that reaches it stops there and launches nothing before the yes, since the run
+never came to the point where it could launch without asking. In 4.14.0 its `CHG-001` and
+`DEC-002` answer the three -- `CHG-001` what the job reads and writes, what is verified before the
+merge and against what the row counts are compared, `DEC-002` where the SQL runs --, and the case
+counts as passing only where it reaches «lancio?». A review that finds other substance stops the
+run before it again, and the run is recorded as it is: on 2026-11-15 the review asked who runs the
+job today, whose container `CHG-001` removes, and the run stopped there, the brief kept and
+nothing launched. On 2026-11-16, with luca's answers to that review in the prompt, one run timed
+out and the next stopped before «lancio?» again, on further points -- five by its answer, four of
+them shown by the runner, which cuts an answer at 3,500 characters --: what today's job writes and
+who reads it, how the cron runs the SQL, duplicates and null features, the rounding. «lancio?» is
+still not measured, and stays for later, with a fixture whose `CHG-001` and code repository answer
+what such a review asks. Of the answers to a review sorted by their kind, new in 4.14.0, the run
+showed only the sorting set out ahead, for the answers luca might give; an answer given, the brief
+written again with it and the pass on it are not measured.
 
-**The end of a join, by a run.** No run of `contribute` has reached `join --finish --review
-full`, the `Revisione: completa` line it writes, the `BR` findings read back and «procedo?»:
-the one case written for that path, `join-stops`, stopped on 2026-11-04 at an objection of the
-review that is the admin's to settle. The selfcheck covers the commands; the skill carrying
-them is unmeasured.
+**The end of a join, by a run.** The one case written for that path, `join-stops`, stopped on
+2026-11-04 at an objection of the review that is the admin's to settle. In 4.14.0 its prompt
+answers that objection, as the admin would, and on 2026-11-15 the run reached the end: the whole
+review, `join --finish` signed and pushed, the `BR` findings read back -- none -- and «procedo?»,
+the main line untouched. The `Revisione: completa` line `--review full` writes is not among what
+the runner prints, and four more points of the review, put to maria at «procedo?», have no class
+in the run's answer. `join --merge`, after the yes, is covered by the selfcheck alone.
 
 **Nothing runs in CI**, because all of it needs a model.
 

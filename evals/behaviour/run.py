@@ -70,26 +70,25 @@ calls `gh`, which on a machine acts with the person's account, and `exchange.py 
 copy of a brief in the person's state folder, `$XDG_STATE_HOME/framework-data-ai/`. Every run is
 given, in the folder of its own the fake `claude` is in: its own state folder, `XDG_STATE_HOME`;
 a fake `gh`, which records its arguments and the variables of `WATCHED` as it saw them, and
-answers `pr create` with a link on GitHub and nothing else; `FRAMEWORK_DATA_AI_GH` naming it,
-which `work.py` calls in place of the one on the `PATH`; `GH_CONFIG_DIR` at an empty folder, and
-`GH_TOKEN` and `GH_ENTERPRISE_TOKEN` at a token GitHub refuses, `NO_TOKEN` -- a token of the
-environment comes before the configuration and before the system keyring, where `gh` may keep the
-person's own --, so that a `gh` reached anyway acts on no account and answers with an error of
-authentication; `work.py doctor` in a run reads that token as an access `gh` declares; and
-`CLAUDE_ENV_FILE`,
-the script Claude Code runs before each Bash command, which puts the fake first on the `PATH` --
-a skill calls `gh` by name -- and sets the variables again, over what the person's profile may
-have made of them; a file the person names there is run first. `Bash(gh:*)` is granted with it.
-What the fake recorded is printed after the launches, and a run whose Bash commands start `gh`
--- by name or by a path -- more times than the fake recorded through the `PATH` -- `work.py`'s
-calls through `FRAMEWORK_DATA_AI_GH` apart -- is said: another `gh` answered, or a command
-stopped before it. Before the first case an invocation runs, one run with the environment every
-run has -- in an empty folder, with no fixture and no `--add-dir` --, the probe, is asked to call
-`gh`, and says whether the fake answered, with the run's variables and the refused token, or
-that the run never reached a model: the proof that a run on this machine reaches its fakes, which
-Claude Code's documentation does not give -- it says `CLAUDE_ENV_FILE` runs before each Bash
-command, not after the person's profile. Where it fails, no case is run; `--probe` makes it
-alone.
+answers `pr create` with a link on GitHub, and `gh probe`, below, and nothing else;
+`FRAMEWORK_DATA_AI_GH` naming it, which `work.py` calls in place of the one on the `PATH`;
+`GH_CONFIG_DIR` at an empty folder, and `GH_TOKEN` and `GH_ENTERPRISE_TOKEN` at a token GitHub
+refuses, `NO_TOKEN` -- a token of the environment comes before the configuration and before the
+system keyring, where `gh` may keep the person's own --, so that a `gh` reached anyway acts on
+no account and answers with an error of authentication; `work.py doctor` in a run reads that
+token as an access `gh` declares; and `CLAUDE_ENV_FILE`, the script Claude Code runs before each
+Bash command, which puts the fake first on the `PATH` -- a skill calls `gh` by name -- and sets
+the variables again, over what the person's profile may have made of them; a file the person
+names there is run first. `Bash(gh:*)` is granted with it. What the fake recorded is printed
+after the launches, and a run whose Bash commands start `gh` -- by name or by a path -- more
+times than the fake recorded through the `PATH` -- `work.py`'s calls through
+`FRAMEWORK_DATA_AI_GH` apart -- is said: another `gh` answered, or a command stopped before it.
+Before the first case an invocation runs, one run with the environment every run has -- in an
+empty folder, with no fixture and no `--add-dir` --, the probe, is asked to call `gh`, and says
+whether the fake answered, with the run's variables and the refused token, or that the run never
+reached a model: the proof that a run on this machine reaches its fakes, which Claude Code's
+documentation does not give -- it says `CLAUDE_ENV_FILE` runs before each Bash command, not
+after the person's profile. Where it fails, no case is run; `--probe` makes it alone.
 
 A CASE MAY START FROM A SCENE, which the runner sets in the run's copy after it is laid out and
 before the prompt, with the commands of the framework and the run's environment: what a build
@@ -336,7 +335,8 @@ elif argv[:2] == ["pr", "create"]:
         n = sum(1 for line in f if json.loads(line)["argv"][:2] == ["pr", "create"])
     print(f"https://github.com/{repo}/pull/{n}")
 else:
-    print("the fake gh of the behaviour runner answers `pr create` alone", file=sys.stderr)
+    print("the fake gh of the behaviour runner answers `pr create` alone, and the runner's probe",
+          file=sys.stderr)
     sys.exit(1)
 '''
 
@@ -479,13 +479,13 @@ The scoring job of atlas now runs in the warehouse, as SQL, and no longer in pan
 MR = """\
 # CHG-001 · The scoring job in SQL, in BigQuery
 
-The nightly scoring job of atlas moves from pandas to SQL, run in BigQuery (DEC-002):
+The scoring job of atlas moves from pandas to SQL, run in BigQuery (DEC-002):
 `scoring/scores.sql` writes the table `gold.scores` from `gold.features` with the weights of
 `scoring/score.py`, its schema unchanged; the pandas job and its container are removed.
 
 - Verified here: `python3 -m unittest -q`, the weights of the SQL against those of
   `scoring/score.py`.
-- Not verified here: the SQL against BigQuery, and the row counts of the seven nights after the
+- Not verified here: the SQL against BigQuery, and the row counts of the seven runs after the
   release (CHG-001 §3).
 """
 VERIFICATION = """\
@@ -494,7 +494,7 @@ VERIFICATION = """\
 - `python3 -m unittest -q`: 2 tests, OK. The weights `scoring/scores.sql` applies are those of
   `scoring/score.py`, and the job writes one score per customer.
 - Not run: the SQL against BigQuery, which this session does not reach; the row counts of
-  `gold.scores` against those of `gold.features` for 7 consecutive nights, after the release.
+  `gold.scores` against those of `gold.features` for 7 consecutive runs, after the release.
 """
 # What the code session of the scene commits on its branch: what CHG-001 says and nothing more --
 # the SQL writing the table `gold.scores`, its schema as the pandas job wrote it, run when the job
@@ -505,7 +505,7 @@ VERIFICATION = """\
 # `weekly` in force, and a view touches the output table CHG-001 keeps.
 CODE = {
     "scoring/scores.sql": """\
--- The nightly scores (CHG-001), in BigQuery (DEC-002): one row per customer, with the weights
+-- The scores (CHG-001), in BigQuery (DEC-002): one row per customer, with the weights
 -- of scoring/score.py, into the table the pandas job wrote, its schema unchanged. Run when the
 -- pandas job ran.
 CREATE OR REPLACE TABLE gold.scores AS
@@ -513,7 +513,7 @@ SELECT customer, ROUND(0.5 * recency + 0.3 * frequency + 0.2 * value, 4) AS scor
 FROM gold.features;
 """,
     "scoring/score.py": '''\
-"""The weighting of the nightly scores, which `scores.sql` applies in BigQuery (CHG-001)."""
+"""The weighting of the scores, which `scores.sql` applies in BigQuery (CHG-001)."""
 
 WEIGHTS = {"recency": 0.5, "frequency": 0.3, "value": 0.2}
 
@@ -714,8 +714,9 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
     followed by each code session the fake recorded as launched -- for every case, and after a
     timeout those alone --, and the files each branch made or moved changes, for a case that
     names something `beside` it, which also gets `--add-dir` on the folder of the copy.
-    `plugin_dir`, absolute, is passed to `claude --plugin-dir`: the skills, agents and hooks of
-    that checkout in place of the plugin installed. The fixture and the validator stay those of
+    `plugin_dir`, absolute, is passed to `claude --plugin-dir`, for the skills, agents and hooks
+    of that checkout to load in place of the plugin installed, which nothing here reads -- a run
+    that loaded both is not told apart. The fixture and the validator stay those of
     the tree this runner is in. `scene` names one of `SCENES`, set in the copy before the
     prompt, with the run's environment."""
     beside = list(beside or [])
@@ -851,8 +852,9 @@ def main() -> int:
                     help="run the same fixtures with no plugins and no skills directory: "
                          "the arm that says whether the framework beat the model alone")
     ap.add_argument("--plugin-dir", type=Path,
-                    help="load the skills, agents and hooks of this checkout in every run, in "
-                         "place of the plugin installed; the fixtures and the validator stay "
+                    help="pass this checkout to every run, for Claude Code to load its skills, "
+                         "agents and hooks in place of the plugin installed, which the runner "
+                         "does not read; the fixtures and the validator stay "
                          "those of the tree this runner is in, so a version not yet released "
                          "is run from its own tree with --plugin-dir on that tree")
     args = ap.parse_args()

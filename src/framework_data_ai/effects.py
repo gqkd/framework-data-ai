@@ -114,8 +114,8 @@ def read(text: str) -> tuple[list[Effect], list[tuple[int, str]]]:
 
 # THE CHOICES OF FORM, FROM 4.12.0. On a thread no session asks what is placement, form or the
 # classification of an `ICG`: it takes the default, writes it, and notes it in
-# `_filoni/<slug>/scelte.md`, one row per choice of one table, for whoever decides to confirm or
-# change at the join, which shows them:
+# `_filoni/<slug>/scelte.md`, one row per choice of one table, for whoever runs the join to
+# confirm or change there, where it shows them:
 #
 #     | Scelta | Preso | Alternative | Perché |
 #     |---|---|---|---|

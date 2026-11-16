@@ -37,7 +37,7 @@ WORK = ".framework/work.yaml"
 
 # The keys this version reads. Unlike `sessions.yaml`, an unknown key is a warning and not a
 # stop, so that the next version can add one without stopping this one. `mode: additive` is the
-# switch of the additive mode; `admins` and `deputies` say who decides in it, `rereading`
+# switch of the additive mode; `admins` and `deputies` say who runs its joins, `rereading`
 # whether a join waits for an attested reading, `thresholds` when the to-do suggests a join,
 # from 4.13.0 `merge_method` how a join merges on the forge the code of a thread it brings in,
 # and from 4.14.0 pinned `roles`, who may do what, in place of `admins` and `deputies` (`ROLES`,
@@ -66,7 +66,8 @@ ACTIONS = ("write", "implement", "decide", "join", "administer")
 # The four roles the framework brings, in the order of the matrix. Where `roles` is not read --
 # not written, or a pin below the version that reads it -- the keys of before are read as three
 # of them: `admins` as `admin`, `deputies` as `product-owner`, every other person as
-# `developer`, which can what a contributor could; nobody is a `contributor`, who decides.
+# `developer`, which can what a contributor could; nobody is a `contributor`, the role that
+# holds `decide` without `join`.
 BUILT_IN = {"admin": ACTIONS,
             "product-owner": ("write", "implement", "decide", "join"),
             "contributor": ("write", "implement", "decide"),

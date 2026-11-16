@@ -19244,7 +19244,7 @@ def _contribute_fixtures_agree():
                                 "## Verification")):
         problems.append("contribute/launch/team: CHG-001 does not derive from DEC-002, or does "
                         "not say what it reads and writes, what is verified before the merge "
-                        "and how, and against what the seven nights are compared")
+                        "and how, and against what seven runs are compared")
     r = subprocess.run([sys.executable, str(TODO), "--root", str(launch), "--json"],
                        capture_output=True, text=True)
     try:
@@ -19257,16 +19257,16 @@ def _contribute_fixtures_agree():
     return problems
 
 
-@check("the fixture of the roles is contribute/team with roles written on its main line: luca a contributor, who takes a thread with a decision and does not run a join, maria an admin, nothing to report but a version ahead of the registry until the registry reaches the one the roles are read from")
+@check("the fixture of the roles is contribute/team with roles written on its main line: luca a contributor, who takes a thread with a decision and does not run a join, maria an admin, nothing to report")
 def _contribute_roles_fixture():
     # The case of the roles (plan 4.14.0, §5.3) runs on it: luca names the thread and his
     # answer, and decides. Without `roles` luca is a developer, who does not decide, as in
-    # `contribute/team`. The variant pins the version the roles are read from: below it a
-    # `roles` is a key the version does not read (`WK001`) and the commands give luca nothing.
+    # `contribute/team`. The variant pins the registry's version, as every fixture built from
+    # `audit/clean-repo`, which reads the roles: below 4.14.0 a `roles` is a key the version does
+    # not read (`WK001`) and the commands give luca nothing.
     roles, team = built("contribute-roles"), built("contribute")
     if roles is None or team is None:
         return ["evals/fixtures/generators/additive_roles.py did not build contribute/roles/team"]
-    v = _load(VALIDATE, "validate_roles_fixture")
     problems = []
     r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(roles), "--json",
                         "--stale-days", "36500"], capture_output=True, text=True)
@@ -19274,10 +19274,8 @@ def _contribute_roles_fixture():
         codes = sorted({f["code"] for f in json.loads(r.stdout)["findings"]})
     except (ValueError, KeyError):
         return [f"the validator gave no report on contribute/roles/team: {r.stderr[-300:]!r}"]
-    ahead = v.semver(REGISTRY["version"]) < v.semver(v.ROLES_SINCE)
-    if codes != (["FW001"] if ahead else []):
-        problems.append(f"contribute/roles/team reports {codes}, where "
-                        f"{['FW001'] if ahead else 'nothing'} was expected")
+    if codes:
+        problems.append(f"contribute/roles/team reports {codes}, where nothing was expected")
     work = yaml.safe_load((roles / ".framework" / "work.yaml").read_text(encoding="utf-8"))
     if "admins" in work or (work.get("roles") or {}).get("contributor", {}).get("people") \
             != ["luca"]:
@@ -19842,6 +19840,86 @@ def _eval_runners_refuse_an_unusable_run():
             if bool(runner.UNUSABLE.search(said)) != unusable:
                 problems.append(f"the {name} runner reads {said!r} as "
                                 f"{'a measurement' if unusable else 'unusable'}")
+    return problems
+
+
+@check("the trigger runner passes --plugin-dir to every run where it is given, and nothing where it is not, and refuses a folder with no plugin.json")
+def _trigger_runner_plugin_dir():
+    # A description a version changes -- `requirement`'s in 4.14.0 -- is measured before the
+    # plugin a person has installed carries it: from its own tree, with `--plugin-dir` on that
+    # tree, as the behaviour runner does. A runner that took the option and dropped it would
+    # score the description installed, and print the number as this tree's. The model is
+    # stood in for by a process that fires `requirement` at once.
+    trigger = _load(ROOT / "evals" / "trigger" / "run.py", "trigger_run_plugin_dir")
+    problems, seen = [], []
+    fires = json.dumps({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Skill",
+         "input": {"skill": "framework-data-ai:requirement"}}]}}) + "\n"
+
+    class Run:
+        def __init__(self, cmd, **_):
+            seen.append(list(cmd))
+            self.stdout = iter([fires])
+
+        def kill(self):
+            pass
+
+        def wait(self, timeout=None):
+            return 0
+
+    real = trigger.subprocess
+    trigger.subprocess = types.SimpleNamespace(Popen=Run, DEVNULL=subprocess.DEVNULL,
+                                               PIPE=subprocess.PIPE)
+    try:
+        with tempfile.TemporaryDirectory() as tmp:
+            for plugin in (ROOT, None):
+                seen.clear()
+                fired = trigger.one_run("registra che il cliente vuole i dati entro le 7",
+                                        Path(tmp) / "nothing", 30, plugin)
+                cmd = seen[0] if seen else []
+                at = cmd.index("--plugin-dir") if "--plugin-dir" in cmd else None
+                got = cmd[at:at + 2] if at is not None else []
+                if got != (["--plugin-dir", str(ROOT)] if plugin else []) \
+                        or fired != ["requirement"]:
+                    problems.append(f"one run, --plugin-dir {plugin}: {got or 'no option'} "
+                                    f"passed, {fired} fired")
+        # Through `main`, which hands the option to every run of a set: a runner that parsed it
+        # and dropped it on the way to `one_run` passes the runs above, and fails here. The
+        # cases of `requirement`, each in an empty fixture of its own.
+        saved = sys.argv
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            sys.argv = ["run.py", "--skill", "requirement", "--plugin-dir", str(ROOT),
+                        "--fixture", tmp]
+            seen.clear()
+            try:
+                trigger.main()
+            except SystemExit as e:
+                problems.append(f"the cases of `requirement` with --plugin-dir {ROOT} stopped: "
+                                f"{e.code!r}")
+            finally:
+                sys.argv = saved
+            given = sorted({c[c.index("--plugin-dir") + 1] if "--plugin-dir" in c else "none"
+                            for c in seen})
+            if not seen or given != [str(ROOT)]:
+                problems.append(f"the cases of `requirement` with --plugin-dir {ROOT}: "
+                                f"{len(seen)} run(s), passed {given}")
+        # A folder with no plugin: refused before any run, which the stand-in would count.
+        saved = sys.argv
+        with tempfile.TemporaryDirectory() as tmp, contextlib.redirect_stdout(io.StringIO()):
+            sys.argv = ["run.py", "--skill", "requirement", "--plugin-dir", tmp]
+            seen.clear()
+            try:
+                trigger.main()
+                problems.append(f"--plugin-dir on a folder with no plugin.json was taken, "
+                                f"{len(seen)} run(s) made")
+            except SystemExit as e:
+                if "no .claude-plugin/plugin.json" not in str(e.code) or seen:
+                    problems.append(f"--plugin-dir with no plugin.json: {e.code!r}, "
+                                    f"{len(seen)} run(s) made")
+            finally:
+                sys.argv = saved
+    finally:
+        trigger.subprocess = real
     return problems
 
 

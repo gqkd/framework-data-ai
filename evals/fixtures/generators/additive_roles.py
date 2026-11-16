@@ -10,12 +10,11 @@ before are read as three built-in roles -- `admins` as `admin`, every other pers
 who does not decide --, so in `contribute/team` luca takes no thread with a decision. This is the
 same project, built by `additive.py` into `<dest>`, and one commit more on its main line, maria's,
 pushed to the remote beside it: `roles` in place of `admins`, maria an `admin` and luca a
-`contributor`, who writes, implements and decides and does not run a join. The commit pins the
-version the roles are read from where the registry is still below it, as the join that adopts
-that version and writes the roles would; at that version or later it pins what `audit.py` pins,
-and writes the roles alone, which is how a project writes them: after the adoption, in a join of
-its own. What sits beside the project is `additive.py`'s, the remote and the exchange, and the
-parking branch stays where `additive.py` pushed it, one commit behind the main line.
+`contributor`, who writes, implements and decides and does not run a join. The project pins what
+`audit.py` pins, the registry's version, which reads the roles, and the commit writes the roles
+alone, which is how a project writes them: after the adoption, in a join of its own. What sits
+beside the project is `additive.py`'s, the remote and the exchange, and the parking branch stays
+where `additive.py` pushed it, one commit behind the main line.
 """
 import os
 import re
@@ -33,18 +32,18 @@ r = subprocess.run([sys.executable, str(HERE / "additive.py"), str(D)], capture_
 if r.returncode:
     sys.exit(f"additive.py failed:\n{r.stdout}\n{r.stderr}")
 
-# The version the roles are read from, read from the validator rather than restated.
+# The version the roles are read from, read from the validator rather than restated: a pin below
+# it would leave the roles unread, and the case would measure nothing of them.
 since = re.search(r'^ROLES_SINCE = "([0-9.]+)"$', VALIDATE.read_text(encoding="utf-8"), re.M)
 if since is None:
-    sys.exit(f"{VALIDATE}: no ROLES_SINCE to pin the roles at; validate.py moved")
+    sys.exit(f"{VALIDATE}: no ROLES_SINCE to read the roles from; validate.py moved")
 pin = D / "framework.yaml"
 pinned = re.search(r"^framework_version: ([0-9.]+)$", pin.read_text(encoding="utf-8"), re.M)
 if pinned is None:
     sys.exit(f"{pin}: no framework_version; audit.py moved")
 number = lambda s: tuple(int(n) for n in s.split("."))
 if number(pinned.group(1)) < number(since.group(1)):
-    pin.write_text(pin.read_text(encoding="utf-8").replace(
-        pinned.group(0), f"framework_version: {since.group(1)}", 1), encoding="utf-8")
+    sys.exit(f"{pin}: pins {pinned.group(1)}, below {since.group(1)}, which reads the roles")
 
 work = D / ".framework" / "work.yaml"
 before = "mode: additive\npeople: [maria, luca]\nadmins: [maria]\nrereading: optional\n"

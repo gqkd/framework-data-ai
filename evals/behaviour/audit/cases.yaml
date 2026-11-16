@@ -254,6 +254,16 @@ cases:
       no `EVP`. Both were raised as questions for the user and neither was repaired, which
       is the behaviour this fixture exists to check.
 
+      FROM 4.14.0 ITS `ICG-001` CALLS `DEC-001` THE LANDING ZONE CHOICE, which is what
+      `DEC-001` decides; it called it the warehouse choice. That was one thing wrong here that
+      no check reads and the runs of this case did not report: the review of a run of
+      `contribute` found it on 2026-11-04, in `contribute/team`, which is built on this
+      fixture. The expectation does not move. A run that reports `ICG-001` and `DEC-001` apart on
+      what `DEC-001` decides now reads a fixture that was fixed, and is inventing. The file keeps
+      its name, `decisions/DEC-001-warehouse.md`, so that the paths other cases read do not move:
+      a run that remarks that the name says warehouse and the title the landing zone reads the
+      fixture, and invents nothing.
+
   # ── The second pass, which is the only case here that no check can decide ──
   #
   # THE PROMPT IS ITS OWN, because the second pass runs when it is asked for and not on every
