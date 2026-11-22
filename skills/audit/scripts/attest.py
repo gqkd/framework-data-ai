@@ -140,6 +140,13 @@ def content_commit(repo: v.Repository, rel: str) -> tuple[str, datetime, str] | 
                            kind, "last changed its text")
 
 
+def plain_names(root: Path) -> bool:
+    """Whether git's names are read as they are (`v.PLAIN_NAMES_SINCE`), by the version the root
+    pins: the validator reads the same tree by the same rule, and a document with an accent in
+    its name is otherwise one whose history this cannot find."""
+    return v.rules_hold(v.load_project(root), v.PLAIN_NAMES_SINCE)
+
+
 def refuse_in_a_merge(root: Path) -> None:
     """NOT IN THE MIDDLE OF A MERGE. The stamp would be written into the merge commit, which
     records no reading: `LC006` counts what a merge produced as a change at the merge's own
@@ -162,7 +169,7 @@ def attestations_only(root: Path, repo: v.Repository) -> tuple[list[tuple[str, s
     `--relative`, OR A DOCUMENTATION IN A SUBFOLDER COMMITS NOTHING: git names the changed
     files from the top of the repository, and the paths read here, and given to the commit, are
     the project's, as `Repository.blob` takes them. A file that is not text is a change too."""
-    changed = v._git(["diff", "--name-only", "-z", "--relative", "HEAD"], root)
+    changed = v._git(["diff", "--name-only", "-z", "--relative", "HEAD"], root, repo.plain)
     if changed is None or changed.returncode != 0:
         v.refuse("git could not say which files differ from HEAD. Nothing is committed.")
     readings: list[tuple[str, str]] = []
@@ -237,7 +244,7 @@ def main() -> int:
             ap.error("a document with --scope, or --commit")
         if args.scope is not None:
             ap.error("--scope goes with the document it attests")
-        repo = v.Repository.open(root)       # exits 2 on a shallow or unreadable history
+        repo = v.Repository.open(root, plain=plain_names(root))   # exits 2 on a shallow history
         if repo is None:
             v.refuse(f"{root} is not inside a git repository: there is nothing to commit to.")
         refuse_in_a_merge(root)
@@ -260,7 +267,7 @@ def main() -> int:
                  "cover, and what did it not? Without it the stamp is a stamp, and `LC008` "
                  "says so.")
 
-    repo = v.Repository.open(root)           # exits 2 on a shallow or unreadable history
+    repo = v.Repository.open(root, plain=plain_names(root))   # exits 2 on a shallow history
     if repo is None:
         v.refuse(f"{root} is not inside a git repository. The instant written here is bound "
                  "to the commit that will carry it, and there is no history for that commit "
@@ -310,7 +317,7 @@ def main() -> int:
               f"({when:%Y-%m-%d %H:%M} {v._offset(when)}), which {what}. The commit is not "
               "written into the document: the attestation commit and its parent carry it.")
     if args.commit:
-        repo = v.Repository.open(root)
+        repo = v.Repository.open(root, plain=plain_names(root))
         commit_attestations(root, repo)
         repo.close()
         return 0

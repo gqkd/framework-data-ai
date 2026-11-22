@@ -213,6 +213,65 @@ CHANGE_DEPENDS_SINCE = "4.15.0"
 # for it -- what a mandate waits for is on the mandate, `derives_from` and `depends_on`. Below
 # it a change carrying the increment waits for what the increment requires, as since 4.3.0.
 GROUPING_SINCE = "4.15.0"
+# FROM 4.15.0 THE NAMES GIT WRITES ARE READ AS THEY ARE (`PLAIN_NAMES_SINCE`). By default git
+# writes a name with a byte above ASCII -- an accent -- between quotes and in octal,
+# `"DC-001-anagrafica-qualit\303\240.md"`, and every reading that took names from it without
+# `-z` matched nothing: a document with an accent in its name was never changed for `LC006`,
+# `PR005` or `LC009`, never brought by a join, and a thread under a documentation folder with
+# one was not read at all. Where the framework reads names out of git, `-c core.quotePath=false` has git
+# write them as they are, and the output is decoded with the encoding Python reads the names on
+# disk with, and bytes that are not of it kept as escapes, so that the two meet and nothing
+# raises: by the locale, Windows would read it as cp1252, and a C locale would raise. A name
+# the framework writes back to git -- `blob`, `oid` -- is encoded the same way (`plain_bytes`).
+# It follows the pin, because what the checks report changes both ways: they speak where they
+# were silent, and a document born in a join goes quiet for `LC001`. A name with a quote, a
+# backslash or a line break stays quoted: `core.quotePath` does not reach it, and `-z` would.
+PLAIN_NAMES_SINCE = "4.15.0"
+
+
+def plain_git(plain: bool) -> tuple[list[str], dict]:
+    """The options and the decoding of a git call that reads names (`PLAIN_NAMES_SINCE`)."""
+    if not plain:
+        return [], {}
+    return ["-c", "core.quotePath=false"], {"encoding": sys.getfilesystemencoding(),
+                                            "errors": "surrogateescape"}
+
+
+def plain_bytes(name: str) -> bytes:
+    """A name read by `plain_git`, back to the bytes git holds."""
+    return name.encode(sys.getfilesystemencoding(), "surrogateescape")
+
+
+def as_listed(name: str, plain: bool) -> str:
+    """A line of a list of changed files, from `PLAIN_NAMES_SINCE`, as git writes it with
+    `core.quotePath=false`, whichever copy of the CI wrote it: a name a copy from before the
+    version put between quotes for its bytes above ASCII is read as it is; one git quotes
+    whatever the option says -- a quote, a backslash, a control character in it -- stays
+    between quotes, with those bytes as they are. Below the version a line is read as it
+    always was: what wrote it, a copy of the CI, `find` or a hand, is not known."""
+    if not plain or len(name) < 2 or name[0] != '"' or name[-1] != '"':
+        return name
+    body, raw, i = name[1:-1], bytearray(), 0
+    escapes = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+    while i < len(body):
+        if body[i] == "\\" and re.fullmatch(r"[0-3][0-7]{2}", body[i + 1:i + 4]):
+            raw.append(int(body[i + 1:i + 4], 8))
+            i += 4
+        elif body[i] == "\\" and body[i + 1:i + 2] in escapes:
+            raw.append(escapes[body[i + 1]])
+            i += 2
+        else:
+            raw += plain_bytes(body[i])
+            i += 1
+    text = bytes(raw).decode(sys.getfilesystemencoding(), "surrogateescape")
+    if not any(ord(c) < 0x20 or c in '"\\\x7f' for c in text):
+        return text
+    back = {7: "a", 8: "b", 9: "t", 10: "n", 11: "v", 12: "f", 13: "r", 34: '"', 92: "\\"}
+    return '"' + "".join(c if not (ord(c) < 0x20 or c in '"\\\x7f') else
+                         "\\" + back[ord(c)] if ord(c) in back else f"\\{ord(c):03o}"
+                         for c in text) + '"'
+
+
 # The version whose rules this run reads, in place of the one the project declares: set by
 # `--rules-version`, which `migrate.py` passes so that what the project will be told once it
 # declares the version of arrival is seen before the number is written. The rules only:
@@ -1246,11 +1305,13 @@ def _review_line(text: str) -> int | None:
     return None
 
 
-def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess | None:
-    """git, or None when there is no answer to be had. Never an exception and never a guess."""
+def _git(args: list[str], cwd: Path, plain: bool = False) -> subprocess.CompletedProcess | None:
+    """git, or None when there is no answer to be had. Never an exception and never a guess.
+    `plain`: the call reads names, by `PLAIN_NAMES_SINCE`."""
+    options, decoding = plain_git(plain)
     try:
-        return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True,
-                              text=True, timeout=30)
+        return subprocess.run(["git", "-C", str(cwd), *options, *args], capture_output=True,
+                              text=True, timeout=30, **decoding)
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -1297,6 +1358,7 @@ class Repository:
     in_head: set[str]                    # files under the root that HEAD holds, root-relative
     has_head: bool
     tip: str = "HEAD"                    # where the history is read from: the main line, for the to-do
+    plain: bool = False                  # names read as they are (`PLAIN_NAMES_SINCE`), by the pin
     _commits: dict[str, list[tuple[str, datetime]]] | None = None
     _parents: dict[str, list[str]] = field(default_factory=dict)
     _when: dict[str, datetime] = field(default_factory=dict)
@@ -1307,8 +1369,8 @@ class Repository:
     _oids: dict[str, str | None] = field(default_factory=dict)
 
     @classmethod
-    def open(cls, root: Path, tip: str = "HEAD") -> "Repository | None":
-        where = _git(["rev-parse", "--show-prefix"], root)
+    def open(cls, root: Path, tip: str = "HEAD", plain: bool = False) -> "Repository | None":
+        where = _git(["rev-parse", "--show-prefix"], root, plain)
         if where is None or where.returncode != 0:
             return None                      # not inside a repository: nothing to read
         prefix = where.stdout.strip()
@@ -1328,13 +1390,13 @@ class Repository:
         has_head = head is not None and head.returncode == 0
         in_head: set[str] = set()
         if has_head:
-            tree = _git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", tip], root)
+            tree = _git(["ls-tree", "-r", "-z", "--name-only", "--full-tree", tip], root, plain)
             if tree is None or tree.returncode != 0:
                 refuse(f"{root} is inside a repository whose HEAD could not be read: "
                        f"{_last_line(tree)}. Nothing was checked.")
             in_head = {p[len(prefix):] for p in tree.stdout.split("\0")
                        if p and p.startswith(prefix)}
-        return cls(root, prefix, in_head, has_head, tip)
+        return cls(root, prefix, in_head, has_head, tip, plain)
 
     def is_tracked(self, rel: str) -> bool:
         """Whether HEAD holds a version of `rel`: the condition for a line to have a commit."""
@@ -1359,12 +1421,12 @@ class Repository:
             commits: dict[str, list[tuple[str, datetime]]] = {}
             if self.has_head:
                 log = _git(["log", "--format=%x00%H%x00%aI%x00%P", "--cc", "--name-only",
-                            "--no-renames", self.tip], self.root)
+                            "--no-renames", self.tip], self.root, self.plain)
                 if log is None or log.returncode != 0:
                     refuse(f"{self.root} is inside a repository whose history could not be "
                            f"read: {_last_line(log)}. Nothing was checked.")
                 sha = when = ""
-                for line in log.stdout.splitlines():
+                for line in log.stdout.split("\n"):   # not at U+2028, which a name may hold
                     if line.startswith("\x00"):
                         _, sha, when, parents = line.split("\x00")
                         self._parents[sha] = parents.split()
@@ -1403,10 +1465,10 @@ class Repository:
 
     def dirty(self) -> set[str]:
         """Paths under the root with uncommitted changes, relative to the root."""
-        status = _git(["status", "--porcelain", "--", "."], self.root)
+        status = _git(["status", "--porcelain", "--", "."], self.root, self.plain)
         out = set()
         if status is not None and status.returncode == 0:
-            for line in status.stdout.splitlines():
+            for line in status.stdout.split("\n"):
                 name = line[3:].strip().strip('"')
                 if name.startswith(self.prefix):
                     out.add(name[len(self.prefix):])
@@ -1431,7 +1493,7 @@ class Repository:
         the one that wrote the value.
         """
         r = _git(["-c", "blame.ignoreRevsFile=", "blame", "-w", "-M", "-L", f"{line},{line}",
-                  "--porcelain", *([rev] if rev else []), "--", rel], self.root)
+                  "--porcelain", *([rev] if rev else []), "--", rel], self.root, self.plain)
         if r is None or r.returncode != 0:
             refuse(f"`git blame` could not read {rel}: {_last_line(r)}. Nothing was checked.")
         head = r.stdout.split("\n", 1)[0].split()
@@ -1473,7 +1535,8 @@ class Repository:
                 self._check = subprocess.Popen(
                     ["git", "-C", str(self.root), "cat-file", "--batch-check"],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            self._check.stdin.write((key + "\n").encode("utf-8"))
+            self._check.stdin.write((plain_bytes(key) if self.plain else key.encode("utf-8"))
+                                    + b"\n")
             self._check.stdin.flush()
             header = self._check.stdout.readline().decode("utf-8", "replace").split()
             if len(header) >= 2 and header[1] == "blob":
@@ -1494,7 +1557,10 @@ class Repository:
                 self._batch = subprocess.Popen(
                     ["git", "-C", str(self.root), "cat-file", "--batch"],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-            self._batch.stdin.write((key + "\n").encode("utf-8"))
+            # The name as the file system holds it (`PLAIN_NAMES_SINCE`): one Python read off
+            # the disk under a locale that is not UTF-8 has escapes UTF-8 cannot encode.
+            self._batch.stdin.write((plain_bytes(key) if self.plain else key.encode("utf-8"))
+                                    + b"\n")
             self._batch.stdin.flush()
             header = self._batch.stdout.readline().decode("utf-8", "replace").split()
             if len(header) >= 3 and header[1] == "blob":
@@ -5895,13 +5961,24 @@ def main() -> int:
     pr_text = args.pr_text if args.pr_text is not None else read(args.pr_text_file)
     if pr_text is not None:
         print("PR profile: legacy; authority not verified against a trusted base.", file=sys.stderr)
-    lines = read(args.changed_files)
     # Relative to `--root`, and normalised the two ways a diff writes them: `./` from find,
     # backslashes from a Windows checkout. A path that does not match an artifact is code,
-    # and code is not what this reads.
+    # and code is not what this reads. From `PLAIN_NAMES_SINCE` the list is decoded as git's
+    # names are (`plain_git`), a name that is not of that encoding kept as escapes, it is split
+    # at line breaks only, and a line is read as git writes it then (`as_listed`); below, as
+    # it always was.
+    plain = rules_hold(project, PLAIN_NAMES_SINCE)
+    if args.changed_files is None:
+        lines = None
+    elif plain:
+        data = (sys.stdin.buffer.read() if str(args.changed_files) == "-"
+                else args.changed_files.read_bytes())
+        lines = data.decode(sys.getfilesystemencoding(), "surrogateescape")
+    else:
+        lines = read(args.changed_files)
     changed_files = None if lines is None else {
-        l.strip().replace("\\", "/").removeprefix("./")
-        for l in lines.splitlines() if l.strip()}
+        as_listed(l.strip(), plain).replace("\\", "/").removeprefix("./")
+        for l in (lines.split("\n") if plain else lines.splitlines()) if l.strip()}
 
     if args.list_checks:
         for code in sorted(config):
@@ -5913,7 +5990,7 @@ def main() -> int:
     now = datetime.now()
     # Before anything is scanned: a history that cannot be read is a run that must not
     # report, and `Repository.open` says so with exit 2 rather than with a clean report.
-    repo = Repository.open(root)
+    repo = Repository.open(root, plain=rules_hold(project, PLAIN_NAMES_SINCE))
     # Where a join waits for no reading: what the joins brought, read once.
     quiet = quiet_joins(root, repo, project, args.base)
     # A thread's or a parking branch, whose warnings the join counts (`WARNINGS_AT_THE_JOIN_SINCE`).

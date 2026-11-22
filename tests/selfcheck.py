@@ -13269,7 +13269,7 @@ def _ci_recognises_joins():
         sha = _g(repo, "rev-parse", "HEAD").stdout.strip()
         start = run.index('git -C docs show "$parent:.framework/work.yaml"')
         roles = run[start:run.index('> "/tmp/work-$sha.yaml"', start)]
-        start = run.index('git -C docs diff --name-only "$parent" "$sha"')
+        start = run.index('git -C docs -c core.quotePath=false diff --name-only "$parent" "$sha"')
         diff = run[start:run.index('> "/tmp/changed-$sha.txt"', start)]
         start = run.index("git -C docs log -1 --format='%(trailers:key=Ricongiungimento-di")
         signed_tip = run[start:run.index('> "/tmp/tip-$sha.txt"', start)]
@@ -15694,6 +15694,313 @@ def _requires_groups():
                     if f["code"] == "RMP003"]
             if not said or word not in said[0]:
                 problems.append(f"pinned {pin}, RMP003 says {said}, expected a {word}")
+    return problems
+
+
+@check("from 4.15.0 a name git writes with an accent or a space is read as it is: LC006, PR005, the count of documents changed and not committed and attest.py on a document named with one as on its twin, a join's text in the to-do and LC009, the effects of a thread under a documentation folder named with one, and the decisions a join shows; below the version as before")
+def _plain_names():
+    # By default git writes a name with a byte above ASCII between quotes and in octal, and
+    # every reading that took names from it without `-z` matched nothing (`PLAIN_NAMES_SINCE`):
+    # from the version it writes them as they are, decoded as the names on disk are. From it a
+    # list of changed files is read as git writes it with the option, whichever copy of the CI
+    # wrote it; below, as it always was, since what wrote a line is not known. Each repository here
+    # sets `core.quotePath=true` in its own configuration, so that below the version the reading
+    # is today's whatever the machine's, and from it the option of the call wins over it. A name
+    # with a space was quoted only by `git status`, which the validator unquotes, and split by
+    # `work.py`, which from the version reads by lines.
+    problems = []
+    v = _load(VALIDATE, "validate_names")
+    since = v.PLAIN_NAMES_SINCE
+    attest_py = ROOT / "skills" / "audit" / "scripts" / "attest.py"
+    todo_py = ROOT / "skills" / "audit" / "scripts" / "todo.py"
+    accented = "products/p/contracts/DC-001-anagrafica-qualità.md"
+    twin = "products/p/contracts/DC-002-anagrafica-qualita.md"
+    spaced = "products/p/contracts/DC-003-con spazio.md"
+    pins = (since, "4.14.0")
+
+    def ago(days: float) -> str:
+        return (datetime.now().astimezone() - timedelta(days=days)).isoformat(timespec="seconds")
+
+    def dc(i: str, body: str, review: bool = True) -> str:
+        meta = dict(schema="framework/data-contract/v1", artifact_type="data-contract",
+                    lifecycle="living", status="active", id=i, owners="[o]",
+                    created="2026-06-01 09:00")
+        if review:
+            meta.update(last_review="2026-06-01 09:00", review_scope="the whole file")
+        meta.update(version="1.0.0", products="[p]", consumers="[p]")
+        return _fm(**meta) + f"# {i}\n\n{body}\n"
+
+    def bare(name: str) -> Path:
+        origin = tmp / f"{name}.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                       env={**os.environ, **_WORK_ENV})
+        return origin
+
+    def todo(root: Path) -> dict:
+        r = subprocess.run([sys.executable, str(todo_py), "--root", str(root), "--json"],
+                           capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            problems.append(f"todo.py on {root.name} gave no JSON (exit {r.returncode}): "
+                            f"{r.stderr[-300:]}")
+            return {}
+
+    def deep(value, key: str):
+        """The first value of `key` anywhere in a JSON report."""
+        if isinstance(value, dict):
+            if key in value:
+                return value[key]
+            value = list(value.values())
+        if isinstance(value, list):
+            for x in value:
+                found = deep(x, key)
+                if found is not None:
+                    return found
+        return None
+
+    # The copies of the CI list the files changed with names as they are.
+    for name, count in (("branches.yml", 2), ("pull-request.yml", 1)):
+        text = (ROOT / "ci" / name).read_text(encoding="utf-8")
+        if text.count("-c core.quotePath=false diff --name-only") != count \
+                or "git -C docs diff --name-only" in text:
+            problems.append(f"ci/{name} does not list every changed file with "
+                            "`-c core.quotePath=false`")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        # A line of a list from a copy of the CI from before the version, read from it as git
+        # writes it with the option -- a name git quotes anyway stays quoted, with its accent as
+        # it is --, and below it as it is.
+        names = _Repo(tmp / "names-listed")
+        for n in ("qualità.md", 'a"è.md', "b\\c.md", "t\tè.md", "con spazio.md"):
+            (names.path / n).write_text("x\n", encoding="utf-8")
+        names.git("add", "-A")
+        before, after = (names.git("-c", f"core.quotePath={q}", "diff", "--cached",
+                                   "--name-only").split("\n") for q in ("true", "false"))
+        for b, a in zip(before, after):
+            if v.as_listed(b, True) != a or v.as_listed(b, False) != b:
+                problems.append(f"the line {b!r} reads {v.as_listed(b, True)!r} from the version, "
+                                f"git writes {a!r} with the option; below, {v.as_listed(b, False)!r}")
+        # The validator and attest.py: three data contracts read and changed after.
+        for pin in pins:
+            repo = _Repo(tmp / f"names-{pin}")
+            repo.git("config", "core.quotePath", "true")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            for i, rel in enumerate((accented, twin, spaced), 1):
+                repo.write(rel, dc(f"DC-00{i}", "First."))
+            repo.commit("base", "2026-06-01T09:00:00+02:00")
+            for i, rel in enumerate((accented, twin, spaced), 1):
+                repo.write(rel, dc(f"DC-00{i}", "First, changed and not reread."))
+            repo.commit("changed", "2026-06-12T09:00:00+02:00")
+            want = {accented, twin, spaced} if pin == since else {twin, spaced}
+            got = {f["path"] for f in repo.findings("LC006")}
+            if got != want:
+                problems.append(f"pinned {pin}, LC006 on {sorted(got)}, expected {sorted(want)}")
+            if pin == since:
+                # Under a C locale, UTF-8 mode off, Python reads the names on disk as ASCII with
+                # escapes, and the names git writes as they are meet them: its output is decoded
+                # the same way. By the locale it would raise.
+                rc, out, err = repo.validate(env={"LC_ALL": "C", "LANG": "C", "PYTHONUTF8": "0",
+                                                  "PYTHONCOERCECLOCALE": "0",
+                                                  "PYTHONIOENCODING": "utf-8:surrogateescape"})
+                # How the path is printed under that locale is the output's business: the
+                # finding is told by its contract.
+                got = {f["path"].split("/")[-1][:6] for f in (out or {}).get("findings", [])
+                       if f["code"] == "LC006"}
+                if got != {"DC-001", "DC-002", "DC-003"}:
+                    problems.append(f"pinned {pin}, under a C locale LC006 on {sorted(got)} (exit "
+                                    f"{rc}): {err.strip()[-300:]}")
+            # PR005, with the list of the files changed written by a copy of the CI from after
+            # the version and by one from before: from the version the two read the same.
+            seen = []
+            for form, extra in (("after", ("-c", "core.quotePath=false")), ("before", ())):
+                listing = tmp / f"changed-{pin}-{form}.txt"
+                listing.write_text(repo.git(*extra, "diff", "--name-only", "HEAD~1", "HEAD")
+                                   + "\n", encoding="utf-8")
+                rc, out, err = repo.validate("--changed-files", str(listing))
+                findings = sorted((f["code"], f["path"], f["message"])
+                                  for f in (out or {}).get("findings", []))
+                seen.append(findings)
+                said = [m for c, _, m in findings if c == "PR005"]
+                if not said or "DC-002-anagrafica-qualita.md" not in said[0] \
+                        or ("DC-001-anagrafica-qualità.md" in said[0]) != (pin == since):
+                    problems.append(f"pinned {pin}, a list from a copy of the CI from {form} the "
+                                    f"version: PR005 says {said}, the accented contract named "
+                                    "from the version only, its twin always")
+            if pin == since and seen[0] != seen[1]:
+                problems.append(f"pinned {pin}, the two copies of the CI give different findings: "
+                                f"{sorted(set(seen[0]) ^ set(seen[1]))[:4]}")
+            # PR004: a change classified as touching data, a change set of the accented
+            # contract alone. Below the version a line between git's quotes is no contract, and
+            # PR004 speaks, while one written as it is is one, as it always was; from it both are.
+            repo.write("CHG-001.md", _fm(
+                schema="framework/change-contract/v1", artifact_type="change-contract",
+                lifecycle="immutable", status="approved", id="CHG-001", owners="[o]",
+                created="2026-01-01 09:00", icg="ICG-001", derives_from="[SIG-001]") + (
+                "<!-- section: what-changes -->\n# 1\n"
+                "<!-- section: what-must-not-change -->\n# 2\n"
+                "<!-- section: how-we-know-it-worked -->\n# 3\n"))
+            repo.write("ICG-001.md", _fm(
+                schema="framework/impact-classification/v1",
+                artifact_type="impact-classification", lifecycle="immutable",
+                status="accepted", id="ICG-001", owners="[o]", created="2026-01-01 09:00",
+                routing="\n  SIG-001: architecture", impacts="\n  SIG-001: [data]") + (
+                "<!-- section: intake -->\n# 1\n<!-- section: classification -->\n# 2\n"
+                "<!-- section: open-questions -->\n# 3\n"))
+            for form, extra in (("after", ("-c", "core.quotePath=false")), ("before", ())):
+                listing = tmp / f"touched-{pin}-{form}.txt"
+                listing.write_text(repo.git(*extra, "diff", "--name-only", "HEAD~1", "HEAD", "--",
+                                            accented) + "\n", encoding="utf-8")
+                rc, out, err = repo.validate("--changed-files", str(listing), "--pr-text",
+                                             "Implements CHG-001.")
+                pr004 = [f for f in (out or {}).get("findings", []) if f["code"] == "PR004"]
+                said = pin != since and form == "before"
+                if bool(pr004) != said:
+                    problems.append(f"pinned {pin}, a list from a copy of the CI from {form} the "
+                                    f"version: PR004 {'said' if pr004 else 'silent'}, expected "
+                                    f"{'said' if said else 'silent'} (exit {rc}) "
+                                    f"{err.strip()[-200:]}")
+            for rel in ("CHG-001.md", "ICG-001.md"):
+                (repo.path / rel).unlink()
+            # A living document changed and not committed, counted.
+            repo.write(accented, dc("DC-001", "First, changed and not reread, and again."))
+            rc, out, err = repo.validate()
+            count = deep(out or {}, "uncommitted_living")
+            if count != (1 if pin == since else 0):
+                problems.append(f"pinned {pin}, {count} living documents changed and not "
+                                "committed, with the accented one changed")
+            repo.git("checkout", "--", accented)
+            # attest.py finds the commit that changed the text it attests.
+            r = subprocess.run([sys.executable, str(attest_py), "--root", str(repo.path),
+                                accented, "--scope", "all of it, reread"],
+                               capture_output=True, text=True)
+            if r.returncode or ("attests the text as of commit" in r.stdout) != (pin == since):
+                problems.append(f"pinned {pin}, attest.py on the accented contract (exit "
+                                f"{r.returncode}): {(r.stdout + r.stderr)[-300:]!r}")
+            if pin == since:
+                r = subprocess.run([sys.executable, str(attest_py), "--root", str(repo.path),
+                                    "--commit"], capture_output=True, text=True,
+                                   env={**os.environ, **_WORK_ENV})
+                if r.returncode or accented in {f["path"] for f in repo.findings("LC006")}:
+                    problems.append(f"pinned {pin}, the attestation committed and LC006 still "
+                                    f"there (exit {r.returncode}): {r.stderr[-300:]}")
+
+        # A join's text, born with an accent in its name, waits unread: in the to-do and LC009.
+        born, born_twin = ("products/q/contracts/DC-004-qualità.md",
+                           "products/q/contracts/DC-005-qualita.md")
+        for pin in pins:
+            origin = bare(f"origin-join-{pin}")
+            repo = _Repo(tmp / f"join-{pin}")
+            repo.git("config", "core.quotePath", "true")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            repo.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\n"
+                       "admins: [Owner]\nrereading: optional\nthresholds:\n  unread_days: 5\n")
+            repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+            repo.commit("base", ago(20))
+            repo.git("remote", "add", "origin", str(origin))
+            repo.git("push", "-q", "origin", "main")
+            repo.git("checkout", "-q", "-b", "work/ricongiungimento-1")
+            repo.write(born, dc("DC-004", "Born in a join.", review=False))
+            repo.write(born_twin, dc("DC-005", "Born in a join.", review=False))
+            repo.write("_filoni/ricongiungimento-1/revisione.md", "x\n")
+            repo.commit("join 1 rewrites", ago(9.5))
+            (repo.path / "_filoni" / "ricongiungimento-1" / "revisione.md").unlink()
+            repo.commit("join 1\n\nRicongiungimento-di: Owner", ago(9.5))
+            repo.git("checkout", "-q", "main")
+            repo.git("merge", "-q", "--no-ff", "-m", "Merge work/ricongiungimento-1 into main",
+                     "work/ricongiungimento-1",
+                     env={"GIT_AUTHOR_DATE": ago(9), "GIT_COMMITTER_DATE": ago(9)})
+            repo.git("push", "-q", "origin", "main")
+            want = {born, born_twin} if pin == since else {born_twin}
+            unread = {u["path"] for u in todo(repo.path).get("unread") or []}
+            lc009 = {f["path"] for f in repo.findings("LC009")}
+            if unread != want or lc009 != want:
+                problems.append(f"pinned {pin}, a join's text unread: the to-do lists "
+                                f"{sorted(unread)}, LC009 {sorted(lc009)}, expected {sorted(want)}")
+
+        # A thread under a documentation folder named with an accent: its effects are read.
+        where = "documentazióne/"
+        for pin in pins:
+            origin = bare(f"origin-folder-{pin}")
+            top = _Repo(tmp / f"folder-{pin}")
+            top.git("config", "core.quotePath", "true")
+            top.write(f"{where}framework.yaml", f"framework_version: {pin}\n")
+            top.write(f"{where}.framework/work.yaml",
+                      "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+            top.write(f"{where}products/p/OPEN.md", _register({
+                "KI-001": {"status": "open", "affects": "[products/p/OPEN.md#KI-001]"}}))
+            top.commit("base", "2026-06-01T09:00:00+02:00")
+            top.git("remote", "add", "origin", str(origin))
+            top.git("push", "-q", "origin", "main")
+            top.git("checkout", "-q", "-b", "work/p-ki-001")
+            top.write(f"{where}_filoni/p-ki-001/effetti.md",
+                      "# Effetti\n\n## products/p/OPEN.md#KI-001\n- Da: KI-001\n"
+                      "- Diventa vero: x\n- Perché: y\n")
+            top.commit("the thread writes", "2026-06-02T09:00:00+02:00")
+            top.git("tag", "-a", "claim/KI-001", "-m",
+                    "claim KI-001\n\nwho: Junior\nbranch: work/p-ki-001\n", "main")
+            top.git("push", "-q", "origin", "work/p-ki-001", "refs/tags/claim/KI-001")
+            top.git("checkout", "-q", "main")
+            top.git("fetch", "-q", "origin")
+            held = (todo(top.path / where.rstrip("/")).get("open") or {}).get("work/p-ki-001")
+            effects = (held or {}).get("effects")
+            if effects != (1 if pin == since else 0):
+                problems.append(f"pinned {pin}, the thread under {where} has {effects} effects "
+                                f"read, expected {1 if pin == since else 0}: {held}")
+
+        # The decisions a thread brings, named with an accent and with a space: the join shows
+        # them before merging (`work.py`, the files the thread changed).
+        for pin in pins:
+            origin = bare(f"origin-decisions-{pin}")
+            seed = _Repo(tmp / f"seed-decisions-{pin}")
+            seed.write("framework.yaml", f"framework_version: {pin}\n")
+            seed.write(".framework/work.yaml",
+                       "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+            seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+            seed.write("products/a/OPEN.md", _register({
+                "KI-002": {"status": "open", "affects": "[products/a/OPEN.md#KI-002]"},
+                "OD-005": {"status": "open", "affects": "[products/a/OPEN.md#OD-005]"}}))
+            seed.commit("base", "2026-06-01T09:00:00+02:00")
+            seed.git("remote", "add", "origin", str(origin))
+            seed.git("push", "-q", "origin", "main")
+            a = tmp / f"projects-{pin}" / "docs"
+            a.parent.mkdir()
+            subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True,
+                           env={**os.environ, **_WORK_ENV})
+            _g(a, "config", "core.quotePath", "true")
+            rc, out = _work(a, "open", "--who", "Junior", "--thread", "a-ki-002")
+            tree = a.parent / "docs--a-ki-002"
+            if rc or not tree.is_dir():
+                problems.append(f"pinned {pin}, no thread opened (exit {rc}): {out[-300:]!r}")
+                continue
+            reg = tree / "products" / "a" / "OPEN.md"
+            reg.write_text(reg.read_text(encoding="utf-8").replace(
+                "  KI-002:\n    status: open", "  KI-002:\n    status: decided"), encoding="utf-8")
+            decisions = []
+            for slug in ("perché", "con spazio"):
+                rc, out = _work(tree, "reserve", "DEC", "--who", "Owner")
+                dec = re.search(r"Reserved: (DEC-\d+)", out)
+                if not dec:
+                    problems.append(f"pinned {pin}, no DEC reserved: {out[-200:]!r}")
+                    break
+                (tree / "decisions").mkdir(exist_ok=True)
+                (tree / "decisions" / f"{dec.group(1)}-{slug}.md").write_text(
+                    _decision(dec.group(1), "OD-005", status="proposed", products="[a]"),
+                    encoding="utf-8")
+                decisions.append(dec.group(1))
+            (tree / "_filoni" / "a-ki-002").mkdir(parents=True, exist_ok=True)
+            (tree / "_filoni" / "a-ki-002" / "effetti.md").write_text(
+                "# Effetti\n\n## products/a/OPEN.md#KI-002\n- Da: KI-002\n- Diventa vero: x\n"
+                "- Perché: y\n", encoding="utf-8")
+            _commit_all(tree, "KI-002 closed")
+            _g(tree, "push", "-q", "origin", "work/a-ki-002")
+            rc, out = _work(a, "join", "--who", "Owner")
+            shown = [d for d in decisions if re.search(rf"{d} proposed: accept it", out)]
+            want = decisions if pin == since else []
+            if len(decisions) != 2 or shown != want:
+                problems.append(f"pinned {pin}, the join shows {shown} of the decisions "
+                                f"{decisions}, expected {want} (exit {rc}): {out[-600:]!r}")
     return problems
 
 
@@ -19468,7 +19775,7 @@ def _additive_end_to_end():
         trailers = run[start:run.index('"$sha^1..$sha^2"', start) + len('"$sha^1..$sha^2"')]
         start = run.index('git -C docs show "$parent:.framework/work.yaml"')
         roles = run[start:run.index('> "/tmp/work-$sha.yaml"', start)]
-        start = run.index('git -C docs diff --name-only "$parent" "$sha"')
+        start = run.index('git -C docs -c core.quotePath=false diff --name-only "$parent" "$sha"')
         diff = run[start:run.index('> "/tmp/changed-$sha.txt"', start)]
         start = run.index("git -C docs log -1 --format='%(trailers:key=Ricongiungimento-di")
         signed_tip = run[start:run.index('> "/tmp/tip-$sha.txt"', start)]

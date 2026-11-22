@@ -190,9 +190,12 @@ MR_LINE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?Merge request:[ \t]+(https?://\S+)[
 APPROVED_LINE = "^status:.*approved"
 
 
-def git(root: Path, *args: str) -> str:
-    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
-                       env=B.ENV)
+def git(root: Path, *args: str, plain: bool = False) -> str:
+    """git's output, empty where it fails. `plain`: the call reads names
+    (`v.PLAIN_NAMES_SINCE`), by the main line's pin."""
+    options, decoding = v.plain_git(plain)
+    r = subprocess.run(["git", "-C", str(root), *options, *args], capture_output=True, text=True,
+                       env=B.ENV, **decoding)
     return r.stdout if r.returncode == 0 else ""
 
 
@@ -221,13 +224,13 @@ def hotfix_branch(n: "Node") -> str:
     return "hotfix-" + slug(f"{n.home}-{bare(n.key)}")
 
 
-def delivered_links(root: Path, ref: str) -> dict[str, tuple[str, str]]:
+def delivered_links(root: Path, ref: str, plain: bool = False) -> dict[str, tuple[str, str]]:
     """The merge request of each delivery a hotfix's parking branch holds, by change: the line
     of its `<threads>/<slug>/consegne/<CHG>/mr-link.txt`, read on `ref` as `work.py join` reads
     it, with no network."""
     found = {}
     for path in git(root, "ls-tree", "-r", "--name-only", "--full-tree", ref, "--",
-                    f"{B.prefix(root)}{E.THREADS}").splitlines():
+                    f"{B.prefix(root)}{E.THREADS}", plain=plain).splitlines():
         m = re.search(r"/consegne/([^/]+)/mr-link\.txt$", path)
         line = merge_request(git(root, "show", f"{ref}:{path}")) if m else None
         if line:
@@ -708,14 +711,14 @@ def claims(root: Path) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
-def decisions_on(root: Path, ref: str) -> list[tuple[str, str]]:
+def decisions_on(root: Path, ref: str, plain: bool = False) -> list[tuple[str, str]]:
     """The decisions a thread's branch says its code rests on, each `(DEC, thread)`, from the
     `_filoni/<slug>/decisioni.md` it holds (`DECISIONS_SINCE`); a line that does not read, or
     that names the thread whose file it is, is `EFF003`'s to say -- and `join`'s to show before
     the merge --, and is not read here."""
     found: list[tuple[str, str]] = []
     for path in git(root, "ls-tree", "-r", "--name-only", "--full-tree", ref, "--",
-                    f"{B.prefix(root)}{E.THREADS}").split("\n"):
+                    f"{B.prefix(root)}{E.THREADS}", plain=plain).split("\n"):
         if path.endswith(f"/{E.DECISIONS}"):
             own = path.split("/")[-2]
             found += [x for x in E.read_decisions(git(root, "show", f"{ref}:{path}"))[0]
@@ -733,10 +736,10 @@ def needs(thread: dict) -> str:
     return "write"
 
 
-def effects_on(root: Path, ref: str) -> list:
+def effects_on(root: Path, ref: str, plain: bool = False) -> list:
     where = B.prefix(root)
     listed = git(root, "ls-tree", "-r", "--name-only", "--full-tree", ref, "--",
-                 f"{where}{E.THREADS}")
+                 f"{where}{E.THREADS}", plain=plain)
     found = []
     for path in listed.split("\n"):
         if path.endswith(f"/{E.EFFECTS}"):
@@ -808,6 +811,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
     depends = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.CHANGE_DEPENDS_SINCE)
     taken = {ident for t in open_threads.values() for ident, _ in t["claims"]}
     grouping = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.GROUPING_SINCE)
+    names = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.PLAIN_NAMES_SINCE)
     nodes, drafts = nodes_of(main_tree, policy, apart, depends, taken, grouping)
     abandoned = sorted(name for name in branches if name not in open_threads
                        and not name[len(prefix):].startswith(B.JOIN))
@@ -824,7 +828,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
     per_section: dict[str, int] = {}
     for name, t in sorted(open_threads.items()):
         tree = trees.get(name)
-        found = effects_on(root, t["ref"])
+        found = effects_on(root, t["ref"], names)
         for eff in found:
             effects.setdefault(eff.path, []).append(f"{eff.target} ({name})")
             per_section[eff.target] = per_section.get(eff.target, 0) + 1
@@ -855,7 +859,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
         t["hotfix"] = link_on and t["parking"] and name[len(prefix):].startswith(
             f"{B.PARKING}hotfix-")
         if t["hotfix"]:
-            t["links"] = delivered_links(root, t["ref"])
+            t["links"] = delivered_links(root, t["ref"], names)
 
         def done(i: str) -> bool:
             if tree is None:
@@ -872,7 +876,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
         # again (`tied_said`, `work.py` `_tied`). Never a parking branch's --
         # a hotfix's code is tied to no decision's thread, and its brief says the choice made
         # for the incident, which its parking branch writes down.
-        t["tied"] = [(dec, other) for dec, other in decisions_on(root, t["ref"])
+        t["tied"] = [(dec, other) for dec, other in decisions_on(root, t["ref"], names)
                      if main_tree.decisions.get(dec) != "accepted"] \
             if tie_on and not t["parking"] else []
         t["effects"] = len(found)
@@ -892,7 +896,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
             with contextlib.redirect_stderr(io.StringIO()):
                 if git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
                     raise B.BranchError("shallow")
-                repo = v.Repository.open(root, tip=base)
+                repo = v.Repository.open(root, tip=base, plain=names)
                 if repo is not None:
                     _unread(repo, v.read_joins(repo), main_tree, base, now, unread)
         except (SystemExit, B.BranchError):

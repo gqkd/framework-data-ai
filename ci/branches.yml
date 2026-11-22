@@ -97,7 +97,7 @@ jobs:
           # pull-request.yml for why, and for `%s` rather than `%b`.
           PR_TEXT: "${{ github.event.pull_request.title }}\n${{ github.event.pull_request.body }}"
         run: |
-          git -C docs diff --name-only "origin/$BASE_REF...$HEAD_SHA" > /tmp/changed.txt
+          git -C docs -c core.quotePath=false diff --name-only "origin/$BASE_REF...$HEAD_SHA" > /tmp/changed.txt
           printf '%s' "$PR_TEXT" > /tmp/pr.txt
           python3 framework-data-ai/skills/audit/scripts/validate.py --root docs \
             --pr-text-file /tmp/pr.txt --changed-files /tmp/changed.txt
@@ -194,7 +194,7 @@ jobs:
             if [ -n "$parent" ]; then
               git -C docs show "$parent:.framework/work.yaml" > "/tmp/work-$sha.yaml" 2> /dev/null || true
               git -C docs show "$parent:framework.yaml" > "/tmp/pin-$sha.yaml" 2> /dev/null || true
-              git -C docs diff --name-only "$parent" "$sha" > "/tmp/changed-$sha.txt" || true
+              git -C docs -c core.quotePath=false diff --name-only "$parent" "$sha" > "/tmp/changed-$sha.txt" || true
             fi
             python3 - "$sha" "$merged" "/tmp/join-$sha.txt" "/tmp/work-$sha.yaml" \
               /tmp/delegations.txt "/tmp/changed-$sha.txt" "/tmp/subject-$sha.txt" \
@@ -208,7 +208,8 @@ jobs:
           pin = sys.argv[11] if len(sys.argv) > 11 else ""
           def lines(path):
               try:
-                  return [l.strip() for l in open(path, encoding="utf-8") if l.strip()]
+                  return [l.strip() for l in open(path, encoding="utf-8", errors="surrogateescape")
+                          if l.strip()]
               except OSError:
                   return []
           def names(value):

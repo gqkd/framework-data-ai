@@ -84,7 +84,7 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          git -C docs diff --name-only \
+          git -C docs -c core.quotePath=false diff --name-only \
             "origin/$BASE_REF...$HEAD_SHA" > /tmp/changed.txt
           cat /tmp/changed.txt
 

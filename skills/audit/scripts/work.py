@@ -183,8 +183,10 @@ def say(message: str) -> None:
     print(message)
 
 
-def git(root: Path, *args: str, check: bool = True) -> subprocess.CompletedProcess:
-    r = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True, env=ENV)
+def git(root: Path, *args: str, check: bool = True, plain: bool = False) -> subprocess.CompletedProcess:
+    options, decoding = v.plain_git(plain)        # a call that reads names (`PLAIN_NAMES_SINCE`)
+    r = subprocess.run(["git", "-C", str(root), *options, *args], capture_output=True, text=True,
+                       env=ENV, **decoding)
     if check and r.returncode:
         v.refuse(f"git {' '.join(args)}: {(r.stderr or r.stdout).strip()}")
     return r
@@ -210,6 +212,11 @@ def network(root: Path, retries: int, pause: float, *args: str) -> subprocess.Co
         if attempt + 1 < retries:
             time.sleep(pause)
     return r
+
+
+def names_on(p: "Project") -> bool:
+    """Whether git's names are read as they are, by the main line's pin (`PLAIN_NAMES_SINCE`)."""
+    return v.rules_hold(B.project_at(p.root, p.base), v.PLAIN_NAMES_SINCE)
 
 
 def rejected(r: subprocess.CompletedProcess) -> bool:
@@ -1595,7 +1602,8 @@ def _untied(p: Project, ref: str) -> list[str]:
     return sorted({f"{dec} ({states.get(dec) or 'not written'}), which the code of {name} rests "
                    f"on" for name, sha in _joined(p, ref)
                    if not name[len(p.prefix):].startswith(B.PARKING)
-                   for dec, _ in T.decisions_on(p.root, sha) if states.get(dec) != "accepted"})
+                   for dec, _ in T.decisions_on(p.root, sha, names_on(p))
+                   if states.get(dec) != "accepted"})
 
 
 def _signed_tip(p: Project, ref: str) -> bool:
@@ -1719,7 +1727,8 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
     for name in names:
         ref = f"refs/remotes/{p.remote}/{name}"
         said, taken = [], []
-        changed = set(git(p.root, "diff", "--name-only", f"{p.base}...{ref}").stdout.split())
+        out = git(p.root, "diff", "--name-only", f"{p.base}...{ref}", plain=names_on(p)).stdout
+        changed = set(filter(None, out.split("\n")) if names_on(p) else out.split())
         if f"{where}.framework/contribution-policy.json" in changed:
             said.append("the contribution policy changes on the thread's branch")
         for path in sorted(c for c in changed if c.endswith("/contribution-policy.json")
@@ -1785,7 +1794,7 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
                        and a.meta.get("status") in ("draft", "approved")
                        and not v.as_list(a.meta.get("affects"))]
         listed = git(p.root, "ls-tree", "-r", "--name-only", "--full-tree", ref, "--",
-                     f"{where}{E_THREADS}").stdout.split("\n")
+                     f"{where}{E_THREADS}", plain=names_on(p)).stdout.split("\n")
         # The choices of form the thread took by default instead of asking (from 4.12.0), each
         # with what it took and the alternatives: to confirm or change on the join's branch.
         chosen = []
@@ -3513,7 +3522,7 @@ def cmd_sync(p: Project, args) -> int:
         if unmerged:
             v.refuse("files are still unmerged: resolve them and `git add` each, then run "
                      "`sync --continue` again.")
-        staged = git(p.root, "diff", "--cached", "--name-only").stdout.split("\n")
+        staged = git(p.root, "diff", "--cached", "--name-only", plain=names_on(p)).stdout.split("\n")
         marked = _markers(top, [s for s in staged if s])
         if marked:
             v.refuse(f"conflict markers are still in {', '.join(marked)}. A file staged with them "
