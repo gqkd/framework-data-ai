@@ -177,7 +177,7 @@ their being switched back on.
 (`products/<p>/OPEN.md`, `platform/OPEN.md`, and the root one) and the `product.yaml`
 first; the
 class rules; never invent a field that attests something; propose `last_review` and the
-`review_scope` sentence to a person, never write them because a run read the document, and
+`review_scope` sentence to a person, printing the text the sentence covers, never write them because a run read the document, and
 never run `attest.py` to attest, which is how the person writes them -- `--commit` alone, which
 writes no stamp and commits what they attested, the session runs once they have.
 

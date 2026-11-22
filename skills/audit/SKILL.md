@@ -67,8 +67,9 @@ the same minute, and one of them opened with a notice -- left standing by that s
 saying the rest of it was still written against something superseded and had to be reread in
 full. Reading is not the part that can be checked; who is making the claim is.
 
-So: list the documents you read, offer for each the sentence that would go in `review_scope` -- what
-the reading covered and what it did not -- and let the person attest. The person does it with
+So: list the documents you read, print for each the text it covers and offer the sentence that
+would go in `review_scope` -- what the reading covered and what it did not --, as the preamble says,
+and let the person attest. The person does it with
 `scripts/attest.py`, once per document, after the content is committed: it writes `last_review` as
 the instant it runs at, with its offset, writes the sentence beside it, prints the commit whose text
 is being attested, and commits nothing; after the last one, `attest.py --commit` commits the
@@ -664,8 +665,9 @@ version moves, and exits 1 while one is to write:
 When there is a section to write, `--adopt` refuses while `AGENTS.md` has uncommitted changes,
 and writes `AGENTS.md` only once the number is written, putting the number back if it
 cannot. Show the list when you propose `--adopt`;
-afterwards propose the commit of `AGENTS.md` with `framework.yaml` and the `review_scope`
-sentence for the person who attests it. You do not run `attest.py` to attest. No check of the
+afterwards propose the commit of `AGENTS.md` with `framework.yaml`, print the text the
+`review_scope` sentence covers and offer the sentence for the person who attests it, as the
+preamble says. You do not run `attest.py` to attest. No check of the
 validator reports a missing or edited section: the list is where it shows.
 
 **Adopting 4.13.0 or a later version, two lines come first, and they are this skill's to

@@ -896,7 +896,10 @@ def compute(root: Path, remote: str, main: str) -> dict:
             with contextlib.redirect_stderr(io.StringIO()):
                 if git(root, "rev-parse", "--is-shallow-repository").strip() == "true":
                     raise B.BranchError("shallow")
-                repo = v.Repository.open(root, tip=base, plain=names)
+                repo = v.Repository.open(
+                    root, tip=base, plain=names,
+                    endings=v.rules_hold(pinned if isinstance(pinned, dict) else {},
+                                         v.LINE_ENDINGS_SINCE))
                 if repo is not None:
                     _unread(repo, v.read_joins(repo), main_tree, base, now, unread)
         except (SystemExit, B.BranchError):

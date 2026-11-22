@@ -454,9 +454,10 @@ the instant goes **`review_scope`**, one sentence saying what the reading covere
 it did not. The two fields are the attestation block, written together by `attest.py` after
 the content is committed, and committed on their own by `attest.py --commit`; they are the
 only two fields a commit may change without `LC006` counting it as a change to the text; a
-YAML comment is text. The one other thing a
-commit may change without counting is the body of the union the generator writes into the root
-`OPEN.md`, which no reading vouches for and `GEN001` checks on every run; and a merge that
+YAML comment is text. Two other things a
+commit may change without counting: the body of the union the generator writes into the root
+`OPEN.md`, which no reading vouches for and `GEN001` checks on every run; and, from 4.15.0
+pinned, the line endings alone of any document, since a text is read with a file's. And a merge that
 produced a version neither side had counts, because a merge records no reading. `LC008` reports a note
 that is empty on a document attested after its creation, identical across the documents one
 commit attested, or unchanged from the previous attestation of the same document, and says

@@ -16004,6 +16004,127 @@ def _plain_names():
     return problems
 
 
+@check("from 4.15.0 a text read out of git has its line endings as a file's: a document saved with Windows line endings reread without a false LC006, attested by attest.py, which keeps them, and a folder read by its path leaves the next read in step; a long review_scope is never split at a hyphen, so the same sentence proposed again is refused")
+def _line_endings():
+    # A document saved with `\r\n` is read off the disk with `\n` and was read out of the
+    # history with `\r\n` (`LINE_ENDINGS_SINCE`): an honest reading of it, committed minutes
+    # after its stamp, was a change for `LC006`, and `attest.py` refused it as differing from
+    # HEAD. Below the version, as before.
+    problems = []
+    v = _load(VALIDATE, "validate_endings")
+    since = v.LINE_ENDINGS_SINCE
+    attest_py = ROOT / "skills" / "audit" / "scripts" / "attest.py"
+    rel = "products/p/contracts/DC-001-x.md"
+
+    def dc(body: str, review: str, scope: str = "the whole file", crlf: bool = True) -> bytes:
+        text = _fm(schema="framework/data-contract/v1", artifact_type="data-contract",
+                   lifecycle="living", status="active", id="DC-001", owners="[o]",
+                   created="2026-06-01 09:00", last_review=review, review_scope=scope,
+                   version="1.0.0", products="[p]", consumers="[p]") + f"# DC-001\n\n{body}\n"
+        return (text.replace("\n", "\r\n") if crlf else text).encode("utf-8")
+
+    def attest(repo: _Repo, *args: str) -> subprocess.CompletedProcess:
+        return subprocess.run([sys.executable, str(attest_py), "--root", str(repo.path), *args],
+                              capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for pin in (since, "4.14.0"):
+            repo = _Repo(tmp / f"endings-{pin}")
+            repo.git("config", "core.autocrlf", "false")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            doc = repo.path / rel
+            doc.parent.mkdir(parents=True)
+            doc.write_bytes(dc("First.", "2026-06-01 09:00"))
+            repo.commit("base", "2026-06-01T09:00:00+02:00")
+            doc.write_bytes(dc("First, changed.", "2026-06-01 09:00"))
+            repo.commit("changed", "2026-06-05T09:00:00+02:00")
+            # Reread, the stamp written at nine and committed five minutes after.
+            doc.write_bytes(dc("First, changed.", "2026-06-10 09:00 +02:00",
+                               "reread after the change"))
+            repo.commit("reread", "2026-06-10T09:05:00+02:00")
+            got = [f["path"] for f in repo.findings("LC006")]
+            if bool(got) != (pin != since):
+                problems.append(f"pinned {pin}, a document with Windows line endings reread and "
+                                f"committed after its stamp: LC006 {got}, expected "
+                                f"{'none' if pin == since else 'the false one of before'}")
+            # Changed again, and attested with attest.py.
+            doc.write_bytes(dc("First, changed again.", "2026-06-10 09:00 +02:00",
+                               "reread after the change"))
+            repo.commit("changed again", "2026-06-12T09:00:00+02:00")
+            if pin == since and not repo.findings("LC006"):
+                problems.append("a document changed after its reading has no LC006 to clear")
+            r = attest(repo, rel, "--scope", "all of it, reread")
+            refused = r.returncode == 2 and "differs from HEAD" in r.stderr
+            if (r.returncode == 0) != (pin == since) or (pin != since and not refused):
+                problems.append(f"pinned {pin}, attest.py on a document with Windows line endings "
+                                f"exits {r.returncode}: {(r.stdout + r.stderr).strip()[-200:]!r}")
+            if pin == since:
+                data = doc.read_bytes()
+                if b"\r\n" not in data or b"\n" in data.replace(b"\r\n", b""):
+                    problems.append("attest.py wrote the document with other line endings than "
+                                    "its own")
+                r = attest(repo, "--commit")
+                if r.returncode or repo.findings("LC006"):
+                    problems.append(f"the attestation committed, and LC006 still there (exit "
+                                    f"{r.returncode}): {r.stderr.strip()[-200:]}")
+            # A folder asked for by its path, then a file: the file's text, from the version.
+            history = v.Repository.open(
+                repo.path, endings=v.rules_hold({"framework_version": pin}, since))
+            history.blob("HEAD", "products/p")
+            read = history.blob("HEAD", rel)
+            history.close()
+            right = read is not None and "# DC-001" in read
+            if right != (pin == since):
+                problems.append(f"pinned {pin}, the file read after a folder is "
+                                f"{'right' if right else 'wrong'}: {str(read)[:80]!r}")
+
+        # A long sentence with hyphens: written whole, and refused when proposed again.
+        repo = _Repo(tmp / "hyphens")
+        doc = repo.path / rel
+        doc.parent.mkdir(parents=True)
+        doc.write_bytes(dc("First.", "2026-06-01 09:00", crlf=False))
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        scope = ("riletti per intero il cost-to-reverse, il default-in-force e le sezioni "
+                 "decision-record-di-riferimento, non il resto del documento rimasto invariato")
+        if not any(line.endswith("-") for line in textwrap.wrap(scope, 88)):
+            problems.append("the sentence would not be split at a hyphen: the case proves nothing")
+        r = attest(repo, rel, "--scope", scope)
+        written = v.parse_front_matter(doc.read_text(encoding="utf-8"))[0] or {}
+        if r.returncode or " ".join(str(written.get("review_scope")).split()) != scope:
+            problems.append(f"attest.py wrote the sentence as {written.get('review_scope')!r} "
+                            f"(exit {r.returncode})")
+        again = attest(repo, rel, "--scope", scope)
+        if again.returncode != 2 or "already there" not in again.stderr:
+            problems.append(f"the same sentence proposed again: exit {again.returncode}, "
+                            f"{again.stderr.strip()[-200:]!r}")
+        # Nor inside a word longer than a line: an address comes back whole.
+        scope = ("riletta la sezione del collegamento https://example.com/" + "x" * 90
+                 + " e nient'altro")
+        r = attest(repo, rel, "--scope", scope)
+        written = v.parse_front_matter(doc.read_text(encoding="utf-8"))[0] or {}
+        if r.returncode or " ".join(str(written.get("review_scope")).split()) != scope:
+            problems.append(f"attest.py wrote the address as {written.get('review_scope')!r} "
+                            f"(exit {r.returncode})")
+
+        # A name git does not find, with spaces, `blob` and a number in it, does not stop the
+        # reading: the answer `<name> missing` splits into more than three fields, and read as
+        # an object's it asked for bytes that never come.
+        code = ("import sys; sys.path.insert(0, sys.argv[1]); import validate as v; "
+                "from pathlib import Path; r = v.Repository.open(Path(sys.argv[2]), endings=True); "
+                "print(r.blob('HEAD', 'Verbale blob 12 marzo.md'), "
+                "'# DC-001' in (r.blob('HEAD', sys.argv[3]) or ''))")
+        try:
+            r = subprocess.run([sys.executable, "-c", code, str(VALIDATE.parent), str(repo.path),
+                                rel], capture_output=True, text=True, timeout=60)
+            if r.stdout.split() != ["None", "True"]:
+                problems.append(f"a missing name with spaces and a number: {r.stdout.strip()!r} "
+                                f"{r.stderr.strip()[-200:]!r}")
+        except subprocess.TimeoutExpired:
+            problems.append("a missing name with spaces and a number stopped the reading")
+    return problems
+
+
 @check("AFF001 says an anchor that names nothing, where it can still compute a thread, and affects has one form")
 def _affects_anchors():
     problems = []

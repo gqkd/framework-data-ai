@@ -131,6 +131,43 @@ repository, the reading is not. The rule used to read
 is how six living documents in one repository came to attest the same minute, one of them
 carrying a notice at the top saying it still had to be reread in full.
 
+**A proposal to attest shows what the reading covers.** The attestation says that a person read
+a text, and the message that asks for it is where they read it: a run that only names the
+document sends them to open it on their own, and what they attest is then whatever they found
+there. So the message that proposes an attestation has a block, «Da attestare», after the
+skill's own handing-back section and the declaration that closes the exchange, and before the
+last two blocks. For each document, in this order:
+
+1. its path;
+2. **the text the `review_scope` sentence covers, word for word** as it is in `HEAD`, in a quoted
+   block. With "the whole file", the whole file, however long: no summary, no paraphrase, and no
+   exception for length. The generated region of the root `OPEN.md`, between
+   `<!-- generated: open-union -->` and `<!-- /generated -->`, is not attested text and is not
+   printed: a line says it is left out and that `GEN001` checks it;
+3. below it, what was removed or replaced in that part since the previous attestation -- the old
+   lines --, if anything: a text deleted does not show when today's text is reread. The previous
+   attestation is the commit that wrote today's `last_review` line, as the validator finds it:
+   `git blame -w -M -L <n>,<n> -- '<document>'` on the line's number in `HEAD`, which follows a
+   renamed file and, at a merge that kept one side's line, names that side's commit. The birth is
+   included, since `start` writes `last_review` when a document is born. A document with no `last_review` has nothing to compare
+   with, and the block says so. Changes to the generated region do not count;
+4. the sentence for `review_scope`;
+5. the command to paste, with `python3` and the absolute path of the script:
+   `python3 '<plugin>/skills/audit/scripts/attest.py' --root '<root>' '<document>' --scope
+   '<sentence>'`, every argument between single quotes and each `'` in it written `'\''`, so that
+   a POSIX shell takes it as it is -- a name with a space would split, and between double quotes a
+   sentence of this framework would have what it holds between backticks run and a `$` expanded,
+   and record a reading nobody made --; and, after the last one, `attest.py --commit`, which you
+   run once the person has attested. The
+   commit whose text is attested is not in the message: `attest.py` prints it when the person runs
+   it.
+
+The text is printed again even where it already appears higher up in the conversation: this is
+the message the person has in front of them when attesting. Nothing else changes: you do not run
+`attest.py` to attest, and the sentence for `review_scope` is yours to propose, by the rule above
+-- what the reading covered and what it did not. This says nothing about what the sentence must
+cover.
+
 ## How to propose a write
 
 For a new documentary write/cascade, show what changes before you change it, and keep it
@@ -334,7 +371,9 @@ which the sentence that mattered goes with the rest.
 
 So every run ends with these two blocks, in this order, **last**: after whatever the skill's
 own handing-back section asks for, and after the validator. Write them **in the language the
-user is speaking**, whatever language you did the reasoning in.
+user is speaking**, whatever language you did the reasoning in. The attestations proposed are one
+row of the second, «Attestare `PBR.md`, `ARC.md`», one of its four, which points at the «Da
+attestare» block above and does not repeat its text: the tables stay short.
 
 ### 1 · What changed, in the words somebody would actually use
 

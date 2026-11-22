@@ -227,6 +227,16 @@ GROUPING_SINCE = "4.15.0"
 # were silent, and a document born in a join goes quiet for `LC001`. A name with a quote, a
 # backslash or a line break stays quoted: `core.quotePath` does not reach it, and `-z` would.
 PLAIN_NAMES_SINCE = "4.15.0"
+# FROM 4.15.0 A TEXT READ OUT OF GIT HAS ITS LINE ENDINGS AS PYTHON READS A FILE'S
+# (`LINE_ENDINGS_SINCE`). A document saved with Windows line endings is read off the disk with
+# `\n` and was read out of the history with `\r\n`, so every honest reading of it was a change
+# for `LC006`, and `attest.py` refused to attest it, the text "differing from HEAD" when nothing
+# had changed. `Repository.blob` turns `\r\n` and `\r` into `\n`, as universal newlines do,
+# and two versions that differ only in their line endings are one text. Under the same constant
+# `blob` reads to its end an object that is not a file -- a folder asked for by its path --,
+# which it used to leave in the pipe, and every read after it came out of step. It follows the
+# pin: it takes away findings an annotation may stand on.
+LINE_ENDINGS_SINCE = "4.15.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -1359,6 +1369,7 @@ class Repository:
     has_head: bool
     tip: str = "HEAD"                    # where the history is read from: the main line, for the to-do
     plain: bool = False                  # names read as they are (`PLAIN_NAMES_SINCE`), by the pin
+    endings: bool = False                # line endings read as a file's (`LINE_ENDINGS_SINCE`)
     _commits: dict[str, list[tuple[str, datetime]]] | None = None
     _parents: dict[str, list[str]] = field(default_factory=dict)
     _when: dict[str, datetime] = field(default_factory=dict)
@@ -1369,7 +1380,8 @@ class Repository:
     _oids: dict[str, str | None] = field(default_factory=dict)
 
     @classmethod
-    def open(cls, root: Path, tip: str = "HEAD", plain: bool = False) -> "Repository | None":
+    def open(cls, root: Path, tip: str = "HEAD", plain: bool = False,
+             endings: bool = False) -> "Repository | None":
         where = _git(["rev-parse", "--show-prefix"], root, plain)
         if where is None or where.returncode != 0:
             return None                      # not inside a repository: nothing to read
@@ -1396,7 +1408,7 @@ class Repository:
                        f"{_last_line(tree)}. Nothing was checked.")
             in_head = {p[len(prefix):] for p in tree.stdout.split("\0")
                        if p and p.startswith(prefix)}
-        return cls(root, prefix, in_head, has_head, tip, plain)
+        return cls(root, prefix, in_head, has_head, tip, plain, endings)
 
     def is_tracked(self, rel: str) -> bool:
         """Whether HEAD holds a version of `rel`: the condition for a line to have a commit."""
@@ -1563,10 +1575,16 @@ class Repository:
                                     + b"\n")
             self._batch.stdin.flush()
             header = self._batch.stdout.readline().decode("utf-8", "replace").split()
-            if len(header) >= 3 and header[1] == "blob":
+            # Three fields for an object found, `<sha> <type> <size>`: a name git did not find
+            # comes back with ` missing`, and one with spaces would split into more.
+            if len(header) == 3 and header[1] == "blob":
                 size = int(header[2])
                 data = self._batch.stdout.read(size + 1)[:size]
                 text = data.decode("utf-8", errors="replace")
+                if self.endings:
+                    text = text.replace("\r\n", "\n").replace("\r", "\n")
+            elif self.endings and len(header) == 3 and header[1] in ("tree", "commit", "tag"):
+                self._batch.stdout.read(int(header[2]) + 1)    # a folder: drained, not read
         except (OSError, ValueError):
             text = None
         self._blobs[key] = text
@@ -1719,8 +1737,9 @@ def last_text_change(repo: Repository, rel: str,
     says it covers are found the same way.
 
     A commit whose only change is the attestation block, or the body of a region the generator
-    owns, is stepped over: the first is a reading and the second is `GEN001`'s. The walk goes
-    back over as many of them as there are.
+    owns, is stepped over: the first is a reading and the second is `GEN001`'s. So is one that
+    changed only line endings, from `LINE_ENDINGS_SINCE` pinned, since `blob` reads them as a
+    file's. The walk goes back over as many of them as there are.
 
     IT FOLLOWS THE LINE THE TEXT CAME DOWN, NOT THE LOG. From HEAD, one parent at a time: at a
     merge that took the file whole from one side, the side whose object is the same. Read in log
@@ -5990,7 +6009,8 @@ def main() -> int:
     now = datetime.now()
     # Before anything is scanned: a history that cannot be read is a run that must not
     # report, and `Repository.open` says so with exit 2 rather than with a clean report.
-    repo = Repository.open(root, plain=rules_hold(project, PLAIN_NAMES_SINCE))
+    repo = Repository.open(root, plain=rules_hold(project, PLAIN_NAMES_SINCE),
+                           endings=rules_hold(project, LINE_ENDINGS_SINCE))
     # Where a join waits for no reading: what the joins brought, read once.
     quiet = quiet_joins(root, repo, project, args.base)
     # A thread's or a parking branch, whose warnings the join counts (`WARNINGS_AT_THE_JOIN_SINCE`).

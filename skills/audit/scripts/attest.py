@@ -42,7 +42,8 @@ AN AGENT DOES NOT RUN THIS. The rule in `references/preamble.md` is that an agen
 `last_review` and never writes it, and this command is the way a person writes it. The
 instant it produces is "already in the repository" only in the sense that a clock is: the
 fact it records is that a named person finished reading, which no run can supply. A run that
-has read a document lists it, offers the sentence for `review_scope`, and stops. `--commit`
+has read a document lists it, prints the text the sentence covers, offers the sentence for
+`review_scope`, and stops. `--commit`
 alone is the exception, and the reason it exists: it writes no stamp, so the session that used
 to write that commit by hand runs it, once the person has attested -- the script does not tell
 their stamp from anybody else's.
@@ -82,7 +83,11 @@ def scope_lines(scope: str) -> list[str]:
     if (len(scope) <= 80 and PLAIN_SCALAR.fullmatch(scope)
             and scope.casefold() not in YAML_WORDS):
         return [f"review_scope: {scope}"]
-    return ["review_scope: >-"] + ["  " + line for line in textwrap.wrap(scope, 88)]
+    # Never at a hyphen nor inside a word: the block folds its lines back with a space, and
+    # `cost-to-reverse` split there came back `cost- to-reverse`, a sentence that no longer
+    # matched itself when proposed again.
+    return ["review_scope: >-"] + ["  " + line for line in textwrap.wrap(
+        scope, 88, break_on_hyphens=False, break_long_words=False)]
 
 
 def rewrite(text: str, stamp: str, scope: str) -> str:
@@ -140,11 +145,15 @@ def content_commit(repo: v.Repository, rel: str) -> tuple[str, datetime, str] | 
                            kind, "last changed its text")
 
 
-def plain_names(root: Path) -> bool:
-    """Whether git's names are read as they are (`v.PLAIN_NAMES_SINCE`), by the version the root
-    pins: the validator reads the same tree by the same rule, and a document with an accent in
-    its name is otherwise one whose history this cannot find."""
-    return v.rules_hold(v.load_project(root), v.PLAIN_NAMES_SINCE)
+def repository(root: Path) -> "v.Repository | None":
+    """The history of `root`, read by the rules of the version it pins, as the validator reads
+    the same tree: git's names as they are (`v.PLAIN_NAMES_SINCE`) -- a document with an accent in
+    its name is otherwise one whose history this cannot find --, and a text's line endings as a
+    file's (`v.LINE_ENDINGS_SINCE`) -- a document saved with Windows line endings otherwise
+    differs from `HEAD` everywhere. Exits 2 on a shallow or unreadable history."""
+    project = v.load_project(root)
+    return v.Repository.open(root, plain=v.rules_hold(project, v.PLAIN_NAMES_SINCE),
+                             endings=v.rules_hold(project, v.LINE_ENDINGS_SINCE))
 
 
 def refuse_in_a_merge(root: Path) -> None:
@@ -244,7 +253,7 @@ def main() -> int:
             ap.error("a document with --scope, or --commit")
         if args.scope is not None:
             ap.error("--scope goes with the document it attests")
-        repo = v.Repository.open(root, plain=plain_names(root))   # exits 2 on a shallow history
+        repo = repository(root)
         if repo is None:
             v.refuse(f"{root} is not inside a git repository: there is nothing to commit to.")
         refuse_in_a_merge(root)
@@ -267,7 +276,7 @@ def main() -> int:
                  "cover, and what did it not? Without it the stamp is a stamp, and `LC008` "
                  "says so.")
 
-    repo = v.Repository.open(root, plain=plain_names(root))   # exits 2 on a shallow history
+    repo = repository(root)
     if repo is None:
         v.refuse(f"{root} is not inside a git repository. The instant written here is bound "
                  "to the commit that will carry it, and there is no history for that commit "
@@ -305,7 +314,11 @@ def main() -> int:
     now = datetime.now().astimezone().replace(second=0, microsecond=0)
     stamp = f"{now:%Y-%m-%d %H:%M} {v._offset(now)}"
     new_text = rewrite(text, stamp, scope)
-    doc.write_text(new_text, encoding="utf-8")
+    # The file's own line endings, on every platform: written with the platform's, a document
+    # saved with Windows line endings came back with Linux ones, and one with Linux ones with
+    # Windows ones on Windows -- the whole file changed, and called an attestation.
+    newline = "\r\n" if b"\r\n" in doc.read_bytes() else "\n"
+    doc.write_bytes(new_text.replace("\n", newline).encode("utf-8"))
     repo.close()
 
     diff = difflib.unified_diff(text.split("\n"), new_text.split("\n"),
@@ -317,7 +330,7 @@ def main() -> int:
               f"({when:%Y-%m-%d %H:%M} {v._offset(when)}), which {what}. The commit is not "
               "written into the document: the attestation commit and its parent carry it.")
     if args.commit:
-        repo = v.Repository.open(root, plain=plain_names(root))
+        repo = repository(root)
         commit_attestations(root, repo)
         repo.close()
         return 0

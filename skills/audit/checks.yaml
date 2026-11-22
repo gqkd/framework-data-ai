@@ -268,7 +268,10 @@ checks:
       is the reading and not a change: the comparison steps back to the commit before it, and
       keeps stepping back over attestations until it reaches a commit that changed the text.
       Without that, every honest review leaves a gap of the minutes between the stamp and the
-      commit, and the report grows a tail of rows that are not the problem. The rows somebody
+      commit, and the report grows a tail of rows that are not the problem. From 4.15.0 pinned a
+      text is read out of the history with the line endings Python reads a file with, so a
+      document saved with Windows line endings is not changed everywhere by its own reading, and
+      a commit that changed only line endings is stepped over too. The rows somebody
       learns to skip are how a check dies.
 
       THE BLOCK IS STRUCTURAL: the `last_review` line, and the `review_scope` line with the
