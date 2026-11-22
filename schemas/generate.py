@@ -319,7 +319,8 @@ def build(name: str, spec: dict, registry: dict) -> dict:
     # means `supersedes: 12` and `supersedes: {a: b}` were as legal as `supersedes: DEC-004`
     # and the shape was whatever the last person wrote. Declared here it is typed, and the
     # three forms that mean something stay legal -- absent, one id, several -- because all
-    # three are in use and none of them is a mistake.
+    # three are in use and none of them is a mistake -- except on a field declared
+    # `list_only` (below), where only absent and several are.
     #
     # WHAT THIS DOES NOT CATCH, and the schema cannot: a misspelled key. `supercedes:` is an
     # unknown field, and no type here closes `additionalProperties`, because the front
@@ -331,8 +332,9 @@ def build(name: str, spec: dict, registry: dict) -> dict:
     # above, are where an id is created. Only the first of the two narrowed in 3.0.0.
     one_id = {"type": "string", "pattern": reference_pattern(registry)}
     for entry in spec.get("id_fields", []):
-        # AN ENTRY IS A NAME, OR A NAME WITH `may_be_empty: true`. The second exists because
-        # `derives_from: []` on a decision that closes no register entry is a statement --
+        # AN ENTRY IS A NAME, OR A NAME WITH OPTIONS: `may_be_empty: true`, and `list_only:
+        # true`, below. The first exists because `derives_from: []` on a decision that closes
+        # no register entry is a statement --
         # "I looked, and there is none" -- and this file buys that same distinction in three
         # other places: `entries: {}` against an absent map, `products: [all]` against
         # absent, `leaves_open: []` against absent. Declaring the field with `minItems: 1`
@@ -341,13 +343,32 @@ def build(name: str, spec: dict, registry: dict) -> dict:
         field, opts = (entry, {}) if isinstance(entry, str) else next(iter(entry.items()))
         if field in properties:
             raise SystemExit(f"{name}.id_fields: {field!r} is already declared elsewhere")
-        unknown = set(opts or {}) - {"may_be_empty"}
+        # `list_only: true`, SINCE 4.15.0, for a field that another type already declares as a
+        # list: `depends_on` on a change contract, a list on an entry and on an increment. One
+        # field name keeps one form, so that its shape copied from one type into another is not
+        # an `FM002` in somebody's project; absent stays legal, `null` and one bare id do not.
+        # Whether the list may be empty stays each type's: `depends_on: []` is legal on a change
+        # and on an increment, and an `FM002` on an entry, whose map has no `empty_lists` for it.
+        # `families: [...]`, SINCE 4.15.0, the prefixes the field may name, where the field is
+        # read for some of them only: `depends_on` on a change orders the work by what the to-do
+        # orders on -- `OD`, `KI`, `DEC`, `CHG`, `INC` --, and an `EVR` there would be valid,
+        # unreported and waited for by nobody. Narrowed before any document carried the field.
+        unknown = set(opts or {}) - {"may_be_empty", "list_only", "families"}
         if unknown:
             raise SystemExit(f"{name}.id_fields.{field}: unknown option(s) {sorted(unknown)}")
-        properties[field] = {"oneOf": [{"type": "null"}, one_id,
-                                       {"type": "array", "items": one_id,
-                                        "minItems": 0 if (opts or {}).get("may_be_empty") else 1,
-                                        "uniqueItems": True}]}
+        families = (opts or {}).get("families")
+        if families:
+            missing = set(families) - set(registry["id_prefixes"])
+            if missing:
+                raise SystemExit(f"{name}.id_fields.{field}: families not in id_prefixes "
+                                 f"{sorted(missing)}")
+        item = ({"type": "string", "pattern": rf"^({'|'.join(families)})-(\d{{3,}}|NNN)$"}
+                if families else one_id)
+        listed = {"type": "array", "items": item,
+                  "minItems": 0 if (opts or {}).get("may_be_empty") else 1,
+                  "uniqueItems": True}
+        properties[field] = (listed if (opts or {}).get("list_only")
+                             else {"oneOf": [{"type": "null"}, item, listed]})
 
     # FIELDS THAT FORECAST WHAT A PIECE OF WORK WILL CHANGE: `<path>#<anchor>`, several. The
     # shape an open entry's `affects` has in its map, so that one field name has one form.

@@ -891,7 +891,8 @@ event that gets recorded, not a workflow that gets run.
    replaces more than one -- and in the body the sentence the old one can no longer support.
    `REF002` resolves the id, `REF004` refuses a cycle.
 2. **Move the old one to `status: superseded`.** That field is the only one you may touch on
-   an immutable -- with, on a `CHG`, `verified_by`, `withdrawn_by` and `affects`
+   an immutable -- with, on a `CHG`, `verified_by`, `withdrawn_by`, `affects` and, from 4.15.0
+   pinned, or no version that reads, `depends_on`
    (`references/preamble.md`). The document **stays where it is and stays readable**: it is the reasoning
    somebody will come looking for when the same question reopens. `REF003` reports an old
    decision left at `accepted`.

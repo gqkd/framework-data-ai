@@ -75,8 +75,9 @@ implemented → verified → rolled-back`, for a `CHG`, or `approved → withdra
 that will never be carried out) because it records what happened to the decision, not what
 the decision says. That is not a rewrite. Beside it, on a `CHG`, three fields that say what
 happened to it or what it is expected to touch, never what it authorizes: `verified_by`,
-`withdrawn_by` and `affects`, the forecast of its thread. Nothing else on an immutable is
-touched in place.
+`withdrawn_by` and `affects`, the forecast of its thread -- and from 4.15.0 pinned, or no version
+that reads, `depends_on`, what the mandate waits for, which orders the work and authorizes
+nothing. Nothing else on an immutable is touched in place.
 
 **Rule for append-only artifacts:** at the moment of observation you do not yet know cause
 and remedy. Do not update the line: add a linked event.
@@ -675,8 +676,8 @@ completeness of the picture.
 4. **Respect the class.** Do not modify the body of an `immutable`: create a new one that
    supersedes it. The `status` field is the exception. It follows the transitions declared
    in the schema of the type and is updated in place, and on a `CHG` so are `verified_by`,
-   `withdrawn_by` and `affects` (`references/preamble.md`). Do not rewrite an `append-only` line:
-   add a linked event.
+   `withdrawn_by`, `affects` and, from 4.15.0 pinned, or no version that reads, `depends_on`
+   (`references/preamble.md`). Do not rewrite an `append-only` line: add a linked event.
 5. **Mandatory updates after a change:** you touch the architecture → `ARC` **and** a `DEC`
    · you touch data or schema → the relevant `DC` · you touch an AI component → a new `EVR`
    · you release → `REL` **and** `RLM`. In the additive mode an update to a living document is a

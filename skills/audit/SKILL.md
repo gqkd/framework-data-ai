@@ -161,8 +161,9 @@ Propose a diff and wait for everything else. In particular:
 - **Anything at all on an `immutable`.** The class means what it says. If the content is
   wrong, the repair is a new document with `supersedes`, and the old one moves to
   `status: superseded`. The `status` field is the only one you may touch in place, and on a
-  `CHG` the fields that move with it -- `verified_by`, `withdrawn_by`, `affects` --, the last
-  two as whoever approves changes writes them -- at a join, in the additive mode (`BR006`).
+  `CHG` the fields that move with it -- `verified_by`, `withdrawn_by`, `affects` and, from 4.15.0
+  pinned, or no version that reads, `depends_on` --, the last three as whoever approves changes
+  writes them -- at a join, in the additive mode (`BR006`).
 
 ## What you must never do
 
@@ -520,8 +521,9 @@ choose. `BR003` is a number written without a reservation: renumbered the same w
 branch only the join's own numbers are renumbered: `join` leaves out, before merging, a thread
 whose new number is taken or not reserved for it, and a number a merged thread created is never
 renumbered there -- whoever runs the join abandons it (`join --abandon`) and opens it again
-without that thread, which `renumber` refusing it says. `BR006` is a mandate withdrawn, or its
-forecast moved, when or where it may not be: say which of its cases it is, and leave the move to
+without that thread, which `renumber` refusing it says. `BR006` is a mandate withdrawn, its
+forecast moved or, from 4.15.0 pinned, or no version that reads, what it waits for, its
+`depends_on`, when or where it may not be: say which of its cases it is, and leave the move to
 whoever runs a join, there; from 4.12.0 pinned, or no version that reads, also `hotfix: true`
 written or taken off on a thread or a parking line, which whoever runs a join writes, on its
 branch.

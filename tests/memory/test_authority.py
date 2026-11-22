@@ -202,6 +202,16 @@ class ContributionAuthority(unittest.TestCase):
         self.assertNotIn("AUT002", found)
         self.assertNotIn("AUT003", found)
 
+    def test_what_an_approved_mandate_waits_for_changes_no_mandate(self):
+        # From 4.15.0 `depends_on` moves in place as `affects` does: it orders and authorizes
+        # nothing.
+        amend(self.docs / fixture.CHG, depends_on=["DEC-001"])
+        self.control["documents"]["approved_tip"] = self.commit_docs("Wait written at a join")
+        self.control["documents"]["proposed"] = self.control["documents"]["approved_tip"]
+        found = self.codes()
+        self.assertNotIn("AUT002", found)
+        self.assertNotIn("AUT003", found)
+
     def test_older_approval_cannot_revive_a_withdrawn_mandate(self):
         amend(self.docs / fixture.CHG, status="withdrawn")
         self.control["documents"]["approved_tip"] = self.commit_docs("Withdrawal on approved branch")

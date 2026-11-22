@@ -15133,6 +15133,198 @@ def _mandate_moves():
     return problems
 
 
+@check("from 4.15.0 a change waits for its own depends_on: a known issue there is a wait and never a repair, an increment of its product waits for its delivery, one it carries or that lists it is not read, a parked known issue there is waited for and never listed, the to-do reads no hotfix's, and one that waits holds no repair; REF001 resolves it and BR006 moves it as affects")
+def _change_depends_on():
+    # What a mandate waits for, written on the mandate (`CHANGE_DEPENDS_SINCE`). Before it a
+    # change could wait for a known issue it does not repair only through the `requires` of an
+    # increment, which from 4.15.0 groups and does not order; and the mandate itself could say
+    # nothing of what it waits for besides what it derives from. `depends_on` says it, moves in
+    # place as `affects` does, and below the version is not read.
+    problems = []
+    since = _load(VALIDATE, "validate_depends").CHANGE_DEPENDS_SINCE
+
+    def chg(i, status="approved", **extra):
+        meta = dict(schema="framework/change-contract/v1", artifact_type="change-contract",
+                    lifecycle="immutable", status=status, id=i, products="[q]", owners="[o]",
+                    created="2026-06-01", approvers="[Owner]")
+        meta.update(extra)
+        return _fm(**meta) + f"# {i} title\n"
+
+    def todo_of(pin: str, tmp: Path) -> dict:
+        origin = tmp / f"origin-{pin}.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                       env={**os.environ, **_WORK_ENV})
+        seed = _Repo(tmp / f"seed-{pin}")
+        seed.write("framework.yaml", f"framework_version: {pin}\n")
+        seed.write(".framework/work.yaml",
+                   "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+        seed.write("products/q/OPEN.md", _register({
+            "OD-301": {"status": "open", "affects": "[products/q/E.md]"},
+            "KI-302": {"status": "open", "affects": "[products/q/A.md]"},
+            "KI-303": {"status": "open", "affects": "[products/q/B.md]"},
+            "KI-304": {"status": "open", "affects": "[products/q/C.md]"},
+            "KI-305": {"status": "open", "affects": "[products/q/D.md]"},
+            "KI-306": {"status": "decided", "affects": "[products/q/F.md]"},
+            "KI-307": {"status": "open", "affects": "[products/q/G.md]"},
+            "KI-308": {"status": "parked", "affects": "[products/q/H.md]"},
+            "KI-309": {"status": "open", "affects": "[products/q/I.md]"}}))
+        seed.write("decisions/DEC-301-x.md", _decision("DEC-301", "OD-900"))
+        seed.write("products/q/RMP.md", _fm(
+            schema="framework/roadmap/v1", artifact_type="roadmap", lifecycle="living",
+            status="active", products="[q]", owners="[o]", created="2026-06-01",
+            last_review="2026-06-01 09:00").replace("---\n\n", "delivery_stages:\n  s1:\n"
+            "    name: first\n    after: []\n    increments: [INC-001, INC-002, INC-003]\n"
+            "increments:\n"
+            "  INC-001:\n    state: committed\n    depends_on: []\n    requires: []\n"
+            "    changes: []\n  INC-002:\n    state: committed\n    depends_on: []\n"
+            "    requires: []\n    changes: []\n  INC-003:\n    state: committed\n"
+            "    depends_on: []\n    requires: []\n    changes: [CHG-311]\n---\n\n", 1)
+            + "# Roadmap\n\n### INC-001 · first\n\n### INC-002 · second\n\n"
+            "### INC-003 · third\n")
+        changes = {
+            "CHG-301": chg("CHG-301", depends_on="[KI-302]"),             # a KI it does not repair
+            "CHG-302": chg("CHG-302", derives_from="[KI-303]",            # named twice: a wait
+                           depends_on="[KI-303]"),
+            "CHG-303": chg("CHG-303", depends_on="[OD-301]"),
+            "CHG-304": chg("CHG-304", depends_on="[CHG-301]"),
+            "CHG-305": chg("CHG-305", depends_on="[DEC-301]"),             # accepted: nothing
+            "CHG-306": chg("CHG-306", depends_on="[INC-001]"),             # not delivered
+            "CHG-307": chg("CHG-307", derives_from="[INC-002]",            # its own: not read
+                           depends_on="[INC-002]"),
+            "CHG-308": chg("CHG-308", hotfix="true", derives_from="[KI-305]",
+                           depends_on="[KI-304]"),                       # a hotfix: not read
+            "CHG-309": chg("CHG-309", depends_on="[KI-306]"),             # closed: to do
+            "CHG-310": chg("CHG-310", derives_from="[KI-307]",            # waits: no repair
+                           depends_on="[OD-301]"),
+            "CHG-311": chg("CHG-311", depends_on="[INC-003]"),             # it lists it: not read
+            "CHG-312": chg("CHG-312", depends_on="[KI-308]"),             # parked: never listed
+            # Taken by an open thread: its wait is not read while the thread is open, and the
+            # issue it repairs stays its own, no node for anybody.
+            "CHG-313": chg("CHG-313", derives_from="[KI-309]", depends_on="[OD-301]")}
+        for i, text in changes.items():
+            seed.write(f"products/q/changes/{i}-x.md", text)
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        seed.git("branch", "work/q-chg-313", "main")
+        seed.git("tag", "-a", "claim/CHG-313", "-m",
+                 "claim CHG-313\n\nwho: Junior\nbranch: work/q-chg-313\n", "main")
+        seed.git("push", "-q", "origin", "work/q-chg-313", "refs/tags/claim/CHG-313")
+        seed.git("fetch", "-q", "origin")
+        r = subprocess.run([sys.executable, str(TODO), "--root", str(seed.path), "--json"],
+                           capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            problems.append(f"todo.py at {pin} gave no JSON (exit {r.returncode}): "
+                            f"{r.stderr[-300:]}")
+            return {}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for pin, want, waiting in (
+                (since, ["CHG-305", "CHG-307", "CHG-309", "CHG-311", "KI-302", "KI-303",
+                         "KI-304", "KI-307", "OD-301", "q/INC-001"], {"q": 7}),
+                ("4.14.0", ["CHG-301", "CHG-302", "CHG-303", "CHG-304", "CHG-305", "CHG-306",
+                            "CHG-307", "CHG-309", "CHG-310", "CHG-311", "CHG-312", "KI-302",
+                            "KI-304", "OD-301", "q/INC-001"], {})):
+            got = todo_of(pin, tmp)
+            todo = sorted(i for t in got.get("threads", []) for n in t["nodes"] for i in n["ids"])
+            if got and (todo != want or (got.get("waiting") or {}) != waiting):
+                problems.append(f"pinned {pin}, the to-do has {todo} to do and waiting "
+                                f"{got.get('waiting')}, expected {want} and {waiting}: from "
+                                f"{since} a change waits for its depends_on -- a KI there a wait "
+                                "even if it derives from it, one parked a wait never listed, one "
+                                "closed nothing, an INC of its product until delivered, its own "
+                                "INC, one that lists it and a hotfix's field not read --, and one "
+                                "that waits holds no repair, but one an open thread holds, whose "
+                                "wait is not read; below the field is not read")
+
+        # REF001 resolves the field from the version, and says nothing of it below: an id that
+        # does not exist, and an increment that only another product's roadmap declares, which
+        # the to-do reads in the change's own product and would not wait for. An increment of
+        # its own product says nothing. And the five families only: an `EVR` there is `FM002`,
+        # at every pin, the shape being the plugin's.
+        for pin, want in ((since, ["CHG-401", "CHG-402", "CHG-404", "CHG-405"]), ("4.14.0", [])):
+            repo = _Repo(tmp / f"ref-{pin}")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            for prod, inc in (("q", "INC-001"), ("r", "INC-007")):
+                repo.write(f"products/{prod}/RMP.md", _fm(
+                    schema="framework/roadmap/v1", artifact_type="roadmap", lifecycle="living",
+                    status="active", products=f"[{prod}]", owners="[o]", created="2026-06-01",
+                    last_review="2026-06-01 09:00").replace("---\n\n", "increments:\n"
+                    f"  {inc}:\n    state: committed\n    depends_on: []\n    requires: []\n"
+                    "    changes: []\n"
+                    + ("  INC-002:\n    state: committed\n    depends_on: []\n    requires: []\n"
+                       "    changes: []\n" if prod == "q" else "")
+                    + "---\n\n", 1) + f"# Roadmap\n\n### {inc} · x\n"
+                    + ("\n### INC-009 · only here\n" if prod == "q" else ""))
+            repo.write("products/q/changes/CHG-401-x.md", chg("CHG-401", depends_on="[KI-999]"))
+            repo.write("products/q/changes/CHG-402-x.md", chg("CHG-402", depends_on="[INC-007]"))
+            repo.write("products/q/changes/CHG-403-x.md", chg("CHG-403", depends_on="[INC-001]"))
+            repo.write("products/q/changes/CHG-404-x.md", chg("CHG-404", depends_on="[EVR-001]"))
+            # Declared where the to-do reads it, a key of `increments:`, and not in the body:
+            # nothing; in the body and not among the keys: what the to-do would not wait for.
+            repo.write("products/q/changes/CHG-405-x.md", chg("CHG-405", depends_on="[INC-009]"))
+            repo.write("products/q/changes/CHG-406-x.md", chg("CHG-406", depends_on="[INC-002]"))
+            repo.commit("base", "2026-06-01T09:00:00+02:00")
+            out = repo.validate()[1] or {}
+            got = sorted(f["path"].split("/")[-1][:7] for f in out.get("findings", [])
+                         if f["code"] == "REF001" and "depends_on" in f["message"])
+            if got != want:
+                problems.append(f"pinned {pin}, REF001 on depends_on for {got}, expected {want}: "
+                                "an id that does not exist -- the EVR too -- and an INC of "
+                                "another product, not an INC of its own")
+            shape = [f for f in out.get("findings", []) if f["code"] == "FM002"
+                     and "CHG-404" in f["path"]]
+            if not shape:
+                problems.append(f"pinned {pin}, depends_on: [EVR-001] gives no FM002: only "
+                                "OD, KI, DEC, CHG and INC belong there")
+
+        # BR006: moved past `approved`, in any mode; off a join's branch in the additive mode;
+        # and whoever withdraws a change is told of the changes that wait for it. Below the
+        # version none of the three reads `depends_on`: only the withdrawal off a join is said.
+        for pin, wants in (
+                (since, {"work/q-x": {"CHG-501": 1, "CHG-502": 1, "CHG-503": 2},
+                         "work/ricongiungimento-x": {"CHG-502": 1, "CHG-503": 1}}),
+                ("4.14.0", {"work/q-x": {"CHG-503": 1}, "work/ricongiungimento-x": {}})):
+            repo = _Repo(tmp / f"moves-{pin}")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            repo.write(".framework/work.yaml",
+                       "mode: additive\npeople: [Owner]\nadmins: [Owner]\n")
+            repo.write("decisions/DEC-001.md", _decision("DEC-001", "OD-900"))
+            base = {"CHG-501": chg("CHG-501", depends_on="[]"),
+                    "CHG-502": chg("CHG-502", "implemented", depends_on="[]"),
+                    "CHG-503": chg("CHG-503"),
+                    "CHG-504": chg("CHG-504", depends_on="[CHG-503]")}
+            for i, text in base.items():
+                repo.write(f"products/q/changes/{i}.md", text)
+            repo.commit("base", "2026-06-01T09:00:00+02:00")
+            moved = {"CHG-501": chg("CHG-501", depends_on="[DEC-001]"),
+                     "CHG-502": chg("CHG-502", "implemented", depends_on="[DEC-001]"),
+                     "CHG-503": chg("CHG-503", "withdrawn", withdrawn_by="DEC-001")}
+            for branch, want in wants.items():
+                repo.git("checkout", "-q", "-b", branch, "main")
+                for i, text in moved.items():
+                    repo.write(f"products/q/changes/{i}.md", text)
+                repo.commit("moves", "2026-06-02T09:00:00+02:00")
+                said = [f for f in (repo.validate("--base", "main")[1] or {}).get("findings", [])
+                        if f["code"] == "BR006"]
+                got: dict[str, int] = {}
+                for f in said:
+                    key = f["path"].split("/")[-1][:7]
+                    got[key] = got.get(key, 0) + 1
+                if got != want:
+                    problems.append(f"pinned {pin}, {branch}: BR006 {got}, expected {want}")
+                named = any("CHG-504" in f["message"] for f in said)
+                if named != (pin == since):
+                    problems.append(f"pinned {pin}, {branch}: withdrawing CHG-503 "
+                                    f"{'does not name' if pin == since else 'names'} CHG-504, "
+                                    "which waits for it in its depends_on")
+                repo.git("checkout", "-q", "main")
+    return problems
+
+
 @check("AFF001 says an anchor that names nothing, where it can still compute a thread, and affects has one form")
 def _affects_anchors():
     problems = []

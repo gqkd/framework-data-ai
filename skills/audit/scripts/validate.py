@@ -204,6 +204,10 @@ ROLES_SINCE = "4.14.0"
 # taken on the branch of another thread, and `EFF003` reads it; `work.py join` and the to-do
 # read the same version.
 DECISIONS_SINCE = "4.14.0"
+# Where a change contract says in `depends_on` what it waits for besides what it derives from --
+# an `OD`, a `KI` it does not repair, a `DEC`, a `CHG`, an `INC` of its product --, and the to-do,
+# `REF001` and `BR006` read it: below it the field is not read, and a mandate waits as it did.
+CHANGE_DEPENDS_SINCE = "4.15.0"
 # The version whose rules this run reads, in place of the one the project declares: set by
 # `--rules-version`, which `migrate.py` passes so that what the project will be told once it
 # declares the version of arrival is seen before the number is written. The rules only:
@@ -2220,7 +2224,12 @@ def check_unread_joins(arts: list[Artifact], attestations: list[Attestation],
                        "attest.py on a thread or a parking branch: the next join brings the stamp.")
 
 
-def check_references(arts: list[Artifact], registry: dict, report: Report, *, references=None) -> None:
+def check_references(arts: list[Artifact], registry: dict, report: Report, *, references=None,
+                     depends: bool = False) -> None:
+    """`depends`: from `CHANGE_DEPENDS_SINCE` pinned, the `depends_on` of a change contract is
+    resolved as its `derives_from` is, `REF001` -- the schema admits no qualified reference
+    there --, but for an `INC`, which is looked for where the to-do reads it, among the
+    `increments:` of the roadmap of the change's own folder; below, the field is not read."""
     references = references or ReferenceIndex(arts, registry)
     id_re = references.id_re
     qual_re = references.qualified_re
@@ -2278,9 +2287,40 @@ def check_references(arts: list[Artifact], registry: dict, report: Report, *, re
             report.add("REF001", a.rel, f"{field} points at {ref!r}, which does "
                                         "not exist anywhere in this repository")
 
+    # The increments each roadmap declares in its front matter, by the folder it is in, as the
+    # to-do reads them (`products/<p>/`, and the root otherwise), for an `INC` in the
+    # `depends_on` of a change, which the to-do reads in the change's own folder.
+    def home_of(rel: str) -> str:
+        rel = rel.replace("\\", "/")
+        return rel.split("/")[1] if rel.startswith("products/") and rel.count("/") >= 2 \
+            else "radice"
+    increments_of: dict[str, set[str]] = {}
+    for r in arts if depends else ():
+        if r.type == "roadmap":
+            increments_of.setdefault(home_of(r.rel), set()).update(
+                str(k) for k in as_map(r.meta.get("increments")))
     for a in arts:
         for ref in as_list(a.meta.get("derives_from")):
             resolve(ref, a, "derives_from")
+        if depends and a.type == "change-contract":
+            # An increment there is read where the to-do reads it: a key of `increments:` in the
+            # roadmap of the change's own folder. Declared only by another product's roadmap, or
+            # only in its body, the mandate would wait for nothing.
+            home = home_of(a.rel)
+            for ref in as_list(a.meta.get("depends_on")):
+                if isinstance(ref, str) and ref.startswith("INC-"):
+                    if ref.endswith("-NNN"):
+                        continue                 # a placeholder, which `FM004` says
+                    if ref not in increments_of.get(home, set()):
+                        where = ("the root's" if home == "radice"
+                                 else f"the product {home!r}'s")
+                        report.add("REF001", a.rel,
+                                   f"depends_on names {ref!r}, which no roadmap of {where} "
+                                   "folder, this change's, declares among its `increments:`. "
+                                   "An increment there is read in the change's own folder, and "
+                                   "as written the mandate waits for nothing")
+                    continue
+                resolve(ref, a, "depends_on")
         # One decision replacing two earlier ones is an ordinary thing to write, and
         # `supersedes: [DEC-001, DEC-004]` is how anyone would write it: `derives_from`
         # in the same front matter already takes a list. It used to be read only when it
@@ -4921,7 +4961,11 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
     and work built and taken out again is `rolled-back`. Its forecast is written or corrected
     while it is `approved`, and is fixed once it is past it. And whoever withdraws it is told
     which changes deriving from it stop waiting for it without being what withdrew it: they no
-    longer wait, and one of them may have needed its work. Those three in any mode.
+    longer wait, and one of them may have needed its work. Those three in any mode. From
+    `CHANGE_DEPENDS_SINCE` pinned a fourth field moves as `affects` does, `depends_on`, what the
+    mandate waits for: written or corrected while it is `approved`, fixed past it, an act of
+    `join` in the additive mode; and the changes told of a withdrawal include those that wait
+    for it in their `depends_on`.
 
     In the additive mode, two more. The withdrawal, what withdrew it and the forecast of an
     approved change are acts of `join`, written by whoever runs it on its branch: said on any other
@@ -4969,6 +5013,7 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
             if len(parts) == 2:
                 joined[parts[0]] = parts[1]
 
+    depends = rules_hold(project or {}, CHANGE_DEPENDS_SINCE)
     for a in changes:
         rel, status = norm(a), a.meta.get("status")
         was = [o.get(rel) for o in olds]
@@ -4994,6 +5039,13 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
                         "left the main line). The forecast is written or corrected while the "
                         "change is approved, and is fixed once it has been carried out or "
                         "withdrawn")
+        if depends and all(o is not None for o in was) and all(s in PAST_APPROVED for s in states) \
+                and all(ids(a.meta.get("depends_on")) != ids(o.meta.get("depends_on")) for o in was):
+            said.append(f"has its `depends_on` changed past `approved` "
+                        f"({', '.join(sorted({str(s) for s in states}))} where the branch "
+                        "left the main line). What a mandate waits for is written or corrected "
+                        "while it is approved, and is fixed once it has been carried out or "
+                        "withdrawn")
         if additive and not on_join and all(o is not None for o in was):
             moved = []
             if all(s == "approved" for s in states) and newly_withdrawn:
@@ -5001,6 +5053,9 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
             if all(s == "approved" for s in states) and \
                     all(ids(a.meta.get("affects")) != ids(o.meta.get("affects")) for o in was):
                 moved.append("its `affects` changed")
+            if depends and all(s == "approved" for s in states) and \
+                    all(ids(a.meta.get("depends_on")) != ids(o.meta.get("depends_on")) for o in was):
+                moved.append("its `depends_on` changed")
             if all(s == "withdrawn" for s in states) and all(
                     ids(a.meta.get("withdrawn_by")) != ids(o.meta.get("withdrawn_by")) for o in was):
                 moved.append("its `withdrawn_by` changed")
@@ -5010,9 +5065,13 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
                             f"{' (withdrawn by ' + by + ')' if status == 'withdrawn' and by else ''}"
                             " on a branch that is not a join. In the "
                             "additive mode a mandate is withdrawn, what withdrew it named and "
-                            "the forecast of an approved one written by whoever runs the join, "
+                            "the forecast of an approved one"
+                            + (" and what it waits for" if depends else "")
+                            + " written by whoever runs the join, "
                             "on its branch -- an act of `join` --: a thread or a parking branch "
-                            "proposes a withdrawal as a `DEC`, and a forecast on a parking line")
+                            "proposes a withdrawal as a `DEC`, and a forecast"
+                            + (" or what it waits for" if depends else "")
+                            + " on a parking line")
         if additive and not on_join and rules_hold(project or {}, HOTFIX_SINCE):
             marked = a.meta.get("hotfix") is True
             if was and all(marked != (o is not None and o.meta.get("hotfix") is True)
@@ -5052,10 +5111,14 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
             by = set(ids(a.meta.get("withdrawn_by")))
             waiting = sorted(c.id for c in changes if c is not a and c.id and c.id not in by
                              and c.meta.get("status") != "withdrawn"
-                             and a.id in ids(c.meta.get("derives_from")))
+                             and (a.id in ids(c.meta.get("derives_from"))
+                                  or (depends and a.id in ids(c.meta.get("depends_on")))))
             if waiting:
                 said.append(f"is withdrawn, and {', '.join(waiting)} derive"
-                            f"{'s' if len(waiting) == 1 else ''} from it without being what "
+                            f"{'s' if len(waiting) == 1 else ''} from it"
+                            + (" or wait" + ("s" if len(waiting) == 1 else "") + " for it"
+                               if depends else "")
+                            + " without being what "
                             "withdrew it: they no longer wait for it. Look at whether one of "
                             "them needed its work, before it lands")
         for line in said:
@@ -5866,7 +5929,8 @@ def main() -> int:
         check_placeholders(a, registry, report)
         check_sections(a, registry, report)
         check_lifecycle(a, stale_days, now, report, by_join if quiet else None)
-    check_references(arts, registry, report, references=references)
+    check_references(arts, registry, report, references=references,
+                     depends=rules_hold(project, CHANGE_DEPENDS_SINCE))
     check_release(arts, report)
     importlib.import_module(f"{_CORE_NAME}.release_sets").check(arts, registry, report)
     check_change_contracts(arts, report, references=references)

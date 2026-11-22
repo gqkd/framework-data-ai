@@ -69,6 +69,15 @@
         }
       ]
     },
+    "depends_on": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^(OD|KI|DEC|CHG|INC)-(\\d{3,}|NNN)$"
+      },
+      "minItems": 0,
+      "uniqueItems": true
+    },
     "affects": {
       "type": "array",
       "items": {

@@ -3544,9 +3544,10 @@ id_forms:
 - 'ING-C\d{2,}'
 
 # `id_fields` on a type declares a front matter field that holds an identifier or a list of
-# them, and generates the shape: absent, one id, or several. `supersedes` lived for weeks as a
-# convention -- read by the validator, written in a template, in no schema -- so `supersedes:
-# 12` was as legal as `supersedes: DEC-004`. It is declared on every type whose `status` can
+# them, and generates the shape: absent, one id, or several -- with `list_only: true`, since
+# 4.15.0, absent or several only, as another type writes the field. `supersedes` lived for
+# weeks as a convention -- read by the validator, written in a template, in no schema -- so
+# `supersedes: 12` was as legal as `supersedes: DEC-004`. It is declared on every type whose `status` can
 # reach `superseded`, because those are the documents that can be replaced.
 #
 # It types the value and not the key: no type here closes `additionalProperties`, since real
@@ -4560,10 +4561,29 @@ types:
     # `withdrawn_by`, since 4.10.0: what withdrew a `withdrawn` change -- an accepted `DEC`, or
     # the `CHG` that replaces or absorbs it. Its shape is declared here; whether it resolves to
     # one of those, `CHG004` says, because the `REF` checks read only `derives_from` and
-    # `supersedes`. It moves in place, as `status` does, and the increments the change carried
-    # pass along it to a change of its own product folder (`carried_increments` in the
-    # validator).
-    id_fields: [derives_from, withdrawn_by]
+    # `supersedes` -- and, from 4.15.0 pinned, or no version that reads, the `depends_on` of a
+    # change. It moves in place, as `status` does, and the increments the change carried pass
+    # along it to a change of its own product folder (`carried_increments` in the validator).
+    # `depends_on`, since 4.15.0: what the mandate waits for besides what it derives from --
+    # an `OD`, a `DEC`, another `CHG`, an `INC` of its product, and a `KI` it does not repair,
+    # which nothing else could say: a `KI` in `derives_from` is what the change repairs, and a
+    # wait on one came only from the `requires` of an increment, which from 4.15.0 groups and
+    # does not order. `derives_from` says where the mandate comes from; `depends_on` only what
+    # has to be closed first. Written at approval, and written or corrected in place while the
+    # change is `approved`, as `affects` is -- in the additive mode an act of `join`, said by
+    # `BR006` elsewhere --, and fixed once it is past it. The to-do, `REF001` and `BR006` read
+    # it from 4.15.0 pinned, or no version that reads (`CHANGE_DEPENDS_SINCE`); its shape is
+    # the plugin's, at every pin. A list only, as on an increment, so that one field name keeps
+    # one form: `depends_on: KI-003` is an `FM002` here as on an entry, and an empty list is
+    # allowed, as the template writes it and as on an increment -- on an entry it is an
+    # `FM002` too. Only the five families the to-do orders on (`families`): an `EVR` or a `RSK`
+    # there would be valid, unreported and waited for by nobody, so it is an `FM002`. An `INC`
+    # is read among the `increments:` of the roadmap of the change's own folder, by the to-do
+    # and by `REF001` alike. Written on a mandate whose thread is open already, it is not read
+    # while that thread is open: an open thread is fixed until the join that lands it, and
+    # keeps the known issues its mandate repairs; the wait holds a mandate not yet taken.
+    id_fields: [derives_from, withdrawn_by, {depends_on: {list_only: true, may_be_empty: true,
+                                                families: [OD, KI, DEC, CHG, INC]}}]
     # The same forecast as an open entry's `affects`, in the same shape: one field name, one
     # form. The code paths are not repeated here; the to-do reads them from the change's
     # mandate in the contribution policy, where there is one.

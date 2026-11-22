@@ -176,8 +176,10 @@ its own, which shortens the papers and not the environments: its code follows th
 production, pre-production included, and the processes of that road are the project's, written by
 its documentation session -- an emergency protocol among them --, never this framework's. Its `ICG`
 gives the true classification; its `CHG` is short, the three sections, `hotfix: true` and its
-`affects`. Routed `none` or `product`, it goes as below; routed `architecture` or `both`, it wants
-a minimal `DEC` in its `derives_from`, written with it -- in the additive mode in the same join
+`affects` -- and no `depends_on`, which from 4.15.0 pinned, or no version that reads, the to-do
+never reads for a hotfix: it does its code alone, and the known issues it repairs stay its own.
+Routed `none` or `product`, it goes as below; routed `architecture` or `both`, it wants a minimal
+`DEC` in its `derives_from`, written with it -- in the additive mode in the same join
 --, and `CHG005` says one missing. In
 the additive mode whoever holds `join` says "facciamo una hotfix" and `contribute` carries the
 lightning join (*The hotfix*): a join with no thread, the `SIG` where it is not there yet, the
@@ -282,6 +284,20 @@ say so when the person chooses it. On a thread, where the project pins 4.12.0 or
 version that reads, do not ask: write the increment its decisions or issues derive from -- none
 where there is not one only -- and note it in `_filoni/<slug>/scelte.md`, which the join shows
 to whoever runs it.
+
+**What it waits for**, from 4.15.0 pinned, or no version that reads. `derives_from` says where the
+change comes from, and a decision or a change named there is waited for; a `KI` named there is what
+the change repairs. Ask what has to be closed before its code can start that it does not derive
+from -- a `KI` it does not repair above all, a decision, another change, an `INC` of its product to
+be delivered -- and write it in `depends_on`, a list, never an `INC` it derives from, one a
+withdrawn change handed on to it or one that lists it in `changes`, which the to-do does not read
+there: a `KI` there is a wait, not a repair. Only `OD`, `KI`, `DEC`, `CHG` and `INC`, an `INC` of
+the change's own product. On a thread too it is asked, never taken by default: what has to come
+first is substance. Once the change is approved, `depends_on` is written or corrected in place
+while it is `approved`, as its `affects` is -- in the additive mode at a join, proposed from a
+thread on a parking line -- and is fixed once it is past `approved`; written while its thread is
+open already, the to-do does not read it while that thread is open, since an open thread is fixed
+until its join: say so to whoever writes it.
 
 ## Step 5 · The cycle plan
 

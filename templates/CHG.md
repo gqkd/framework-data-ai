@@ -12,6 +12,11 @@ icg: ICG-NNN
 derives_from: [product-a:SIG-NNN, INC-NNN, DEC-NNN]    # the signal is qualified with its
                                # product -- `REF008` reports a qualifier this document
                                # does not carry in `products:`
+depends_on: []                  # from 4.15.0 pinned: what it waits for besides what it derives
+                               # from -- an OD, a DEC, a CHG, an INC of this product, and a KI
+                               # it does not repair: a KI here is a wait, in `derives_from` alone
+                               # a repair. Not an INC it carries or that lists it in `changes`.
+                               # Corrected while `approved` -- at a join, in the additive mode
 verified_by: null               # the EVR, once there is one. Empty until `status: verified`
 withdrawn_by: null              # the DEC or CHG that withdrew it. Empty until `status: withdrawn`
 # hotfix: true                  # only on a hotfix, written by whoever approves it, from 4.12.0:

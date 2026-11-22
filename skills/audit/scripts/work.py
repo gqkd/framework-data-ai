@@ -2280,7 +2280,8 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
                  "written only on a join's branch: `work.yaml`, an adoption, the contribution "
                  "policy, annotations, and what only whoever holds `join` writes -- a release, a "
                  "change verified, the freeze of the evaluation plan, an approval, a mandate "
-                 "withdrawn or the forecast of an approved one, and from 4.11.0 a mandate no "
+                 "withdrawn or the forecast of an approved one, or from 4.15.0 pinned what it "
+                 "waits for, and from 4.11.0 a mandate no "
                  "thread held written implemented once its code is merged; from 4.12.0 a "
                  "hotfix, in a lightning join with one pass of review (`contribute`).")
     if held:

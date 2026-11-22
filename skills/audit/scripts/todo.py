@@ -29,11 +29,14 @@ approved, at a join.
 
 THE EDGES order and never join: an entry waits for what its `depends_on` names; a change for the
 decisions and entries it derives from -- where a mandate is kept apart, not for a known issue
-but one its increments require, below -- and for the entries its increments require; an
-increment for the increments it depends on. A node is TO DO when everything it waits for is
-closed on the main line; AFTER THE JOIN when what it waits for is closed on the branch of a
-thread that is ready; AFTER THREAD X when it is closed on a thread open and not ready yet;
-WAITING otherwise, and then it is only counted.
+but one its increments require, below -- and for the entries its increments require; from
+`v.CHANGE_DEPENDS_SINCE` pinned, also for what its own `depends_on` names -- an increment there
+in its product, `<product>/INC-NNN`, as an entry's; not one it carries or one that lists it in
+`changes`, nothing of a hotfix's, and nothing while an open thread holds the change --, a known
+issue named there a wait and never a repair; an increment for the increments it depends on. A node is TO DO when everything it waits for is closed on the main
+line; AFTER THE JOIN when what it waits for is closed on the branch of a thread that is ready;
+AFTER THREAD X when it is closed on a thread open and not ready yet; WAITING otherwise, and then
+it is only counted.
 
 TWO NODES TO DO ARE IN ONE THREAD when they are one `decide_with` group, when they forecast one
 anchor -- one `<path>#<anchor>`, two of one document one inside the other by name (`#delta`,
@@ -58,22 +61,25 @@ prefixes meet are two threads, each said to share them with the other; whoever o
 the other wait for it, "after thread X", until the join lands it. A mandate with no code
 prefixes is said to have none, and makes nobody wait. A known issue an approved change derives
 from is not waited for -- the change is what repairs it --, unless an increment of the change
-requires it, one it carries or one that lists it in `changes`: then it is a wait, the order a
-roadmap wants. An open one not waited for is what the change repairs; a parked one nothing
-requires is neither waited for nor listed. While an approved change to do repairs a known issue,
-it is no node of its own -- nobody takes it apart from them, even where another change waits for
-it -- and is listed with every mandate to do that repairs it; while every change that repairs
-it waits, the issue is a node, so that nothing a change waits for can wait on it in turn. The
-thread of the change closes it on its branch, `closed_by` the change, when the to-do lists that
-mandate alone for it -- of several listed together, none while another is still listed; from
-`LINK_SINCE` the join that brings the mandate's code in closes it, `THE CODE OF A THREAD` --; one
+requires it, one it carries or one that lists it in `changes`, or, from `v.CHANGE_DEPENDS_SINCE`,
+its own `depends_on` names it: then it is a wait, the order a roadmap wants or the one the
+mandate says. An open one not waited for is what the change repairs; a parked one is never
+listed, and is waited for only where an increment requires it or a `depends_on` names it. While
+an approved change to do repairs a known issue, it is no node of its own -- nobody takes it apart
+from them, even where another change waits for it -- and is listed with every mandate to do that
+repairs it; while every change that repairs it waits, the issue is a node, so that nothing a
+change waits for can wait on it in turn. The thread of the change closes it on its branch,
+`closed_by` the change, when the to-do lists that mandate alone for it -- of several listed
+together, none while another is still listed; from `LINK_SINCE` the join that brings the mandate's code in closes it, `THE CODE OF A THREAD` --; one
 its mandates land without closing is a node again. A mandate's thread does not claim it, and
 its own `depends_on` and `decide_with` are not followed while it is in their hands. One a
 thread claimed before -- while its change waited, before the change was approved, or before
 the adoption -- is said with that thread, which releases its claim: the mandate's thread then
 closes it, `closed_by` the change, once the code is merged -- from `LINK_SINCE` the join does --,
 and two branches never write its row. The other edges stay: the
-decisions and the changes a change derives from, and the entries its increments require. So a
+decisions and the changes a change derives from, the entries its increments require and, from
+`v.CHANGE_DEPENDS_SINCE`, its own `depends_on`, where a known issue is a wait -- not read while an
+open thread holds the change, which is fixed until its join. So a
 mandate whose code is merged and whose closing is pushed is ready -- from `LINK_SINCE`, one whose
 verification carries the line of its merge request --, and the next join opened on
 the ready threads lands it, whatever else is open. The other nodes meet only nodes of their
@@ -363,9 +369,36 @@ def code_prefixes(policy: dict, rel: str) -> set[str]:
             if repo != "documents" for p in v.as_list(prefixes)}
 
 
-def nodes_of(tree: Tree, policy: dict, apart: bool = False) -> tuple[list[Node], list[str]]:
+def depends_of(tree: Tree, change, incs: set[str], taken=frozenset()) -> set[str]:
+    """What a change waits for by its own `depends_on` (`v.CHANGE_DEPENDS_SINCE`): the
+    identifiers it names, an increment read in the change's product as an entry's is,
+    `<product>/INC-NNN`. Not an increment it carries, `incs` -- those it derives from or was
+    handed on, and those that list it in `changes`, which hold it as carrying does: it would
+    wait for its own delivery, which comes only with it --, and nothing for a hotfix, which
+    does its code alone: its `depends_on` is read nowhere here, so that the known issues it
+    repairs stay its own. Nothing either for a mandate an open thread holds, `taken`: a thread
+    open is fixed until the join that lands it, and a wait written on its mandate meanwhile
+    neither holds it nor takes from it the known issues it repairs."""
+    if change.meta.get("hotfix") is True or change.id in taken:
+        return set()
+    product = product_of_path(change.rel.replace("\\", "/")) or "radice"
+    out = set()
+    for x in v.as_list(change.meta.get("depends_on")):
+        x = str(x)
+        if x.startswith("INC-"):
+            x = f"{product}/{x}"
+            if x in incs:
+                continue
+        out.add(x)
+    return out
+
+
+def nodes_of(tree: Tree, policy: dict, apart: bool = False, depends: bool = False,
+             taken=frozenset()) -> tuple[list[Node], list[str]]:
     """The nodes of the main line, and the changes in draft, to be approved. `apart`: a mandate
-    is kept apart, and an open known issue an approved change to do repairs is no node."""
+    is kept apart, and an open known issue an approved change to do repairs is no node.
+    `depends`: a change waits for its own `depends_on` too, and a known issue named there is a
+    wait, never a repair."""
     out: list[Node] = []
     # A known issue an approved change derives from is not waited for: waiting for it to close
     # first would hold the change on what the change itself repairs. Open, it is what the change
@@ -375,9 +408,10 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False) -> tuple[list[Node],
     # and one its mandates land without closing is a node again, since they are approved no
     # longer. A mandate's thread does not claim it, and its own `depends_on` and `decide_with`
     # are not followed while it is in their hands. One an increment of the change requires --
-    # one it carries, or one that lists it in `changes` -- is the order a roadmap wants: a wait
-    # for that change, which does not repair it, and a node while no other approved change to
-    # do repairs it.
+    # one it carries, or one that lists it in `changes` -- is the order a roadmap wants, and,
+    # with `depends`, one the change's own `depends_on` names the order the mandate says: a
+    # wait for that change, which does not repair it, and a node while no other approved change
+    # to do repairs it.
     repairs: dict[str, set[str]] = {}
     if apart:
         for ident, a in tree.changes.items():
@@ -386,14 +420,17 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False) -> tuple[list[Node],
             named, carried = tree.derives(a)
             required = {str(r) for inc in carried | listing_of(tree, ident)
                         for r in v.as_list((tree.increments.get(inc) or {}).get("requires"))}
+            deps = (depends_of(tree, a, carried | listing_of(tree, ident), taken)
+                    if depends else set())
             # Held only by a mandate that is to do: one that waits would hold its issue while
             # what it waits for may wait on that issue, and neither would ever move.
-            waits = {w for w in named if not w.startswith("KI-") or w in required} | required
+            waits = ({w for w in named if not w.startswith("KI-") or w in required}
+                     | required | deps)
             if any(tree.known(w) and not tree.closed(w) for w in waits):
                 continue
             for x in v.as_list(a.meta.get("derives_from")):
                 x = str(x)
-                if x.startswith("KI-") and x not in required \
+                if x.startswith("KI-") and x not in required and x not in deps \
                         and tree.entries.get(x, {}).get("status") == "open" and not tree.closed(x):
                     repairs.setdefault(ident, set()).add(x)
     repaired = set().union(*repairs.values())
@@ -441,7 +478,7 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False) -> tuple[list[Node],
                         everywhere and not anchors))
     # Changes approved; drafts are listed apart. A change waits for what its increments require,
     # the ones it derives from and, as the changes written before 4.3.0 are listed, the ones that
-    # list it in `changes`.
+    # list it in `changes`; with `depends`, for what its own `depends_on` names (`depends_of`).
     drafts = []
     proposed = sorted((d for d, s in tree.decisions.items() if s == "proposed"), key=order)
     listing: dict[str, set[str]] = {}
@@ -463,7 +500,8 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False) -> tuple[list[Node],
         required = set()
         for inc in incs | listing.get(ident, set()):
             required |= {str(r) for r in v.as_list((tree.increments.get(inc) or {}).get("requires"))}
-        waits |= required
+        deps = depends_of(tree, a, incs | listing.get(ident, set()), taken) if depends else set()
+        waits |= required | deps
         declared = {str(x) for x in v.as_list(a.meta.get("affects"))}
         anchors = set(declared)
         mandate = (policy.get("mandates") or {}).get(rel) or {}
@@ -473,7 +511,7 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False) -> tuple[list[Node],
             # prefixes, and nothing else.
             code = code_prefixes(policy, rel)
             out.append(Node([ident], "mandate", product, {product}, code, bool(code),
-                            (waits - derived_kis) | required, False,
+                            (waits - (derived_kis - deps)) | required, False,
                             tuple(repairs.get(ident, ()))))
             continue
         for repo, prefixes in (mandate.get("paths") or {}).items():
@@ -745,8 +783,6 @@ def compute(root: Path, remote: str, main: str) -> dict:
         delegated = B.delegates(root)
     except B.BranchError:
         delegated = set()
-    nodes, drafts = nodes_of(main_tree, policy, apart)
-
     # Threads open: a work branch with claims, or a parking branch. The others are abandoned,
     # and what they hold counts for nothing until somebody takes them again.
     branches = remote_branches(root, remote, prefix)
@@ -759,6 +795,11 @@ def compute(root: Path, remote: str, main: str) -> dict:
         if tail.startswith(B.PARKING) or held.get(name):
             open_threads[name] = {"ref": ref, "claims": held.get(name, []),
                                   "parking": tail.startswith(B.PARKING)}
+    # A thread open is fixed until the join that lands it: a `depends_on` written on its mandate
+    # meanwhile neither holds it nor takes from it the known issues it repairs.
+    depends = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.CHANGE_DEPENDS_SINCE)
+    taken = {ident for t in open_threads.values() for ident, _ in t["claims"]}
+    nodes, drafts = nodes_of(main_tree, policy, apart, depends, taken)
     abandoned = sorted(name for name in branches if name not in open_threads
                        and not name[len(prefix):].startswith(B.JOIN))
     trees: dict[str, Tree] = {}

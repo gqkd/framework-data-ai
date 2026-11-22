@@ -338,7 +338,8 @@ commit.
 ## Working on the thread
 
 Write by `references/additive.md`: new files, new entries, parking lines and changes of state on
-the branch -- not a `CHG` withdrawn or the forecast of an approved one, nor, from 4.11.0, a
+the branch -- not a `CHG` withdrawn or the forecast of an approved one, nor, from 4.15.0 pinned,
+or no version that reads, what an approved one waits for, its `depends_on`, nor, from 4.11.0, a
 mandate no thread holds written `implemented`, which is a join's, nor, from 4.13.0 pinned, or no
 version that reads, the thread's own mandate written `implemented` or a `KI` it repairs closed,
 which the join writes once it merges the code, but for a change with no code to merge, written
@@ -403,8 +404,9 @@ absolute path `$F` holds written out and the call alone, as the sandbox's settin
 (`references/workstation.md`), said in your last answer; `sync` refusing a number both sides
 created is the same --, and `BR002` a decision on
 an entry the main line has closed, as `audit` says; `BR006` a mandate withdrawn or its forecast
-moved off a join -- take it out and propose it, a withdrawal as a `DEC` `proposed`, a forecast
-on a parking line --, or, from 4.12.0 pinned, one brought back out of `withdrawn`, which stays
+moved off a join, or from 4.15.0 pinned, or no version that reads, what it waits for -- take it
+out and propose it, a withdrawal as a `DEC` `proposed`, a forecast or a `depends_on` on a parking
+line --, or, from 4.12.0 pinned, one brought back out of `withdrawn`, which stays
 withdrawn: a new `CHG` carries what it would have done, or `hotfix: true` written or taken off,
 put back as the main line has it -- a hotfix is the join's (*The hotfix*) --; `EFF001` is
 an effects file that does not read, `EFF002` a choices file, `EFF003` a decisions file -- or a
@@ -545,7 +547,8 @@ step 3 is skipped, and the review reads them committed.
    with no thread, for what is written only on a join's branch: `.framework/work.yaml`, an
    adoption, the contribution policy, annotations, and what only whoever runs a join writes -- a
    release, a change `verified`, the freeze of the evaluation plan, an approval, a mandate
-   withdrawn or the forecast of an approved one, and from 4.11.0 a mandate no thread held written
+   withdrawn or the forecast of an approved one -- from 4.15.0 pinned, or no version that reads,
+   what it waits for, `depends_on`, too --, and from 4.11.0 a mandate no thread held written
    `implemented` once its code is merged (step 5); from 4.12.0 a hotfix (*The hotfix*, below); and
    from 4.13.0, on a join with threads, the mandate of each thread it brings in with its code,
    written `implemented` at step 5.

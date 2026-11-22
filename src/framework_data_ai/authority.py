@@ -72,8 +72,10 @@ def normative(art):
     # what withdrew it and its forecast (4.10.0). `affects` authorizes nothing -- paths,
     # obligations and tests are the policy's -- and is written or corrected while the change is
     # approved; exempt in every state, because a change is compared with itself across states,
-    # and `BR006` says it moving where or when it may not.
-    mutable = ({"status", "verified_by", "withdrawn_by", "affects"}
+    # and `BR006` says it moving where or when it may not. `depends_on`, from 4.15.0, for the same
+    # reason: what the mandate waits for orders the work and authorizes nothing, and it is
+    # written or corrected in place while the change is approved, as `affects` is.
+    mutable = ({"status", "verified_by", "withdrawn_by", "affects", "depends_on"}
                if art.type == "change-contract" else {"status"})
     return canonical(dict(meta={k: v for k, v in art.meta.items() if k not in mutable},
                           body=art.body))

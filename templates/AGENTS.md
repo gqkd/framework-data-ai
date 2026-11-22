@@ -80,7 +80,7 @@ here.
    that needs no permission and no skill running, and it is the difference between a
    discovery and a remark. Say in the answer that you did it.
 5. **Respect the artifact class.**
-   - `immutable` → do not modify it; create a new one with `supersedes`. Only `status` moves in place, and on a `CHG` `verified_by`, `withdrawn_by` and `affects`
+   - `immutable` → do not modify it; create a new one with `supersedes`. Only `status` moves in place, and on a `CHG` `verified_by`, `withdrawn_by`, `affects` and, from 4.15.0 pinned, or no version that reads, `depends_on`
    - `append-only` → do not rewrite lines; add a linked event
    - `living` → modify it in place; propose `last_review` and the `review_scope` sentence to a person, who attests with `attest.py`; never auto-attest a review and never run that command to attest -- `attest.py --commit` alone, which writes no stamp and commits what the person attested, you run once they have
 6. **If a fact is not documented, say so.** Absence is information. Prefer "it is not
@@ -155,7 +155,8 @@ action of the roles of `.framework/work.yaml` -- `write`, `implement`, `decide`,
 `administer` --, which the commands ask: take a decision only for somebody who holds `decide`,
 and what is written at a join only for whoever runs it, who holds `join`. Never write the main
 line. On a thread's branch write new files, new entries in the open registers, parking lines and
-changes of state -- but a `CHG` withdrawn, and the `affects` of an approved one, are written at a
+changes of state -- but a `CHG` withdrawn, and the `affects` of an approved one -- where this
+project pins 4.15.0 or later, or no version that reads, its `depends_on` too --, are written at a
 join, by whoever runs it; anything else a living document should say -- an edit, a line the
 mandatory updates below ask for, a step of a cascade -- is a pending effect in
 `_filoni/<thread>/effetti.md`. What belongs to no thread goes on a parking branch, which the

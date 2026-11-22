@@ -96,7 +96,9 @@ The complete immutable body and normative metadata are compared, including prose
 section markers. The status and the closure metadata of a `CHG` -- `verified_by`,
 `withdrawn_by` -- and its forecast, `affects`, can change without rewriting the mandate: the
 forecast authorizes nothing, paths and obligations being the policy's, so since 4.10.0 an
-approved mandate no longer freezes it. Status regression, rollback, withdrawal or revoked
+approved mandate no longer freezes it. From 4.15.0 pinned the same holds for `depends_on`, what
+the mandate waits for, which orders the work and authorizes nothing: the strict profile runs only
+with the runtime of the version pinned. Status regression, rollback, withdrawal or revoked
 current approval cannot authorize work.
 The policy and rules must remain consistent with the approved tip; linked mandates and
 classifications are rechecked there. A superseding document is not an edit of history.

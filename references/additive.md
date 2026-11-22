@@ -30,7 +30,8 @@ join every effect it wrote is shown as outside the forecast. On a thread's branc
 belongs to that thread's work; what does not, a parking line found on the way included, goes on a
 parking branch. The branch of a join is where living documents are rewritten, and where what only
 whoever runs the join writes goes: a release, a change `verified`, the freeze of the evaluation
-plan, an approval, a mandate withdrawn, the forecast of an approved one, and from 4.11.0 a mandate
+plan, an approval, a mandate withdrawn, the forecast of an approved one -- from 4.15.0 pinned, or
+no version that reads, what it waits for, its `depends_on`, too --, and from 4.11.0 a mandate
 no thread held written `implemented` once its code is merged; from 4.12.0, a hotfix, in a
 lightning join (`contribute`, *The hotfix*), and written `implemented` at the first join after its
 code is merged, since no thread takes it; and, where the project pins 4.13.0 or later, or no
@@ -51,7 +52,8 @@ that is not additive. Never on those branches, and only on the branch of a join,
 if need be: `.framework/work.yaml`, the adoption of a framework version -- `migrate.py --adopt`
 run in the join's worktree --, `.framework/contribution-policy.json`, the annotations in
 `.framework/expected-findings.yaml`, a `CHG` moving to `approved`, a `CHG` moving to
-`withdrawn` or a new `withdrawn_by` on one, and the `affects` of an approved `CHG`. The one exception is the
+`withdrawn` or a new `withdrawn_by` on one, and the `affects` of an approved `CHG` -- from 4.15.0
+pinned, or no version that reads, its `depends_on` too. The one exception is the
 commit that first writes `mode: additive`, which lands as any commit did before the mode; the
 section of `AGENTS.md` on threads and joins arrives with the next `--adopt`, on a join's branch.
 
@@ -79,7 +81,18 @@ or a `CHG` writes its `affects` always, from the text, at the finest section, an
 empty, and on a thread notes it in `scelte.md` (below).
 The `affects` of a `CHG` in draft is anybody's to write; that of an approved
 one is written or corrected by whoever runs a join, there, and is fixed once it is past `approved`
--- `BR006` says it moving anywhere else.
+-- `BR006` says it moving anywhere else. From 4.15.0 pinned, or no version that reads, the same
+holds for its `depends_on`: what the mandate waits for besides what it derives from -- an `OD`, a
+`DEC`, another `CHG`, an `INC` of its product, and a `KI` it does not repair, which is a wait there
+even where `derives_from` names it too, and in `derives_from` alone a repair --; a thread or a
+parking branch proposes it on a parking line, as the forecast. An `INC` the change carries -- one
+it derives from, or one a withdrawn change handed on to it --, or one that lists it in `changes`,
+the to-do does not read there, and it never reads a hotfix's. Only those five families: anything
+else there is an `FM002`; and an `INC` that the `increments:` of the roadmap of the change's own
+folder do not declare is a `REF001`, since the to-do reads it there. Written on a mandate whose
+thread is open already, it is not read while that thread is open -- a thread open is fixed until
+the join that lands it, and keeps the known issues its mandate repairs --: the wait holds a mandate
+nobody has taken yet.
 
 **A mandate is a thread by itself**, where the main line pins 4.11.0 or later, or no version that
 reads. A `CHG` approved never shares a thread with a decision or an entry, nor with another
@@ -95,9 +108,12 @@ opening two such mandates in the same minute both pass that check, on two claims
 push lands second says it, unless its fetch or its computing of the to-do after the push fails;
 the one that landed first may be told by nothing; who goes first is theirs to agree. A `KI` an
 approved `CHG` derives from is not waited for -- the change is what repairs it --, unless an
-increment of the change requires it, one it carries or one that lists it in `changes`: then it
-is a wait, the order a roadmap wants. An open one not waited for is what the change repairs; a
-parked one nothing requires is neither waited for nor listed. While an approved change repairs
+increment of the change requires it, one it carries or one that lists it in `changes`, or, from
+4.15.0 pinned, or no version that reads, its own `depends_on` names it: then it is a wait, the
+order a roadmap wants or the one the mandate says. From that version a change waits for its
+`depends_on` as for what it derives from. An open one not waited for is what the change repairs; a
+parked one is never listed, and is waited for only where an increment requires it or, from that
+version, a `depends_on` names it. While an approved change repairs
 a `KI` and is to do, the issue is no node of its own, even where another change waits for it,
 and the to-do lists it with every mandate to do that repairs it; while every change that
 repairs it waits, the issue is a node, which anybody who holds `write` may take, so that nothing
@@ -121,8 +137,9 @@ mandate written `implemented`, rest on who writes them, on whatever branch: no c
 code is not `implemented` on the join's branch, and `join` asks whoever
 runs it about one written `implemented` on a thread's branch with no line of its merge request.
 The change still waits for the decisions and the changes it derives from, and for what its
-increments require. So a mandate whose code is merged, and whose closing is pushed on its
-branch, is ready -- from 4.13.0, one whose verification carries the line of its merge request,
+increments require -- and, from 4.15.0 pinned, or no version that reads, for its `depends_on`,
+which is not read while an open thread holds it.
+So a mandate whose code is merged, and whose closing is pushed on its branch, is ready -- from 4.13.0, one whose verification carries the line of its merge request,
 pushed, its code merged by the join --, and the next join that lands the ready threads lands
 it; one whose code was merged while no thread held it -- it waited for another on the same
 code, or nobody opened it -- is written `implemented` by whoever runs the first join after
@@ -394,10 +411,10 @@ no roles by product.
 
 | Action | What it allows | How it is seen |
 |---|---|---|
-| `write` | bringing information in: a new `OD` or `KI`, a requirement, parking lines, a `CHG` or an `ICG` in draft, a `DEC` `proposed`; taking a thread of work -- a `KI` to repair, an entry to write -- and writing its effects; proposing to split an open decision or to change its question, dependencies or `affects`, as an effect, and the forecast of an approved `CHG` on a parking line (`requirement`, `start`, `contribute`) | `open --branch` of a parking branch and `open --thread` of a thread of work refuse whoever does not hold it |
+| `write` | bringing information in: a new `OD` or `KI`, a requirement, parking lines, a `CHG` or an `ICG` in draft, a `DEC` `proposed`; taking a thread of work -- a `KI` to repair, an entry to write -- and writing its effects; proposing to split an open decision or to change its question, dependencies or `affects`, as an effect, and the forecast of an approved `CHG` -- from 4.15.0 pinned, or no version that reads, what it waits for, too -- on a parking line (`requirement`, `start`, `contribute`) | `open --branch` of a parking branch and `open --thread` of a thread of work refuse whoever does not hold it |
 | `implement` | taking a mandate's thread: writing its brief, launching its code session, opening its merge request; opening the parking branch of an approved hotfix and launching its code (`cycle`, `contribute`) | `open --thread` of a mandate's thread and `open --branch hotfix-...` refuse |
 | `decide` | taking a thread with a decision and deciding it -- a `DEC` `accepted`, the entry closed --; accepting a `DEC`, one deriving from a `CHG` included; superseding a `DEC`; accepting a risk; closing a `KI` without repairing it; confirming the classification of an `ICG`; settling a substantive objection of the reviewer on a decision (`resolve`, `cycle`) | `open --thread` of a thread with a decision refuses; `BR004` on a `DEC` accepted |
-| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects`, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; releasing somebody else's claim, deleting an abandoned thread's branch (`contribute`, `release`) | `join` refuses, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it; `LC006` and `PR005` quiet only on a join signed by whoever holds it; the main-line job of `ci/branches.yml` |
+| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; releasing somebody else's claim, deleting an abandoned thread's branch (`contribute`, `release`) | `join` refuses, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it; `LC006` and `PR005` quiet only on a join signed by whoever holds it; the main-line job of `ci/branches.yml` |
 | `administer` | `.framework/work.yaml` and its roles; giving and revoking a delegation -- whoever holds one may give it up --; adopting a framework version; annotating an expected finding (`audit`) | `delegate` and `revoke` refuse; the main-line job reports a join that changes `.framework/work.yaml`, `framework.yaml` or the annotations signed by whoever does not hold it |
 
 `join` brings `decide` with it: whoever runs a join accepts there the decisions proposed and
@@ -459,7 +476,8 @@ analista" --, the skill proposes the line and writes it there on the yes.
 Nothing blocks but the refusals of the commands, each saying the action missing and the roles
 that hold it. The rest is seen one way or another: a check reports -- `BR004`, on who approved:
 a `DEC` accepted names in `approvers` somebody who holds `decide`, a `CHG` approved or past it
-somebody who holds `join`; `BR006`, on a mandate withdrawn or a forecast moved --, or the join
+somebody who holds `join`; `BR006`, on a mandate withdrawn, a forecast moved or, from 4.15.0
+pinned, or no version that reads, what it waits for moved --, or the join
 shows it before merging: a classification confirmed and a `KI` closed without a change, and,
 from 4.14.0 pinned, or no version that reads, first and apart, the decisions a thread brings to
 `accepted` whose `approvers` names nobody who holds `join`. Taken
@@ -491,9 +509,9 @@ What the actions leave to say:
   `withdrawn_by` the accepted `DEC` or the `CHG` that replaces or absorbs it -- or its
   `withdrawn_by` changed, at a join. Without `join`, a withdrawal is proposed as a `DEC`
   `proposed` deriving from the `CHG`, on a parking branch -- accepted, it is the `withdrawn_by`
-  --, and a forecast on a parking line. One a thread holds is withdrawn once the thread is
-  released or joined, and one the thread carried out lands `implemented`, to be `rolled-back` if
-  its work must go.
+  --, and a forecast on a parking line, as, from 4.15.0 pinned, or no version that reads, what it
+  waits for. One a thread holds is withdrawn once the thread is released or joined, and one the
+  thread carried out lands `implemented`, to be `rolled-back` if its work must go.
 - **A `CHG` written `implemented`, a `KI` a change or a commit repaired closed**: by whoever holds
   the thread -- from 4.13.0 pinned, or no version that reads, not for a mandate with code to
   merge: whoever runs the join that brings its code in, on every forge, closing the `KI` it

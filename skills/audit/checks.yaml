@@ -464,10 +464,14 @@ checks:
 
   REF001:
     level: warn
-    title: derives_from points at something that does not exist
+    title: derives_from, or a change's depends_on, points at something that does not exist
     prevents: >
       A broken chain reads as an absent one. The document appears to descend from nothing,
-      which is exactly what an undocumented decision looks like.
+      which is exactly what an undocumented decision looks like. From 4.15.0 pinned, or no
+      version that reads, the `depends_on` of a change contract is resolved the same way, but
+      for an `INC`, looked for among the `increments:` of the roadmap of the change's own
+      folder, where the to-do reads it: a mandate waiting for something that does not exist
+      there waits for nothing, in silence.
 
   REF002:
     level: warn
@@ -1870,10 +1874,12 @@ checks:
       for what belongs to no thread) is checked the same way. Runs with `--base`.
   BR006:
     level: warn
-    title: a change contract withdrawn, brought back, its forecast moved, or marked a hotfix, when or where it may not be
+    title: a change contract withdrawn, brought back, its forecast or what it waits for moved, or marked a hotfix, when or where it may not be
     prevents: >
       The fields that move in place on an immutable `CHG` since 4.10.0 -- `status: withdrawn`
-      with `withdrawn_by`, and `affects` -- moving without anybody deciding it. In any mode: a
+      with `withdrawn_by`, and `affects`, and from 4.15.0 pinned, or no version that reads,
+      `depends_on`, which is said as `affects` is, and whose changes waiting for a withdrawn one
+      are told with those deriving from it -- moving without anybody deciding it. In any mode: a
       change brought to `withdrawn` from a state other than `approved`; its `affects` changed
       once it is past `approved`; and, said to whoever withdraws it, the changes deriving from
       it that stop waiting for it without being what withdrew it. In the additive mode, also: a

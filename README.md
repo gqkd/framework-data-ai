@@ -344,8 +344,9 @@ puts in one thread what has to be written together: the work whose forecasts in 
 meet, on one anchor, on a section and one named inside it, or on a whole document and any of
 its sections; the entries decided together. From 4.11.0 a mandate approved is a thread by
 itself, for whoever among the `people` holds `implement` and writes its code: it waits for the
-decisions and the changes it derives from and for what its increments require, not for a known
-issue it derives from and none of them requires -- open, it is a node anybody who holds `write`
+decisions and the changes it derives from and for what its increments require -- from 4.15.0
+pinned, for what its own `depends_on` names too --, not for a known issue it derives from that
+none of them requires and its `depends_on` does not name -- open, it is a node anybody who holds `write`
 may take while every mandate that repairs it waits; once one is to do, nobody takes it, the to-do
 lists it with every mandate to do that repairs it, and the thread of the one it lists alone closes
 it, or the thread that claimed it before --; two mandates sharing a code prefix of the
