@@ -141,7 +141,7 @@ repository. Five forms, each one call:
               delivery folder are compared with what the state keeps -- the file's repository
               and branch at `--status` and the first call too, which go on with the state's --:
               what differs is an alarm, the launch stops there and a new one starts from the
-              copy. The processes a run leaves are
+              copy; a `config.worktree` of blanks alone counts as none. The processes a run leaves are
               stopped at its end, and at the resume. git runs with no hook and no fsmonitor,
               and is printed so for the worktree. A launch with no copy, made before, is
               resumed on the print in its launch file, as 4.13.0 did. A copy goes, with its
@@ -1287,6 +1287,12 @@ def worktree_pointers(repo: Path, tree: Path) -> tuple[dict | None, str | None]:
             parts[name] = None
         except OSError:
             return None, f"{admin / name} does not read"
+    # A `config.worktree` with nothing but the blanks git's configuration skips -- space, tab,
+    # line breaks -- carries no key: Claude Code writes one empty at its start, and read as `""`
+    # it made the print differ from the first call's, an alarm for nothing. Any other content,
+    # a comment or a section with no key included, is kept and compared.
+    if parts["config.worktree"] is not None and not parts["config.worktree"].strip(" \t\r\n"):
+        parts["config.worktree"] = None
     said = (parts["commondir"] or "").strip()
     if not said or (Path(said) if Path(said).is_absolute() else admin / said).resolve() != common:
         return None, f"{admin / 'commondir'} does not name {common}"

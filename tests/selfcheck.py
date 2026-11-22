@@ -10300,6 +10300,14 @@ def _code_copy_alarms():
                 or "rimasto-vivo" not in said.getvalue():
             problems.append(f"the first call with processes it could not stop: exit {code}, "
                             f"{said.getvalue()[-300:]!r}")
+        # An empty one, as Claude Code writes at its start, carries no key: no alarm.
+        w.run("--repo", str(w.code))
+        r = w.run("--launch", scene={"also": _rewrite(
+            f"(Path({str(admin)!r}) / 'config.worktree').write_text('\\n')")})
+        if "git files" in r.stdout:
+            problems.append(f"an empty config.worktree, as Claude Code writes it at its start, "
+                            f"raises an alarm: {r.stdout[-300:]!r}")
+        (admin / "config.worktree").unlink(missing_ok=True)
         w.run("--repo", str(w.code))
         r = w.run("--launch", scene={"also": _rewrite(
             f"(Path({str(admin)!r}) / 'config.worktree')"

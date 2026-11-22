@@ -458,7 +458,8 @@ it:
   its `commondir`, `gitdir` and `config.worktree` -- with what the first call left, before the
   preparation the brief names runs: a preparation that writes them -- `git config --worktree`,
   `git sparse-checkout` -- stops `--launch` on the alarm too, and the brief does not name one;
-  a delivery folder made a link is never written through. Where they differ, the launch stops:
+  a delivery folder made a link is never written through. A `config.worktree` of blanks alone
+  counts as none, as git reads it. Where they differ, the launch stops:
   `ALARM`, said and kept in `stato.json`, `--resume` refuses, `--status` says it, and a new
   launch, the first call, starts again from the copy without taking the launch file's history.
   Where the worktree's git files changed, git is not run there, and the first call says how to
