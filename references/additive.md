@@ -107,13 +107,15 @@ line that writes it or takes it off is a `BR006`. Two people
 opening two such mandates in the same minute both pass that check, on two claims: the `open` whose
 push lands second says it, unless its fetch or its computing of the to-do after the push fails;
 the one that landed first may be told by nothing; who goes first is theirs to agree. A `KI` an
-approved `CHG` derives from is not waited for -- the change is what repairs it --, unless an
-increment of the change requires it, one it carries or one that lists it in `changes`, or, from
-4.15.0 pinned, or no version that reads, its own `depends_on` names it: then it is a wait, the
-order a roadmap wants or the one the mandate says. From that version a change waits for its
-`depends_on` as for what it derives from. An open one not waited for is what the change repairs; a
-parked one is never listed, and is waited for only where an increment requires it or, from that
-version, a `depends_on` names it. While an approved change repairs
+approved `CHG` derives from is not waited for -- the change is what repairs it --, unless, below
+4.15.0 pinned, an increment of the change requires it, one it carries or one that lists it in
+`changes`, or, from 4.15.0 pinned, or no version that reads, its own `depends_on` names it: then
+it is a wait, the order a roadmap wanted or the one the mandate says. From that version the
+`requires` of an increment composes it -- what the digest draws and counts -- and orders nothing,
+and a change waits for its `depends_on` as for what it derives from: the roadmap groups the work,
+and what a mandate waits for is on the mandate. An open one not waited for is what the change
+repairs; a parked one is never listed, and is waited for only where, below that version, an
+increment requires it, or a `depends_on` names it. While an approved change repairs
 a `KI` and is to do, the issue is no node of its own, even where another change waits for it,
 and the to-do lists it with every mandate to do that repairs it; while every change that
 repairs it waits, the issue is a node, which anybody who holds `write` may take, so that nothing
@@ -136,9 +138,9 @@ mandate written `implemented`, rest on who writes them, on whatever branch: no c
 -- but, from 4.13.0, `join --finish` and `--merge` refuse while a change the join brings in with its
 code is not `implemented` on the join's branch, and `join` asks whoever
 runs it about one written `implemented` on a thread's branch with no line of its merge request.
-The change still waits for the decisions and the changes it derives from, and for what its
-increments require -- and, from 4.15.0 pinned, or no version that reads, for its `depends_on`,
-which is not read while an open thread holds it.
+The change still waits for the decisions and the changes it derives from, and, below 4.15.0
+pinned, for what its increments require -- and, from 4.15.0 pinned, or no version that reads, for
+its `depends_on`, which is not read while an open thread holds it.
 So a mandate whose code is merged, and whose closing is pushed on its branch, is ready -- from 4.13.0, one whose verification carries the line of its merge request,
 pushed, its code merged by the join --, and the next join that lands the ready threads lands
 it; one whose code was merged while no thread held it -- it waited for another on the same

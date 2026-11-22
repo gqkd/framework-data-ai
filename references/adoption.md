@@ -55,7 +55,12 @@ a same-version no-op establishes independent contribution authority.
 
 Review new findings and historical repairs separately; preserve annotations only while
 their findings still exist (`AN001`). `FW001`, `FW002`, `FW003` and, from 4.12.0, `FW004` and
-`FW005` identify version and pin work. With explicit approval, add `--adopt`: it changes
+`FW005` identify version and pin work. In the additive mode, moving to 4.15.0 or later from
+an earlier version, the report also lists the approved changes that stop waiting for what an
+increment's `requires` named, with the `depends_on` line that keeps each wait, the known issues
+a change comes to repair at once if no line is written, and the hotfixes that come to repair a
+known issue it held from them. `audit` asks whoever adopts which waits to
+keep and writes them before `--adopt`, which refuses when the list cannot be computed. With explicit approval, add `--adopt`: it changes
 `framework.yaml` and the framework's sections of `AGENTS.md`, the ones marked
 `<!-- framework-section: ... -->` in the template,
 and nothing else. The report lists those sections with the text to be written: a missing

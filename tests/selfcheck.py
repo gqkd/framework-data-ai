@@ -15325,6 +15325,378 @@ def _change_depends_on():
     return problems
 
 
+@check("from 4.15.0 the requires of an increment only says what composes it: no change waits for it, a known issue a change derives from is what it repairs though its increment requires it, an increment with requires is still not one to decompose, an issue an open thread held is said with it when its change is to do and stays the thread's while the change waits, and the to-do and migrate.py say what a move takes from each mandate's waits")
+def _requires_groups():
+    # The roadmap is a picture for whoever reads it, and the order of the work is the work's
+    # (`GROUPING_SINCE`): below it a change carrying an increment waits for what the increment
+    # requires, as since 4.3.0; from it no change does, and what a mandate has to wait for it says
+    # itself, in `derives_from` or `depends_on` (`CHANGE_DEPENDS_SINCE`). What composes an
+    # increment still makes it one not to decompose, and `RMP003` calls what it lists a component.
+    problems = []
+    v = _load(VALIDATE, "validate_grouping")
+    since = v.GROUPING_SINCE
+
+    def chg(i, **extra):
+        meta = dict(schema="framework/change-contract/v1", artifact_type="change-contract",
+                    lifecycle="immutable", status="approved", id=i, products="[q]", owners="[o]",
+                    created="2026-06-01", approvers="[Owner]")
+        meta.update(extra)
+        return _fm(**meta) + f"# {i} title\n"
+
+    def world(pin: str, tmp: Path) -> _Repo:
+        origin = tmp / f"origin-{pin}.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                       env={**os.environ, **_WORK_ENV})
+        seed = _Repo(tmp / f"seed-{pin}")
+        seed.write("framework.yaml", f"framework_version: {pin}\n")
+        seed.write(".framework/work.yaml",
+                   "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+        seed.write("products/q/OPEN.md", _register({
+            "OD-601": {"status": "open", "affects": "[products/q/A.md]"},
+            "KI-602": {"status": "open", "affects": "[products/q/B.md]"},
+            "KI-603": {"status": "open", "affects": "[products/q/C.md]"},
+            "KI-604": {"status": "open", "affects": "[products/q/D.md]"}}))
+        seed.write("products/q/RMP.md", _fm(
+            schema="framework/roadmap/v1", artifact_type="roadmap", lifecycle="living",
+            status="active", products="[q]", owners="[o]", created="2026-06-01",
+            last_review="2026-06-01 09:00").replace("---\n\n", "delivery_stages:\n  s1:\n"
+            "    name: first\n    after: []\n    increments: [INC-001, INC-002, INC-003]\n"
+            "increments:\n"
+            "  INC-001:\n    state: committed\n    depends_on: []\n"
+            "    requires: [OD-601, KI-602]\n    changes: []\n"
+            "  INC-002:\n    state: committed\n    depends_on: []\n    requires: [KI-603]\n"
+            "    changes: []\n"
+            "  INC-003:\n    state: committed\n    depends_on: []\n    requires: [KI-604]\n"
+            "    changes: []\n---\n\n", 1)
+            + "# Roadmap\n\n### INC-001 · first\n\n### INC-002 · second\n\n"
+            "### INC-003 · third\n")
+        # CHG-601 carries INC-001, whose requires are an open decision and an issue it does not
+        # repair; CHG-602 carries INC-002 and derives from KI-603, which INC-002 requires;
+        # CHG-603 keeps its wait in its own depends_on. INC-003 has nothing carrying it, and
+        # what it requires composes it: not to decompose.
+        seed.write("products/q/changes/CHG-601-x.md", chg("CHG-601", derives_from="[INC-001]"))
+        seed.write("products/q/changes/CHG-602-x.md",
+                   chg("CHG-602", derives_from="[INC-002, KI-603]"))
+        seed.write("products/q/changes/CHG-603-x.md",
+                   chg("CHG-603", derives_from="[INC-001]", depends_on="[OD-601]"))
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        return seed
+
+    def todo(seed: _Repo, *extra: str) -> dict:
+        r = subprocess.run([sys.executable, str(TODO), "--root", str(seed.path), "--json", *extra],
+                           capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+        try:
+            return json.loads(r.stdout)
+        except ValueError:
+            problems.append(f"todo.py {' '.join(extra)} gave no JSON (exit {r.returncode}): "
+                            f"{r.stderr[-300:]}")
+            return {}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        for pin, want, waiting in (
+                (since, ["CHG-601", "CHG-602", "KI-602", "KI-604", "OD-601"], {"q": 1}),
+                ("4.14.0", ["KI-602", "KI-603", "KI-604", "OD-601"], {"q": 3})):
+            seed = world(pin, tmp)
+            got = todo(seed)
+            ids = sorted(i for t in got.get("threads", []) for n in t["nodes"] for i in n["ids"])
+            if got and (ids != want or (got.get("waiting") or {}) != waiting):
+                problems.append(f"pinned {pin}, the to-do has {ids} to do and waiting "
+                                f"{got.get('waiting')}, expected {want} and {waiting}: from "
+                                f"{since} no change waits for what its increment requires, and "
+                                "KI-603 is what CHG-602 repairs; below, all three wait")
+            repaired = (got.get("repaired") or {}).get("KI-603")
+            if pin == since and repaired != ["CHG-602"]:
+                problems.append(f"pinned {pin}, KI-603 is repaired by {repaired}, expected "
+                                "CHG-602, which derives from it")
+            if pin == since:
+                # Taken by a thread of work before the adoption, while it was a wait: said with
+                # that thread, which releases it to the mandate.
+                seed.git("branch", "work/q-ki-603", "main")
+                seed.git("tag", "-a", "claim/KI-603", "-m",
+                         "claim KI-603\n\nwho: Junior\nbranch: work/q-ki-603\n", "main")
+                seed.git("push", "-q", "origin", "work/q-ki-603", "refs/tags/claim/KI-603")
+                seed.git("fetch", "-q", "origin")
+                held = todo(seed).get("repaired_held")
+                if held != {"KI-603": "work/q-ki-603"}:
+                    problems.append(f"pinned {pin}, repaired_held is {held}, expected KI-603 "
+                                    "with the thread that took it")
+            if pin == "4.14.0":
+                lost = todo(seed, "--lost-waits", "HEAD", "--since", "4.14.0", "--rules-version", since)
+                want_lost = {"CHG-601": (["OD-601", "KI-602"], [], ["OD-601", "KI-602"], []),
+                             "CHG-602": (["KI-603"], ["KI-603"], ["KI-603"], []),
+                             "CHG-603": (["KI-602"], [], ["OD-601", "KI-602"], [])}
+                got_lost = {c: (w.get("lost"), w.get("repairs"), w.get("depends_on"),
+                                w.get("at_once")) for c, w in lost.items()}
+                if got_lost != want_lost:
+                    problems.append(f"--lost-waits gives {got_lost}, expected {want_lost}: "
+                                    "CHG-603 keeps the wait its depends_on names and loses the "
+                                    "other, CHG-602's issue becomes a repair if left out")
+                # `migrate.py` reads the same from the framework of arrival, before `--adopt`.
+                mig = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py",
+                            "migrate_lost_waits")
+                via = {c: w.get("lost") for c, w in
+                       mig.lost_waits(ROOT, seed.path, "HEAD", "4.14.0", since, None).items()}
+                if via != {c: w[0] for c, w in want_lost.items()}:
+                    problems.append(f"migrate.py's lost_waits gives {via}, expected what the "
+                                    "to-do says")
+                # A move that does not cross the rule says nothing, and reads no tree: not even
+                # a commit that is not there.
+                for frm, to in ((since, since), ("4.14.0", "4.14.0")):
+                    same = todo(seed, "--lost-waits", "no-such-commit", "--since", frm,
+                                "--rules-version", to)
+                    if same:
+                        problems.append(f"--lost-waits from {frm} to {to} gives {same}, "
+                                        "expected nothing: the move does not cross the rule")
+
+        # The other shapes. CHG-604 derives from OD-606, still open, and from KI-605, which its
+        # increment requires with KI-613: it waits for the decision, so it holds no repair, and
+        # KI-605 taken by a thread stays that thread's (the second form of the passage). KI-608 is
+        # parked: never listed, and from the version neither waited for nor repaired. KI-607
+        # waits for an increment, as an entry's `depends_on` always did. CHG-606 is a hotfix,
+        # which from 4.12.0 waits for nothing, but whose repair of KI-614 waited for OD-609;
+        # INC-007 lists CHG-607 in `changes`; CHG-609 receives INC-008 from CHG-608, withdrawn;
+        # CHG-610 repairs KI-612, which no increment requires; CHG-615 derives from KI-616, which
+        # no increment requires, and waits for OD-617 only through INC-009: with no line it is to
+        # do at once, and repairs KI-616 from the move. Without a version that reads, as from the
+        # version.
+        def world2(pin: str | None, tmp: Path) -> _Repo:
+            name = pin or "none"
+            origin = tmp / f"origin2-{name}.git"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)],
+                           check=True, env={**os.environ, **_WORK_ENV})
+            seed = _Repo(tmp / f"seed2-{name}")
+            seed.write("framework.yaml", f"framework_version: {pin}\n" if pin else "{}\n")
+            seed.write(".framework/work.yaml",
+                       "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+            seed.write("products/q/OPEN.md", _register({
+                "KI-605": {"status": "open", "affects": "[products/q/E.md]"},
+                "OD-606": {"status": "open", "affects": "[products/q/F.md]"},
+                "KI-607": {"status": "open", "affects": "[products/q/G.md]",
+                           "depends_on": "[INC-004]"},
+                "KI-608": {"status": "parked", "affects": "[products/q/H.md]"},
+                "OD-609": {"status": "open", "affects": "[products/q/I.md]"},
+                "OD-610": {"status": "open", "affects": "[products/q/J.md]"},
+                "OD-611": {"status": "open", "affects": "[products/q/K.md]"},
+                "KI-612": {"status": "open", "affects": "[products/q/L.md]"},
+                "KI-613": {"status": "open", "affects": "[products/q/M.md]"},
+                "KI-614": {"status": "open", "affects": "[products/q/N.md]"},
+                "KI-616": {"status": "open", "affects": "[products/q/O.md]"},
+                "OD-617": {"status": "open", "affects": "[products/q/P.md]"}}))
+            row = lambda inc, req, changes="[]": (
+                f"  {inc}:\n    state: committed\n    depends_on: []\n    requires: {req}\n"
+                f"    changes: {changes}\n")
+            seed.write("products/q/RMP.md", _fm(
+                schema="framework/roadmap/v1", artifact_type="roadmap", lifecycle="living",
+                status="active", products="[q]", owners="[o]", created="2026-06-01",
+                last_review="2026-06-01 09:00").replace("---\n\n", "delivery_stages:\n  s1:\n"
+                "    name: first\n    after: []\n"
+                "    increments: [INC-004, INC-005, INC-006, INC-007, INC-008, INC-009]\n"
+                "increments:\n" + row("INC-004", "[KI-605, KI-613]") + row("INC-005", "[KI-608]")
+                + row("INC-006", "[OD-609]") + row("INC-007", "[OD-610]", "[CHG-607]")
+                + row("INC-008", "[OD-611]") + row("INC-009", "[OD-617]") + "---\n\n", 1)
+                + "# Roadmap\n\n" + "".join(f"### INC-00{i} · {i}\n\n" for i in range(4, 10)))
+            seed.write("products/q/changes/CHG-604-x.md",
+                       chg("CHG-604", derives_from="[INC-004, KI-605, OD-606]"))
+            seed.write("products/q/changes/CHG-605-x.md",
+                       chg("CHG-605", derives_from="[INC-005, KI-608]"))
+            seed.write("products/q/changes/CHG-606-x.md",
+                       chg("CHG-606", derives_from="[INC-006, KI-614]", hotfix="true"))
+            seed.write("products/q/changes/CHG-607-x.md", chg("CHG-607"))
+            seed.write("products/q/changes/CHG-608-x.md",
+                       chg("CHG-608", status="withdrawn", derives_from="[INC-008]",
+                           withdrawn_by="[CHG-609]"))
+            seed.write("products/q/changes/CHG-609-x.md", chg("CHG-609"))
+            seed.write("products/q/changes/CHG-610-x.md", chg("CHG-610", derives_from="[KI-612]"))
+            seed.write("products/q/changes/CHG-615-x.md",
+                       chg("CHG-615", derives_from="[INC-009, KI-616]"))
+            seed.commit("base", "2026-06-01T09:00:00+02:00")
+            seed.git("remote", "add", "origin", str(origin))
+            seed.git("push", "-q", "origin", "main")
+            return seed
+
+        now_to_do = ["CHG-605", "CHG-607", "CHG-609", "CHG-610", "CHG-615", "KI-605", "KI-613",
+                     "OD-606", "OD-609", "OD-610", "OD-611", "OD-617"]
+        now_repaired = {"KI-612": ["CHG-610"], "KI-614": ["CHG-606"], "KI-616": ["CHG-615"]}
+        for pin, want, waiting, mended in (
+                (since, now_to_do, {"q": 2}, now_repaired),
+                (None, now_to_do, {"q": 2}, now_repaired),
+                ("4.14.0", ["CHG-610", "KI-605", "KI-613", "KI-614", "KI-616", "OD-606",
+                            "OD-609", "OD-610", "OD-611", "OD-617"], {"q": 6},
+                 {"KI-612": ["CHG-610"]})):
+            seed = world2(pin, tmp)
+            got = todo(seed)
+            ids = sorted(i for t in got.get("threads", []) for n in t["nodes"] for i in n["ids"])
+            hot = [h["ids"] for h in got.get("hotfixes", [])]
+            if got and (ids != want or (got.get("waiting") or {}) != waiting
+                        or hot != [["CHG-606"]] or (got.get("repaired") or {}) != mended):
+                problems.append(f"pinned {pin or 'nothing'}, the other shapes: to do {ids}, "
+                                f"waiting {got.get('waiting')}, hotfixes {hot}, repaired "
+                                f"{got.get('repaired')}; expected {want}, {waiting}, "
+                                f"[['CHG-606']] and {mended}")
+            if pin == since:
+                # KI-605 taken while it was a wait, its change still waiting for OD-606: the
+                # thread keeps it, and it is no repair held.
+                seed.git("branch", "work/q-ki-605", "main")
+                seed.git("tag", "-a", "claim/KI-605", "-m",
+                         "claim KI-605\n\nwho: Junior\nbranch: work/q-ki-605\n", "main")
+                seed.git("push", "-q", "origin", "work/q-ki-605", "refs/tags/claim/KI-605")
+                seed.git("fetch", "-q", "origin")
+                after = todo(seed)
+                claims = ((after.get("open") or {}).get("work/q-ki-605") or {}).get("claims")
+                if "KI-605" in (after.get("repaired_held") or {}) or claims != ["KI-605"]:
+                    problems.append(f"pinned {pin}, KI-605 taken while CHG-604 waits for "
+                                    f"OD-606: repaired_held {after.get('repaired_held')}, the "
+                                    f"thread claims {claims}; expected the thread's, and no "
+                                    "repair held")
+            if pin == "4.14.0":
+                want_lost = {
+                    "CHG-604": (["KI-605", "KI-613"], ["KI-605"], ["KI-605", "KI-613"], False, []),
+                    "CHG-605": (["KI-608"], [], ["KI-608"], False, []),
+                    "CHG-606": ([], ["KI-614"], None, True, []),
+                    "CHG-607": (["OD-610"], [], ["OD-610"], False, []),
+                    "CHG-609": (["OD-611"], [], ["OD-611"], False, []),
+                    "CHG-615": (["OD-617"], [], ["OD-617"], False, ["KI-616"])}
+                # From 4.10.0, before the mandates were apart and the hotfixes out of the
+                # threads: CHG-606 waited for OD-609 then, and what CHG-610 repairs from 4.11.0 is
+                # no wait a `requires` held, and is not listed.
+                for frm, want_from in (("4.14.0", want_lost),
+                                       ("4.10.0", {**want_lost,
+                                                   "CHG-606": (["OD-609"], ["KI-614"], None,
+                                                               True, [])})):
+                    lost = todo(seed, "--lost-waits", "HEAD", "--since", frm,
+                                "--rules-version", since)
+                    got_lost = {c: (w.get("lost"), w.get("repairs"), w.get("depends_on"),
+                                    w.get("hotfix"), w.get("at_once")) for c, w in lost.items()}
+                    if got_lost != want_from:
+                        problems.append(f"--lost-waits from {frm} on the other shapes gives "
+                                        f"{got_lost}, expected {want_from}: a parked issue is "
+                                        "no repair, a hotfix has no line and from 4.12.0 only "
+                                        "what it comes to repair, the `changes` and "
+                                        "`withdrawn_by` ways count, a repair of 4.11.0 does not, "
+                                        "and what a change repairs at once with no line is said")
+                # With no version of arrival given, this to-do's own: the list from the version's
+                # step, nothing before it.
+                own = todo(seed, "--lost-waits", "HEAD", "--since", "4.14.0")
+                ahead = v.rules_hold({"framework_version": REGISTRY["version"]}, since)
+                if {c: w.get("lost") for c, w in own.items()} != (
+                        {c: w[0] for c, w in want_lost.items()} if ahead else {}):
+                    problems.append(f"--lost-waits with no --rules-version gives {own}, expected "
+                                    f"the list read by the rules of {REGISTRY['version']}")
+                shapes = seed
+
+        # `migrate.py` of a framework that declares the version, run whole on the other shapes:
+        # the section it prints, and the problem that stops `--adopt` when the to-do cannot say.
+        # The framework is a clone of this one with the working tree on it, so the case runs
+        # before the version's step.
+        arrival = tmp / "arrival"
+        subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT),
+                        str(arrival)], check=True, capture_output=True)
+        patch = subprocess.run(["git", "-C", str(ROOT), "diff", "HEAD", "--binary"],
+                               capture_output=True, check=True).stdout
+        if patch:
+            subprocess.run(["git", "-C", str(arrival), "apply", "--binary", "-"], input=patch,
+                           check=True, capture_output=True)
+        # Before the version's step the clone is made to declare it. From the step the registry
+        # is left as it is, and on a clean tree, as in CI, the commit is empty.
+        if not v.rules_hold({"framework_version": REGISTRY["version"]}, since):
+            reg = arrival / "schemas" / "artifact-types.yaml"
+            reg.write_text(re.sub(r'^version: "[^"]*"$', f'version: "{since}"',
+                                  reg.read_text(encoding="utf-8"), count=1, flags=re.M),
+                           encoding="utf-8")
+        subprocess.run(["git", "-C", str(arrival), "commit", "-qa", "--allow-empty", "-m",
+                        f"declares {since} or later"],
+                       check=True, capture_output=True, env={**os.environ, **_WORK_ENV})
+
+        def migrate(*extra: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, "-I", "-B",
+                                   str(arrival / "skills" / "audit" / "scripts" / "migrate.py"),
+                                   "--root", str(shapes.path), "--framework", str(arrival),
+                                   *extra], capture_output=True, text=True,
+                                  env={**os.environ, **_WORK_ENV})
+        r = migrate("--json")
+        try:
+            report = json.loads(r.stdout)
+        except ValueError:
+            report = {}
+            problems.append(f"migrate.py on the other shapes gave no JSON (exit {r.returncode}): "
+                            f"{r.stderr[-400:]}")
+        if report:
+            via = {c: w.get("lost") for c, w in (report.get("lost_waits") or {}).items()}
+            if via != {c: w[0] for c, w in want_lost.items()} or report.get("problems"):
+                problems.append(f"migrate.py lists {via} with problems {report.get('problems')}, "
+                                "expected what the to-do says and no problem")
+        printed = migrate().stdout
+        for line in ("-- MANDATES THAT STOP WAITING (6)",
+                     "KI-616: it derives from it, and with no line written it is to do at once "
+                     "and repairs it from the move",
+                     "to keep it: depends_on: [KI-605, KI-613]",
+                     "KI-605: it derives from it too, and left out of the line becomes what it "
+                     "repairs",
+                     "KI-614: from the move what this hotfix repairs, which it derives from"):
+            if line not in printed:
+                problems.append(f"migrate.py does not print {line!r}: {printed[-600:]}")
+        if "KI-608: it derives from it too" in printed:
+            problems.append("migrate.py says the parked KI-608 becomes a repair")
+        # The to-do of the framework of arrival cannot say: a problem that names it, the
+        # findings kept, and `--adopt` writes nothing.
+        todo_py = arrival / "skills" / "audit" / "scripts" / "todo.py"
+        todo_py.write_text(todo_py.read_text(encoding="utf-8").replace(
+            "def main() -> int:\n", "def main() -> int:\n    sys.exit('broken on purpose')\n", 1),
+            encoding="utf-8")
+        subprocess.run(["git", "-C", str(arrival), "commit", "-qam", "a broken to-do"],
+                       check=True, capture_output=True, env={**os.environ, **_WORK_ENV})
+        broken = migrate("--json")
+        try:
+            said = json.loads(broken.stdout).get("problems") or []
+        except ValueError:
+            said = [f"no JSON: {broken.stderr[-300:]}"]
+        if not any("the to-do of the framework could not say" in x and "broken on purpose" in x
+                   for x in said) or any("could not compare" in x for x in said):
+            problems.append(f"with a broken to-do, migrate.py says {said}: expected the to-do "
+                            "named, not the validators")
+        pinned = (shapes.path / "framework.yaml").read_text(encoding="utf-8")
+        migrate("--adopt")
+        if (shapes.path / "framework.yaml").read_text(encoding="utf-8") != pinned:
+            problems.append("--adopt wrote the number while the list of lost waits could not "
+                            "be computed")
+        # A framework of arrival before the version is not asked: its to-do has no such question.
+        mig = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_lost_below")
+        try:
+            below = mig.lost_waits(arrival, shapes.path, "HEAD", "4.13.0", "4.14.0", None)
+        except RuntimeError as e:
+            below = str(e)
+        if below != {}:
+            problems.append(f"migrate.py asked the to-do of a 4.14.0 framework of arrival: {below}")
+        # And with the to-do mended, `--adopt` writes the number: the refusal above was the list's.
+        subprocess.run(["git", "-C", str(arrival), "revert", "--no-edit", "HEAD"], check=True,
+                       capture_output=True, env={**os.environ, **_WORK_ENV})
+        done = migrate("--adopt")
+        if (shapes.path / "framework.yaml").read_text(encoding="utf-8") == pinned:
+            problems.append(f"with the to-do mended, --adopt still wrote nothing: "
+                            f"{(done.stdout + done.stderr)[-500:]}")
+
+        # RMP003 calls what an increment lists a component from the version, a prerequisite below.
+        for pin, word in ((since, "component"), ("4.14.0", "prerequisite")):
+            repo = _Repo(tmp / f"rmp-{pin}")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            repo.write("products/q/OPEN.md", _register({}))
+            repo.write("products/q/RMP.md", _fm(
+                schema="framework/roadmap/v1", artifact_type="roadmap", lifecycle="living",
+                status="active", products="[q]", owners="[o]", created="2026-06-01",
+                last_review="2026-06-01 09:00").replace("---\n\n", "increments:\n"
+                "  INC-001:\n    state: committed\n    depends_on: []\n    requires: [KI-999]\n"
+                "    changes: []\n---\n\n", 1) + "# Roadmap\n\n### INC-001 · first\n")
+            repo.commit("base", "2026-06-01T09:00:00+02:00")
+            said = [f["message"] for f in (repo.validate()[1] or {}).get("findings", [])
+                    if f["code"] == "RMP003"]
+            if not said or word not in said[0]:
+                problems.append(f"pinned {pin}, RMP003 says {said}, expected a {word}")
+    return problems
+
+
 @check("AFF001 says an anchor that names nothing, where it can still compute a thread, and affects has one form")
 def _affects_anchors():
     problems = []

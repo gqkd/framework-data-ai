@@ -29,11 +29,13 @@ approved, at a join.
 
 THE EDGES order and never join: an entry waits for what its `depends_on` names; a change for the
 decisions and entries it derives from -- where a mandate is kept apart, not for a known issue
-but one its increments require, below -- and for the entries its increments require; from
+but one its increments require, below -- and, below `v.GROUPING_SINCE` pinned, for the entries
+its increments require, which from it only compose the increment; from
 `v.CHANGE_DEPENDS_SINCE` pinned, also for what its own `depends_on` names -- an increment there
 in its product, `<product>/INC-NNN`, as an entry's; not one it carries or one that lists it in
 `changes`, nothing of a hotfix's, and nothing while an open thread holds the change --, a known
-issue named there a wait and never a repair; an increment for the increments it depends on. A node is TO DO when everything it waits for is closed on the main
+issue named there a wait and never a repair; an increment for the increments it depends on. A
+node is TO DO when everything it waits for is closed on the main
 line; AFTER THE JOIN when what it waits for is closed on the branch of a thread that is ready;
 AFTER THREAD X when it is closed on a thread open and not ready yet; WAITING otherwise, and then
 it is only counted.
@@ -60,11 +62,12 @@ and nothing else: not its `affects`, not the `documents` of its block. Two manda
 prefixes meet are two threads, each said to share them with the other; whoever opens one makes
 the other wait for it, "after thread X", until the join lands it. A mandate with no code
 prefixes is said to have none, and makes nobody wait. A known issue an approved change derives
-from is not waited for -- the change is what repairs it --, unless an increment of the change
-requires it, one it carries or one that lists it in `changes`, or, from `v.CHANGE_DEPENDS_SINCE`,
-its own `depends_on` names it: then it is a wait, the order a roadmap wants or the one the
-mandate says. An open one not waited for is what the change repairs; a parked one is never
-listed, and is waited for only where an increment requires it or a `depends_on` names it. While
+from is not waited for -- the change is what repairs it --, unless, below `v.GROUPING_SINCE`, an
+increment of the change requires it, one it carries or one that lists it in `changes`, or, from
+`v.CHANGE_DEPENDS_SINCE`, its own `depends_on` names it: then it is a wait, the order a roadmap
+wanted or the one the mandate says. An open one not waited for is what the change repairs; a
+parked one is never listed, and is waited for only where, below `v.GROUPING_SINCE`, an increment
+requires it, or a `depends_on` names it. While
 an approved change to do repairs a known issue, it is no node of its own -- nobody takes it apart
 from them, even where another change waits for it -- and is listed with every mandate to do that
 repairs it; while every change that repairs it waits, the issue is a node, so that nothing a
@@ -77,8 +80,8 @@ thread claimed before -- while its change waited, before the change was approved
 the adoption -- is said with that thread, which releases its claim: the mandate's thread then
 closes it, `closed_by` the change, once the code is merged -- from `LINK_SINCE` the join does --,
 and two branches never write its row. The other edges stay: the
-decisions and the changes a change derives from, the entries its increments require and, from
-`v.CHANGE_DEPENDS_SINCE`, its own `depends_on`, where a known issue is a wait -- not read while an
+decisions and the changes a change derives from, below `v.GROUPING_SINCE` the entries its
+increments require and, from `v.CHANGE_DEPENDS_SINCE`, its own `depends_on`, where a known issue is a wait -- not read while an
 open thread holds the change, which is fixed until its join. So a
 mandate whose code is merged and whose closing is pushed is ready -- from `LINK_SINCE`, one whose
 verification carries the line of its merge request --, and the next join opened on
@@ -394,11 +397,13 @@ def depends_of(tree: Tree, change, incs: set[str], taken=frozenset()) -> set[str
 
 
 def nodes_of(tree: Tree, policy: dict, apart: bool = False, depends: bool = False,
-             taken=frozenset()) -> tuple[list[Node], list[str]]:
+             taken=frozenset(), grouping: bool = False) -> tuple[list[Node], list[str]]:
     """The nodes of the main line, and the changes in draft, to be approved. `apart`: a mandate
     is kept apart, and an open known issue an approved change to do repairs is no node.
     `depends`: a change waits for its own `depends_on` too, and a known issue named there is a
-    wait, never a repair."""
+    wait, never a repair. `grouping` (`v.GROUPING_SINCE`): what an increment requires only
+    composes it -- no change waits for it, and a known issue a change derives from is what
+    it repairs even where its increment requires it."""
     out: list[Node] = []
     # A known issue an approved change derives from is not waited for: waiting for it to close
     # first would hold the change on what the change itself repairs. Open, it is what the change
@@ -408,7 +413,8 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False, depends: bool = Fals
     # and one its mandates land without closing is a node again, since they are approved no
     # longer. A mandate's thread does not claim it, and its own `depends_on` and `decide_with`
     # are not followed while it is in their hands. One an increment of the change requires --
-    # one it carries, or one that lists it in `changes` -- is the order a roadmap wants, and,
+    # one it carries, or one that lists it in `changes` -- is, below `grouping`, the order a
+    # roadmap wanted, and,
     # with `depends`, one the change's own `depends_on` names the order the mandate says: a
     # wait for that change, which does not repair it, and a node while no other approved change
     # to do repairs it.
@@ -418,8 +424,9 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False, depends: bool = Fals
             if a.meta.get("status") != "approved":
                 continue
             named, carried = tree.derives(a)
-            required = {str(r) for inc in carried | listing_of(tree, ident)
-                        for r in v.as_list((tree.increments.get(inc) or {}).get("requires"))}
+            required = set() if grouping else {
+                str(r) for inc in carried | listing_of(tree, ident)
+                for r in v.as_list((tree.increments.get(inc) or {}).get("requires"))}
             deps = (depends_of(tree, a, carried | listing_of(tree, ident), taken)
                     if depends else set())
             # Held only by a mandate that is to do: one that waits would hold its issue while
@@ -476,9 +483,10 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False, depends: bool = Fals
         kind = "decision" if any(i.startswith("OD-") for i in ids) else "work"
         out.append(Node(ids, kind, home, products, anchors, bool(anchors), preds,
                         everywhere and not anchors))
-    # Changes approved; drafts are listed apart. A change waits for what its increments require,
-    # the ones it derives from and, as the changes written before 4.3.0 are listed, the ones that
-    # list it in `changes`; with `depends`, for what its own `depends_on` names (`depends_of`).
+    # Changes approved; drafts are listed apart. A change waits for what it derives from; below
+    # `grouping`, for what its increments require -- the ones it derives from and, as the changes
+    # written before 4.3.0 are listed, the ones that list it in `changes` --; with `depends`, for
+    # what its own `depends_on` names (`depends_of`).
     drafts = []
     proposed = sorted((d for d, s in tree.decisions.items() if s == "proposed"), key=order)
     listing: dict[str, set[str]] = {}
@@ -498,7 +506,7 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False, depends: bool = Fals
         product = product_of_path(rel) or "radice"
         derived_kis = {w for w in waits if w.startswith("KI-")}
         required = set()
-        for inc in incs | listing.get(ident, set()):
+        for inc in () if grouping else incs | listing.get(ident, set()):
             required |= {str(r) for r in v.as_list((tree.increments.get(inc) or {}).get("requires"))}
         deps = depends_of(tree, a, incs | listing.get(ident, set()), taken) if depends else set()
         waits |= required | deps
@@ -799,7 +807,8 @@ def compute(root: Path, remote: str, main: str) -> dict:
     # meanwhile neither holds it nor takes from it the known issues it repairs.
     depends = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.CHANGE_DEPENDS_SINCE)
     taken = {ident for t in open_threads.values() for ident, _ in t["claims"]}
-    nodes, drafts = nodes_of(main_tree, policy, apart, depends, taken)
+    grouping = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.GROUPING_SINCE)
+    nodes, drafts = nodes_of(main_tree, policy, apart, depends, taken, grouping)
     abandoned = sorted(name for name in branches if name not in open_threads
                        and not name[len(prefix):].startswith(B.JOIN))
     trees: dict[str, Tree] = {}
@@ -1270,6 +1279,78 @@ def as_json(r: dict) -> dict:
              for u in r["unread"]]}
 
 
+def lost_waits(root: Path, ref: str, declared: str, arrival: str | None = None) -> dict[str, dict]:
+    """What adopting a version that brings `v.GROUPING_SINCE` takes from the waits of each
+    approved change, on the commit `ref` holds: what it waits for by the rules the version
+    `declared` reads and no longer by those of `arrival` -- this to-do's own version unless
+    given --, among what the `requires` of its increments names, by the three ways a change
+    reaches an increment: what the requires of an increment alone held. Each with the line of
+    `depends_on` that keeps it.
+
+    Nothing where the move does not cross `v.GROUPING_SINCE`, and the tree is not read: a
+    project declaring no version that reads has these rules already. A known issue the change
+    derives from, open, is said apart: left out of that line, it becomes what the change
+    repairs (`repairs`); a parked one is never repaired, and is only lost. Said apart too, in
+    `at_once`, a known issue the change derives from that no wait it loses names, but that those
+    waits held from it: with no line written the change is to do at once, and repairs it from
+    the move. A hotfix has no line, since the to-do reads no `depends_on` of a hotfix, and what
+    it comes to repair is all in `repairs`: below `HOTFIX_SINCE` declared it is said with the
+    waits it loses too; from it a hotfix waits for nothing, and it is said only with the known
+    issues it comes to repair, which what its increment required kept from it. `migrate.py`
+    prints it before `--adopt`; nothing is written."""
+    registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+    was = {"framework_version": declared}
+    now = {"framework_version": arrival or registry.get("version")}
+    if v.rules_hold(was, v.GROUPING_SINCE) or not v.rules_hold(now, v.GROUPING_SINCE):
+        return {}
+    scan = v.load_scan(registry, v.load_project(root))
+    if B.work_at(root, ref).get("mode") != "additive":
+        return {}
+    policy = policy_at(root, ref)
+    tree = Tree(B.snapshot(root, ref, registry, scan), registry)
+
+    def waits(rules: dict) -> tuple[dict[str, set[str]], dict[str, set[str]]]:
+        nodes, _ = nodes_of(tree, policy, v.rules_hold(rules, APART_SINCE),
+                            v.rules_hold(rules, v.CHANGE_DEPENDS_SINCE), frozenset(),
+                            v.rules_hold(rules, v.GROUPING_SINCE))
+        changes = [n for n in nodes if n.key.startswith("CHG-")]
+        return ({n.key: {x for x in n.preds if tree.known(x) and not tree.closed(x)}
+                 for n in changes}, {n.key: set(n.repairs) for n in changes})
+    (before, fixed), (after, fixes) = waits(was), waits(now)
+    hotfixes_apart = v.rules_hold(was, HOTFIX_SINCE)
+    out: dict[str, dict] = {}
+    for c, held in sorted(before.items(), key=lambda kv: order(kv[0])):
+        change = tree.changes[c]
+        hotfix = change.meta.get("hotfix") is True
+        if hotfix and hotfixes_apart:
+            gained = sorted({bare(x) for x in fixes.get(c, set()) - fixed.get(c, set())},
+                            key=order)
+            if gained:
+                out[c] = {"path": change.rel.replace("\\", "/"), "lost": [], "repairs": gained,
+                          "at_once": [], "hotfix": True, "depends_on": None}
+            continue
+        _, carried = tree.derives(change)
+        required = {str(r) for inc in carried | listing_of(tree, c)
+                    for r in v.as_list((tree.increments.get(inc) or {}).get("requires"))}
+        lost = sorted({bare(x) for x in (held - after.get(c, set())) & required}, key=order)
+        if not lost:
+            continue
+        derived = {str(x) for x in v.as_list(change.meta.get("derives_from"))}
+        have = [str(x) for x in v.as_list(change.meta.get("depends_on"))]
+        repairs = [x for x in lost if x in derived and x.startswith("KI-")
+                   and tree.entries.get(x, {}).get("status") == "open"]
+        # What it repairs from the move with no line written, that a wait held from it before:
+        # to do at once, it holds them now. A hotfix has no line, and all of it is its repairs.
+        at_once = sorted({bare(x) for x in fixes.get(c, set()) - fixed.get(c, set())}
+                         - set(repairs), key=order)
+        if hotfix:
+            repairs, at_once = sorted(set(repairs) | set(at_once), key=order), []
+        out[c] = {"path": change.rel.replace("\\", "/"), "lost": lost, "repairs": repairs,
+                  "at_once": at_once, "hotfix": hotfix,
+                  "depends_on": None if hotfix else sorted(set(have) | set(lost), key=order)}
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="The to-do of a project in the additive mode")
     ap.add_argument("--root", default=".", type=Path, help="the documentation repository")
@@ -1280,10 +1361,24 @@ def main() -> int:
     ap.add_argument("--out", type=Path, help="write the to-do to this file")
     ap.add_argument("--who", help="the name of a person: which threads to take are theirs to take, "
                                   "by the roles of the main line")
+    ap.add_argument("--lost-waits", metavar="REF",
+                    help="what adopting this version takes from the waits of the approved "
+                         "changes at REF, as JSON, read by the rules of --since: `migrate.py`")
+    ap.add_argument("--since", metavar="X.Y.Z", help="the version the project declares, with "
+                                                      "--lost-waits")
+    ap.add_argument("--rules-version", metavar="X.Y.Z",
+                    help="the version adopted, with --lost-waits: this to-do's own unless given")
     args = ap.parse_args()
     root = args.root.resolve()
     if not root.is_dir() or not git(root, "rev-parse", "--show-toplevel"):
         v.refuse(f"{root}: not a directory inside a git repository.")
+    if args.lost_waits:
+        if not args.since:
+            v.refuse("--lost-waits wants --since, the version the project declares.")
+        sys.stdout.write(json.dumps(lost_waits(root, args.lost_waits, args.since,
+                                               args.rules_version),
+                                    indent=2, ensure_ascii=False) + "\n")
+        return 0
     r = compute(root, args.remote, args.main)
     r["who"] = (args.who or "").strip() or None
     text = (json.dumps(as_json(r), indent=2, ensure_ascii=False) + "\n" if args.json

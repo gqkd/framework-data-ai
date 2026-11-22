@@ -4475,9 +4475,12 @@ types:
     #
     # No dates, here or anywhere in this document: the date of a milestone lives in the
     # digest's state, beside the hours and the sizes. An increment has no size either: it
-    # is worth the sum of what composes it -- the `OD` and `KI` it `requires`, which come
-    # first, and the `CHG` that realise it. A `CHG` names its increment in its own
-    # `derives_from`; `changes` is only for the older ones that do not, because a `CHG` is
+    # is worth the sum of what composes it -- the `OD` and `KI` it `requires`, drawn first, and
+    # the `CHG` that realise it. From 4.15.0 pinned, or no version that reads
+    # (`GROUPING_SINCE`), `requires` only says what composes the increment: no change waits for it, and
+    # what a change waits for is on the change, `derives_from` and `depends_on`. A `CHG`
+    # names its increment in its own `derives_from`; `changes` is only for the older ones
+    # that do not, because a `CHG` is
     # immutable and cannot be made to name it afterwards.
     maps:
       delivery_stages:

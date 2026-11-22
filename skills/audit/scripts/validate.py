@@ -208,6 +208,11 @@ DECISIONS_SINCE = "4.14.0"
 # an `OD`, a `KI` it does not repair, a `DEC`, a `CHG`, an `INC` of its product --, and the to-do,
 # `REF001` and `BR006` read it: below it the field is not read, and a mandate waits as it did.
 CHANGE_DEPENDS_SINCE = "4.15.0"
+# Where the `requires` of a roadmap's increment groups and does not order: it says what composes
+# the increment, which the digest draws and counts, and the to-do no longer makes a change wait
+# for it -- what a mandate waits for is on the mandate, `derives_from` and `depends_on`. Below
+# it a change carrying the increment waits for what the increment requires, as since 4.3.0.
+GROUPING_SINCE = "4.15.0"
 # The version whose rules this run reads, in place of the one the project declares: set by
 # `--rules-version`, which `migrate.py` passes so that what the project will be told once it
 # declares the version of arrival is seen before the number is written. The rules only:
@@ -4671,6 +4676,7 @@ def check_roadmap(arts: list[Artifact], report: Report, project: dict | None = N
                        + " depend on each other in a circle")
 
         # RMP003: what composes an increment.
+        grouping = rules_hold(project or {}, GROUPING_SINCE)
         listed: dict[str, str] = {}
         for inc, row in increments.items():
             for r in (str(x) for x in as_list(row.get("requires"))):
@@ -4678,8 +4684,11 @@ def check_roadmap(arts: list[Artifact], report: Report, project: dict | None = N
                 if not any(prod is None or binds(prod, e, scope) for _, e, scope in hits):
                     report.add("RMP003", a.rel,
                                f"{inc} requires {r}, which no open register of "
-                               f"{prod or 'this product'} declares: a prerequisite nobody "
-                               "can find is one that never blocks anything")
+                               f"{prod or 'this product'} declares: "
+                               + ("a component nobody can find is one the increment is "
+                                  "never measured by" if grouping else
+                                  "a prerequisite nobody can find is one that never blocks "
+                                  "anything"))
             for c in (str(x) for x in as_list(row.get("changes"))):
                 chg = changes.get(c)
                 if chg is None:

@@ -32,10 +32,14 @@ delivery_stages:
   #   increments: [INC-NNN]
 #
 # `increments`: one row per `### INC-NNN` below. An increment has no size of its own: it is
-# worth the sum of what composes it, the `OD` and `KI` it `requires`, which are resolved
-# first, and the `CHG` that realise it. A `CHG` names its increment in its own
-# `derives_from`; `changes` lists only the older ones that do not, because a `CHG` cannot be
-# edited after approval. `depends_on` names the increments that have to come first.
+# worth the sum of what composes it, the `OD` and `KI` it `requires` and the `CHG` that
+# realise it. From 4.15.0 pinned, or no version that reads, `requires` only says what composes
+# the increment: the digest draws them first in it, and no change waits for them; what a change
+# has to wait for it says itself, in its `derives_from` or its `depends_on`. Below it, a change
+# that carries the increment, or that `changes` lists, waits for them. A `CHG` names its
+# increment in its own `derives_from`; `changes` lists only the older ones that do not, because
+# a `CHG` cannot be edited after approval. `depends_on` names the increments that have to come
+# first.
 increments:
   INC-NNN:
     state: committed            # committed · shaped · conditional · delivered
@@ -85,7 +89,7 @@ written in `increments:` above, beside what the increment depends on, and nowher
 | Field | Content |
 |---|---|
 | Expected outcome | which `PBR` outcome it moves |
-| Evidence it depends on | what we still have to discover before it is worth doing; the increments and the decisions it waits for are in `increments:` above |
+| Evidence it depends on | what we still have to discover before it is worth doing; the increments it depends on and the decisions and issues that compose it are in `increments:` above |
 | Architecture enabler | what must exist first, with a pointer to a `DEC` |
 | Entry criteria | when it can start |
 | Exit criteria | when it is finished |

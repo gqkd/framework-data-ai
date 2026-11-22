@@ -48,6 +48,11 @@ FRAMEWORK = Path(__file__).resolve().parents[3]
 REGISTRY_REL = "schemas/artifact-types.yaml"
 WORK_REL = ".framework/work.yaml"
 VALIDATE_REL = "skills/audit/scripts/validate.py"
+TODO_REL = "skills/audit/scripts/todo.py"
+# The first version whose to-do answers `--lost-waits`: an older framework of arrival has
+# no such question to ask, and is not asked it. Whether the move crosses the rule that makes
+# the list -- `GROUPING_SINCE` -- is the to-do's to say, not this file's.
+LOST_WAITS_SINCE = "4.15.0"
 
 # The findings `--adopt` clears by writing a number, rather than by anybody editing a
 # document. They are not migration work and are not repairs: they are the migration itself,
@@ -295,6 +300,28 @@ def findings(validator: Path, root: Path, rules_version: str | None = None,
     out = json.loads(r.stdout)
     seen: Counter = Counter()
     return {key(f, seen): f for f in out["findings"]}
+
+
+def lost_waits(framework: Path, tree: Path, at: str, declared: str, current: str,
+               env: dict | None) -> dict:
+    """What adopting takes from the waits of the approved changes on the commit compared, from
+    the to-do of the framework of arrival, by the rules of `current`: from 4.15.0 the `requires`
+    of an increment composes it and orders nothing, and what a change waited for through it
+    alone it keeps only in its own `depends_on`. Said, never written: `--adopt` does not wait
+    for the lines, because a known issue the change derives from may be meant to become what it
+    repairs. But a list that cannot be computed is a problem, and `--adopt` refuses on it: the
+    adoption would otherwise take waits from mandates without saying which."""
+    if (semver(current) or (0, 0, 0)) < semver(LOST_WAITS_SINCE):
+        return {}
+    todo = framework / TODO_REL
+    r = subprocess.run([sys.executable, "-I", "-B", str(todo), "--root", str(tree),
+                        "--lost-waits", at, "--since", declared, "--rules-version", current],
+                       capture_output=True, text=True, env=env)
+    if r.returncode or not r.stdout.strip():
+        tail = (r.stderr or r.stdout).strip().splitlines()
+        raise RuntimeError(f"the to-do of the framework could not say what the move takes from "
+                           f"the waits of the mandates: {tail[-1] if tail else 'no output'}")
+    return json.loads(r.stdout)
 
 
 @contextmanager
@@ -1228,6 +1255,16 @@ def main() -> int:
                     old = findings(old_tree / VALIDATE_REL, tree, env=env)
                     new = findings(framework / VALIDATE_REL, tree, rules_version=current,
                                    env=env)
+                    # In the additive mode, on the commit both validators read: what an
+                    # approved change waited for through an increment's `requires` alone. A
+                    # problem of its own, so that it names the to-do and not the validators,
+                    # and the findings already read stay in the report.
+                    if at:
+                        try:
+                            report["lost_waits"] = lost_waits(framework, tree, at, declared,
+                                                              current, env)
+                        except (RuntimeError, OSError, ValueError) as e:
+                            report["problems"].append(str(e))
                 if at:
                     report["compared_at"] = at[:12]
                     report["not_read"] = uncommitted(root)
@@ -1432,6 +1469,33 @@ def main() -> int:
             if f.get("accepted"):
                 print(f"       why it stays: {f['accepted']['reason']}")
                 print(f"       cleared by:   {f['accepted']['clears_when']}")
+    lost = report.get("lost_waits") or {}
+    if lost:
+        print(f"\n-- MANDATES THAT STOP WAITING ({len(lost)}) " + "-" * 20)
+        print("   from 4.15.0 the `requires` of an increment composes it and orders nothing: what "
+              "an approved change waited for through it alone, it keeps only in its own "
+              "`depends_on`, written on the join's branch before `--adopt`. `--adopt` does not "
+              "wait for the lines")
+        for c, w in lost.items():
+            print(f"   {c} {w['path']}")
+            hotfix = w.get("depends_on") is None
+            if w.get("lost"):
+                print(f"       no longer waits for {', '.join(w['lost'])}")
+                print("       a hotfix: the to-do reads no `depends_on` of a hotfix, and nothing "
+                      "keeps this wait" if hotfix
+                      else f"       to keep it: depends_on: [{', '.join(w['depends_on'])}]")
+            if w.get("repairs"):
+                n = len(w["repairs"])
+                print(f"       {', '.join(w['repairs'])}: "
+                      + ("from the move what this hotfix repairs, which it derives from"
+                         if hotfix else
+                         f"it derives from {'it' if n == 1 else 'them'} too, and left out of "
+                         "the line becomes what it repairs"))
+            if w.get("at_once"):
+                one = len(w["at_once"]) == 1
+                print(f"       {', '.join(w['at_once'])}: it derives from "
+                      f"{'it' if one else 'them'}, and with no line written it is to do at once "
+                      f"and repairs {'it' if one else 'them'} from the move")
     agents = report.get("agents")
     if agents and agents["sections"]:
         print(f"\n-- THE FRAMEWORK'S SECTIONS OF {AGENTS_REL} ({len(agents['sections'])}) "

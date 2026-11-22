@@ -852,7 +852,11 @@ exemptions.
 Rereading `AGENTS.md` after `--adopt` wrote the framework's sections in it, and attesting it
 with `attest.py`: the tool writes the rule, and only a person can say the file still reads
 true with it. And deciding about a section the report leaves, because the project edited it:
-keep the edit, or replace it with `--replace-section`, which is the person's call.
+keep the edit, or replace it with `--replace-section`, which is the person's call. In the
+additive mode, moving to 4.15.0 or later from an earlier version, deciding which waits each
+approved change keeps: the report lists what it stops waiting for, with the `depends_on` line
+that keeps it, and whether a known issue it derives from stays a wait or becomes what it
+repairs is the person's call too.
 
 `references/adoption.md` separates this upgrade from the choices that follow it. Strict CI
 trust inputs, the contribution policy a project writes for its own mandates and remote

@@ -697,6 +697,44 @@ In the additive mode tell them, too, that from that version whoever writes the c
 its thread, so a person who writes only code enters `people` before implementing (`contribute`,
 *A thread with a change, and its code*).
 
+**Adopting 4.15.0 or a later version from an earlier one, in the additive mode, what the
+mandates wait for comes first, and it is this skill's to write.** From 4.15.0 pinned the
+`requires` of an increment only says what composes it: no approved change waits for it, and
+what a change waited for through it alone it keeps only in its own `depends_on`
+(`references/additive.md`). The report says which, under *mandates that stop waiting*: for
+each approved change, what it no longer waits for and the `depends_on` line that keeps it. A
+known issue the change derives from is said apart, because left out of the line it becomes
+what the change repairs; so is one it derives from that it comes to repair at once if no line
+is written, because the waits it loses held it from it. A hotfix has no line, because the to-do
+reads no `depends_on` of a hotfix: from 4.12.0 it waits for nothing, and it is said only with
+the known issues it comes to repair. `--adopt` does not wait for the lines, and refuses when
+the list cannot be computed. Show the list to whoever adopts, on the branch of the join they
+run; a hotfix is shown and not asked, since nothing written changes it. For each other change
+ask:
+
+- whether it keeps those waits: a known issue it comes to repair at once with no line written
+  stays a node of its own while they are kept, and is its repair once they close;
+- for a known issue in the line that it derives from, whether it waits for it or repairs it.
+
+Write the lines they say in the worktree of the join, commit them on that branch before
+`--adopt`, and run the report again: a change is no longer listed once its line keeps every wait
+it lost. One stays listed for a known issue left out to be repaired, and a hotfix for what it
+comes to repair. The join lands the lines with the number. If it lands without the number,
+because `--adopt` refused and the person lands what is ready, the lines stay, and they are inert:
+
+- below 4.15.0 nothing reads the field but the check of its shape;
+- the next adoption finds them written.
+
+The readers are the strict profiles, where a project runs them: at the old pin they compare an
+approved change whole. A code request that cites the change, and was opened on a commit before
+the join, is told that the mandate changed (`AUT002`), and is rebased. A release verification
+whose manifest lists the change, started on a commit before the join, fails (`RLS003`) and is
+run again on the commit after it, as it would across a join that moved the number. The join
+itself goes through neither: in the additive mode it lands by a local merge, with no request
+(`ci/branches.yml`). A project that took its joins through a strict request would see `AUT003`
+on those lines at the old pin, as on any move in place the old runtime does not exempt. A project that declares no version that reads has these rules
+already: `todo.py --lost-waits HEAD --since <the version it followed>` says what it lost.
+
 If the tool reports that no commit ever declared the version the project pins, the checkout
 is shallow or the project pins a version that never shipped. Say which, do not guess a
 starting point: a comparison against the wrong baseline reports the whole repository as

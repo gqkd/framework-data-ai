@@ -283,7 +283,9 @@ A change that belongs to no increment is legal, and the digest places it after e
 say so when the person chooses it. On a thread, where the project pins 4.12.0 or later, or no
 version that reads, do not ask: write the increment its decisions or issues derive from -- none
 where there is not one only -- and note it in `_filoni/<slug>/scelte.md`, which the join shows
-to whoever runs it.
+to whoever runs it. From 4.15.0 pinned, or no version that reads, the increment groups the change
+and does not order it: the change waits for nothing its increment requires, and what it has to wait
+for goes in its own `derives_from` or `depends_on`, below.
 
 **What it waits for**, from 4.15.0 pinned, or no version that reads. `derives_from` says where the
 change comes from, and a decision or a change named there is waited for; a `KI` named there is what
