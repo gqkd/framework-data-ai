@@ -14420,7 +14420,8 @@ def _withdrawn_mandates():
         seed.write("decisions/DEC-001-x.md", _decision("DEC-001", "OD-900"))
         # Withdrawn by a decision: its increment is work again.
         chg(seed, "CHG-001", "withdrawn", derives="[INC-001]", by="DEC-001")
-        # Withdrawn by the change that replaces it: the increment, and what it requires, pass.
+        # Withdrawn by the change that replaces it: the increment passes, and, pinned below
+        # 4.15.0, what it requires with it.
         chg(seed, "CHG-002", "withdrawn", derives="[INC-002]", by="CHG-003")
         chg(seed, "CHG-003", "approved", affects="[products/a/Y.md]")
         # Deriving from a withdrawn change: it waits for nothing.
@@ -14441,12 +14442,14 @@ def _withdrawn_mandates():
         except ValueError:
             return problems + [f"todo.py gave no JSON (exit {r.returncode}): {r.stderr[-300:]}"]
         todo = sorted(i for t in got.get("threads", []) for n in t["nodes"] for i in n["ids"])
-        if todo != ["CHG-004", "CHG-006", "KI-001", "a/INC-001", "a/INC-003"] \
-                or got.get("waiting") != {"a": 2}:
+        # From 4.15.0 what an increment requires composes it and holds no mandate: CHG-003
+        # receives INC-002 and is to do; KI-001 stays what INC-002 requires, to do on its own.
+        if todo != ["CHG-003", "CHG-004", "CHG-006", "KI-001", "a/INC-001", "a/INC-003"] \
+                or got.get("waiting") != {"a": 1}:
             problems.append(f"the to-do has {todo} to do and waiting {got.get('waiting')}, "
-                            "expected CHG-004, CHG-006, KI-001, a/INC-001 and a/INC-003, with "
-                            "CHG-003 waiting for what the increment it received requires and "
-                            "CHG-005 for CHG-006")
+                            "expected CHG-003, CHG-004, CHG-006, KI-001, a/INC-001 and "
+                            "a/INC-003, with CHG-005 waiting for CHG-006: CHG-003 no longer "
+                            "waits for what the increment it received requires")
 
         # The digest reads the increments as the to-do does.
         dg = _load(ROOT / "skills" / "digest" / "scripts" / "digest.py", "digest_withdrawn")
@@ -14459,6 +14462,26 @@ def _withdrawn_mandates():
                     "INC-003": ("open", [])}:
             problems.append(f"the digest reads the increments as {seen}: INC-001 and INC-003 "
                             "open again, INC-002 replaced by the change it passed to")
+
+        # Pinned below 4.15.0, the increment hands on what it requires along withdrawn_by.
+        old = "4.14.0"
+        seed.write("framework.yaml", f"framework_version: {old}\n")
+        seed.commit("pin", "2026-06-01T10:00:00+02:00")
+        seed.git("push", "-q", "origin", "main")
+        r = subprocess.run([sys.executable, str(TODO), "--root", str(seed.path), "--json"],
+                           capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+        try:
+            got = json.loads(r.stdout)
+        except ValueError:
+            return problems + [f"todo.py pinned {old} gave no JSON (exit {r.returncode}): "
+                               f"{r.stderr[-300:]}"]
+        todo = sorted(i for t in got.get("threads", []) for n in t["nodes"] for i in n["ids"])
+        if todo != ["CHG-004", "CHG-006", "KI-001", "a/INC-001", "a/INC-003"] \
+                or got.get("waiting") != {"a": 2}:
+            problems.append(f"pinned {old}, the to-do has {todo} to do and waiting "
+                            f"{got.get('waiting')}, expected CHG-004, CHG-006, KI-001, a/INC-001 "
+                            "and a/INC-003, with CHG-003 waiting for what the increment it "
+                            "received requires and CHG-005 for CHG-006")
 
         # The validator: what withdrew it, and the work of a delivered increment.
         flat = tmp / "flat"

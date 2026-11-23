@@ -728,8 +728,11 @@ because `--adopt` refused and the person lands what is ready, the lines stay, an
 - the next adoption finds them written.
 
 The readers are the strict profiles, where a project runs them: at the old pin they compare an
-approved change whole. A code request that cites the change, and was opened on a commit before
-the join, is told that the mandate changed (`AUT002`), and is rebased. A release verification
+approved change whole. A code request opened on a commit before the join fails after it and is
+rebased: with an `AUT001`, whose message does not say why, where the join changed
+`framework.yaml` or `AGENTS.md`, rule 5's points included, or where the request changes
+documents, as after any join; otherwise, where it cites the change, with an `AUT002`, which says
+the mandate changed. A release verification
 whose manifest lists the change, started on a commit before the join, fails (`RLS003`) and is
 run again on the commit after it, as it would across a join that moved the number. The join
 itself goes through neither: in the additive mode it lands by a local merge, with no request

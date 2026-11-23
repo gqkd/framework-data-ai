@@ -3406,7 +3406,163 @@
 # loaded. The other limits stay limits. And, not a limit but a measure still missing: «lancio?»
 # measured by a run, on a fixture whose `CHG-001` and code repository answer what the review of a
 # brief asks.
-version: "4.14.0"
+#
+# 4.14.0 -> 4.15.0. What a mandate waits for is written on the mandate, and the roadmap groups the
+# work without ordering it; names with an accent or a space are read as they are; a proposal to
+# attest prints the text it covers, and a document saved with Windows line endings is attested
+# like any other; and a handful of small repairs.
+#
+# A RULE FOLLOWS THE VERSION PINNED, AND SOME THINGS DO NOT. What this version changes in what a
+# command does, a check reports or the to-do computes holds where the project pins 4.15.0 or later,
+# or no version that reads, by a constant of `validate.py` read through `rules_hold`:
+# `CHANGE_DEPENDS_SINCE`, for `depends_on` on a `CHG` in the to-do, `REF001` and `BR006`;
+# `GROUPING_SINCE`, for `requires` read as composition; `PLAIN_NAMES_SINCE`, for the names git
+# writes; `LINE_ENDINGS_SINCE`, for a text read out of git with a file's line endings; and
+# `PRODUCT_FOLDER_SINCE`, for the path of `XP005` and `XP003`. The strict contribution profile
+# reads `depends_on` as it reads `affects` with no constant, since it runs with the version
+# pinned. Below, everything stays as it was. These hold at every pin, and why: the shape of
+# `depends_on`, which is the plugin's schema (`FM002`); the rule on a proposal to attest, which
+# changes only what the message shows -- no file, no check, no command, and every machine proposes
+# and writes the same attestation --; what `attest.py` writes, its line endings and a sentence
+# never split at a hyphen, which changes the outcome of no check on a document that exists;
+# `migrate.py`, the tool that moves the pin; the message of `WK002`, the help of `--emit-index` and
+# the texts, whose outcomes stay the same; and the alarm of a launch, which follows the plugin as
+# it has since 4.13.0.
+#
+# WHAT A MANDATE WAITS FOR, ON THE MANDATE. A `CHG` may write `depends_on`, a list of identifiers,
+# empty allowed: what it waits for beyond what it derives from -- an `OD`, a `DEC`, another `CHG`,
+# an `INC` of its own product, and a `KI` it does not repair, which there is a wait and never a
+# repair --, those five families alone. From 4.15.0 pinned the to-do reads it: a mandate that
+# waits for its `depends_on` holds no repairs, an `INC` it carries or that lists it in `changes`
+# is not read there, a hotfix's is never read, and a mandate an open thread holds does not read
+# it until that thread is joined. `REF001` resolves it, an `INC` among the keys of `increments:`
+# of the roadmap of the mandate's own folder; `BR006` moves it as `affects`: written or corrected
+# while the change is `approved`, fixed past it, an act of `join` in the additive mode. The
+# template of a `CHG` writes `depends_on: []`. A `CHG` that already carries a list named
+# `depends_on`, written before and read by nothing, starts waiting for it from 4.15.0 pinned.
+#
+# THE ROADMAP GROUPS, AND DOES NOT ORDER. Up to 4.14.0 a mandate waited for the `OD` and `KI` its
+# increments require -- the ones it carries, the ones a withdrawn change handed on, the ones that
+# list it in `changes` --, so a grouping made to explain the plan to its readers held mandates that
+# did not depend on it. From 4.15.0 pinned `requires` says what composes the increment: the digest
+# still draws and counts it, `RMP003` and `RMP004` check it, an increment with a `requires` is still
+# not one to decompose, and no mandate waits for it: an approved change that waited for an `OD` or a
+# `KI` through `requires` alone is to do from the move, and waits again only where its `depends_on`
+# says so. A `KI` a mandate derives from is what it repairs even where its increment requires it;
+# one a thread of work held while it was a wait is said with that thread, which releases it. A true
+# prerequisite is written on the mandate: in `derives_from` where it derives from it, in
+# `depends_on` otherwise, and always there for a `KI` it does not repair. `RMP003` calls what an
+# increment lists a component. This is a reading of `requires` changed, and MINOR by the reading of
+# 4.10.0 though the template of a roadmap said that what it names is resolved first: `requires`
+# authorizes nothing, and who waits for whom is the to-do's computation, not what a document says.
+# No cycle is checked: a mandate and an entry that wait for each other both wait, counted and never
+# listed, as two entries always did.
+#
+# NAMES WITH AN ACCENT OR A SPACE. By default git writes a name with a byte above ASCII between
+# quotes and in octal, and every reading of names without `-z` matched nothing: a document with an
+# accent in its name was never changed for `LC006`, `PR005` or `LC009`, never brought by a join, a
+# thread under a documentation folder with one was not read, `attest.py` found no commit for it,
+# and a join did not show a decision in `DEC-001-perché.md`; a name with a space `work.py` split.
+# From 4.15.0 pinned, where the validator, the to-do, `work.py` and `attest.py` read names out of
+# git, git writes them as they are and they are decoded as Python decodes the names on disk, and
+# the list of changed files given with `--changed-files` is read as git writes it with that
+# option, whichever copy of the CI wrote it. The three `git diff --name-only` of `ci/` carry the
+# option at every pin. Not covered: a name with a quote, a backslash or a line break, which stays
+# quoted; how a name is printed under a locale Python does not read as UTF-8, where the names git
+# writes still meet those on disk; a name that is not UTF-8, read without raising but not always
+# printed; and a name written decomposed, as on macOS, which stays apart from its composed form.
+#
+# THE ATTESTATION. A message that proposes to attest has a block «Da attestare», before the last
+# two blocks: for each document its path, the text the `review_scope` sentence covers word for
+# word, what was removed or replaced since the previous attestation -- the commit `git blame`
+# names for today's `last_review` line, as the validator finds it --, the sentence, and the
+# command, every argument between single quotes. `references/preamble.md` says it whole, and the
+# texts that propose an attestation point at it. From 4.15.0 pinned a text read out of git has
+# its line endings as a file's: a document saved with Windows line endings, reread and committed
+# minutes after its stamp, is no longer a change for `LC006`, and `attest.py` attests it rather
+# than refusing it as differing from `HEAD`; under the same constant `blob` reads to its end an
+# object that is not a file, and the reads after it stay in step. At every pin `attest.py` writes
+# the document with the line endings it has, and wraps `review_scope` without splitting it at a
+# hyphen or inside a word, so that the same sentence proposed again is refused. A file of mixed
+# line endings is written all with Windows ones, if it has one.
+#
+# SMALL REPAIRS. `exchange.py` reads a `config.worktree` of blanks alone, which Claude Code was
+# seen writing at its start, as none, and no longer raises an alarm on it; a launch started before
+# the plugin was updated, its print taken with the file, raises it once, and its way out is the
+# one the alarm says: the worktree made again, its commits kept on the branch and what it holds
+# uncommitted lost. `WK002` says that without admins nobody administers, and that the deputies
+# decide and join. From 4.15.0 pinned `XP005` and `XP003` name the folder a product's manifest
+# sits in. `migrate.py --adopt` keeps the comment beside the version and the pin, and leaves the
+# line where the value is the same; with `--replace-section` it places a missing section beside
+# one it renamed. The help of `--emit-index`, the rule of the baseline in `migrate.py`, the way the
+# strict profiles read code and the ranges of checks in `ci/` say what is.
+#
+# THE LEVEL. MINOR: no check is new and none moves to `error`, and no document stops validating
+# under the version it pins, with one exception. STRICTLY THAT EXCEPTION IS A MAJOR, AND IT SHIPS IN
+# A MINOR ON A COUNT, as 2.8.6 and 2.8.8 did: a `CHG` that already carries a field named
+# `depends_on` stops validating with this plugin, at every pin and as soon as the plugin is updated,
+# before `migrate.py` runs (`FM002`), unless it is a list, empty allowed, of distinct identifiers of
+# an `OD`, a `KI`, a `DEC`, a `CHG` or an `INC`. Counted before this version, on the main line and
+# every branch of each repository written against this framework that could be read: no `CHG`
+# carries the field. No template and no skill of the framework wrote it on a `CHG` before this
+# version. Where a project wrote one by hand, its repair is that line, rewritten as such a list.
+#
+# ADOPTION: each person updates the plugin first. Then `migrate.py --root <project>`. In the
+# additive mode, moving from below 4.15.0, its report lists under «MANDATES THAT STOP WAITING» each
+# approved change and what it waited for through an increment's `requires` alone, a parked `KI`
+# among them and even where the change still waits for something else, with the `depends_on` line
+# that keeps it; not what a `depends_on` written before keeps already, nor what such a field makes
+# it wait for from the move, which no report lists. A known issue it derives from, which left out of
+# the line becomes what it repairs, and one it repairs at once if no line is written, are said
+# apart; a hotfix, without a line. `audit` shows the list to whoever adopts, on the branch of the
+# join they run, asks which waits each change keeps, writes the lines and commits them before
+# `--adopt`, and runs the report again, which lists a change no longer once its line keeps every
+# wait it lost; `--adopt` refuses when the list cannot be computed, and does not wait for the lines.
+# Where a project runs the strict profiles, a code request opened before the join fails after it and
+# is rebased: by an `AUT001`, whose message does not say why, where the join changed
+# `framework.yaml` or `AGENTS.md`, as one that adopts does, or where the request changes documents,
+# as after any join; otherwise, where it cites a change whose line the join wrote, by an `AUT002`,
+# since the old pin compares an approved change whole; a release verification whose manifest lists
+# such a change, started before the join, fails (`RLS003`) and runs again. A project that pins no
+# version that reads has these rules already: `todo.py --lost-waits HEAD --since <the version it
+# followed>` says what it lost. Then `--adopt`, in the additive mode on the branch of a join; it
+# brings the section `additive` of `AGENTS.md`, where `depends_on` moves at a join beside `affects`.
+# Rule 5 of `AGENTS.md` is no framework section, and two of its points are replaced by hand where
+# they are still the template's text -- in the additive mode on the same branch -- and committed
+# before `--adopt`: the `immutable` point, whose fields moved in place gain `depends_on`, and the
+# `living` point, which prints the text the sentence covers; where a project rewrote them, a person
+# carries the clause into its own text. No check sees either point. The same holds for two texts of
+# a roadmap copied from the template: the comment on `increments:`, which said that what `requires`
+# names is resolved first, and the row *Evidence it depends on* of an increment, which said that the
+# decisions it waits for are in `increments:`; where they are still the template's text, a person
+# replaces them with what the template writes now, as any change to the roadmap is made, and no
+# check sees them. `AGENTS.md` is a living document: once the adoption is committed, a person
+# rereads and attests it, as any other, and the attestation has a commit of its own. The bodies of
+# `ci/pull-request.yml` and `ci/branches.yml` changed too, but a copy left as it was still works:
+# from 4.15.0 pinned the quoted names its list carries are read as git writes them with the option.
+# Taking them again whole is a choice, and a copy taken again is filled again: its `OWNER`, its
+# `ref:` and the project's own edits. Copies of `ci/branches.yml`, `ci/refs.yml` and
+# `ci/pull-request.yml` move `ref:` to `v4.15.0`, and a copy of `ci/contribution.yml` its sha to the
+# `framework_commit` `--adopt` wrote: the commit of the checkout it ran from, `v4.15.0`'s where the
+# checkout sits at the tag. A copy that validates at the old `ref:` says so by an `FW001` in its
+# run, and by an `FW003` where `framework.yaml` writes `framework_commit`; a copy of
+# `ci/contribution.yml` at the old sha fails every inspection with an `AUT001`; no check sees a copy
+# of `ci/refs.yml` left behind. What the move makes speak lands under «NEW», and `--adopt` waits
+# until it is repaired or annotated: an `LC006` on a document with an accent in its name, changed
+# after the instant it says somebody read it, and an `LC009` on one a join brought more than
+# `unread_days` ago, unread since; an `XP005` or `XP003` at the folder a product's manifest sits in,
+# where it was at a folder the product's name made up; on a `depends_on` written before, an `FM002`
+# where it has another shape and a `REF001` where it names what does not exist. The annotations a
+# move leaves with nothing to annotate go: those on an `LC006` that only Windows line endings made,
+# on the `LC001` of a document with an accent that a join brought, and on an `XP005` or `XP003` at
+# that made-up folder; each is an `AN001` under «NEW» until it goes.
+#
+# WHAT IS NOT HERE. A known limit of `depends_on`: written on a mandate whose thread is already
+# open, it is not read until that thread is joined. For later, from 4.14.0 and still open, as its
+# note says; from this version, a check of the cycles the `depends_on` of entries and of mandates
+# can make, and the case of the attestation among the behaviour cases, with a fixture that has a
+# history.
+version: "4.15.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of
