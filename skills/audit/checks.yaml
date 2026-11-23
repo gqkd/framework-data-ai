@@ -1911,12 +1911,15 @@ checks:
     level: warn
     title: the roles or the additive mode in .framework/work.yaml do not hold together
     prevents: >
-      A role nobody can act under, a mode in which nobody can decide or nothing can arrive, a
+      A role nobody can act under, a mode in which nobody can decide, administer or nothing can
+      arrive, a
       setting that does nothing. Whoever a role names -- an admin or a deputy, or from 4.14.0
       pinned a role of `roles` -- and is not among the people cannot be named with `--who`; the
-      additive mode without people accepts anybody, without anybody who holds `join` or
-      `administer` -- without `roles`, without admins -- leaves every open decision, every
-      approval and every join waiting, and without an exchange in `.framework/sessions.yaml`
+      additive mode without people accepts anybody; without anybody who holds `join` -- without
+      `roles`, without admins or deputies -- it leaves every open decision, every approval and
+      every join waiting, and without anybody who holds `administer` -- without `roles`, without
+      admins, where the deputies still decide and join -- nobody changes `work.yaml`, gives a
+      delegation or adopts a version; and without an exchange in `.framework/sessions.yaml` it
       leaves the code sessions no way to hand a thread what the documentation should say;
       `admins` or `deputies` beside `roles` are read no more, and say who may do what where
       nothing reads them; the deputies, the roles, the rereading and the thresholds are read

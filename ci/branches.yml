@@ -79,7 +79,7 @@ jobs:
 
       - run: python -m pip install -r framework-data-ai/requirements.txt -c framework-data-ai/constraints.txt
 
-      - name: what this branch adds against the main line (BR001-BR004)
+      - name: what this branch adds against the main line (BR001-BR006)
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |

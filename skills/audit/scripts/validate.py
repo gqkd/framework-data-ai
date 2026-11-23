@@ -237,6 +237,11 @@ PLAIN_NAMES_SINCE = "4.15.0"
 # which it used to leave in the pipe, and every read after it came out of step. It follows the
 # pin: it takes away findings an annotation may stand on.
 LINE_ENDINGS_SINCE = "4.15.0"
+# FROM 4.15.0 `XP005` AND `XP003` NAME THE PRODUCT'S FOLDER (`PRODUCT_FOLDER_SINCE`), the one
+# its manifest sits in, as `REG006` does, and not `products/<the name it declares>`: where the
+# two differ the warning pointed at a folder that does not exist. It follows the pin because
+# it moves the path of two warnings, and an annotation on the old path would be an `AN001`.
+PRODUCT_FOLDER_SINCE = "4.15.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -593,10 +598,11 @@ def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False
     together.
 
     Whoever a role names is among the people, or no `--who` can name them. In the additive mode
-    somebody holds `join` and somebody `administer` -- without `roles`, an admin: `work.py join`
-    refuses whoever does not hold `join`, a mode with nobody to run a join is a mode in which
-    everything waits, and one with no exchange is one where nothing a code session learned
-    arrives. With `roles` read (`roles_on`), `admins` and `deputies` are read no more, and a file
+    somebody holds `join` and somebody `administer` -- without `roles`, an admin, or a deputy
+    for `join` but not for `administer`: `work.py join` refuses whoever does not hold `join`, a
+    mode with nobody to run a join is a mode in which everything waits, one with nobody to
+    administer is one whose settings and version nobody moves, and one with no exchange is one
+    where nothing a code session learned arrives. With `roles` read (`roles_on`), `admins` and `deputies` are read no more, and a file
     that keeps them reads as though they still counted. Outside the mode the deputies, the
     roles, the rereading and the thresholds do nothing, and a file that sets them reads as
     though they did.
@@ -640,9 +646,15 @@ def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False
                                f"`mode: additive` and nobody holds `{action}` in `roles`: "
                                f"nobody {what}, and everything waits.")
         elif not admins:
+            # The deputies decide and join (`product-owner`): what nobody does without an admin
+            # is administer -- and, without deputies either, everything else.
             report.add("WK002", _branches.WORK,
-                       "`mode: additive` with no `admins`: nobody decides an open decision, "
-                       "approves a change or joins the threads, and everything waits.")
+                       "`mode: additive` with no `admins`: nobody changes `work.yaml`, gives a "
+                       "delegation or adopts a version"
+                       + ("; the deputies decide and join."
+                          if (deputies & people if people else deputies) else
+                          ", and with no `deputies` nobody decides an open decision, approves "
+                          "a change or joins the threads either: everything waits."))
         try:
             sessions = yaml.safe_load((root / SESSIONS).read_text(encoding="utf-8")) or {}
         except (OSError, UnicodeError, yaml.YAMLError):
@@ -2618,7 +2630,8 @@ def check_decisions_leave_open(arts: list[Artifact], report: Report) -> None:
                            f"has not been written yet, `{UNREGISTERED}` is how to say so.")
 
 
-def check_commitments_and_risks(arts: list[Artifact], report: Report) -> None:
+def check_commitments_and_risks(arts: list[Artifact], report: Report,
+                                project: dict | None = None) -> None:
     """The pair that had no second end because neither register could be read.
 
     A commitment beyond what exists yet is supposed to produce a risk and an open entry.
@@ -2708,7 +2721,9 @@ def check_commitments_and_risks(arts: list[Artifact], report: Report) -> None:
         held = withheld.get(prod, [])
         aside = (f" ({len(held)} more are `not-yet-issued` and are not counted: nothing has "
                  "been said to anybody yet, so there is no exposure to own.)" if held else "")
-        report.add("XP005", f"products/{prod}/RSK.md",
+        folder = ({p: rel for p, rel in dirs.values()}.get(prod)
+                  if rules_hold(project or {}, PRODUCT_FOLDER_SINCE) else None)
+        report.add("XP005", f"{folder or f'products/{prod}'}/RSK.md",
                    f"{prod!r} carries {len(ids)} commitment(s) that have been made -- "
                    f"{', '.join(sorted(ids))} -- and no risk register that declares "
                    f"anything.{aside} A promise made before the thing exists is the "
@@ -4384,7 +4399,8 @@ def check_stack(arts: list[Artifact], report: Report) -> None:
                                "typo, and both leave the row addressed to nobody.")
 
 
-def check_cross_product(arts: list[Artifact], report: Report) -> None:
+def check_cross_product(arts: list[Artifact], report: Report,
+                        project: dict | None = None) -> None:
     products = {p for a in arts for p in as_list(a.meta.get("products"))}
 
     # A PRODUCT MAY NOT BE CALLED BY A WORD THAT ANSWERS A QUESTION ABOUT PRODUCTS. `all` and
@@ -4571,8 +4587,10 @@ def check_cross_product(arts: list[Artifact], report: Report) -> None:
              if str(as_map(a.meta.get("stage")).get("phase", "")).upper() in {"F1", "F2", "F3"}}
     with_pbr = {p for a in arts if a.type == "product-brief"
                 for p in as_list(a.meta.get("products"))}
+    folders = ({p: rel for p, rel in product_dirs(arts).values()}
+               if rules_hold(project or {}, PRODUCT_FOLDER_SINCE) else {})
     for p in sorted(products - with_pbr - early):
-        report.add("XP003", f"products/{p}/",
+        report.add("XP003", f"{folders.get(p, f'products/{p}')}/",
                    f"product {p!r} has no PBR: its definition exists only somewhere else")
 
 
@@ -5905,7 +5923,9 @@ def main() -> int:
     ap.add_argument("--root", default=".", type=Path)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--emit-index", action="store_true",
-                    help="regenerate decisions/INDEX.md and TRACEABILITY.md")
+                    help="regenerate decisions/INDEX.md, TRACEABILITY.md, the "
+                         "product.index.yaml beside each product's manifest, and the region "
+                         "the root OPEN.md marks as generated")
     ap.add_argument("--check", action="store_true",
                     help="with --emit-index: do not write, exit 1 if they are out of date")
     ap.add_argument("--stale-days", type=int, default=None,
@@ -5921,7 +5941,7 @@ def main() -> int:
     ap.add_argument("--changed-files", type=Path,
                     help="a file of paths the change set touches, one per line, relative "
                          "to --root. `-` reads standard input")
-    # The main line a branch will land on. With it, `BR001`-`BR003` compare what this
+    # The main line a branch will land on. With it, `BR001`-`BR006` compare what this
     # branch adds; without it they do not run. See check_branch.
     ap.add_argument("--base",
                     help="the ref this branch will land on, e.g. origin/main")
@@ -6061,10 +6081,10 @@ def main() -> int:
     check_review_scope(attestations, repo, report)
     check_glossary_terms(arts, report)
     check_decisions_leave_open(arts, report)
-    check_commitments_and_risks(arts, report)
+    check_commitments_and_risks(arts, report, project)
     check_triage(arts, report, references=references)
     check_stack(arts, report)
-    check_cross_product(arts, report)
+    check_cross_product(arts, report, project)
     check_roadmap(arts, report, project)
     work = load_work(root, report, project)
     exchange = check_exchange(root, *exchange_declared, arts, references, repo, work, report,

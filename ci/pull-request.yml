@@ -3,7 +3,7 @@
 # Copy to `.github/workflows/pull-request.yml` in the project. Two jobs in one: the
 # validator on the artifacts, which is what `audit` runs everywhere else, plus the pull
 # request context -- the text that cites the `CHG` and the list of files the change set
-# touches -- which is what turns `PR001` to `PR004` on.
+# touches -- which is what turns `PR001` to `PR005` on.
 #
 # THE FRAMEWORK IS REFERRED TO BY PATH. There is no package to install yet, so this checks
 # the framework repository out beside the project. Pin `ref:` to the version the project

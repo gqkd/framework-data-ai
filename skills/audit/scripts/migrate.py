@@ -18,9 +18,10 @@ ways:
                        refuse `--adopt`.
 
 The old validator is not kept anywhere: it is reconstructed from this repository's git
-history, at the commit where `schemas/artifact-types.yaml` last declared the version the
-project pinned. That is why no tag is needed and why nothing has to have been released:
-the history is the archive.
+history -- at the commit the project pins in `framework_commit` where it pins one, else at the
+tag `v<version>`, else at the newest commit where `schemas/artifact-types.yaml` declared the
+version the project declares. That is why nothing has to have been released: the history is
+the archive.
 
 The migration notes are not restated here either. They live beside the number they explain,
 in the registry, and this reads them out of it -- so there is one copy, and it is the one
@@ -866,6 +867,13 @@ def section_plan(root: Path, framework: Path, old_template: str | None,
         if local and "FRAMEWORK_PATH" in s["text"] and "FRAMEWORK_PATH" not in kept:
             entry["at"] += f"; {path} holds on this machine only"
         plan["sections"].append(entry)
+    # A section placed beside one the plan rewrites under another heading is said beside the
+    # heading that one will have, which is the one `apply_sections` finds it by.
+    renamed = {e["anchor"]: e["heading"] for e in plan["sections"]
+               if e["action"] == "update" and e.get("anchor") and e["anchor"] != e["heading"]}
+    for e in plan["sections"]:
+        if e["action"] == "add" and e.get("anchor") in renamed:
+            e["at"] = e["at"].replace(f'"{e["anchor"]}"', f'"{renamed[e["anchor"]]}"', 1)
     return plan
 
 
@@ -915,15 +923,22 @@ def apply_sections(text: str, plan: dict) -> tuple[str, list[str]]:
     the sections go in together or not at all. The front matter is not touched: `last_review`
     is a person's."""
     done = []
+    # A section replaced under the template's heading is found by that heading after: one
+    # added beside it was anchored to the heading the project wrote, and stopped on a lookup
+    # that found nothing.
+    renamed: dict[str, str] = {}
     for entry in plan["sections"]:
         if entry["action"] not in ("add", "update"):
             continue
         lines = text.split("\n")
         have = sections(text)
         block = entry["text"].split("\n")
+        anchor = entry.get("anchor") or ""
         at = _find(have, entry.get("marker") or (entry["id"] if entry["where"] == "replace"
-                                                 else None), entry.get("anchor") or "")
+                                                 else None), renamed.get(anchor, anchor))
         if entry["where"] == "replace":
+            if at["heading"] != entry["heading"]:
+                renamed[at["heading"]] = entry["heading"]
             lines[at["start"]:at["start"] + at["text"].count("\n") + 1] = block
         elif entry["where"] == "before":
             lines[at["start"]:at["start"]] = block + [""]
@@ -1105,20 +1120,32 @@ def adopt(cfg: Path, version: str, commit: str | None, drop=()) -> str | None:
     configuration, including the ones explaining why a check is switched off -- which is
     the reasoning this framework asks people to write down.
     """
-    # Quoted, always. A bare `2.7` is a decimal to YAML and a bare `3` a whole number,
-    # and `FW004` reports both as unusable -- which would be this tool writing the
-    # finding it exists to clear.
+    # Quoted, whenever it is written. A bare `2.7` is a decimal to YAML and a bare `3` a whole
+    # number, and `FW004` reports both as unusable -- which would be this tool writing the
+    # finding it exists to clear. A line that already says the version is left as it is.
     declared = f'framework_version: "{version}"'
     if not cfg.exists():
         cfg.write_text(declared + "\n", encoding="utf-8")
         return None
     text = cfg.read_text(encoding="utf-8")
-    line = re.compile(r"^framework_version:.*$", re.M)
-    text = (line.sub(declared, text, count=1) if line.search(text)
-            else declared + "\n" + text)
-    pin = re.compile(r"^framework_commit:.*$", re.M)
-    if commit and pin.search(text):
-        text = pin.sub(f'framework_commit: "{commit}"', text, count=1)
+
+    def written(text: str, key: str, value: str) -> str | None:
+        """The line of `key` with `value`, quoted, keeping the comment beside it; the line as
+        it is where it already says `value`; None where the file has no such line. A comment
+        there is the project's reason for the value, and the next lines may go on with it."""
+        line = re.compile(rf"^{key}:.*$", re.M)
+        found = line.search(text)
+        if found is None:
+            return None
+        parts = re.match(rf"^{key}:[ \t]*(\"[^\"]*\"|'[^']*'|[^\s#]*)([ \t]+#.*)?$", found.group(0))
+        if parts and parts.group(1).strip("\"'") == value:
+            return text
+        comment = (parts.group(2) or "") if parts else ""
+        return text[:found.start()] + f'{key}: "{value}"' + comment + text[found.end():]
+
+    text = written(text, "framework_version", version) or declared + "\n" + text
+    if commit:
+        text = written(text, "framework_commit", commit) or text
     # A `checks:` line on a code this version retired: filed under GONE by the comparison,
     # removed here with the number, or the validator of the version just adopted stops on it.
     if drop:

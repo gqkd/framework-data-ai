@@ -5101,8 +5101,9 @@ def _pull_request_binding():
 @check("the migration tool reconstructs the version a project pins")
 def _migration_is_executable():
     # `P-12` is a procedure nobody can execute unless the old validator can be got hold of.
-    # It is not kept anywhere: it is rebuilt from this repository's history, at the commit
-    # where the registry last declared the version the project pinned. So what this asserts
+    # It is not kept anywhere: it is rebuilt from this repository's history -- at the commit
+    # the project pins in `framework_commit`, else at the tag `v<version>`, else at the newest
+    # commit where the registry declared the version the project declares. So what this asserts
     # is the one thing that would silently stop being true -- that every version this
     # framework has ever declared is still reachable, and that the note explaining it is
     # still beside the number.
@@ -16130,6 +16131,102 @@ def _line_endings():
                                 f"{r.stderr.strip()[-200:]!r}")
         except subprocess.TimeoutExpired:
             problems.append("a missing name with spaces and a number stopped the reading")
+    return problems
+
+
+@check("from 4.15.0 XP005 and XP003 name the folder a product's manifest sits in; WK002 says that without admins nobody administers, and that the deputies decide and join; migrate.py --adopt keeps the comment on the version line and leaves the line where the version is the same, and places a missing section beside one --replace-section renamed")
+def _small_fixes():
+    problems = []
+    v = _load(VALIDATE, "validate_small_fixes")
+    mig = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_small_fixes")
+    since = v.PRODUCT_FOLDER_SINCE
+    fm = lambda **kw: "---\n" + "\n".join(f"{k}: {val}" for k, val in kw.items()) + "\n---\n\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        # A manifest in products/alpha declaring the product `atlas`: the warnings name the
+        # folder that exists, from the version; below it, the one the name makes up.
+        for pin in (since, "4.14.0"):
+            repo = _Repo(tmp / f"folder-{pin}")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            repo.write("products/alpha/product.yaml", (
+                "schema: framework/product-manifest/v1\n"
+                "artifact_type: product-manifest\nlifecycle: living\nstatus: active\n"
+                "products: [atlas]\nname: atlas\none_liner: A thing.\nowners: [o]\n"
+                "created: 2026-01-01 09:00\nlast_review: 2026-01-01 09:00\n"
+                "stage:\n  phase: F5\n  block: A\n"))
+            repo.write("COMMITMENTS.md", fm(
+                schema="framework/commitments/v1", artifact_type="commitments",
+                lifecycle="living", status="active", owners="[o]", products="[atlas]",
+                created="2026-01-01 09:00", last_review="2026-01-01 09:00",
+                commitments="\n  CMT-001:\n    to: a customer\n    status: open\n"
+                            "    products: [atlas]\n") + "# Commitments\n")
+            repo.commit("base", "2026-01-01T09:00:00+02:00")
+            rc, out, err = repo.validate()
+            got = {(f["code"], f["path"]) for f in (out or {}).get("findings", [])
+                   if f["code"] in ("XP005", "XP003")}
+            folder = "products/alpha" if pin == since else "products/atlas"
+            want = {("XP005", f"{folder}/RSK.md"), ("XP003", f"{folder}/")}
+            if got != want:
+                problems.append(f"pinned {pin}, XP005 and XP003 at {sorted(got)}, expected "
+                                f"{sorted(want)}")
+
+        # WK002 in the additive mode with no admins: nobody administers; the deputies, where
+        # there are some, decide and join.
+        # A deputy who is not among the people acts under no `--who`, and counts as none.
+        for n, (deputies, says) in enumerate((
+                ("deputies: [Bea]\n", "the deputies decide and join"),
+                ("", "nobody decides an open decision"),
+                ("deputies: [Cleo]\n", "nobody decides an open decision"))):
+            repo = _Repo(tmp / f"admins-{n}")
+            repo.write(".framework/work.yaml",
+                       "mode: additive\npeople: [Ada, Bea]\n" + deputies)
+            repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+            repo.commit("base", "2026-01-01T09:00:00+02:00")
+            said = [f["message"] for f in repo.findings("WK002")]
+            if not any("nobody changes `work.yaml`" in m and says in m for m in said):
+                problems.append(f"WK002 with no admins{' and a deputy' if deputies else ''}: "
+                                f"{said}")
+
+        # --adopt keeps the comment beside the version and the pin, and leaves the lines as they
+        # are where nothing moves.
+        cfg = tmp / "framework.yaml"
+        was, now = "2.7.1", "2.8.0"            # examples, not this framework's
+        text = (f"framework_version: {was}      # read it from the registry\n"
+                "#   and go on here\nframework_commit: \"abc\"  # the pin\n")
+        cfg.write_text(text, encoding="utf-8")
+        mig.adopt(cfg, was, "abc")
+        if cfg.read_text(encoding="utf-8") != text:
+            problems.append(f"--adopt rewrote a framework.yaml that does not change: "
+                            f"{cfg.read_text(encoding='utf-8')!r}")
+        mig.adopt(cfg, now, "def")
+        if cfg.read_text(encoding="utf-8") != text.replace(was, f'"{now}"').replace(
+                '"abc"', '"def"'):
+            problems.append(f"--adopt lost a comment moving the version: "
+                            f"{cfg.read_text(encoding='utf-8')!r}")
+
+        # A section kept under a heading of its own, replaced with --replace-section, and the
+        # missing section after it: placed after the heading it has now.
+        root = tmp / "agents"
+        root.mkdir()
+        template = (ROOT / "templates" / "AGENTS.md").read_text(encoding="utf-8")
+        mine = template[:template.index("<!-- framework-section: exchange")]
+        mine = mine.replace("## Copies of credentials\n", "## Credenziali, le copie\n", 1).replace(
+            "A copy of credentials a session needs", "Una copia delle credenziali che serve", 1)
+        (root / "AGENTS.md").write_text(mine, encoding="utf-8")
+        (root / "framework.yaml").write_text(f"framework_version: {REGISTRY['version']}\n")
+        plan = mig.section_plan(root, ROOT, None, replace={"credentials"})
+        review = [e for e in plan["sections"] if e["id"] == "review"]
+        try:
+            written, _ = mig.apply_sections(mine, plan)
+        except Exception as e:                       # what it did before
+            written = f"{type(e).__name__}: {e}"
+        if not review or "Copies of credentials" not in review[0].get("at", "") \
+                or "Credenziali" in written \
+                or not 0 < written.find("## Copies of credentials") \
+                < written.find("## Review before presenting"):
+            problems.append(f"a missing section beside one --replace-section renamed: planned "
+                            f"{review[0].get('at') if review else None!r}, written "
+                            f"{written[-200:]!r}")
     return problems
 
 

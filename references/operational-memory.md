@@ -9,8 +9,8 @@ preamble and routing table; it does not replace project instructions or create a
 on the tag `product-memory-3.8.1`, was never released, and was measured on 19/09/2026 to
 cost 17.1% more tokens while recovering no additional required source and changing no
 answer. What survives here is the part that did not depend on it — how to read, what a
-mode permits, and what evidence is worth — plus the contracts and code-observation layer
-that the opt-in verification profiles use. **Assemble context by reading the authoritative
+mode permits, and what evidence is worth — plus the contracts the opt-in verification
+profiles check, and the way they read code: as the git objects of the commits they are given. **Assemble context by reading the authoritative
 sources named in `AGENTS.md`.**
 
 ## Operating mode
@@ -66,11 +66,10 @@ sources excluded by classification or permissions merely to make an answer look 
 
 ## Code observation stays separate
 
-The contracts and code-observation layer remains, because the verification profiles use it:
-a published bundle is read, never a live checkout, and no provider is installed, no project
-code is executed and no repository is cloned. Bundle hashes establish internal coherence,
-not producer trust or current freshness. Code bodies are not bundled; their readings stay
-deferred, and repository, path and hash live in the code source inventory.
+The verification profiles observe code as git objects: they read the commits their input
+names, never a live checkout, and no provider is installed, no project code is executed and no
+repository is cloned. What they read establishes what those commits hold, not who produced them
+or whether they are still current.
 
 Keep predicted, observed and hypothetical consequences distinct: what the `CHG` targets and
 preserves; what a byte or inventory difference actually shows; and what remains hypothesis
