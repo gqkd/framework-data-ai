@@ -1703,11 +1703,13 @@ checks:
     level: warn
     title: the exchange is not _scambio beside the repository
     prevents: >
-      Deliveries stopped on their way. The plugin's write guard lets a code session write,
-      outside its repository, only `_scambio` beside it: a code session reads no
-      `sessions.yaml`, so the name is fixed rather than declared, and an exchange under
-      another name is a place code sessions cannot reach unless every person adds it to the
-      plugin option `allowed_dirs`. Run wherever `exchange:` is declared, present or not.
+      Deliveries stopped on their way. The plugin's write guard lets a code session the person
+      opens write, outside its repository, only `_scambio` beside it: such a session reads no
+      `sessions.yaml`, so the name is fixed rather than declared, and an exchange under another
+      name is a place it cannot reach unless every person adds it to the plugin option
+      `allowed_dirs`. The code session `exchange.py code` launches writes its own folder in the
+      exchange wherever it is, which the launch gives its guard (4.16.0). Run wherever
+      `exchange:` is declared, present or not.
 
   AFF001:
     level: warn

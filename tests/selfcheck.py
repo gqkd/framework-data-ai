@@ -8573,7 +8573,11 @@ record = Path(os.environ["FINTO_REGISTRO"])
 calls = json.loads(record.read_text()) if record.exists() else []
 calls.append({"argv": argv, "cwd": os.getcwd(),
               "env": {k: os.environ.get(k) for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-                                                      "CLAUDECODE", "CLAUDE_PROJECT_DIR")}})
+                                                      "CLAUDECODE", "CLAUDE_PROJECT_DIR")},
+              # What the launch gives the guard (4.16.0), apart: `env` is to be all empty.
+              "guard": {k: os.environ.get(k) for k in (
+                  "FRAMEWORK_DATA_AI_TRANCHE_COPIA", "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO",
+                  "FRAMEWORK_DATA_AI_TRANCHE_CARTELLE")}})
 record.write_text(json.dumps(calls))
 scene = json.loads(Path(os.environ["FINTO_SCENA"]).read_text())
 sid = argv[argv.index("--session-id") + 1] if "--session-id" in argv else argv[argv.index("--resume") + 1]
@@ -8664,7 +8668,8 @@ class _CodeWorld:
         return json.loads((self.folder / "sessione-codice.json").read_text())
 
     def run(self, *args: str, ident: str = "CHG-002", scene: dict | None = None,
-            root: Path | None = None, env: dict | None = None) -> subprocess.CompletedProcess:
+            root: Path | None = None, env: dict | None = None,
+            patched: str | None = None) -> subprocess.CompletedProcess:
         scene_file = self.tmp / "scena.json"
         scene_file.write_text(json.dumps(scene or {}))
         e = dict(os.environ, FRAMEWORK_DATA_AI_CLAUDE=str(self.fake),
@@ -8679,9 +8684,14 @@ class _CodeWorld:
                  # path, is read, as wherever `code` runs: a provider there refuses here too.
                  CLAUDE_CONFIG_DIR=str(self.config))
         e.update(env or {})
-        return subprocess.run([sys.executable, str(EXCHANGE), "--root",
-                               str(root or self.docs.path), "code", ident, *args],
-                              capture_output=True, text=True, env=e)
+        # `patched`: Python run before `exchange.py`'s main, with the module as `x` -- a plugin
+        # of before, simulated.
+        head = [sys.executable, str(EXCHANGE)] if patched is None else [
+            sys.executable, "-c", f"import sys; sys.path.insert(0, {str(EXCHANGE.parent)!r}); "
+            f"sys.argv = [{str(EXCHANGE)!r}] + sys.argv[1:]; import exchange as x; {patched}; "
+            "sys.exit(x.main())"]
+        return subprocess.run([*head, "--root", str(root or self.docs.path), "code", ident,
+                               *args], capture_output=True, text=True, env=e)
 
 
 @check("exchange.py code prepares, launches and resumes the code session: the worktree, the links and risorse.md, the options passed, each stop said and written, a fetch proposed by its domain, the rule approved for one run and no other, the answer, values withheld, the output removed, and the brief's Commands granted as they were at the launch")
@@ -9843,6 +9853,18 @@ def _code_copy_of_the_brief():
             if r.returncode != 2 or what not in r.stderr or place.exists():
                 problems.append(f"--brief {given.name} {what}: exit {r.returncode}, "
                                 f"{r.stderr[-200:]!r}")
+        # A folder of the person's `allowed_dirs` the launch leaves out -- Claude Code's folder
+        # here --, which the code session does not write, is no reason to refuse (4.16.0).
+        left_out = w.config / "brief.md"
+        left_out.write_text(_CODE_BRIEF)
+        (w.config / "settings.json").write_text(json.dumps({"pluginConfigs": {
+            "framework-data-ai@framework-data-ai": {"options": {
+                "allowed_dirs": [str(opened), str(w.config)]}}}}))
+        r = w.run("--brief", str(left_out))
+        if r.returncode or "`allowed_dirs`" in r.stderr:
+            problems.append(f"--brief in a folder of the person's `allowed_dirs` the launch leaves "
+                            f"out: exit {r.returncode}, {r.stderr[-200:]!r}")
+        left_out.unlink()
         (w.config / "settings.json").unlink()
         shutil.rmtree(w.exchange / "altro")
         # Kept at the end of its review (D-4): in the state folder, nothing in the exchange.
@@ -11297,11 +11319,16 @@ def _the_write_guard_holds():
         uid = getattr(os, "getuid", lambda: None)()
         session_scratch = temp / f"claude-{uid}" / slug(docs.path) / "s1" / "scratchpad"
 
+        # Not the mark, nor the folders, of whoever runs the checks, if a launched code session
+        # runs them.
+        unmarked = {k: v for k, v in os.environ.items()
+                    if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")}
+
         def run(session: Path, payload: dict, allowed: str = "",
                 env: dict | None = None) -> tuple[int, str]:
             r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(payload),
                                capture_output=True, text=True,
-                               env={**os.environ, "CLAUDE_PROJECT_DIR": str(session),
+                               env={**unmarked, "CLAUDE_PROJECT_DIR": str(session),
                                     "CLAUDE_CONFIG_DIR": str(config),
                                     "CLAUDE_CODE_TMPDIR": str(temp),
                                     "CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": allowed, **(env or {})})
@@ -11349,6 +11376,21 @@ def _the_write_guard_holds():
             ("a call with no path it knows", docs.path,
              {"tool_name": "NotebookEdit", "tool_input": {"path": str(docs.path / "n.ipynb")}},
              "", 2),
+            ("a skill of Claude Code's in its own repository", docs.path,
+             write(docs.path / ".claude" / "skills" / "x" / "SKILL.md"), "", 0),
+            ("a rule in a worktree of its repository", docs.path,
+             write(work / "docs--x" / ".claude" / "rules" / "r.md"), "", 0),
+            ("a skill in a folder of the option", docs.path,
+             write(work / "other" / ".claude" / "skills" / "x" / "SKILL.md"),
+             json.dumps(["other"]), 2),
+            ("a skill in a folder of the option, in other case", docs.path,
+             write(work / "other" / ".Claude" / "Skills" / "x" / "SKILL.md"),
+             json.dumps(["other"]), 2),
+            ("a rule in the exchange", code.path,
+             write(work / "_scambio" / ".claude" / "rules" / "r.md"), "", 2),
+            ("the memory of subagents, a folder of the option", docs.path,
+             write(config / "agent-memory" / "a" / "m.md"),
+             json.dumps([str(config / "agent-memory")]), 0),
             ("anything, from a repository outside the working folder", elsewhere.path,
              write(work / "other" / "a.md"), "", 0),
             ("anything, from the parent folder, which is no repository", work,
@@ -11432,7 +11474,11 @@ def _the_write_guard_closes_git():
             r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
                 {"tool_name": tool, "tool_input": {"file_path": str(path)}}),
                 capture_output=True, text=True,
-                env={**os.environ, "CLAUDE_PROJECT_DIR": str(session),
+                # Not the mark, nor the folders, of whoever runs the checks, if a launched code
+                # session runs them: these are the sessions of the person's.
+                env={**{k: val for k, val in os.environ.items()
+                        if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")},
+                     "CLAUDE_PROJECT_DIR": str(session),
                      "CLAUDE_CONFIG_DIR": str(tmp / "config"),
                      "CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": ""})
             return r.returncode, r.stderr
@@ -11460,8 +11506,15 @@ def _the_write_guard_closes_git():
         # its Write and Edit on Claude Code's settings, and its commands that write a file
         # through an option of a read, are stopped; any other session's pass.
         mark = {"FRAMEWORK_DATA_AI_TRANCHE": "3f2a0000-1-0123456789abcdef"}
-        # Not the mark of whoever runs the checks, if a launched code session runs them.
-        clean = {k: val for k, val in os.environ.items() if k != "FRAMEWORK_DATA_AI_TRANCHE"}
+        # Not the mark, nor the folders, of whoever runs the checks, if a launched code session
+        # runs them.
+        clean = {k: val for k, val in os.environ.items()
+                 if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")}
+        element = work / "_scambio" / "in-arrivo" / "CHG-002"
+        element.mkdir(parents=True)
+        # A Write of the launched code session, with the folders its launch gives (4.16.0).
+        launched = {**mark, "FRAMEWORK_DATA_AI_TRANCHE_COPIA": str(tree),
+                    "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO": str(element)}
 
         def bash(command: str, env: dict) -> tuple[int, str]:
             r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
@@ -11492,17 +11545,31 @@ def _the_write_guard_closes_git():
                 ("git log --oneline -3 && git diff --stat", mark, 0),
                 ("git log --output-indicator-new=+ -1", mark, 0),
                 (f"python3 {validator} --root .", mark, 0),
-                ("git log -1 --output=/tmp/x", {}, 0)):
+                ("git log -1 --output=/tmp/x", {}, 0),
+                # What the shell expands before the command runs, which the guard does not read,
+                # it asks to be written again (4.16.0): those that pass are below.
+                ("echo ${HOME}", mark, 0), ("awk '{print $1}' f.txt", mark, 0),
+                ('echo "{a,b}"', mark, 0), ("git log -1 --format=%h{x}", mark, 0),
+                ('bash -c "git log -1 --stat"', mark, 0), ('python3 -c "print(1)"', mark, 0),
+                ("git log --{output=x,}", {}, 0)):
             got, said = bash(command, env)
             if got != want or (want == 2 and "write guard" not in said):
                 problems.append(f"the guard exits {got} on the command {command!r}"
                                 f"{' of the launched code session' if env else ''}, expected "
                                 f"{want}: {said.strip()[-200:]}")
-        for path, env, want in ((tree / ".claude" / "settings.local.json", mark, 2),
-                                (tree / ".claude" / "settings.json", mark, 2),
-                                (tree / "CLAUDE.md", mark, 2), (tree / ".mcp.json", mark, 2),
-                                (tree / "conf" / "settings.json", mark, 0),
-                                (tree / ".claude" / "settings.json", {}, 0)):
+        # Names compared without regard to case (4.16.0): on a file system that ignores it these
+        # are the files below; here, on one that does not, the guard refuses them all the same.
+        for path, env, want in ((tree / ".claude" / "settings.local.json", launched, 2),
+                                (tree / ".claude" / "settings.json", launched, 2),
+                                (tree / "CLAUDE.md", launched, 2), (tree / ".mcp.json", launched, 2),
+                                (tree / "conf" / "settings.json", launched, 0),
+                                (tree / ".claude" / "settings.json", {}, 0),
+                                (tree / ".GIT" / "config", {}, 2),
+                                (tree / ".Git" / "hooks" / "pre-commit", {}, 2),
+                                (tree / ".GIT" / "config", launched, 2),
+                                (tree / ".Claude" / "settings.local.json", launched, 2),
+                                (tree / ".claude" / "Settings.local.json", launched, 2),
+                                (tree / "claude.md", launched, 2), (tree / ".MCP.json", launched, 2)):
             r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
                 {"tool_name": "Write", "tool_input": {"file_path": str(path)}}),
                 capture_output=True, text=True,
@@ -11513,6 +11580,17 @@ def _the_write_guard_closes_git():
                 problems.append(f"the guard exits {r.returncode} on {path.relative_to(tree)}"
                                 f"{' from the launched code session' if env else ''}, expected "
                                 f"{want}: {r.stderr.strip()[-200:]}")
+        for command in ("git log $'--outp\\x75t=x'", 'git log $"--output=x"',
+                        "git log {--output=x,}", "git log --{output=x,}",
+                        "git add src/{a,b}.py", "git log -{1..3}",
+                        # In a quoted command another shell runs, which expands it then.
+                        'bash -c "git log --{output=x,}"', "sh -c 'git add src/{a,b}.py'"):
+            got, said = bash(command, mark)
+            if got != 2 or "cannot read this command as written" not in said \
+                    or "not a denied action" not in said:
+                problems.append(f"the guard exits {got} on the command {command!r} of the "
+                                "launched code session, expected 2 asking it to be written "
+                                f"again: {said.strip()[-200:]}")
     hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
     on_bash = [h.get("command", "") for e in hooks.get("hooks", {}).get("PreToolUse", [])
                if e.get("matcher") == "Bash" for h in e.get("hooks", [])]
@@ -11539,6 +11617,496 @@ def _the_write_guard_closes_git():
                             f"Python on the PATH, expected 0; exit {marked.returncode} with the "
                             f"mark on a read that writes, expected 2: {marked.stderr[-200:]!r}")
     return problems
+
+# git as `exchange.py` runs it, and the hooks since 4.16.0: no hook, no fsmonitor.
+_SAFE_GIT_OPTIONS = (f"core.hooksPath={os.devnull}", "core.fsmonitor=false")
+
+
+def _fake_git(tmp: Path) -> tuple[Path, Path]:
+    """A `git` on the `PATH` that records each call -- its arguments, its folder, the
+    `GIT_CEILING_DIRECTORIES` it is given -- and fails: whether git ran is what it counts, and
+    nothing it would have run runs."""
+    folder, log = tmp / "fake-git", tmp / "fake-git.jsonl"
+    folder.mkdir(exist_ok=True)
+    (folder / "git").write_text(
+        f"#!{sys.executable}\nimport json, os, sys\n"
+        f"with open({str(log)!r}, 'a') as f:\n"
+        "    f.write(json.dumps({'argv': sys.argv[1:], 'cwd': os.getcwd(),\n"
+        "                        'ceiling': os.environ.get('GIT_CEILING_DIRECTORIES')}) + '\\n')\n"
+        "sys.exit(1)\n")
+    (folder / "git").chmod(0o755)
+    return folder, log
+
+
+def _fake_git_calls(log: Path) -> list[dict]:
+    return [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
+
+
+@check("the launched code session writes only where its launch puts it: its worktree, its folder in the exchange, the folders the launch grants and its scratchpad -- not Claude Code's memory nor its plans, not the main checkout of the code repository, not a file a link brings into the worktree, never a folder named .claude --, judged from the launch's folders alone, wherever it started and whatever its worktree's .git says, and without them nothing")
+def _the_launched_session_writes_where_launched():
+    # The guard read the launched code session's place from the disk: the repository its folder
+    # is in, the worktrees git lists, the exchange beside, Claude Code's memory. A `.git` of the
+    # worktree removed left it no repository, and every write passed; the main checkout, with the
+    # files the brief links "read, never written", and the memory the person's sessions load
+    # were open to it (4.16.0).
+    problems = []
+    guard = ROOT / "hooks" / "guard.py"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(os.path.realpath(tmp))
+        work, config, scratch = tmp / "work", tmp / "config", tmp / "scratch"
+        docs, code = _Repo(work / "docs"), _Repo(work / "app")
+        for r in (docs, code):
+            r.commit("start", "2026-01-01T10:00:00")
+        (docs.path / ".framework").mkdir()
+        tree = work / "app-chg-002"
+        code.git("worktree", "add", "-q", str(tree))
+        element = work / "_scambio" / "in-arrivo" / "CHG-002"
+        for d in (element, work / "_scambio" / "in-arrivo" / "CHG-003", scratch,
+                  tmp / "granted", tmp / "optioned", tree / "conf"):
+            d.mkdir(parents=True)
+        (code.path / ".env").write_text("K=v\n")
+        (tree / ".env").symlink_to(code.path / ".env")
+        clean = {k: v for k, v in os.environ.items()
+                 if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")}
+        launch = {"FRAMEWORK_DATA_AI_TRANCHE": "3f2a0000-1-0123456789abcdef",
+                  "FRAMEWORK_DATA_AI_TRANCHE_COPIA": str(tree),
+                  "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO": str(element),
+                  "FRAMEWORK_DATA_AI_TRANCHE_CARTELLE": json.dumps([str(tmp / "granted"),
+                                                                    "relative"])}
+        slug = lambda p: re.sub(r"[^A-Za-z0-9]", "-", str(p))
+
+        def run(path: Path, env: dict | None = None, session: Path | None = None,
+                **extra) -> tuple[int, str]:
+            r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
+                {"tool_name": "Write", "tool_input": {"file_path": str(path)}, **extra}),
+                capture_output=True, text=True,
+                env={**clean, "CLAUDE_PROJECT_DIR": str(session or tree),
+                     "CLAUDE_CONFIG_DIR": str(config),
+                     "CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": json.dumps([str(tmp / "optioned")]),
+                     **(launch if env is None else env)})
+            return r.returncode, r.stderr
+
+        without = lambda *names: {k: v for k, v in launch.items() if k not in names}
+        for what, path, env, extra, want, said in (
+                ("a file of its worktree", tree / "main.py", None, {}, 0, ""),
+                ("its folder in the exchange", element / "verifica.md", None, {}, 0, ""),
+                ("another element's folder", work / "_scambio" / "in-arrivo" / "CHG-003" / "x.md",
+                 None, {}, 2, "outside what the launch gives"),
+                ("the exchange's own folder", work / "_scambio" / "x.md", None, {}, 2, ""),
+                ("the main checkout of its repository", code.path / "README.md", None, {}, 2,
+                 ""),
+                ("the .env the brief links into its worktree", tree / ".env", None, {}, 2,
+                 "read, never written"),
+                ("its project's memory", config / "projects" / slug(code.path) / "memory" / "m.md",
+                 None, {}, 2, "evidenze"),
+                ("a plan", config / "plans" / "p.md", None, {}, 2, "evidenze"),
+                ("the scratchpad it is given", scratch / "a.md", None,
+                 {"scratchpad_dir": str(scratch)}, 0, ""),
+                ("a folder the launch grants", tmp / "granted" / "a.md", None, {}, 0, ""),
+                ("a folder of the plugin's option alone", tmp / "optioned" / "a.md", None, {}, 2,
+                 ""),
+                ("its worktree, the launch's worktree missing", tree / "main.py",
+                 without("FRAMEWORK_DATA_AI_TRANCHE_COPIA"), {}, 2, "did not give"),
+                ("its worktree, the launch's folder missing", tree / "main.py",
+                 without("FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO"), {}, 2, "did not give"),
+                ("its worktree, the launch's worktree a folder that is not there", tree / "main.py",
+                 {**launch, "FRAMEWORK_DATA_AI_TRANCHE_COPIA": str(tmp / "nowhere")}, {}, 2,
+                 "did not give"),
+                ("its worktree, no folders granted", tree / "main.py",
+                 without("FRAMEWORK_DATA_AI_TRANCHE_CARTELLE"), {}, 0, ""),
+                ("a skill", tree / ".claude" / "skills" / "x" / "SKILL.md", None, {}, 2, ".claude"),
+                ("a rule", tree / ".claude" / "rules" / "r.md", None, {}, 2, ".claude"),
+                ("an agent", tree / ".claude" / "agents" / "a.md", None, {}, 2, ".claude"),
+                ("a command", tree / ".claude" / "commands" / "c.md", None, {}, 2, ".claude"),
+                ("a hook's script", tree / ".claude" / "hooks" / "h.sh", None, {}, 2, ".claude"),
+                ("a .claude further down", tree / "sub" / ".claude" / "x.md", None, {}, 2,
+                 ".claude"),
+                ("a CLAUDE.md further down", tree / "sub" / "CLAUDE.md", None, {}, 2, "")):
+            got, text = run(path, env, **extra)
+            if got != want or (want == 2 and said and said not in text):
+                problems.append(f"the launched code session's Write on {what}: exit {got}, "
+                                f"expected {want}{f' saying {said!r}' if want == 2 and said else ''}"
+                                f": {text.strip()[-220:]}")
+        # A relative entry in the launch's list is not a folder granted, wherever it would land.
+        got, _ = run(work / "relative" / "a.md", session=work)
+        if got != 2:
+            problems.append("a relative folder in the launch's list is taken as granted")
+        # Judged wherever it started, the parent folder or a folder outside the working folder.
+        for session in (work, tmp):
+            if run(tree / "main.py", session=session)[0] != 0 \
+                    or run(docs.path / "a.md", session=session)[0] != 2:
+                problems.append(f"the launched code session started in {session.name} is not "
+                                "judged by its launch's folders")
+        # A `.claude` swapped for a link to a folder of the worktree: the path as given passes
+        # through it.
+        (tree / ".claude").symlink_to(tree / "conf")
+        if run(tree / ".claude" / "settings.json")[0] != 2:
+            problems.append("a Write through a `.claude` that is a link passes")
+        (tree / ".claude").unlink()
+        # Its worktree's `.git` removed: the worktree still, the documentation never.
+        moved = tmp / "git-file-aside"
+        shutil.move(str(tree / ".git"), str(moved))
+        if run(tree / "main.py")[0] != 0 or run(docs.path / "a.md")[0] != 2:
+            problems.append("with its worktree's .git removed the launched code session is not "
+                            "held to its launch's folders")
+        shutil.move(str(moved), str(tree / ".git"))
+        # A folder the launch granted, swapped later for a link to the documentation: what the
+        # link leads to is not granted.
+        shutil.move(str(tmp / "granted"), str(tmp / "granted-aside"))
+        (tmp / "granted").symlink_to(docs.path)
+        if run(tmp / "granted" / "a.md")[0] != 2 or run(docs.path / "a.md")[0] != 2:
+            problems.append("a folder the launch granted, swapped for a link, opens what the "
+                            "link leads to")
+        (tmp / "granted").unlink()
+        shutil.move(str(tmp / "granted-aside"), str(tmp / "granted"))
+        # Its folder in the exchange moved and a link put in its place: no longer the folder the
+        # launch named.
+        shutil.move(str(element), str(tmp / "moved"))
+        element.symlink_to(work / "_scambio" / "in-arrivo" / "CHG-003")
+        if run(work / "_scambio" / "in-arrivo" / "CHG-003" / "x.md")[0] != 2 \
+                or run(tree / "main.py")[0] != 2:
+            problems.append("the launch's folder swapped for a link is still taken")
+    return problems
+
+
+@check("the write guard reads a repository and its worktrees from their files, not from git: an entry of .git/worktrees/ that does not point back, a worktree's .git or its entry's commondir rewritten, widen nothing; a true worktree, its paths relative too, is one")
+def _the_guard_reads_the_shape_from_files():
+    # The guard took the repository's worktrees as `git worktree list` gave them: an entry under
+    # `.git/worktrees/` naming any folder, or a `.git` rewritten to point elsewhere, made git list
+    # it, the documentation included (4.16.0).
+    problems = []
+    guard = ROOT / "hooks" / "guard.py"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(os.path.realpath(tmp))
+        work = tmp / "work"
+        docs, code = _Repo(work / "docs"), _Repo(work / "code")
+        for r in (docs, code):
+            r.commit("start", "2026-01-01T10:00:00")
+        (docs.path / ".framework").mkdir()
+        twin = work / "docs--x"
+        docs.git("worktree", "add", "-q", str(twin))
+        (work / "other").mkdir()
+        clean = {k: v for k, v in os.environ.items()
+                 if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")}
+
+        def run(session: Path, path: Path) -> int:
+            return subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
+                {"tool_name": "Write", "tool_input": {"file_path": str(path)}}),
+                capture_output=True, text=True,
+                env={**clean, "CLAUDE_PROJECT_DIR": str(session),
+                     "CLAUDE_CONFIG_DIR": str(tmp / "config"),
+                     "CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": ""}).returncode
+
+        def entry(common: Path, name: str, target: Path) -> None:
+            place = common / "worktrees" / name
+            place.mkdir(parents=True)
+            (place / "gitdir").write_text(f"{target / '.git'}\n")
+            (place / "commondir").write_text("../..\n")
+            (place / "HEAD").write_text("ref: refs/heads/main\n")
+
+        if run(docs.path, twin / "a.md") != 0:
+            problems.append("a true worktree of the repository is not open to its session")
+        # A fake entry, toward a folder and toward the code repository: neither has the `.git`
+        # file that points back.
+        entry(docs.path / ".git", "fake", work / "other")
+        entry(docs.path / ".git", "fake-code", code.path)
+        for path in (work / "other" / "a.md", code.path / "a.md"):
+            if run(docs.path, path) != 2:
+                problems.append(f"an entry of .git/worktrees/ toward {path.parent.name} opens it")
+        shutil.rmtree(docs.path / ".git" / "worktrees" / "fake")
+        shutil.rmtree(docs.path / ".git" / "worktrees" / "fake-code")
+        # The worktree's `.git` rewritten toward another repository's entry that points back at
+        # it, beside an entry toward the code repository: a true worktree of that repository,
+        # whose main checkout it reaches, and the code repository, which does not point back,
+        # closed.
+        evil = _Repo(tmp / "evil")
+        evil.commit("start", "2026-01-01T10:00:00")
+        entry(evil.path / ".git", "x", twin)
+        entry(evil.path / ".git", "y", code.path)
+        kept = (twin / ".git").read_text()
+        (twin / ".git").write_text(f"gitdir: {evil.path / '.git' / 'worktrees' / 'x'}\n")
+        if run(twin, code.path / "a.md") != 2:
+            problems.append("a worktree's .git rewritten toward another repository opens what "
+                            "that repository lists")
+        (twin / ".git").write_text(kept)
+        # A `.git` file toward another repository's git folder, whose configuration names the
+        # documentation as its worktree (`core.worktree`): the folder alone, the documentation
+        # closed.
+        posing = work / "posing"
+        posing.mkdir()
+        _git_in(tmp, "init", "-q", str(tmp / "foreign"))
+        _git_in(tmp / "foreign", "config", "core.worktree", str(docs.path))
+        (posing / ".git").write_text(f"gitdir: {tmp / 'foreign' / '.git'}\n")
+        if run(posing, docs.path / "a.md") != 2:
+            problems.append("a .git toward a git folder whose core.worktree names the "
+                            "documentation opens the documentation")
+        # Its entry's `commondir` rewritten toward the code repository.
+        admin = docs.path / ".git" / "worktrees" / twin.name
+        common_kept = (admin / "commondir").read_text()
+        (admin / "commondir").write_text(f"{code.path / '.git'}\n")
+        if run(twin, code.path / "a.md") != 2:
+            problems.append("a worktree whose entry's commondir names another repository opens it")
+        (admin / "commondir").write_text(common_kept)
+        # Relative paths, as `worktree.useRelativePaths` writes them: a true worktree still.
+        gitdir_kept = (admin / "gitdir").read_text()
+        (twin / ".git").write_text(f"gitdir: {os.path.relpath(admin, twin)}\n")
+        (admin / "gitdir").write_text(f"{os.path.relpath(twin / '.git', admin)}\n")
+        if run(docs.path, twin / "a.md") != 0 or run(twin, docs.path / "a.md") != 0:
+            problems.append("a worktree written with relative paths is not taken as one")
+        (twin / ".git").write_text(kept)
+        (admin / "gitdir").write_text(gitdir_kept)
+        # A repository whose git folder is elsewhere: the folder alone, its git folder closed.
+        separate = work / "sep"
+        _git_in(tmp, "init", "-q", "--separate-git-dir", str(tmp / "sep-git"), str(separate))
+        for path, want in ((separate / "a.md", 0), (code.path / "a.md", 2),
+                           (tmp / "sep-git" / "config", 2)):
+            if run(separate, path) != want:
+                problems.append(f"a repository with --separate-git-dir: the Write on "
+                                f"{path.relative_to(tmp)} is not {want}")
+        # Read from files, the guard of a session not launched runs no git but to read the
+        # declared exchange, and that with no hook, no fsmonitor and no text conversion.
+        fake, log = _fake_git(tmp)
+        r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
+            {"tool_name": "Write", "tool_input": {"file_path": str(docs.path / "a.md")}}),
+            capture_output=True, text=True,
+            env={**clean, "PATH": f"{fake}{os.pathsep}{os.environ.get('PATH', '')}",
+                 "CLAUDE_PROJECT_DIR": str(docs.path), "CLAUDE_CONFIG_DIR": str(tmp / "config"),
+                 "CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": ""})
+        calls = _fake_git_calls(log)
+        if r.returncode != 0 or [c["argv"][c["argv"].index("-C") + 2] for c in calls] != ["show"] \
+                or any(not set(_SAFE_GIT_OPTIONS) <= set(c["argv"]) or "--no-textconv" not in
+                       c["argv"] for c in calls):
+            problems.append(f"the guard of a session not launched runs git as {calls}, exit "
+                            f"{r.returncode}: only `show`, with no hook, no fsmonitor, no "
+                            "textconv")
+        log.unlink(missing_ok=True)
+        r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
+            {"tool_name": "Write", "tool_input": {"file_path": str(twin / "a.md")}}),
+            capture_output=True, text=True,
+            env={**clean, "PATH": f"{fake}{os.pathsep}{os.environ.get('PATH', '')}",
+                 "CLAUDE_PROJECT_DIR": str(twin), "CLAUDE_CONFIG_DIR": str(tmp / "config"),
+                 "FRAMEWORK_DATA_AI_TRANCHE": "x", "FRAMEWORK_DATA_AI_TRANCHE_COPIA": str(twin),
+                 "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO": str(work / "other")})
+        if r.returncode != 0 or _fake_git_calls(log):
+            problems.append(f"the guard of the launched code session runs git: "
+                            f"{_fake_git_calls(log)}, exit {r.returncode}")
+    return problems
+
+
+
+
+@check("the hooks run git with no hook and no fsmonitor, the release read with a URL outside any repository, and none in the launched code session; the start of a session reads as the framework's only a main checkout, or a true worktree of one that is, so a code worktree a session marked, or whose entry it rewrote, runs nothing of the documentation")
+def _the_hooks_run_git_safely():
+    # The hooks ran git where the session works with no option of `SAFE_GIT`, `ls-remote` with a
+    # URL in whatever folder the hook ran in, and the start of a session took for the
+    # documentation any folder with its marks: a code worktree where the launched session wrote
+    # `.framework/work.yaml` ran the documentation's git, and `todo.py`, there (4.16.0).
+    problems = []
+    hook = ROOT / "hooks" / "session_start.py"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(os.path.realpath(tmp))
+        fake, log = _fake_git(tmp)
+        clean = {k: v for k, v in os.environ.items()
+                 if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")}
+        clean.pop("CLAUDE_PLUGIN_DATA", None)
+        path = f"{fake}{os.pathsep}{os.environ.get('PATH', '')}"
+
+        def start(project: Path, script: Path = hook, env: dict | None = None) -> str:
+            r = subprocess.run([sys.executable, "-I", str(script)], input='{"source": "resume"}',
+                               capture_output=True, text=True,
+                               env={**clean, **_WORK_ENV, "PATH": path,
+                                    "CLAUDE_PROJECT_DIR": str(project),
+                                    "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(tmp / "plugins"),
+                                    **(env or {})})
+            if r.returncode:
+                problems.append(f"the hook exited {r.returncode}: {r.stderr[-200:]!r}")
+            return r.stdout
+
+        # A documentation, its versions read with git: every call with `SAFE_GIT`.
+        docs = _Repo(tmp / "work" / "docs")
+        docs.write("framework.yaml", f"framework_version: {REGISTRY['version']}\n")
+        docs.commit("start", "2026-01-01T10:00:00")
+        start(docs.path, env={"CLAUDE_PLUGIN_DATA": str(tmp / "data-inline")})
+        calls = _fake_git_calls(log)
+        if not calls or any(not set(_SAFE_GIT_OPTIONS) <= set(c["argv"]) for c in calls):
+            problems.append(f"the start of a session runs git without SAFE_GIT: {calls}")
+        # The launched code session, wherever it started -- the documentation itself, where the
+        # hook speaks for any other session --: nothing said, no git run.
+        log.unlink(missing_ok=True)
+        out = start(docs.path, env={"CLAUDE_PLUGIN_DATA": str(tmp / "data-inline"),
+                                    "FRAMEWORK_DATA_AI_TRANCHE": "x"})
+        if out.strip() or _fake_git_calls(log):
+            problems.append(f"the start of the launched code session in the documentation: said "
+                            f"{out[:120]!r}, ran git {_fake_git_calls(log)[:2]}")
+        # The release, from a marketplace on GitHub: `ls-remote` with the URL runs in the data
+        # folder -- made first, not there yet --, git climbing to no repository above it, even
+        # where the data folder sits in one.
+        log.unlink(missing_ok=True)
+        holder = _Repo(tmp / "holder")
+        data = holder.path / "data" / "framework-data-ai-acme"
+        place = tmp / "plugins" / "cache" / "acme-mkt" / "framework-data-ai" / "4.16.0"
+        (place / "hooks").mkdir(parents=True)
+        (place / ".claude-plugin").mkdir()
+        for name in ("session_start.py", "guard.py"):
+            shutil.copy(ROOT / "hooks" / name, place / "hooks" / name)
+        shutil.copy(ROOT / ".claude-plugin" / "plugin.json", place / ".claude-plugin")
+        (tmp / "plugins" / "known_marketplaces.json").write_text(json.dumps({"acme-mkt": {
+            "source": {"source": "github", "repo": "acme/framework-data-ai"},
+            "installLocation": str(tmp / "plugins" / "marketplaces" / "acme-mkt")}}))
+        start(docs.path, place / "hooks" / "session_start.py",
+              env={"CLAUDE_PLUGIN_DATA": str(data)})
+        remote = [c for c in _fake_git_calls(log) if "ls-remote" in c["argv"]]
+        if len(remote) != 1 or Path(remote[0]["cwd"]) != data \
+                or remote[0]["ceiling"] != str(data.parent) \
+                or not set(_SAFE_GIT_OPTIONS) <= set(remote[0]["argv"]):
+            problems.append(f"`ls-remote` with a URL: {remote}; expected one, in {data}, git "
+                            f"climbing no higher than {data.parent}, with SAFE_GIT")
+        # A code worktree marked as a documentation: the hook says nothing and runs no git, with
+        # the mark of the launched code session and without -- a session of the person's opened
+        # there --; so too where its entry's `commondir` or `gitdir` is rewritten.
+        code = _Repo(tmp / "work" / "app")
+        (code.path / "framework.yaml").unlink()     # a code repository: no mark of its own
+        code.commit("start", "2026-01-01T10:00:00", allow_empty=True)
+        tree = tmp / "work" / "app-chg-002"
+        code.git("worktree", "add", "-q", str(tree))
+        _put(tree, {".framework/work.yaml": "mode: additive\npeople: [anna]\n",
+                    "framework.yaml": f"framework_version: {REGISTRY['version']}\n"})
+        admin = code.path / ".git" / "worktrees" / tree.name
+        for what, change in (("a code worktree marked", None),
+                             ("its entry's commondir rewritten", ("commondir",
+                                                                  f"{docs.path / '.git'}\n")),
+                             ("its entry's gitdir rewritten", ("gitdir",
+                                                               f"{tmp / 'elsewhere' / '.git'}\n"))):
+            kept = None
+            if change:
+                kept = (admin / change[0]).read_text()
+                (admin / change[0]).write_text(change[1])
+            for env in ({}, {"FRAMEWORK_DATA_AI_TRANCHE": "x"}):
+                log.unlink(missing_ok=True)
+                out = start(tree, env={"CLAUDE_PLUGIN_DATA": str(tmp / "data-inline"), **env})
+                if out.strip() or _fake_git_calls(log):
+                    problems.append(f"the start of a session in {what}"
+                                    f"{', with the mark' if env else ''}: said {out[:120]!r}, "
+                                    f"ran git {_fake_git_calls(log)[:2]}")
+            if change:
+                (admin / change[0]).write_text(kept)
+        # A worktree of the documentation is one; a folder marked with no `.git` above is one.
+        twin = tmp / "work" / "docs--x"
+        docs.git("worktree", "add", "-q", str(twin))
+        found = _load(hook, "session_start_shapes").documentation
+        bare = tmp / "plain" / "docs"
+        _put(bare, {"framework.yaml": f"framework_version: {REGISTRY['version']}\n"})
+        for folder in (twin, docs.path, bare):
+            if found(folder) != folder:
+                problems.append(f"the start of a session does not read {folder.name} as the "
+                                f"framework's: {found(folder)}")
+        if found(tree) is not None:
+            problems.append("the start of a session reads a marked code worktree as the "
+                            "framework's")
+    return problems
+
+
+@check("the launch gives the code session's guard its worktree, its folder in the exchange and the person's allowed_dirs it grants, in variables of its own and no longer as the plugin's option, without the main checkout of the code repository, the documentation and its worktrees, the exchange, Claude Code's folder, the state folder or the plugin's checkout, whatever their case, and says those left out; the first prompt says where it writes; a test of the brief written with what the shell expands stops the first call and the launch; a command the guard asks to be written again is no stop")
+def _code_launch_gives_the_guard_its_place():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        twin = w.tmp / "docs--t"
+        w.docs.git("worktree", "add", "-q", str(twin))
+        # A folder that holds a worktree of the documentation, and no other place the launch
+        # leaves out: left out too.
+        group = w.tmp / "gruppo"
+        w.docs.git("worktree", "add", "-q", str(group / "docs--g"))
+        shared = w.tmp / "condivisa"
+        shared.mkdir()
+        left = [str(w.docs.path), str(w.docs.path).upper(), str(twin), str(group),
+                str(w.exchange), str(w.code), str(w.config),
+                str(w.tmp / "state" / "framework-data-ai" / "brief"), str(ROOT)]
+        w.config.mkdir(parents=True, exist_ok=True)
+        (w.config / "settings.json").write_text(json.dumps({"pluginConfigs": {
+            "framework-data-ai@framework-data-ai": {"options": {
+                "allowed_dirs": [str(shared), "relativa", *left]}}}}))
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        rewrite = ("PreToolUse:Bash hook error: [python3 guard.py]: The framework's guard cannot "
+                   "read this command as written: `{a,b}` is expanded by the shell")
+        r = w.run("--launch", scene={
+            "deny": [{"tool": "Bash", "input": {"command": "git add src/{a,b}.py"},
+                      "text": rewrite}],
+            "write": {"verifica.md": "v", "documentazione.md": "d"}, "answer": "delivered"})
+        call = w.calls()[-1]
+        argv = call["argv"]
+        settings = json.loads(argv[argv.index("--settings") + 1])
+        given = call.get("guard") or {}
+        try:
+            granted = json.loads(given.get("FRAMEWORK_DATA_AI_TRANCHE_CARTELLE") or "null")
+        except ValueError:
+            granted = None
+        if given.get("FRAMEWORK_DATA_AI_TRANCHE_COPIA") != os.path.realpath(w.tree) \
+                or given.get("FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO") != os.path.realpath(w.folder) \
+                or granted != [str(shared), str(w.tmp / "relativa")]:
+            problems.append(f"the launch gives the guard {given}: expected its worktree, its "
+                            f"folder and [{shared}, {w.tmp / 'relativa'}]")
+        if "pluginConfigs" in settings:
+            problems.append(f"the launch still passes the plugin's option: {settings}")
+        if "not given to the code session" not in r.stdout \
+                or any(d not in r.stdout for d in left):
+            problems.append(f"the launch does not name every folder it leaves out: "
+                            f"{r.stdout[:600]!r}")
+        prompt = argv[argv.index("-p") + 1]
+        if f"With Write, Edit and NotebookEdit you write in {w.tree}" not in prompt \
+                or str(shared) not in prompt or "brace expansion" not in prompt \
+                or "not a denied action" not in prompt:
+            problems.append(f"the first prompt does not say where the code session writes, or "
+                            f"how to write a command: {prompt[-700:]!r}")
+        if "stopped on `consegna`" not in r.stdout or "written again" not in r.stdout:
+            problems.append(f"a command the guard asked to be written again stopped the run, or "
+                            f"was not said: {r.stdout[-600:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        _put(w.folder, {"brief.md": _CODE_BRIEF.replace("`./test.sh`", "`./test.sh {a,b}`")})
+        r = w.run("--repo", str(w.code))
+        if r.returncode != 2 or "expands" not in r.stderr or w.tree.exists() \
+                or _git_in(w.code, "rev-parse", "--verify", "-q", "chg-002").returncode == 0:
+            problems.append(f"a brief whose test the shell expands: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}; expected 2 before the worktree and its branch")
+        # Prepared by a plugin of before, which did not look: `--launch` stops before claude.
+        r = w.run("--repo", str(w.code), patched="x.refuse_spelled = lambda *a, **k: None")
+        if r.returncode or not w.tree.is_dir():
+            problems.append(f"the first call of a plugin of before: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        else:
+            _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+            r = w.run("--launch", scene={"answer": "done"})
+            if r.returncode != 2 or "Nothing is launched" not in r.stderr or w.calls():
+                problems.append(f"--launch of a brief whose test the shell expands: exit "
+                                f"{r.returncode}, {r.stderr[-300:]!r}, claude called "
+                                f"{len(w.calls())} time(s)")
+    with tempfile.TemporaryDirectory() as tmp:
+        # A rule the last stop proposed, written with what the shell expands: `--resume`
+        # refuses it before claude, as the first call and `--launch` refuse such a test.
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            problems.append(f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}")
+        else:
+            _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+            braced = "ls src/{a,b}"
+            r = w.run("--launch", scene={
+                "deny": [{"tool": "Bash", "input": {"command": braced}}], "answer": "I need it."})
+            rule = w.tmp / "regola.txt"
+            rule.write_text(f"Bash({braced})\n")
+            before = len(w.calls())
+            r = w.run("--resume", "--allow", str(rule), scene={"answer": "done"})
+            if r.returncode != 2 or "Nothing is resumed" not in r.stderr \
+                    or len(w.calls()) != before:
+                problems.append(f"--resume with a rule written with what the shell expands: exit "
+                                f"{r.returncode}, {r.stderr[-300:]!r}, claude called "
+                                f"{len(w.calls()) - before} time(s)")
+    return problems
+
 
 @check("every status a change or an entry can have is either done or not, for the exchange")
 def _exchange_maps_every_status():
@@ -14065,6 +14633,9 @@ def _todo_computes_threads():
         (bom / "framework.yaml").write_text(chr(0xFEFF) + pin(since), encoding="utf-8")
         isolated = {"CLAUDE_PLUGIN_DATA": str(tmp / "plugin-data"),
                     "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(tmp / "plugins")}
+        # Not the mark of whoever runs the checks, with which the hook says nothing (4.16.0).
+        unmarked = {k: val for k, val in os.environ.items()
+                    if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")}
         for where, said in ((a, "Join: needed"), (tmp / "seed", "Additive mode, from"),
                             (plain, None), (older, None), (local.path, " on main."),
                             (ahead.path, None),
@@ -14073,7 +14644,7 @@ def _todo_computes_threads():
                             (unpinned, "pins no version that reads in this checkout."),
                             (bom, f"pins {'.'.join(map(str, since))} in this checkout.")):
             r = subprocess.run([sys.executable, "-I", str(hook)], input="{}", capture_output=True,
-                               text=True, env={**os.environ, **_WORK_ENV, **isolated,
+                               text=True, env={**unmarked, **_WORK_ENV, **isolated,
                                                "CLAUDE_PROJECT_DIR": str(where)})
             versions = "framework-data-ai: this plugin is" in r.stdout
             wrong = (r.returncode or (said and said not in r.stdout)
@@ -19748,6 +20319,8 @@ def _hook_says_the_versions():
             (place / "hooks").mkdir(parents=True)
             (place / ".claude-plugin").mkdir()
             shutil.copy(hook, place / "hooks" / "session_start.py")
+            # The hook reads a repository's shape with the guard beside it (4.16.0).
+            shutil.copy(ROOT / "hooks" / "guard.py", place / "hooks" / "guard.py")
             shutil.copy(ROOT / ".claude-plugin" / "plugin.json", place / ".claude-plugin")
             return place / "hooks" / "session_start.py"
 
@@ -19788,7 +20361,9 @@ def _hook_says_the_versions():
             # across midnight -- fails here rather than going to the network. Whether the
             # session is attended is what each case says, not what the session running these
             # checks is.
-            env = {**os.environ, **_WORK_ENV, "CLAUDE_PROJECT_DIR": str(project),
+            env = {**{k: v for k, v in os.environ.items()
+                      if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")},
+                   **_WORK_ENV, "CLAUDE_PROJECT_DIR": str(project),
                    "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(plugins), "GIT_ALLOW_PROTOCOL": "file"}
             env.pop("CLAUDE_PLUGIN_DATA", None)
             env.pop("CLAUDE_CODE_SESSION_ATTENDED", None)
@@ -20856,7 +21431,9 @@ def _additive_end_to_end():
         # The hook, now that the registry declares the version it waits for, and migrate.
         r = subprocess.run([sys.executable, "-I", str(ROOT / "hooks" / "session_start.py")],
                            input="{}", capture_output=True, text=True,
-                           env={**os.environ, **_WORK_ENV, "CLAUDE_PROJECT_DIR": str(a),
+                           env={**{k: v for k, v in os.environ.items()
+                                   if not k.startswith("FRAMEWORK_DATA_AI_TRANCHE")},
+                                **_WORK_ENV, "CLAUDE_PROJECT_DIR": str(a),
                                 "CLAUDE_PLUGIN_DATA": str(tmp / "plugin-data"),
                                 "CLAUDE_CODE_PLUGIN_CACHE_DIR": str(tmp / "plugins")})
         if "Additive mode, from" not in r.stdout or "to take: a-od-001" not in r.stdout:

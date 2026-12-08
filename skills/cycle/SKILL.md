@@ -673,8 +673,8 @@ is launched: the brief goes as before, and the person opens the code session. Fr
 it does not launch, say why, and do not propose opening it by hand: without `claude` on the
 `PATH` -- the desktop app or the extension alone --, the launch wants the CLI, and
 `work.py doctor` says what this machine has and how to add it; without an exchange declared, as
-above; a code repository outside the folder that holds the documentation and the exchange, where
-the guard would not hold the code session; Windows outside WSL, which `code` refuses.
+above; a code repository outside the folder that holds the documentation and the exchange, which
+the launch refuses; Windows outside WSL, which `code` refuses.
 
 **"Implementa il CHG-021"** -- "voglio implementare il CHG", "vai pure e implementa" -- in a
 documentation session, at any version: a change not `approved` goes through its approval first

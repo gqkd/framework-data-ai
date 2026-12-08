@@ -224,7 +224,10 @@ write guard lets a session write, outside its repository and that repository's w
 option `allowed_dirs`; the documentation repository also the place it declares, once
 committed, when that is a folder beside it that is not a repository
 (`references/workstation.md`). A project that declares another place names it `_scambio`, or
-has every person add it to `allowed_dirs`. The guard only stops: Claude Code still asks before
+has every person add it to `allowed_dirs`, for the code sessions they open: the one
+`exchange.py code` launches writes its own folder in the exchange wherever it is, which the
+launch gives its guard, and from the plugin's 4.16.0 is given no `allowed_dirs` on the exchange.
+The guard only stops: Claude Code still asks before
 a write outside the session's folder, and how a project lets its sessions write in the
 exchange without asking (a permission, an added directory) is the project's. The framework
 never relies on material copied by hand out of a session's scratchpad. On a machine where the
@@ -380,7 +383,9 @@ the person -- and the scratchpad may be gone. Where it waits for a decision, fro
 or no version that reads, it is kept as it stands, the pass on the person's answers still to come,
 and no first call takes it before that pass (`cycle`, Step 6, *The answers to its review*).
 `--brief` refuses a file in the exchange, in a repository beside the documentation other than the
-documentation, or in the person's `allowed_dirs`. The first call takes the brief given with
+documentation, or in one of the person's `allowed_dirs` the launch grants the code session --
+from the plugin's 4.16.0, no longer in one the launch leaves out, which the code session does not
+write. The first call takes the brief given with
 `--brief`, else the one kept, else the copy of the launch before; from 4.14.0 pinned, or no
 version that reads, it refuses with none of them, and below it, with none given nor kept, it takes
 the brief found in `in-arrivo/<CHG>/` before the copy, as 4.13.0 did. It writes that text into
@@ -401,8 +406,10 @@ the links in `risorse.md`, writes the launch file, and stops. What comes next it
 documentation session to run as its own commands, in view, on the person's yes: the push of the
 branch, the preparation the brief names, and `--launch`; under the sandbox the push and the
 preparation are the person's to run. The code repository is one beside the documentation, in the
-folder that holds the exchange, where the write guard holds the code session; a change changes one
-repository, and a change in another is a change of its own.
+folder that holds the exchange; the write guard holds the launched code session wherever it is,
+from what the launch gives it -- its worktree, its folder in the exchange, the person's
+`allowed_dirs` it grants -- (`references/workstation.md`, from the plugin's 4.16.0). A change
+changes one repository, and a change in another is a change of its own.
 
 **`--launch`** runs `claude -p` in the worktree, under `dontAsk`, with the plugin the command
 runs from, the delivery folder, and what the code session may do without asking: read, write --
@@ -487,7 +494,8 @@ it:
   layer, which alone was not tried. A stop says such a command apart, and proposes no rule;
 - **Claude Code's settings.** The write guard stops the launched code session's Write and Edit on
   the files Claude Code reads at its next run -- `.claude/settings*.json`, `CLAUDE.md`,
-  `CLAUDE.local.md`, `.mcp.json` --; its shell, which the sandbox lets write in the worktree, it
+  `CLAUDE.local.md`, `.mcp.json`, and from the plugin's 4.16.0 anything in a folder named
+  `.claude`, at any depth --; its shell, which the sandbox lets write in the worktree, it
   does not stop. So `code` holds the worktree's `.claude/settings.json` and
   `.claude/settings.local.json` itself. At `--launch` and `--resume`, against what they said at the
   first call: one that weakens the sandbox -- a key declared as recommended declared otherwise, or
@@ -523,8 +531,9 @@ it:
 
 How far it is out of the code session's reach is the subject of `references/workstation.md`,
 *The Bash sandbox, recommended*: with the sandbox on, `allowUnsandboxedCommands: false` and
-`failIfUnavailable: true`, and as long as neither the person's `allowed_dirs` nor the sandbox's
-`allowWrite` covers the state folder. The first call says it, as a fact, where the settings the
+`failIfUnavailable: true`, and as long as the sandbox's `allowWrite` does not cover the state
+folder -- nor, before the plugin's 4.16.0, which leaves them out at the launch, the person's
+`allowed_dirs`. The first call says it, as a fact, where the settings the
 code session reads do not declare the three, and `--launch` and `--resume` say it again while
 they do not. Without them, a `test:` the launch grants runs
 the code the code session writes with the person's whole access, the copy included.

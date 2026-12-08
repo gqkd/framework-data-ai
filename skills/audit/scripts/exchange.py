@@ -68,8 +68,8 @@ repository. Five forms, each one call:
 
     --brief   alone, keeps the brief the documentation session wrote and had reviewed in a file
               of its own -- never one in the exchange, in a repository of code beside the
-              documentation or in the person's `allowed_dirs` -- in the person's state folder,
-              until the first call takes it.
+              documentation or in the person's `allowed_dirs` the launch grants the code
+              session -- in the person's state folder, until the first call takes it.
 
     --repo    prepares: the code session's worktree `<repository>-<id>` beside the code repository,
               on its branch -- the thread's in the additive mode, the parking branch of a hotfix,
@@ -503,6 +503,11 @@ COPY, REVIEWED, FOLDER_NAME, STATE, FOUND = ("brief.md", "rivisto.md", "cartella
 # ends are found and stopped: the code session's children that left its process group too,
 # unless they cleared their environment.
 MARK_VAR = "FRAMEWORK_DATA_AI_TRANCHE"
+# Beside the mark, the folders the launch gives the code session, which its guard reads alone
+# (`hooks/guard.py`, 4.16.0): its worktree, its folder in the exchange, and the person's
+# `allowed_dirs` granted, a JSON list of absolute paths, put even empty.
+TREE_VAR, FOLDER_VAR, DIRS_VAR = (f"{MARK_VAR}_COPIA", f"{MARK_VAR}_SCAMBIO",
+                                  f"{MARK_VAR}_CARTELLE")
 # git as this command runs it, and as it prints the commands the documentation session runs in
 # the code session's worktree: outside the sandbox, with the person's whole access, so with no
 # hook and no fsmonitor, which the code session could have written in the code repository; and
@@ -530,7 +535,8 @@ CLAUDE_VAR = "FRAMEWORK_DATA_AI_CLAUDE"
 # or onto another provider: the code session runs on the subscription alone, and the first
 # event it writes says where its credential comes from (T-2). `CLAUDECODE` marks a nested
 # session, and `CLAUDE_PROJECT_DIR` is read by the hooks before the folder a session starts in:
-# kept, it would make the guard of the code session take the documentation for its own.
+# kept, the guard of the code session would make its relative paths absolute, and look for its
+# scratchpad, from the documentation.
 DROPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
                "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
                "CLAUDECODE", "CLAUDE_PROJECT_DIR")
@@ -586,6 +592,12 @@ COMMAND_KINDS = ("test", "prepare", "generated", "link")
 GUARD_SAYS = "The framework's write guard"
 # How the guard stops a read that writes a file (`hooks/guard.py`, `decide_bash`).
 GUARD_STOPS_A_READ = "The framework's write guard stops this command"
+# How the guard asks the code session to write a command again, without what the shell expands
+# before it runs (`hooks/guard.py`, `REWRITE`, 4.16.0): said apart, never a stop on its own.
+GUARD_ASKS_A_REWRITE = "The framework's guard cannot read this command as written"
+# How the guard stops a write of the launched code session whose launch folders it does not find
+# (`hooks/guard.py`, `decide_launched`, 4.16.0): a stop of its own, with no rule to propose.
+GUARD_LOST = "the launch did not give this code session the folders it writes"
 
 
 def _withhold(text: str) -> str:
@@ -830,8 +842,10 @@ SANDBOX_KEYS = (("enabled", True, "`sandbox.enabled: true`"),
                 ("failIfUnavailable", True, "`failIfUnavailable: true`"))
 
 
-# The settings files of the code session's worktree, which it can write itself -- its shell can,
-# under the recommended sandbox too --: held by this command, to the version of the base the
+# The settings files of the code session's worktree, which it can write itself -- its Write and
+# Edit no more, since 4.14.0, and its shell without the recommended sandbox; under it the trial of
+# 7/12 found `.claude/settings.local.json` closed, `.claude/settings.json` untried --: held by
+# this command, to the version of the base the
 # branch stands on at a first call, and to what they said at the first call at `--launch` and
 # `--resume`. The person's and the organisation's are theirs, and only said.
 HELD_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
@@ -1008,6 +1022,45 @@ def granted(framework: Path, commands: dict) -> list[str]:
              f"Bash(python3 {framework / 'skills' / 'audit' / 'scripts' / 'validate.py'} *)"]
     rules += [f"Bash({c})" for c in commands.get("test", []) if c]
     return list(dict.fromkeys(rules))
+
+
+def _guard():
+    """The write guard, loaded from its file: one function decides, here and in the code
+    session, what the guard does not read (4.16.0). It uses the standard library alone."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("framework_data_ai_guard",
+                                                  v.FRAMEWORK / "hooks" / "guard.py")
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    return guard
+
+
+def spelled(commands: dict, rules: list[str] = ()) -> list[tuple[str, str]]:
+    """The tests of a brief's *Commands*, and the commands of the Bash rules given, written with
+    what the shell expands before they run -- `$'...'`, `$"..."`, brace expansion --, each with
+    the first such spelling: the guard would ask the code session to write them again, and a
+    test so granted could not run (4.16.0)."""
+    expanded = _guard().spelled
+    found = [(c, expanded(c)) for c in commands.get("test", []) if c]
+    for rule in rules:
+        m = re.fullmatch(r"Bash\((.*)\)", rule, re.S)
+        if m:
+            found.append((m.group(1), expanded(m.group(1))))
+    return [(c, s) for c, s in found if s]
+
+
+def refuse_spelled(found: list[tuple[str, str]], what: str) -> None:
+    if found:
+        v.refuse("\n".join(
+            [f"these commands are written with what the shell expands before they run, which "
+             "the code session's guard does not read and asks to be written again: a test so "
+             "granted could not run (4.16.0)."]
+            + [f"  `{c}`: `{s}`" for c, s in found]
+            + [f"  A test of the brief: the documentation session writes it without `$'...'`, "
+               "`$\"...\"` or brace expansion outside quotes -- each word in full --, has the "
+               "brief reviewed again and gives it with `--brief`, and makes the first call again. "
+               "A rule of `--allow` so written is not given: the guard would stop the command all "
+               f"the same. {what}"]))
 
 
 def forbidden(framework: Path) -> list[str]:
@@ -1490,11 +1543,51 @@ class Code:
                    "which starts again from the copy of the brief. It is a fact to tell the "
                    "person, not a question."])
 
+    def granted_dirs(self, base: Path, repo: Path | None = None) -> tuple[list[str], list[str]]:
+        """The person's `allowed_dirs` the launch gives the code session (4.16.0): resolved,
+        relative ones against `base`, and none that is, holds or is inside a place the code
+        session never writes -- the main checkout of the code repository, where it is known, the
+        documentation and each of its worktrees, the exchange, whose folder of the element it has
+        anyway, Claude Code's folder, the framework's state folder, the plugin's checkout --,
+        compared without regard to case, on the side of what is taken away. What was left out,
+        each with why."""
+        def folded(path: Path) -> str:
+            return os.path.normcase(str(path)).casefold().rstrip(os.sep)
+
+        def overlaps(a: Path, b: Path) -> bool:
+            fa, fb = folded(a), folded(b)
+            return fa == fb or fa.startswith(fb + os.sep) or fb.startswith(fa + os.sep)
+
+        common = _out(self.root, "rev-parse", "--path-format=absolute", "--git-common-dir")
+        listed = _out(self.root, "worktree", "list", "--porcelain")
+        docs = [Path(common).parent if common else self.root, self.root,
+                *(Path(line[len("worktree "):]) for line in listed.splitlines()
+                  if line.startswith("worktree "))]
+        closed = ([(repo, "the main checkout of the code repository")] if repo is not None
+                  else []) + [(d, "the documentation") for d in docs] + [
+            (self.exchange, "the exchange: the code session has its folder in it anyway, and "
+                            "the folder stays allowed to the sessions the person opens"),
+            (Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"),
+             "Claude Code's folder"),
+            (state_folder(), "the framework's state folder"),
+            (v.FRAMEWORK, "the plugin's checkout")]
+        closed = [(Path(os.path.realpath(c)), why) for c, why in closed]
+        kept, left = [], []
+        for raw in _person_allowed_dirs():
+            given = Path(os.path.expanduser(raw))
+            path = Path(os.path.realpath(given if given.is_absolute() else base / given))
+            why = next((w for c, w in closed if overlaps(path, c)), None)
+            if why is None:
+                kept.append(str(path))
+            else:
+                left.append(f"{raw} ({why})")
+        return list(dict.fromkeys(kept)), left
+
     def check_brief_file(self, given: Path) -> str:
         """The brief the documentation session gives (`--brief`): a file of its own session, never
-        one where the code session writes -- the exchange, the person's `allowed_dirs`, a
-        repository of code beside the documentation or one of its worktrees --, nor a text found
-        different from a copy, since what it holds becomes the copy."""
+        one where the code session writes -- the exchange, the person's `allowed_dirs` the launch
+        grants it, a repository of code beside the documentation or one of its worktrees --, nor a
+        text found different from a copy, since what it holds becomes the copy."""
         path = Path(os.path.realpath(given.expanduser()))
         exchange = Path(os.path.realpath(self.exchange))
         if path == exchange or exchange in path.parents:
@@ -1505,13 +1598,11 @@ class Code:
             v.refuse(f"--brief {given}: it is a text of a brief found different from its copy, "
                      "not a brief reviewed. Nothing is kept.")
         docs = self.docs_folder()
-        # The person's `allowed_dirs`, which `run()` passes to the code session and its guard
-        # lets it write: relative ones against the folder that holds the repositories, as the
-        # guard reads them.
-        for raw in _person_allowed_dirs():
-            given_dir = Path(os.path.expanduser(raw))
-            opened = Path(os.path.realpath(given_dir if given_dir.is_absolute()
-                                           else docs / given_dir))
+        # The person's `allowed_dirs` the launch gives the code session, in a variable its guard
+        # reads (4.16.0): relative ones against the folder that holds the repositories, and none
+        # of the places it never writes.
+        for raw in self.granted_dirs(docs)[0]:
+            opened = Path(raw)
             if path == opened or opened in path.parents:
                 v.refuse(f"--brief {given}: it is in {opened}, one of the person's `allowed_dirs`, "
                          "which the code session may write. The brief is written and reviewed in "
@@ -2011,8 +2102,9 @@ class Code:
 
     def check_repo(self, repo: Path) -> Path:
         """The code repository: a git repository of its own, beside the documentation, where the
-        guard holds the code session (`hooks/guard.py`): anywhere else it lets every write
-        through."""
+        guard holds a code session the person opens (`hooks/guard.py`): anywhere else it lets
+        every write through. The one this command launches it holds wherever it is, from what
+        the launch gives it (4.16.0)."""
         repo = repo.expanduser().resolve()
         top = _out(repo, "rev-parse", "--show-toplevel") if repo.is_dir() else ""
         if not top or Path(top).resolve() != repo:
@@ -2029,8 +2121,9 @@ class Code:
             v.refuse(f"{repo} is inside the exchange, which belongs outside every repository.")
         if repo.parent != self.docs_folder():
             v.refuse(f"{repo} is not beside the documentation, in {self.docs_folder()}. The "
-                     "framework's write guard holds the code session only in a repository "
-                     "beside one with `.framework/`; anywhere else it would write unguarded.")
+                     "framework's write guard holds a code session the person opens only in a "
+                     "repository beside one with `.framework/`; anywhere else it would write "
+                     "unguarded.")
         return repo
 
     def pointers_problem(self, repo: Path, tree: Path) -> str | None:
@@ -2232,6 +2325,7 @@ class Code:
                 join_base: str | None = None, given: str | None = None) -> int:
         mandate = self.check_mandate(no_chg)
         text, source = self.brief_for_launch(given)
+        refuse_spelled(spelled(brief_commands(text)), "Nothing is done.")
         repo = self.check_repo(repo_arg)
         if claude_binary() is None:
             v.refuse("`claude` is not on the PATH: the launch runs the code session with the "
@@ -2755,8 +2849,10 @@ class Code:
                   "for the change to be written, then is integrated as always.")
         if self.exchange.name != "_scambio" or self.exchange.parent != repo.parent:
             print(f"  The exchange is {self.exchange}, not `_scambio` beside {repo.name}: the "
-                  "guard of the code session opens only `_scambio` beside its repository, and a "
-                  "delivery here stops unless the person's `allowed_dirs` names it (`EXC008`).")
+                  "code session this command launches writes its folder there all the same, "
+                  "which the launch gives its guard; a code session the person opens in the "
+                  "repository reaches it only where the person's `allowed_dirs` names it "
+                  "(`EXC008`).")
         if diverged:
             print(f"\nDIVERGED: {branch} here and {remote} each have commits the other has not.")
             print("  here, not on the remote:\n    " + (diverged["locale"].replace("\n", "\n    ")
@@ -2952,8 +3048,11 @@ class Code:
         # found different since the first call is put back, and said.
         for line in self.restore_brief("at --launch"):
             print(line)
-        launch["sessione"] = self.lan["sessione"] = str(uuid.uuid4())
         commands = self.commands()
+        # A launch prepared by a plugin before 4.16.0 may grant a test its guard now asks to be
+        # written again.
+        refuse_spelled(spelled(commands), "Nothing is launched.")
+        launch["sessione"] = self.lan["sessione"] = str(uuid.uuid4())
         rules = granted(v.FRAMEWORK, commands)
         # History, and withheld as every value: a test the brief names may carry one.
         launch["concessi"] = [_withhold(r) for r in rules]
@@ -3062,6 +3161,7 @@ class Code:
                      "first call again --, its brief reviewed whole, since no copy of the brief "
                      "as launched is kept to tell what changed. Nothing is resumed.")
         base = granted(v.FRAMEWORK, commands)
+        refuse_spelled(spelled(commands, rules), "Nothing is resumed.")
         # What comes after, with a rebase in progress, is its step, not the brief.
         rebase = rebase_in(self.tree)
         merging = merge_in(self.tree)
@@ -3107,7 +3207,12 @@ class Code:
                  f"A question for your person: ask it, write it also in {self.folder / X.QUESTIONS}"
                  ", one entry per question with the day, and stop.",
                  "One command per Bash call; change files with Edit or Write, not with the "
-                 "shell; add files to the index by name, never with `git add -A` or `git add .`."]
+                 "shell; add files to the index by name, never with `git add -A` or `git add .`.",
+                 self._places_line(),
+                 "Write shell commands without `$'...'`, `$\"...\"` or brace expansion (`{a,b}`, "
+                 "`{1..3}`) outside quotes: the guard refuses them before reading what they do. "
+                 "Such a refusal is not a denied action: write the same command without them and "
+                 "go on."]
         links = self.launch.get("collegati") or []
         if links:
             lines.append("Linked from the main checkout, read and never written: "
@@ -3120,6 +3225,19 @@ class Code:
         elif self.launch.get("base"):
             lines.insert(1, self._joined_lines())
         return "\n\n".join(lines)
+
+    def _places_line(self) -> str:
+        """Where the code session writes with Write, Edit and NotebookEdit, as its guard reads it
+        from the launch (4.16.0)."""
+        dirs = self.granted_dirs(self.repo.parent, self.repo)[0]
+        # The guard lets the folders the person allows through; whether Claude Code lets a
+        # write reach them, outside its working folders, is not tried: not promised.
+        allowed = (f" The guard lets you write in {', '.join(dirs)} too, the folders your person "
+                   "allows, where Claude Code lets you: a write refused there, say it in your "
+                   "final answer." if dirs else "")
+        return (f"With Write, Edit and NotebookEdit you write in {self.tree}, in {self.folder} "
+                f"and in your scratchpad, and nowhere else -- not in Claude Code's memory: "
+                f"what you would keep goes in {self.folder / 'evidenze'}.{allowed}")
 
     def _merge_lines(self, conflicted: list[str], commands: dict) -> str:
         generated = [f for f, _ in commands.get("generated", [])]
@@ -3268,10 +3386,10 @@ class Code:
         number = len(self.runs()) + 1
         out = outputs / f"{self.ident}-{sid[:8]}-{number}.jsonl"
         settings = {"sandbox": {"autoAllowBashIfSandboxed": False}}
-        dirs = _person_allowed_dirs()
-        if dirs:
-            settings["pluginConfigs"] = {"framework-data-ai@inline":
-                                         {"options": {"allowed_dirs": dirs}}}
+        # The person's `allowed_dirs` go to the guard in a variable of the launch, filtered, not
+        # as the plugin's option, which Claude Code might take from the worktree's settings too
+        # (4.16.0).
+        dirs, left = self.granted_dirs(self.repo.parent, self.repo)
         cmd = [claude, "-p", prompt, *(["--resume", sid] if resume else ["--session-id", sid]),
                "--permission-mode", "dontAsk", "--plugin-dir", str(v.FRAMEWORK),
                "--add-dir", str(self.folder), "--settings", json.dumps(settings),
@@ -3281,6 +3399,12 @@ class Code:
         mark = f"{sid[:8]}-{number}-{secrets.token_hex(8)}"
         env = {k: val for k, val in os.environ.items() if k not in DROPPED_ENV}
         env[MARK_VAR] = mark
+        env[TREE_VAR] = os.path.realpath(self.tree)
+        env[FOLDER_VAR] = os.path.realpath(self.folder)
+        env[DIRS_VAR] = json.dumps(dirs)
+        if left:
+            print(f"{self.ident}: of the person's `allowed_dirs`, not given to the code session: "
+                  + "; ".join(left) + ".", flush=True)
         held = [_withhold(r) for r in rules]
         run = {"come": "ripresa" if resume else "lancio", "inizio": _now(), "fine": None,
                "fermata": None, "uscita": str(out),
@@ -3478,7 +3602,7 @@ class Code:
         """The stop, of the five, and what to say of it. Without `tree_ok`, git is not run in
         the worktree, whose git files are not as they were: no rebase or merge is read there."""
         said: dict = {"denied": [], "guard": [], "hook": [], "not_b": [], "continue": [],
-                      "denied_raw": [], "writes": []}
+                      "denied_raw": [], "writes": [], "grafie": [], "lost": []}
         if credential is not None:
             where = (f"its credential came from `{credential}`" if credential else
                      "its first event did not say where its credential comes from")
@@ -3526,11 +3650,22 @@ class Code:
                        given.get("notebook_path") or json.dumps(given, ensure_ascii=False))
             text = texts.get(str(d.get("tool_use_id")), "")
             said["denied_raw"].append(f"{tool}: {what}")
-            if tool == "Bash" and (GUARD_STOPS_A_READ in text or WRITES_A_FILE.search(what)):
+            if tool == "Bash" and GUARD_ASKS_A_REWRITE in text and _guard().spelled(what):
+                # Asked to be written again, without what the shell expands (4.16.0): not a
+                # denied action, and no stop on its own -- said with the run. The command holds
+                # such a spelling, as the guard reads it: a text that only repeats the words is
+                # not taken for it.
+                said["grafie"].append(what)
+            elif tool == "Bash" and (GUARD_STOPS_A_READ in text or WRITES_A_FILE.search(what)):
                 # A read that writes a file, never granted (point 8), whether the guard -- by
                 # its words, which read the line as the shell does -- or a rule that denies
                 # stopped it: no rule, said apart.
                 said["writes"].append(what)
+            elif GUARD_LOST in text:
+                # The guard did not find the folders the launch gave, or one was no longer the
+                # folder it named -- a plugin updated during the run does that too (4.16.0): a
+                # stop of its own, with no rule to propose.
+                said["lost"].append((tool, what))
             elif GUARD_SAYS in text:
                 said["guard"].append((tool, what))
             elif "hook error" in text:
@@ -3562,7 +3697,7 @@ class Code:
             # Said with any stop of this run: the next run reads only its own.
             said["domanda"] = self._last_question(questions)
         if said["denied"] or said["guard"] or said["hook"] or said["continue"] \
-                or said["writes"]:
+                or said["writes"] or said["lost"]:
             return "negata", said
         if failed.startswith("error"):
             said["fine"] = (f"the run ended on an error of its own, `{failed}`, not of the "
@@ -3717,6 +3852,12 @@ class Code:
             print(f"  stopped by the framework's write guard: {tool} {what}. No rule approves "
                   "it: the code session proposes what the documentation should say in "
                   "`documentazione.md`, and writes nothing outside its places.")
+        for tool, what in said.get("lost", []):
+            print(f"  stopped by the framework's write guard: {tool} {what}. The guard did not "
+                  "find the folders the launch gave the code session, or one was no longer the "
+                  "folder it named -- a plugin updated during the run does that too --: no rule "
+                  "to approve. The guard told the code session to stop, and that the "
+                  "documentation session resumes it.")
         for tool, what, text in said.get("hook", []):
             print(f"  stopped by a hook of the person's, not the framework's: {tool} {what}: "
                   f"{text}")
@@ -3729,6 +3870,10 @@ class Code:
                   "launch never grants, and no rule is proposed for it: on the person's yes to "
                   "the rest, resume with `--reply` asking it to run the command without that "
                   "option.")
+        for what in said.get("grafie", []):
+            print(f"  written again: Bash `{what}`\n    the guard asked the code session to "
+                  "write it without `$'...'`, `$\"...\"` or brace expansion: not a denied action, "
+                  "and nothing to approve.")
         if stop == "account":
             print(f"  {said.get('account')}")
         if stop == "fine" and said.get("fine"):

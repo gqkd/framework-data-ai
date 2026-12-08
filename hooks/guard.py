@@ -10,26 +10,43 @@ plugin's `allowed_dirs` option. For anything else it asks the person. Never, sin
 repository's git folder -- a `.git` on the way, or the folder the repository's worktrees share
 --, wherever it is: git runs its hooks and reads its configuration with the person's whole
 access, outside any sandbox, and the documentation session runs git in the code session's
-worktree. Permission rules cannot
-say this: an exception to a rule on what lies outside the project holds only against rules
-relative to the current folder.
+worktree. Permission rules cannot say this: an exception to a rule on what lies outside the
+project holds only against rules relative to the current folder. The repository and its
+worktrees are read from their files, not asked of git (4.16.0): a main checkout is a folder
+whose `.git` is a folder, not a link, with no `commondir`; a worktree is a folder whose `.git`
+file points at `<main>/.git/worktrees/<name>`, and that entry points back at it. Anything else
+is the folder alone: a `.git` or an entry of `.git/worktrees/` rewritten widens nothing.
+`.claude/skills/` and `.claude/rules/`, which Claude Code loads as instructions, only in the
+session's own repository and its worktrees (4.16.0).
+
+THE LAUNCHED CODE SESSION (4.16.0). The code session `exchange.py code` launches carries its
+mark, and the launch puts beside it the folders it writes: its worktree, its folder in the
+exchange, and the person's `allowed_dirs` the launch grants, absolute and filtered there. With
+the mark the guard reads its place from those alone, wherever the session started and whatever
+git says: Write, Edit and NotebookEdit reach them and the session's scratchpad, nothing else --
+not Claude Code's memory nor its plans, not the main checkout of the code repository, not a
+file a link brings into the worktree, never a folder named `.claude` nor a file Claude Code
+reads as instructions --, and without them nothing. It runs no git.
 
 WHERE IT HOLDS. In the working folder only: a repository with `.framework/`, and the
 repositories beside it in the same parent folder -- the code repositories, the worktrees
 `work.py open` creates there. Anywhere else it lets every write through and says nothing: a
 plugin's hooks run in every session of everyone who has the plugin enabled, and a session
 that has nothing to do with the framework is not the framework's to fence. Inside, it holds
-for every project, whatever version it pins and whatever its mode: it follows the plugin.
+for every project, whatever version it pins and whatever its mode: it follows the plugin. The
+launched code session it judges wherever it is.
 
 HOW IT ANSWERS. Exit 0 lets the call through; exit 2 stops it, and what it writes on stderr
 is what the agent reads. Any other exit lets the call through as well, which is why the
 guard uses the standard library alone, and why, once it knows it is in the working folder,
 an error of its own stops the call instead of letting it pass. It sees the shell of one
-session alone, since 4.14.0: the code session `exchange.py code` launches, which carries its
-mark, and there only a command that writes a file through an option of a read -- git's
-`--output`, the validator's `--emit-index` --; it stops that session's Write and Edit on Claude
-Code's settings files, which it reads at its next run. For the rest `references/workstation.md`
-says what limits Bash.
+session alone, since 4.14.0: the launched code session, and there only a command that writes a
+file through an option of a read -- git's `--output`, the validator's `--emit-index` --, and,
+since 4.16.0, a command written with what the shell expands before it runs -- `$'...'`,
+`$"..."`, brace expansion --, which it does not read and asks to be written again. Names are
+compared, on the side of what it refuses, without regard to case: a file system that ignores
+it would let `.GIT/config` through. For the rest `references/workstation.md` says what limits
+Bash.
 """
 
 from __future__ import annotations
@@ -45,21 +62,61 @@ from pathlib import Path
 EXCHANGE = "_scambio"       # beside the repositories, the name references/workstation.md fixes
 SESSIONS = Path(".framework") / "sessions.yaml"
 # The mark `exchange.py code` puts in the environment of the code session it launches, which its
-# hooks inherit: only a launched code session carries it (4.14.0).
+# hooks inherit: only a launched code session carries it (4.14.0). Beside it, with the same
+# prefix, the folders the launch gives the session (4.16.0): its worktree, its folder in the
+# exchange, and the `allowed_dirs` it grants, a JSON list of absolute paths.
 LAUNCHED = "FRAMEWORK_DATA_AI_TRANCHE"
-# What Claude Code reads at the next run of a session started in a folder -- its settings, with
-# their sandbox and hooks, its instructions, its servers --: never the launched code session's
-# to write, since `exchange.py code` resumes it under them.
+LAUNCH_TREE = f"{LAUNCHED}_COPIA"
+LAUNCH_FOLDER = f"{LAUNCHED}_SCAMBIO"
+LAUNCH_DIRS = f"{LAUNCHED}_CARTELLE"
+# Files Claude Code reads, as instructions or servers, at the next run of a session started in
+# a folder -- or beneath it --: never the launched code session's to write, nor anything in a
+# folder named `.claude`, whatever Claude Code keeps there -- settings, skills, rules, agents,
+# commands, the scripts of hooks -- since `exchange.py code` resumes it under them (4.16.0).
 CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json")
+CLAUDE_FOLDER = ".claude"
+# The folders of `.claude` that Claude Code loads as instructions, which a session not launched
+# writes only in its own repository and its worktrees (4.16.0).
+INSTRUCTIONS = ("skills", "rules")
 # git's own options that take a value after a space, skipped to find its command.
 GIT_VALUED = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
               "--config-env")
+# git as `exchange.py` runs it (`SAFE_GIT`), copied, since the guard imports nothing of the
+# framework: no hook, no fsmonitor.
+SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
+# How the guard asks the launched code session to write a command again (4.16.0): not a denied
+# action, and `exchange.py` reads it apart (`GUARD_ASKS_A_REWRITE`), never as a stop.
+REWRITE = "The framework's guard cannot read this command as written"
 
 
 def real(path: Path | str) -> Path:
     """The path with every link resolved, so that a link inside the repository pointing
     outside is outside. A file not written yet resolves through the folders that exist."""
     return Path(os.path.realpath(os.path.expanduser(str(path))))
+
+
+def folded(path: Path | str) -> str:
+    """A path as a file system that ignores case reads it: compared so on the side of what the
+    guard refuses, never on the side of what it lets through."""
+    return os.path.normcase(str(path)).casefold()
+
+
+def inside(path: Path, folder: Path) -> bool:
+    return path == folder or folder in path.parents
+
+
+def inside_folded(path: Path, folder: Path) -> bool:
+    """`inside`, without regard to case, and the same file where both exist."""
+    p, f = folded(path), folded(folder).rstrip(os.sep)
+    if p == f or p.startswith(f + os.sep):
+        return True
+    for step in (path, *path.parents):
+        try:
+            if step.exists() and folder.exists() and os.path.samefile(step, folder):
+                return True
+        except OSError:
+            pass
+    return False
 
 
 def repository(start: Path) -> Path | None:
@@ -89,17 +146,119 @@ def in_working_folder(repo: Path) -> bool:
     return any(framework(s) for s in siblings)
 
 
-def worktrees(repo: Path) -> list[Path]:
-    """The repository's working trees, the main checkout among them, as git lists them; the
-    repository alone when git cannot say."""
+def _text(path: Path) -> str | None:
     try:
-        r = subprocess.run(["git", "-C", str(repo), "worktree", "list", "--porcelain"],
-                           capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return None
+
+
+def _pointed(text: str | None, base: Path, prefix: str = "") -> Path | None:
+    """The path a git file names -- a `.git` file's `gitdir: `, a worktree entry's `gitdir` or
+    `commondir` --, relative ones against `base`, resolved."""
+    line = (text or "").splitlines()[0].strip() if (text or "").strip() else ""
+    if not line.startswith(prefix):
+        return None
+    value = line[len(prefix):].strip()
+    return real(Path(value) if os.path.isabs(value) else base / value) if value else None
+
+
+def _same(a: Path | None, b: Path | None) -> bool:
+    if a is None or b is None:
+        return False
+    if a == b:
+        return True
+    try:
+        return a.exists() and b.exists() and os.path.samefile(a, b)
+    except OSError:
+        return False
+
+
+def main_git(folder: Path) -> Path | None:
+    """The git folder of a main checkout: its `.git`, a folder, not a link, with no `commondir`
+    -- the definition `exchange.py` holds the code repository to (4.16.0)."""
+    git = folder / ".git"
+    try:
+        if git.is_symlink() or not git.is_dir() or (git / "commondir").exists():
+            return None
+    except OSError:
+        return None
+    return real(git)
+
+
+def true_worktree(folder: Path) -> tuple[Path, Path] | None:
+    """The main checkout and the git folder it shares, for a worktree whose `.git` file points at
+    `<main>/.git/worktrees/<name>`, whose entry's `commondir` names that same folder and whose
+    `gitdir` points back at the worktree's `.git`; `None` for anything else."""
+    git = folder / ".git"
+    try:
+        if git.is_symlink() or not git.is_file():
+            return None
+    except OSError:
+        return None
+    entry = _pointed(_text(git), folder, "gitdir:")
+    if entry is None or entry.parent.name != "worktrees":
+        return None
+    common = entry.parent.parent
+    if not _same(_pointed(_text(entry / "commondir"), entry), common) \
+            or not _same(main_git(common.parent), common) \
+            or not _same(_pointed(_text(entry / "gitdir"), entry), real(git)):
+        return None
+    return common.parent, common
+
+
+def shape(repo: Path) -> tuple[Path, Path] | None:
+    """The main checkout and the git folder of the repository whose working tree is `repo`, read
+    from its files; `None` where its `.git` is neither a main checkout's nor a true worktree's."""
+    common = main_git(repo)
+    return (real(repo), common) if common is not None else true_worktree(repo)
+
+
+def worktrees(repo: Path) -> list[Path]:
+    """The repository's working trees, the main checkout first, read from files: the folders the
+    entries of its `.git/worktrees/` name that are true worktrees of it. The folder alone where
+    its `.git` is neither a main checkout's nor a true worktree's."""
+    found = shape(repo)
+    if found is None:
         return [repo]
-    found = [Path(line[len("worktree "):]) for line in r.stdout.splitlines()
-             if line.startswith("worktree ")] if r.returncode == 0 else []
-    return found or [repo]
+    main, common = found
+    trees = [main]
+    try:
+        entries = sorted((common / "worktrees").iterdir())
+    except OSError:
+        entries = []
+    for entry in entries:
+        back = _pointed(_text(entry / "gitdir"), entry)
+        if back is None or back.name != ".git":
+            continue
+        tree = true_worktree(back.parent)
+        if tree is not None and _same(tree[1], common) and back.parent not in trees:
+            trees.append(back.parent)
+    return trees
+
+
+def git_folders(repo: Path) -> list[Path]:
+    """The git folders the repository's `.git` names, read from files, for what the guard
+    refuses: the `.git` folder and its `commondir`, or the folder a `.git` file points at and its
+    `commondir`, whatever their shape -- refusing more there opens nothing."""
+    git, found = repo / ".git", []
+    try:
+        if git.is_dir():
+            found.append(real(git))
+            base = real(git)
+        elif git.is_file():
+            base = _pointed(_text(git), repo, "gitdir:")
+            if base is not None:
+                found.append(base)
+        else:
+            base = None
+    except OSError:
+        base = None
+    if base is not None:
+        common = _pointed(_text(base / "commondir"), base)
+        if common is not None:
+            found.append(common)
+    return found
 
 
 def exchanges(repo: Path) -> list[Path]:
@@ -108,15 +267,20 @@ def exchanges(repo: Path) -> list[Path]:
     links are followed: `..`, a path further out, a repository beside, or a link to any of
     them would open what the guard closes. The declaration is read from the last commit of the
     session's branch, not from the file on disk, which the session may write with these very
-    tools; a commit, which the shell makes, can still move it, as far as a folder beside: the
-    shell is outside the guard anyway. Read with a pattern rather than a YAML parser, which
-    the standard library does not have."""
+    tools, and only where the repository is a main checkout or a true worktree, with git's
+    hooks, fsmonitor and text conversion off; a commit, which the shell makes, can still move
+    it, as far as a folder beside: the shell is outside the guard anyway. Read with a pattern
+    rather than a YAML parser, which the standard library does not have."""
     names = [EXCHANGE]
     try:
-        r = subprocess.run(["git", "-C", str(repo), "show", f"HEAD:{SESSIONS.as_posix()}"],
-                           capture_output=True, text=True, timeout=5)
-        m = re.search(r"^exchange:[ \t]*(['\"]?)([^'\"#\n]+?)\1[ \t]*(?:#.*)?$", r.stdout, re.M)
-        value = m.group(2).strip().rstrip("/") if r.returncode == 0 and m else ""
+        r = subprocess.run(["git", *SAFE_GIT, "-C", str(repo), "show", "--no-textconv",
+                            f"HEAD:{SESSIONS.as_posix()}"],
+                           capture_output=True, text=True, timeout=5) \
+            if shape(repo) is not None else None
+        m = re.search(r"^exchange:[ \t]*(['\"]?)([^'\"#\n]+?)\1[ \t]*(?:#.*)?$", r.stdout, re.M) \
+            if r is not None else None
+        value = m.group(2).strip().rstrip("/") if r is not None and r.returncode == 0 and m \
+            else ""
         if value.startswith("../") and re.fullmatch(r"[^/\\]+", value[3:]) \
                 and value[3:] not in (".", ".."):
             names.append(value[3:])
@@ -152,16 +316,13 @@ def slug(folder: str | Path) -> str:
     return re.sub(r"[^A-Za-z0-9]", "-", str(folder))
 
 
-def claude_writes(path: Path, data: dict, start: str, main: Path) -> bool:
-    """What Claude Code itself has a session write with these tools: its scratchpad, the memory
-    of its project and the plans. The scratchpad is the one the hook is given; when it is not
-    given -- the session of the one live test, started with `-p`, was not given one -- it is
-    where Claude Code's documentation says it goes on Linux and macOS, `claude-<uid>/<folder
-    of the session>/<session>/scratchpad` in the temporary folder, and where
-    `CLAUDE_CODE_TMPDIR` moves it, with or without `claude-<uid>`, which the documentation
-    does not say. Windows has no uid: there only the scratchpad given counts. The memory is
-    the project's, named after the main checkout, which the worktrees share, or after the
-    folder the session started in: not the memory other projects load when they start."""
+def scratchpad(path: Path, data: dict, start: str) -> bool:
+    """The session's scratchpad: the one the hook is given; when it is not given -- the session
+    of the one live test, started with `-p`, was not given one -- where Claude Code's
+    documentation says it goes on Linux and macOS, `claude-<uid>/<folder of the
+    session>/<session>/scratchpad` in the temporary folder, and where `CLAUDE_CODE_TMPDIR` moves
+    it, with or without `claude-<uid>`, which the documentation does not say. Windows has no
+    uid: there only the scratchpad given counts."""
     scratch = [data.get("scratchpad_dir")]
     uid = getattr(os, "getuid", None)
     if data.get("session_id") and uid:
@@ -169,44 +330,95 @@ def claude_writes(path: Path, data: dict, start: str, main: Path) -> bool:
         moved = os.environ.get("CLAUDE_CODE_TMPDIR")
         scratch += ([Path(moved, f"claude-{uid()}", tail), Path(moved, tail)] if moved
                     else [Path(tempfile.gettempdir(), f"claude-{uid()}", tail)])
-    if any(s and inside(path, real(s)) for s in scratch):
-        return True
-    config = real(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    return any(s and inside(path, real(s)) for s in scratch)
+
+
+def claude_config() -> Path:
+    return real(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+
+
+def memory_or_plans(path: Path, start: str, main: Path) -> bool:
+    """The memory of the session's project, named after the main checkout, which the worktrees
+    share, or after the folder the session started in -- not the memory other projects load
+    when they start --, and the plans."""
+    config = claude_config()
     if inside(path, config / "plans"):
         return True
     return any(inside(path, config / "projects" / slug(p) / "memory") for p in {main, start})
 
 
-def inside(path: Path, folder: Path) -> bool:
-    return path == folder or folder in path.parents
-
-
-def git_folder(repo: Path) -> Path | None:
-    """The git folder the repository's worktrees share, as `git rev-parse --git-common-dir`
-    names it: its hooks, its configuration, its `worktrees/`."""
-    try:
-        r = subprocess.run(["git", "-C", str(repo), "rev-parse", "--path-format=absolute",
-                            "--git-common-dir"], capture_output=True, text=True, timeout=5)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return real(r.stdout.strip()) if r.returncode == 0 and r.stdout.strip() else None
+def claude_writes(path: Path, data: dict, start: str, main: Path) -> bool:
+    """What Claude Code itself has a session not launched write with these tools: its
+    scratchpad, the memory of its project and the plans."""
+    return scratchpad(path, data, start) or memory_or_plans(path, start, main)
 
 
 def in_git(path: Path, repo: Path) -> Path | None:
     """The git folder a path is in: any `.git` on its way -- a folder, or the file a worktree
-    holds --, or the repository's shared one, wherever it is."""
+    holds --, or a git folder the repository's `.git` names, wherever it is; without regard to
+    case."""
     for folder in (path, *path.parents):
-        if folder.name == ".git":
+        if folded(folder.name) == ".git":
             return folder
-    common = git_folder(repo)
-    return common if common is not None and inside(path, common) else None
+    for common in git_folders(repo):
+        if inside_folded(path, common):
+            return common
+    return None
 
 
-def claude_setting(path: Path) -> bool:
-    """A file of Claude Code's that a session started in its folder reads at its next run."""
-    return path.name in CLAUDE_FILES or (path.parent.name == ".claude"
-                                         and path.name.startswith("settings")
-                                         and path.name.endswith(".json"))
+def claude_setting(path: Path, given: Path | None = None) -> bool:
+    """For the launched code session: a file Claude Code reads at the next run of a session
+    started in its folder, or beneath it -- anything in a folder named `.claude`, at any depth,
+    and the files of `CLAUDE_FILES` -- in the path as the call gives it, made absolute with its
+    links kept, or once they are resolved: a `.claude` swapped for a link leaves the second."""
+    names = {folded(n) for n in CLAUDE_FILES}
+    for p in (path, given):
+        if p is None:
+            continue
+        if folded(p.name) in names or any(folded(part) == CLAUDE_FOLDER for part in p.parts[:-1]):
+            return True
+    return False
+
+
+def instructions(path: Path) -> bool:
+    """A file in `.claude/skills/` or `.claude/rules/`, without regard to case."""
+    parts = [folded(p) for p in path.parts[:-1]]
+    return any(a == CLAUDE_FOLDER and b in INSTRUCTIONS for a, b in zip(parts, parts[1:]))
+
+
+def expanded(command: str) -> str | None:
+    """The first spelling of a shell line that the shell expands before the command runs and
+    `_commands` does not read: `$'...'`, `$"..."`, and brace expansion -- a word with `{a,b}` or
+    `{1..3}` outside quotes. Read with `_commands`' rules for quotes and backslashes: `${VAR}`,
+    a brace inside quotes (`awk '{print $1}'`, `"{a,b}"`) and an escaped one pass. `None` where
+    there is none. Decoding every expansion of the shell would be fragile: a line that holds one
+    is written again without it."""
+    plain: list[str] = []           # the line, with what quotes and backslashes hold blanked
+    i, n = 0, len(command)
+    while i < n:
+        c = command[i]
+        if c == "\\":
+            plain.append("\0")
+            i += 2
+        elif c == "$" and i + 1 < n and command[i + 1] in "'\"":
+            return f"${command[i + 1]}...{command[i + 1]}"
+        elif c == "'":
+            end = command.find("'", i + 1)
+            end = n if end < 0 else end
+            plain.append("\0")
+            i = end + 1
+        elif c == '"':
+            i += 1
+            while i < n and command[i] != '"':
+                i += 2 if command[i] == "\\" else 1
+            plain.append("\0")
+            i += 1
+        else:
+            plain.append(c)
+            i += 1
+    word = r"[^\s;&|()<>`{}]"
+    m = re.search(rf"(?<!\$)\{{{word}*?(?:,|\.\.){word}*?\}}", "".join(plain))
+    return m.group(0).replace("\0", "...") if m else None
 
 
 def _commands(text: str) -> list[list[str]]:
@@ -269,6 +481,23 @@ def _commands(text: str) -> list[list[str]]:
     return commands
 
 
+def spelled(command: str, depth: int = 0) -> str | None:
+    """What `expanded` finds in a command, or in a word of it that holds a space -- a quoted
+    one, `bash -c "..."`, read again as a command, as `writes_a_file` reads it --: the shell
+    that runs that word expands it too. A quoted text no shell runs, `git commit -m "{a,b}"`,
+    is asked to be written again as well: the guard does not know which words a shell runs."""
+    found = expanded(command)
+    if found is not None or depth >= 3:
+        return found
+    for words in _commands(command):
+        for word in words:
+            if re.search(r"\s", word):
+                found = spelled(word, depth + 1)
+                if found is not None:
+                    return found
+    return None
+
+
 def writes_a_file(command: str, depth: int = 0) -> str | None:
     """The option by which a command of the launched code session writes a file where the
     guard would not let Write reach: git's `--output` -- `log`, `diff`, `show` take it -- and
@@ -309,12 +538,22 @@ def writes_a_file(command: str, depth: int = 0) -> str | None:
 
 
 def decide_bash(data: dict) -> int:
-    """A command of the launched code session: one that writes a file through an option of a
+    """A command of the launched code session: one written with what the shell expands before it
+    runs is asked to be written again (4.16.0), one that writes a file through an option of a
     read is stopped. Any other session's commands, and the other commands, pass: what limits
     Bash is the sandbox (`references/workstation.md`)."""
     if not os.environ.get(LAUNCHED):
         return 0
-    found = writes_a_file(str((data.get("tool_input") or {}).get("command") or ""))
+    command = str((data.get("tool_input") or {}).get("command") or "")
+    found = spelled(command)
+    if found is not None:
+        print(f"{REWRITE}: `{found}` is expanded by the shell before the command runs, and the "
+              "guard does not read what it becomes. Write the same command without `$'...'`, "
+              "`$\"...\"` or brace expansion (`{a,b}`, `{1..3}`) outside quotes, nor in a quoted "
+              "command another shell runs -- each word in full, quoted where it holds them -- and go on: this is not a denied action, and "
+              "writing it so is not doing it another way.", file=sys.stderr)
+        return 2
+    found = writes_a_file(command)
     if found is None:
         return 0
     print(f"The framework's write guard stops this command: `{found}` writes a file, which the "
@@ -324,23 +563,111 @@ def decide_bash(data: dict) -> int:
     return 2
 
 
-def decide(data: dict, start: str, repo: Path) -> int:
+def target_of(data: dict, start: str) -> tuple[Path, Path] | None:
+    """The path of a Write, Edit or NotebookEdit: made absolute with its links kept, and
+    resolved."""
     given = data.get("tool_input") or {}
     target = given.get("file_path") or given.get("notebook_path")
     if not target:
+        return None
+    raw = Path(os.path.abspath(Path(start, os.path.expanduser(str(target)))))
+    return raw, real(raw)
+
+
+def launch_folders() -> tuple[Path, Path, list[Path]] | None:
+    """The worktree, the folder in the exchange and the folders the launch gave the launched
+    code session, as it gave them: absolute, resolved, and resolved again the same -- a link put
+    later in place of one, or of a folder on its way, would take it elsewhere. `None` where the
+    worktree or the folder is missing; the folders granted, a JSON list, none where it does not
+    read as one, each kept only as it was given."""
+    def given(name: str) -> Path | None:
+        raw = os.environ.get(name) or ""
+        if not raw or not os.path.isabs(raw):
+            return None
+        path = Path(raw)
+        try:
+            return path if real(path) == path and path.is_dir() else None
+        except OSError:
+            return None
+    tree, folder = given(LAUNCH_TREE), given(LAUNCH_FOLDER)
+    if tree is None or folder is None:
+        return None
+    try:
+        listed = json.loads(os.environ.get(LAUNCH_DIRS) or "[]")
+    except ValueError:
+        listed = []
+    dirs = [Path(d) for d in listed if isinstance(d, str) and os.path.isabs(d)
+            and real(d) == Path(d)] if isinstance(listed, list) else []
+    return tree, folder, dirs
+
+
+def decide_launched(data: dict, start: str) -> int:
+    """A Write, Edit or NotebookEdit of the code session `exchange.py code` launched (4.16.0): in
+    its worktree, its folder in the exchange, the folders the launch granted and its
+    scratchpad, never in a git folder, a folder named `.claude` or a file of `CLAUDE_FILES`."""
+    paths = target_of(data, start)
+    if paths is None:
+        print("The framework's write guard found no path in this call, and stops it: say in "
+              "your final answer what you would write.", file=sys.stderr)
+        return 2
+    given, path = paths
+    folders = launch_folders()
+    if folders is None:
+        print(f"The framework's write guard stops this write: the launch did not give this code "
+              f"session the folders it writes ({LAUNCH_TREE}, {LAUNCH_FOLDER}), or one is no "
+              "longer the folder it named -- a plugin updated during the run does that too. "
+              "Stop, and say so in your final answer: the documentation session resumes you.",
+              file=sys.stderr)
+        return 2
+    tree, folder, dirs = folders
+    # Never a file Claude Code reads at the session's next run (4.14.0; the whole `.claude`
+    # since 4.16.0): `exchange.py code` resumes it under them.
+    if claude_setting(path, given):
+        print(f"The framework's write guard stops this write: {path} is in a folder named "
+              "`.claude` or is a file of Claude Code's that the launched code session reads at "
+              "its next run -- its settings, its sandbox and hooks, its skills, rules, agents and "
+              "commands, its instructions --, which the code session does not write. Say what "
+              "you would change in your final answer: the documentation session asks the "
+              "person.", file=sys.stderr)
+        return 2
+    held = in_git(path, tree)
+    if held is not None:
+        print(f"The framework's write guard stops this write: {path} is in a repository's git "
+              f"folder ({held}), whose hooks, configuration and worktree files git runs and "
+              "reads with the person's whole access, outside any sandbox. No skill writes there "
+              "with these tools. Do not write it another way -- through the shell, a copy or a "
+              "script --: say in your final answer what you need.", file=sys.stderr)
+        return 2
+    if any(inside(path, p) for p in (tree, folder, *dirs)) or scratchpad(path, data, start):
+        return 0
+    if inside(given, tree):
+        print(f"The framework's write guard stops this write: {given} is in your worktree, but "
+              f"it is a link to {path}, outside it -- a file the brief links is read, never "
+              "written. Say in your final answer what you would change in it.", file=sys.stderr)
+        return 2
+    config = claude_config()
+    if inside(path, config / "projects") or inside(path, config / "plans"):
+        print(f"The framework's write guard stops this write: {path} is Claude Code's memory or "
+              "a plan, which the launched code session does not write -- the person's sessions "
+              f"load them. What you would keep goes in your delivery, under {folder / 'evidenze'}, "
+              "which the documentation session reads when it brings it in.", file=sys.stderr)
+        return 2
+    granted = "".join(f", in {d}" for d in dirs)
+    print(f"The framework's write guard stops this write: {path} is outside what the launch "
+          f"gives this code session. With Write, Edit and NotebookEdit it writes in {tree}, in "
+          f"{folder}{granted} and in its scratchpad, nowhere else. Do not write it another way "
+          "-- through the shell, a copy or a script --: say in your final answer what you "
+          "need.", file=sys.stderr)
+    return 2
+
+
+def decide(data: dict, start: str, repo: Path) -> int:
+    paths = target_of(data, start)
+    if paths is None:
         print("The framework's write guard found no path in this call, and stops it: ask the "
               "person.", file=sys.stderr)
         return 2
-    path = real(Path(start, os.path.expanduser(str(target))))
-    # Never, for the launched code session, a file of Claude Code's it reads at its next run
-    # (4.14.0): `exchange.py code` resumes it under them.
-    if os.environ.get(LAUNCHED) and claude_setting(path):
-        print(f"The framework's write guard stops this write: {path} is a file of Claude Code's "
-              "that the launched code session reads at its next run -- its settings, its "
-              "sandbox and hooks, its instructions --, which the code session does not write. "
-              "Say what you would change in your final answer: the documentation session asks "
-              "the person.", file=sys.stderr)
-        return 2
+    path = paths[1]
     # Never a repository's git folder, for any session (4.14.0): its hooks, its configuration
     # and the files that point a worktree at it are run and read by git, outside a sandbox too,
     # with the person's whole access. No skill writes there with these tools.
@@ -352,7 +679,16 @@ def decide(data: dict, start: str, repo: Path) -> int:
               "with these tools. Do not write it another way -- through the shell, a copy or a "
               "script --: ask the person.", file=sys.stderr)
         return 2
-    trees, exchange = worktrees(repo), exchanges(repo)
+    trees = worktrees(repo)
+    # Skills and rules, which Claude Code loads as instructions, in the session's own repository
+    # and its worktrees alone (4.16.0): `--adopt` writes them on the branch of a join, in one.
+    if instructions(path) and not any(inside(path, real(t)) for t in trees):
+        print(f"The framework's write guard stops this write: {path} is a skill or a rule of "
+              "Claude Code's outside this session's repository and its worktrees, which a "
+              "session started there would load as instructions: ask the person, who can open "
+              "a session in that folder.", file=sys.stderr)
+        return 2
+    exchange = exchanges(repo)
     places = [*trees, *exchange,
               *personal(os.environ.get("CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS"), repo.parent)]
     if claude_writes(path, data, start, trees[0]) or any(inside(path, real(p)) for p in places):
@@ -386,6 +722,17 @@ def main() -> int:
             print(f"The framework's write guard could not judge this command "
                   f"({type(e).__name__}: {e}), and stops it: run it again, one command alone.",
                   file=sys.stderr)
+            return 2
+    if os.environ.get(LAUNCHED):
+        # The launched code session is judged wherever it started, from what its launch gave it,
+        # with no git (4.16.0).
+        try:
+            start = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+            return decide_launched(data, start)
+        except Exception as e:
+            print(f"The framework's write guard could not judge this write "
+                  f"({type(e).__name__}: {e}), and stops it: say in your final answer what you "
+                  "would write.", file=sys.stderr)
             return 2
     try:
         start = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()

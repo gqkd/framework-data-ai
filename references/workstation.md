@@ -52,8 +52,10 @@ That parent folder is the **working folder**: the documentation repository and e
 repository beside it. The exchange is `_scambio` beside the repositories, so that
 `exchange: ../_scambio` in `.framework/sessions.yaml` names the same place from every
 repository and every worktree, on every machine; a project that declares another name
-leaves code sessions, which read no `sessions.yaml`, without it, unless every person adds it
-to `allowed_dirs`.
+leaves the code sessions a person opens, which read no `sessions.yaml`, without it, unless
+every person adds it to `allowed_dirs` -- the one `exchange.py code` launches writes its own
+folder in the exchange wherever it is, which the launch gives its guard, from the plugin's
+4.16.0, and is given no `allowed_dirs` on the exchange.
 
 **One project per parent folder.** A second repository with `.framework/` goes into another
 parent folder: two projects would share `_scambio`, where each element has a folder named by
@@ -71,7 +73,11 @@ and from the plugin's 4.14.0 on Bash, where it judges the commands of the code s
 agent write:
 
 - in the repository the session started in, and in that repository's worktrees, the main
-  checkout among them;
+  checkout among them -- read from their files, from the plugin's 4.16.0, not asked of git: a
+  main checkout is a folder whose `.git` is a folder, not a link, with no `commondir`; a worktree
+  is a folder whose `.git` file points at `<main>/.git/worktrees/<name>`, and that entry points
+  back at it. A `.git` of any other shape is the folder alone, and a `.git` or an entry of
+  `.git/worktrees/` rewritten widens nothing;
 - in the exchange: `_scambio` beside the repository, and the place `.framework/sessions.yaml`
   declares, for the repository that declares it, as committed on the branch the session works
   on; each only when it is a folder beside the repository that is not a repository itself,
@@ -85,6 +91,11 @@ agent write:
   folder: Claude Code asks for it when the plugin is enabled, and `/config` changes it. It is
   the way out for a write meant to land elsewhere, a folder of deliverables for instance.
 
+Never, for any session, in a repository's git folder, compared without regard to case --
+`.GIT/config` on a file system that ignores it --; nor, from the plugin's 4.16.0, in
+`.claude/skills/` or `.claude/rules/`, which Claude Code loads as instructions, outside the
+session's repository and its worktrees.
+
 Anything else it stops, and tells the agent to ask the person. It grants nothing: a write it
 lets through outside the session's folder, in the exchange for one, still needs Claude
 Code's own permission, which `/add-dir` or a permission rule gives. It runs in subagents too, and
@@ -92,9 +103,24 @@ before every call whatever the permission mode. Outside the working folder it do
 all, and neither does it in a session started in the parent folder itself, which is no
 repository: start sessions in a repository.
 
+The code session `exchange.py code` launches, from the plugin's 4.16.0, it holds wherever it
+started, from what the launch gives it alone: beside its mark, the launch puts in its
+environment its worktree, its folder in the exchange and the person's `allowed_dirs` it grants,
+absolute, without those that are, hold or sit inside the main checkout of the code repository, the
+documentation or one of its worktrees, the exchange, Claude Code's folder, the framework's state
+folder or the plugin's checkout -- the launch names those it leaves out. With Write, Edit and
+NotebookEdit that session writes there and in its scratchpad, and nowhere else: not Claude Code's
+memory nor its plans -- what it would keep goes in the evidence of its delivery --, not the main
+checkout of the code repository, not a file a link brings into its worktree, which is read and
+never written, never anything in a folder named `.claude` nor `CLAUDE.md`, `CLAUDE.local.md` or
+`.mcp.json`, at any depth; with the mark and without those folders, nothing. The guard runs no git
+for it.
+
 It judges Write, Edit and NotebookEdit; of Bash, only the commands of the launched code session,
 and of those only a read that writes a file through an option (*What the copy of the brief rests
-on*, below), reading the line as written. Any other command run through Bash, or a tool of an
+on*, below), reading the line as written, and, from the plugin's 4.16.0, a command written with
+what the shell expands before it runs -- `$'...'`, `$"..."`, brace expansion outside quotes --,
+which it does not read and asks to be written again: not a denied action, and no stop on its own. Any other command run through Bash, or a tool of an
 MCP server that writes files, writes wherever the operating system lets it. The limit for Bash
 is the rule below, which an agent follows and nothing enforces; the sandbox Claude Code
 offers for Bash is what can enforce it.
@@ -102,12 +128,17 @@ offers for Bash is what can enforce it.
 **The versions, and the to-do, at the start of a session** (`hooks/session_start.py`, a
 `SessionStart` hook). In a project of the framework -- a `framework.yaml` with a
 `framework_version:` line, or `.framework/work.yaml`, above the folder the session started in; a
-`framework.yaml` of another tool, with no such line, leaves it silent -- it puts in the session's
+`framework.yaml` of another tool, with no such line, leaves it silent; from the plugin's 4.16.0,
+only where the folder's repository is a main checkout, or a true worktree of one that is itself
+the framework's, read from the files as the write guard reads them, and never in the code session
+`exchange.py code` launches -- it puts in the session's
 context, from 4.12.0, three versions: the plugin's, from its `plugin.json`; the latest release,
 the highest `v<x>.<y>.<z>` tag where the plugin comes from, read with `git ls-remote --tags`, with
 no terminal and git's and ssh's prompts turned off -- a credential helper of another system, as
-Git Credential Manager from Windows under WSL, may still open a window for a private source --, at
-most once a day whether the read succeeds or not, the day and the last answer kept in the plugin's
+Git Credential Manager from Windows under WSL, may still open a window for a private source --,
+from the plugin's 4.16.0 with no hook and no fsmonitor, as every git the hook runs itself, and,
+given a URL, in the data folder, git climbing to no repository above it, so that no repository's
+configuration says what it runs; at most once a day whether the read succeeds or not, the day and the last answer kept in the plugin's
 data folder (`CLAUDE_PLUGIN_DATA`) -- when it cannot be read it says so and uses the last answer
 kept --; and the one the project pins. The mode and
 the pin are read as the to-do reads them: from the main line's `.framework/work.yaml` and, in the
@@ -197,8 +228,9 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
 - the code session loads the plugin the command runs from, with `--plugin-dir`, whatever the
   scope it is installed in, so that the write guard holds it: a copy named
   `framework-data-ai@inline`, which does not receive the value given to `allowed_dirs` for the
-  plugin installed, and to which the launch passes again the value of the person's
-  `~/.claude/settings.json`;
+  plugin installed: from the plugin's 4.16.0 the launch gives its guard the value of the person's
+  `~/.claude/settings.json` in a variable of its own, filtered, and no longer as the plugin's
+  option;
 - the code session runs in a session of its own: a documentation session closed while it works
   -- tried with one under `claude -p` --, it goes on to its stop, which is written in the launch
   file, and any documentation session of the machine resumes it;
@@ -208,8 +240,10 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
 - from the plugin's 4.14.0, the copy of each launch's brief, with the state the launch is decided
   from, waits beside them, in `~/.local/state/framework-data-ai/brief/`
   (`references/contributions.md`, *The copy of the brief, out of the code session's reach*):
-  neither the guard nor the recommended sandbox opens it to the code session, as long as neither
-  the person's `allowed_dirs` nor the sandbox's `allowWrite` covers it, or a folder above it;
+  neither the guard nor the recommended sandbox opens it to the code session, as long as the
+  sandbox's `allowWrite` does not cover it, or a folder above it -- from the plugin's 4.16.0 the
+  launch gives the code session none of the person's `allowed_dirs` that does, and before it as
+  long as they did not either;
 - every git command `code` runs, and every one it prints for the code session's worktree,
   carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false`, a diff `--no-ext-diff
   --no-textconv` too: run outside the sandbox, it would otherwise run a hook or an fsmonitor the
@@ -303,8 +337,9 @@ says it, and the documentation session gives the person the command, without ret
 
 **What the copy of the brief rests on**, from the plugin's 4.14.0. The copy, its state and the code
 repository's configuration are out of the code session's reach only with the sandbox on,
-`allowUnsandboxedCommands: false` and `failIfUnavailable: true`, and as long as neither the
-person's `allowed_dirs` nor `allowWrite` covers the state folder. Without the sandbox, where a
+`allowUnsandboxedCommands: false` and `failIfUnavailable: true`, and as long as `allowWrite` does
+not cover the state folder -- nor, before the plugin's 4.16.0, which leaves them out at the launch,
+the person's `allowed_dirs`. Without the sandbox, where a
 command it blocks is retried outside, or where a sandbox that cannot start leaves Bash with none, a
 `test:` the launch grants runs the code the code session writes with the person's whole access, and
 that code can write the copy. The first call of each launch says so, as a fact, where the settings
@@ -319,10 +354,12 @@ from the plugin's 4.14.0 a hook on Bash too, which in every other session return
 before Python starts; it reads the line as the shell splits it, quotes and backslashes taken off,
 and an option a variable, an alias or `eval` builds it does not see. The launch also passes rules
 that deny them, a second layer which alone was not tried. A stop says such a command apart, and
-proposes no rule. The guard stops, besides, the launched code session's Write and Edit on Claude
-Code's settings files in its worktree -- `.claude/settings*.json`, `CLAUDE.md`, `CLAUDE.local.md`,
-`.mcp.json` --, and `code` holds the worktree's `.claude/settings.json` and
-`.claude/settings.local.json`, which the code session's shell can write: one weakening the sandbox
+proposes no rule. The guard stops, besides, the launched code session's Write and Edit on what Claude Code reads at
+its next run -- from the plugin's 4.16.0 anything in a folder named `.claude`, its skills, rules,
+agents and commands with its settings, and `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json` --, and
+`code` holds the worktree's `.claude/settings.json` and `.claude/settings.local.json`, which the
+code session's shell can write without the recommended sandbox -- under it, the trial of 7/12
+found the second closed, the first untried --: one weakening the sandbox
 against what it said at the first call, or a link in its place, is an alarm at `--launch` and
 `--resume`, and the next first call puts it back to the version of the base the branch stands on,
 or sets it aside where the base has none, says so and goes on -- a `.claude` that is a link, or no

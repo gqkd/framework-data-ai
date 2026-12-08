@@ -4897,10 +4897,12 @@ def check_exchange(root: Path, declared: str | None, place: Path | None, arts: l
     if place.resolve() != (projects_folder(root) / "_scambio").resolve():
         report.add("EXC008", SESSIONS,
                    f"`exchange: {declared}` is not `_scambio` beside the repository. The "
-                   "plugin's write guard lets a code session, which reads no `sessions.yaml`, "
-                   "write only `_scambio` beside its repository: the deliveries of code "
-                   "sessions would stop at it, unless every person adds this place to the "
-                   "plugin option `allowed_dirs`. `references/workstation.md` fixes the name.")
+                   "plugin's write guard lets a code session the person opens, which reads no "
+                   "`sessions.yaml`, write only `_scambio` beside its repository: its "
+                   "deliveries would stop at it, unless every person adds this place to the "
+                   "plugin option `allowed_dirs`; the code session `exchange.py code` launches "
+                   "writes its folder there all the same. `references/workstation.md` fixes "
+                   "the name.")
     if not place.is_dir():
         return "absent"
     ex = _exchange.read(place, declared, report)

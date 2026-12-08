@@ -8,7 +8,14 @@ looks, with the standard library alone, above the folder the session started in,
 `framework.yaml` with a `framework_version:` line or for `.framework/work.yaml`, and leaves at once,
 saying nothing, where there is neither: a missing dependency of the scripts must not print a line
 in every session of every project, nor a `framework.yaml` of another tool bring the plugin's
-versions, and a question about them, into a project that is not the framework's.
+versions, and a question about them, into a project that is not the framework's. Nor where the
+folder's repository is of another shape than a main checkout -- its `.git` a folder, not a link,
+with no `commondir` -- or a true worktree of a main checkout that is itself the framework's, read
+from the files as the write guard reads them (4.16.0): a code worktree where a session wrote those
+files, or rewrote the entry of `.git/worktrees/` it points at, is not a project of the framework,
+and nothing of the documentation runs there. A folder with them and no `.git` above it is one, as
+before. Nor in the code session `exchange.py code` launches, which carries its mark: it needs
+neither the versions nor the to-do, and the hook runs nothing there.
 
 The three versions. The plugin's is its `plugin.json`. The latest release is the highest
 `v<x>.<y>.<z>` tag where the plugin comes from, read with `git ls-remote --tags` at most once a
@@ -16,7 +23,10 @@ day -- the day it was tried and the last answer kept in `CLAUDE_PLUGIN_DATA`, an
 where there is no such folder -- with a short time limit, no terminal, and git's and ssh's prompts
 turned off; a credential helper that is another system's program, as Git Credential Manager from
 Windows under WSL, does not see those variables and may still open a window for a private source.
-When it cannot be read it says so and uses the last answer kept. The mode and the pin
+When it cannot be read it says so and uses the last answer kept. From 4.16.0 the git the hook
+runs itself runs with no hook and no fsmonitor (`SAFE_GIT`, as `exchange.py` runs it), and
+`ls-remote` with a URL in the data folder, made first, git climbing to no repository above it, so
+that no repository's configuration says what it runs; `todo.py` runs its own. The mode and the pin
 are read as the to-do reads them: the main line's `.framework/work.yaml` and, in the mode, its
 `framework.yaml` -- `origin/main`, or `main` where there is none --; the checkout's where the main
 line does not read, and the checkout's pin outside the mode. A plugin older than the latest
@@ -59,6 +69,10 @@ RELEASE = re.compile(r"\trefs/tags/v(\d+)\.(\d+)\.(\d+)(?:\^\{\})?$", re.M)
 # `work.yaml` says, and a plugin updated before the adoption must not speak for it.
 SINCE = (4, 9, 0)
 MAIN_LINE = ("origin/main", "main")   # as `todo.py` reads it, by its defaults
+# The mark of the code session `exchange.py code` launches (4.14.0), where the hook does nothing.
+LAUNCHED = "FRAMEWORK_DATA_AI_TRANCHE"
+# git as `exchange.py` runs it (`SAFE_GIT`): no hook, no fsmonitor (4.16.0).
+SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
 AGAIN = ("resume", "clear", "compact", "fork")
 # Set by Claude Code to `0` in a session nobody attends, as under `claude -p` (seen with 2.1.317;
 # its documentation does not name it). Missing, or with another value, the session counts as
@@ -75,16 +89,46 @@ QUIET = {"GIT_TERMINAL_PROMPT": "0", "GIT_ASKPASS": "", "SSH_ASKPASS": "",
          "SSH_ASKPASS_REQUIRE": "never", "GCM_INTERACTIVE": "never"}
 
 
+def marked(folder: Path) -> bool:
+    """A folder with `.framework/work.yaml`, or with a `framework.yaml` that has a
+    `framework_version:` line."""
+    return (folder / ".framework" / "work.yaml").is_file() \
+        or bool(MARK.search(read(folder / "framework.yaml")))
+
+
+def shapes():
+    """The write guard, beside this hook, for how it reads a repository's shape from its files:
+    one function decides for both, and the guard, like this hook, uses the standard library
+    alone."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("framework_data_ai_guard",
+                                                  Path(__file__).with_name("guard.py"))
+    guard = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(guard)
+    return guard
+
+
 def documentation(start: Path) -> Path | None:
     """The folder with a `framework.yaml` that has a `framework_version:` line, or with
-    `.framework/work.yaml`, up to the top of the repository that holds `start`."""
+    `.framework/work.yaml`, up to the top of the repository that holds `start`; and only where
+    that repository is a main checkout, or a true worktree whose main checkout holds the same
+    folder marked so -- a documentation may sit in a folder of its repository --, read from the
+    files (4.16.0). A folder marked so with no `.git` above it is one."""
     for folder in (start, *start.parents):
-        if (folder / ".framework" / "work.yaml").is_file() \
-                or MARK.search(read(folder / "framework.yaml")):
-            return folder
+        if marked(folder):
+            break
         if (folder / ".git").exists():
             return None
-    return None
+    else:
+        return None
+    repo = next((r for r in (folder, *folder.parents) if (r / ".git").exists()), None)
+    if repo is None:
+        return folder
+    guard = shapes()
+    if guard.main_git(repo) is not None:
+        return folder
+    tree = guard.true_worktree(repo)
+    return folder if tree is not None and marked(tree[0] / folder.relative_to(repo)) else None
 
 
 def read(path: Path) -> str:
@@ -112,7 +156,8 @@ def main_line(root: Path) -> tuple[str, str, str] | None:
     until = time.monotonic() + MAIN_SECONDS
 
     def git(*args: str) -> subprocess.CompletedProcess:
-        return subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True,
+        return subprocess.run(["git", *SAFE_GIT, "-C", str(root), *args], capture_output=True,
+                              text=True,
                               stdin=subprocess.DEVNULL,
                               timeout=max(0.1, until - time.monotonic()))
     try:
@@ -175,12 +220,18 @@ def installed(here: Path) -> tuple[str, str, dict]:
     return "unknown", "", {}
 
 
-def quiet(call: list[str]) -> str:
+def quiet(call: list[str], outside: Path | None = None) -> str:
     """What `call` writes, run with no terminal and the prompts of `QUIET` turned off, its whole
-    process group stopped at the time limit; `""` where it fails."""
+    process group stopped at the time limit; `""` where it fails. `outside`: the folder it runs
+    in, and git climbs to no repository above it -- a call that names no repository of its own
+    reads no repository's configuration, whose `url.*.insteadOf`, `core.sshCommand` or
+    `protocol.*.allow` would run a command (4.16.0)."""
+    env = {**os.environ, **QUIET}
+    if outside is not None:
+        env["GIT_CEILING_DIRECTORIES"] = str(outside.parent)
     with subprocess.Popen(call, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, text=True, start_new_session=True,
-                          env={**os.environ, **QUIET}) as p:
+                          cwd=outside, env=env) as p:
         try:
             out, _ = p.communicate(timeout=RELEASE_SECONDS)
         except subprocess.TimeoutExpired:
@@ -200,14 +251,15 @@ def latest_release(kind: str, record: dict, here: Path) -> tuple[tuple[int, ...]
     if kind == "folder" or (kind == "inline" and (here / ".git").exists()):
         # The checkout the plugin's own files are the top of, read on its remote: its tags move
         # only after a pull.
-        call, key = ["git", "-C", str(here), "ls-remote", "--tags"], str(here)
+        call, key = ["git", *SAFE_GIT, "-C", str(here), "ls-remote", "--tags"], str(here)
     elif kind == "remote" and source.get("source") == "github" and source.get("repo"):
         url = f"https://github.com/{source['repo']}.git"
-        call, key = ["git", "ls-remote", "--tags", url], url
+        call, key = ["git", *SAFE_GIT, "ls-remote", "--tags", url], url
     # Not tried: how `known_marketplaces.json` writes a git URL the documentation does not say,
     # and a record of another shape reads as "does not say".
     elif kind == "remote" and source.get("source") == "git" and source.get("url"):
-        call, key = ["git", "ls-remote", "--tags", str(source["url"])], str(source["url"])
+        call, key = ["git", *SAFE_GIT, "ls-remote", "--tags", str(source["url"])], \
+            str(source["url"])
     else:
         return None, "where the plugin comes from does not say"
     data = os.environ.get("CLAUDE_PLUGIN_DATA")
@@ -222,8 +274,13 @@ def latest_release(kind: str, record: dict, here: Path) -> tuple[tuple[int, ...]
         kept = {}
     today = date.today().isoformat()
     if today not in (kept.get("checked"), kept.get("tried")):
+        # A call with a URL runs in the data folder, made first, outside any repository; the one
+        # on the plugin's checkout names it with `-C`.
+        named = "-C" in call
         try:
-            found = sorted({tuple(map(int, m)) for m in RELEASE.findall(quiet(call))})
+            Path(data).mkdir(parents=True, exist_ok=True)
+            out = quiet(call, None if named else Path(data).resolve())
+            found = sorted({tuple(map(int, m)) for m in RELEASE.findall(out)})
         except (OSError, UnicodeError, subprocess.SubprocessError):
             found = []
         kept = {**kept, "source": key, "tried": today}
@@ -306,6 +363,8 @@ def reason(lines: list[str], code: int) -> str:
 
 
 def main() -> int:
+    if os.environ.get(LAUNCHED):
+        return 0
     try:
         raw = sys.stdin.read()
         try:
