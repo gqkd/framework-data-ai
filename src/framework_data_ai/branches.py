@@ -152,6 +152,119 @@ def git(root: Path, *args: str, binary: bool = False, stdin: bytes | None = None
     return r.stdout if binary else r.stdout.decode("utf-8", "replace")
 
 
+# WHAT A JOIN'S BRANCH CARRIES IS WHAT `join` WROTE ON ITS LINE (4.16.0, A3). The lines that say
+# which threads a join merged (`joined:`), which code it brings (`merge-request:`) and who signed
+# it (the trailer) are text, and a thread can write them as well as `join`: in a merge of its own,
+# or in a commit with the name of whoever holds `join`. Read from every commit of a range -- the
+# threads' commits included, and with several joins what a `sync` brings of another one's landing
+# -- they made a thread merge a thread it never merged, or read another join's signature as this
+# one's. Read here from the line alone: from the tip along the first parent; at a merge whose
+# message carries `joined:` lines, which only `join` makes, not down into its second parent, the
+# thread, whose lines count only where they name that second parent; at any other merge -- a
+# `sync` between two copies of the branch, the landing on the main line, a merge by hand -- down
+# into its second parent too, by the same rule. The subject of a commit does not count: whoever
+# settles a conflict may change it.
+def walk_line(tip: str, parents, body) -> tuple[list[str], list[str]]:
+    """The commits of a join's line from `tip`, in the order walked, and the merges `join` made
+    among them. A pure function over a graph already read: `parents(c)` the parents of `c`, None
+    where `c` is outside what was read (the base and below); `body(c)` its message, read for a
+    merge only."""
+    seen: set[str] = set()
+    order: list[str] = []
+    joins: list[str] = []
+    todo = [tip]
+    while todo:
+        c = todo.pop(0)
+        while c is not None and c not in seen:
+            ps = parents(c)
+            if ps is None:
+                break
+            seen.add(c)
+            order.append(c)
+            if len(ps) > 1:
+                if any(line.startswith(JOINED) for line in body(c).splitlines()):
+                    joins.append(c)
+                else:
+                    todo.append(ps[1])
+            c = ps[0] if ps else None
+    return order, joins
+
+
+def marked_lines(body: str, mark: str, sizes: tuple[int, ...]) -> list[tuple[str, ...]]:
+    return [tuple(parts) for parts in (line[len(mark):].split() for line in body.splitlines()
+                                       if line.startswith(mark)) if len(parts) in sizes]
+
+
+@dataclass(frozen=True)
+class JoinLine:
+    """A join's line as `walk_line` reads it: its commits in order, the merges `join` made, the
+    signed commits in order -- the most recent of the line first --, and what each says."""
+    commits: tuple[str, ...]
+    joins: tuple[str, ...]
+    signed: tuple[str, ...]
+    graph: dict
+
+    def joined(self) -> list[tuple[str, str]]:
+        """The threads the join merged, each with the commit it merged: the `joined:` lines of
+        its merges that name the merge's own second parent."""
+        out = []
+        for m in self.joins:
+            parents, _, body = self.graph[m]
+            out += [(n, s) for n, s in marked_lines(body, JOINED, (2,)) if s == parents[1]]
+        return out
+
+    def merge_requests(self) -> list[tuple[str, ...]]:
+        """The `merge-request:` lines of the join's merges, of those only whose `joined:` lines
+        name the merge's own second parent, as `joined` reads them."""
+        out = []
+        for m in self.joins:
+            parents, _, body = self.graph[m]
+            if any(s == parents[1] for _, s in marked_lines(body, JOINED, (2,))):
+                out += marked_lines(body, MERGE_REQUEST, (5, 6))
+        return out
+
+    def signature(self) -> str | None:
+        """The last signature on the line, the commit `join --finish` made; None before it."""
+        return self.signed[0] if self.signed else None
+
+    def signed_joined(self) -> list[tuple[str, str]]:
+        """The `joined:` lines of the last signature: what `--finish` wrote it merged."""
+        sha = self.signature()
+        return [(n, s) for n, s in marked_lines(self.graph[sha][2], JOINED, (2,))] if sha else []
+
+    def signed_merge_requests(self) -> list[tuple[str, ...]]:
+        """The `merge-request:` lines of the last signature, which `--merge` merges."""
+        sha = self.signature()
+        return marked_lines(self.graph[sha][2], MERGE_REQUEST, (5, 6)) if sha else []
+
+
+def read_graph(root: Path, tip: str, base: str | None = None) -> dict:
+    """`tip ^base` read once: each commit with its parents, the join's trailer and its message, in
+    the order of `git log`."""
+    out = git(root, "log",
+              f"--format=%H%x00%P%x00%(trailers:key={JOIN_TRAILER},valueonly)%x00%B%x1e",
+              tip, *([f"^{base}"] if base else []), "--")
+    graph: dict = {}
+    for record in out.split("\x1e"):
+        parts = record.strip("\n").split("\x00")
+        if len(parts) == 4 and parts[0]:
+            graph[parts[0]] = (parts[1].split(), parts[2].strip(), parts[3])
+    return graph
+
+
+def join_line(root: Path, tip: str, base: str | None = None) -> JoinLine:
+    """The line of a join's branch at `tip`, above `base` where one is given (`walk_line`). One
+    `git log`; a tip that does not resolve has an empty line, as the reads it replaces had."""
+    try:
+        sha = git(root, "rev-parse", "--verify", "-q", f"{tip}^{{commit}}").strip()
+        graph = read_graph(root, sha, base)
+    except BranchError:
+        return JoinLine((), (), (), {})
+    order, joins = walk_line(sha, lambda c: graph[c][0] if c in graph else None,
+                             lambda c: graph[c][2])
+    return JoinLine(tuple(order), tuple(joins), tuple(c for c in order if graph[c][1]), graph)
+
+
 def prefix(root: Path) -> str:
     """Where the documentation sits inside its repository, `` when at the top."""
     return str(git(root, "rev-parse", "--show-prefix")).strip()

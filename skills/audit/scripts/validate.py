@@ -242,6 +242,15 @@ LINE_ENDINGS_SINCE = "4.15.0"
 # two differ the warning pointed at a folder that does not exist. It follows the pin because
 # it moves the path of two warnings, and an annotation on the old path would be an `AN001`.
 PRODUCT_FOLDER_SINCE = "4.15.0"
+# FROM 4.16.0 A JOIN MERGES A CHANGE'S CODE ONLY FROM A REPOSITORY ITS BLOCK IN THE CONTRIBUTION
+# POLICY NAMES (`CODE_REPOSITORY_SINCE`, h2): where the policy of the main line says nothing of
+# the change -- no policy, no block, a block with no repository --, the thread waits at the join's
+# step 1 and `join --merge` refuses, until the block names it; below, the join says so and merges
+# as before. A repository the block does not name is refused whatever the pin: that is a tool's.
+# Neither stops a merge request merged on the forge already, which the join merges nothing of --
+# a hotfix's, one merged at step 1, or one found at `--merge` merged at the delivery's commit
+# (h4, j) --: the join says so and counts it merged.
+CODE_REPOSITORY_SINCE = "4.16.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -2135,14 +2144,26 @@ def read_joins(repo: Repository) -> dict[str, str]:
             stack.extend(repo.parents_of(c))
         return out
 
-    merges = ask(["log", "--merges", "--topo-order", "--reverse", "--format=%H%x00%P%x00%s", tip])
-    for row in merges.stdout.splitlines():
-        merge, parents, subject = (row.split("\x00") + ["", ""])[:3]
+    merges = ask(["log", "--merges", "--topo-order", "--reverse",
+                  "--format=%H%x00%P%x00%s%x00%B%x1e", tip])
+    bodies: dict[str, str] = {}
+    rows: list[tuple[str, str, str]] = []
+    for record in merges.stdout.split("\x1e"):
+        merge, parents, subject, body = (record.strip("\n").split("\x00", 3) + ["", "", ""])[:4]
+        if merge:
+            bodies[merge] = body
+            rows.append((merge, parents, subject))
+    for merge, parents, subject in rows:
         first, *others = parents.split() or [""]
         if not others or _branches.landing(subject) is None:
             continue                     # not the landing of a join
         walk([first], set(), behind)
-        inside = walk(others, behind)
+        # The signatures on the join's line only, walked as `join` reads it (4.16.0, A3): a
+        # trailer written by hand in a thread, with the name of whoever holds `join`, does not
+        # make the thread's commits read as brought by a join.
+        line, _ = _branches.walk_line(others[0],
+                                      lambda c: None if c in behind else repo.parents_of(c),
+                                      lambda c: bodies.get(c, ""))
         # The roles and the pin of the first parent, read together: a join that writes `roles`
         # and the version that reads them does not make its own signer one who joins.
         oid = (repo.oid(first, _branches.WORK), repo.oid(first, "framework.yaml"))
@@ -2158,7 +2179,7 @@ def read_joins(repo: Repository) -> dict[str, str]:
         deciders = _branches.deciders(roles[oid][0], {to for to, since in delegations
                                                       if since <= repo.when(merge)},
                                       roles[oid][1])
-        for sha in [s for s in inside if s in signed]:
+        for sha in [s for s in line if s in signed]:
             if not signed[sha] & deciders:
                 continue
             for c in walk([sha], behind):
@@ -5020,10 +5041,10 @@ def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, sc
     if work is None:
         return
     # On the branch of a join, the threads it merged: their numbers were reserved for them.
-    log = _git(["log", "--merges", "--format=%B", f"{tip}..HEAD"], root) if on_join else None
-    joined = {line[len(_branches.JOINED):].split()[0]
-              for line in (log.stdout if log is not None and log.returncode == 0 else "").splitlines()
-              if line.startswith(_branches.JOINED) and line[len(_branches.JOINED):].split()}
+    # Read on the join's line as `join` wrote them (`branches.join_line`): not a `joined:` line
+    # written in a merge inside a thread.
+    joined = ({n for n, _ in _branches.join_line(root, "HEAD", tip).joined()} if on_join
+              else set())
     fresh = {k for k in head.ids() - main.ids() - start if id_form.fullmatch(k[1])}
     for key in sorted(fresh):
         scope, ident = key
@@ -5119,11 +5140,8 @@ def check_mandate_moves(root: Path, tip: str, bases: list[str], before: list["_b
 
     joined: dict[str, str] = {}          # thread -> the commit of it this join merged
     if additive and on_join:
-        log = _git(["log", "--merges", "--format=%B", f"{tip}..HEAD"], root)
-        for line in (log.stdout if log is not None and log.returncode == 0 else "").splitlines():
-            parts = line[len(_branches.JOINED):].split() if line.startswith(_branches.JOINED) else []
-            if len(parts) == 2:
-                joined[parts[0]] = parts[1]
+        for name, sha in _branches.join_line(root, "HEAD", tip).joined():
+            joined[name] = sha
 
     depends = rules_hold(project or {}, CHANGE_DEPENDS_SINCE)
     for a in changes:

@@ -1484,14 +1484,13 @@ def _default_review(p: Project, branch: str) -> str:
     """The review a `--finish` with no `--review` writes: the mark of the join's last signature,
     unless the join approved a hotfix after it -- a hotfix written on a join already reviewed
     and signed --; one pass with no signature before. A `--finish` by hand, in doubt, has the
-    hotfixes it approved read again by the next full review: the skill always gives `--review`."""
-    root = _join_root(p)
-    log = git(p.root, "log", f"--format=%H%x00%(trailers:key={B.JOIN_TRAILER},valueonly)%x1e",
-              f"{root}..{branch}" if root else branch, check=False).stdout
-    signed = [parts[0] for parts in (r.strip("\n").split("\x00") for r in log.split("\x1e"))
-              if len(parts) == 2 and parts[1].strip()]
-    last = signed[0] if signed else None
-    if last is None or _approved_hotfixes(p, last, branch):
+    hotfixes it approved read again by the next full review: the skill always gives `--review`.
+    The last signature is the last on the join's line (`B.join_line`), and a hotfix counts only
+    where the main line does not hold it approved already: one a `sync` brought from another
+    join's landing is that join's."""
+    last = B.join_line(p.root, branch, _join_span(p, branch)).signature()
+    if last is None or (set(_approved_hotfixes(p, last, branch))
+                        & set(_approved_hotfixes(p, p.base, branch))):
         return REVIEWS["one-pass"]
     return _review_of(p, last)
 
@@ -1509,15 +1508,10 @@ def _joiner(p: Project, args) -> tuple[dict, str]:
 
 
 def _joined(p: Project, ref: str) -> list[tuple[str, str]]:
-    """The threads a join's branch merged, and at which commits, from its merge messages."""
-    log = git(p.root, "log", "--merges", "--format=%B", f"{p.base}..{ref}", check=False).stdout
-    out = []
-    for line in log.splitlines():
-        if line.startswith(B.JOINED):
-            parts = line[len(B.JOINED):].split()
-            if len(parts) == 2:
-                out.append((parts[0], parts[1]))
-    return out
+    """The threads a join's branch merged, and at which commits: the `joined:` lines of the
+    merges `join` made on its line, past the main line (`B.join_line`), each naming the thread
+    the merge brought -- not a line written in a merge inside a thread."""
+    return B.join_line(p.root, ref, p.base).joined()
 
 
 def _join_root(p: Project) -> str:
@@ -1526,16 +1520,40 @@ def _join_root(p: Project) -> str:
                check=False).stdout.strip()
 
 
+def _join_span(p: Project, ref: str) -> str:
+    """The base above which the join's line is read (4.16.0, A3): before it lands, the main line,
+    so that what a `sync` brought of another join's landing is not this one's; after, the first
+    parent of the merge that brought it there, as the main-line job reads a landing
+    (`ci/branches.yml`, `$sha^1..$sha^2`). The claim where it landed with no merge of its own --
+    a fast-forward --, as before. With no claim it reads as not landed, so the main line: every
+    step that reads it refuses before, with no join open."""
+    root = _join_root(p)
+    landed = (git(p.root, "merge-base", "--is-ancestor", ref, p.base, check=False).returncode == 0
+              and bool(root) and git(p.root, "rev-list", "-1", f"{root}..{ref}",
+                                     check=False).stdout.strip())
+    if not landed:
+        return p.base
+    path = git(p.root, "rev-list", "--first-parent", "--ancestry-path", f"{ref}..{p.base}",
+               check=False).stdout.split()
+    if path:
+        before = git(p.root, "rev-parse", "--verify", "-q", f"{path[-1]}^1", check=False).stdout.strip()
+        if before and git(p.root, "merge-base", "--is-ancestor", ref, before,
+                          check=False).returncode != 0:
+            return before
+    return root
+
+
 def _join_landed(p: Project, branch: str) -> bool:
-    """The open join is on the main line: its branch, as the remote has it, signed since it
-    started, and contained in the main line. Read the same by every step, since a push of the
-    main line whose answer was lost leaves exactly this state to be closed."""
+    """The open join is on the main line: its branch, as the remote has it, signed on its own
+    line (`B.join_line`, above `_join_span`) -- not by another join's signature a `sync` brought,
+    nor by a trailer written in a thread --, and contained in the main line. Read the same by
+    every step, since a push of the main line whose answer was lost leaves exactly this state to
+    be closed."""
     ref = f"refs/remotes/{p.remote}/{branch}"
     root = _join_root(p)
     if not root or git(p.root, "rev-parse", "--verify", "-q", ref, check=False).returncode:
         return False
-    signed = git(p.root, "log", f"--format=%(trailers:key={B.JOIN_TRAILER},valueonly)",
-                 f"{root}..{ref}", check=False).stdout.strip()
+    signed = B.join_line(p.root, ref, _join_span(p, ref)).signed
     return bool(signed) and git(p.root, "merge-base", "--is-ancestor", ref, p.base,
                                 check=False).returncode == 0
 
@@ -1543,17 +1561,9 @@ def _join_landed(p: Project, branch: str) -> bool:
 def _landed(p: Project, ref: str) -> list[tuple[str, str]]:
     """The threads a finished join merged, from the commit that carries its trailer: read the
     same before and after the join reaches the main line, when its merges are no longer past
-    it. Only since the join started: an earlier join's commit is not this one's."""
-    since = _join_root(p)
-    log = git(p.root, "log", "--format=%H%x00%(trailers:key=" + B.JOIN_TRAILER + ",valueonly)%x00%B%x1e",
-              f"{since}..{ref}" if since else ref, check=False).stdout
-    for record in log.split("\x1e"):
-        parts = record.strip("\n").split("\x00")
-        if len(parts) == 3 and parts[1].strip():
-            return [(x.split()[0], x.split()[1]) for x in
-                    (l[len(B.JOINED):] for l in parts[2].splitlines() if l.startswith(B.JOINED))
-                    if len(x.split()) == 2]
-    return []
+    it. The last signature on the join's line (`B.join_line`, above `_join_span`): not another
+    join's, which a `sync` brings, nor a trailer written in a thread."""
+    return B.join_line(p.root, ref, _join_span(p, ref)).signed_joined()
 
 
 def _merge_requests(p: Project, ref: str, signed: bool = False) -> list[tuple[str, ...]]:
@@ -1562,20 +1572,8 @@ def _merge_requests(p: Project, ref: str, signed: bool = False) -> list[tuple[st
     that head --: of its merges, or, `signed`, of the commit that finishes it, which `--merge`
     reads as `_landed` reads the threads."""
     if signed:
-        since = _join_root(p)
-        log = git(p.root, "log", "--format=%(trailers:key=" + B.JOIN_TRAILER
-                  + ",valueonly)%x00%B%x1e", f"{since}..{ref}" if since else ref,
-                  check=False).stdout
-        body = next((parts[1] for parts in (r.strip("\n").split("\x00", 1)
-                                            for r in log.split("\x1e"))
-                     if len(parts) == 2 and parts[0].strip()), "")
-    else:
-        body = git(p.root, "log", "--merges", "--format=%B", f"{p.base}..{ref}",
-                   check=False).stdout
-    return [tuple(parts) for parts in (line[len(B.MERGE_REQUEST):].split()
-                                       for line in body.splitlines()
-                                       if line.startswith(B.MERGE_REQUEST))
-            if len(parts) in (5, 6)]
+        return B.join_line(p.root, ref, _join_span(p, ref)).signed_merge_requests()
+    return B.join_line(p.root, ref, p.base).merge_requests()
 
 
 def _not_implemented(p: Project, ref: str, signed: bool = False) -> list[str]:
@@ -1613,10 +1611,19 @@ def _signed_tip(p: Project, ref: str) -> bool:
                     ref, check=False).stdout.strip())
 
 
+def _signature_excess(p: Project, ref: str) -> tuple[set, set]:
+    """The `joined:` and `merge-request:` lines of the join's last signature that no merge of
+    `join` on its line carries (4.16.0, A3): written by a `--finish` before 4.16.0, which copied
+    them from every merge of the branch, a line written in a merge inside a thread included."""
+    line = B.join_line(p.root, ref, _join_span(p, ref))
+    return (set(line.signed_joined()) - set(line.joined()),
+            set(line.signed_merge_requests()) - set(line.merge_requests()))
+
+
 def _finished(p: Project, ref: str) -> bool:
-    """Whether the join's branch carries its trailer past the main line."""
-    return bool(git(p.root, "log", f"--format=%(trailers:key={B.JOIN_TRAILER},valueonly)",
-                    f"{p.base}..{ref}", check=False).stdout.strip())
+    """Whether the join's branch carries its trailer on its line past the main line: not one
+    written in a thread it merged."""
+    return bool(B.join_line(p.root, ref, p.base).signed)
 
 
 def _join_tree(p: Project, branch: str) -> Path:
@@ -1940,8 +1947,71 @@ def _codes_of(p: Project, r: dict, name: str) -> tuple[list[tuple[str, str, str]
     return found, None
 
 
+def _repo_key(url: str) -> str:
+    """A repository as `canonical_repo` writes it, and on github.com its owner and name in lower
+    case too, as GitHub reads them."""
+    key = v.canonical_repo(url)
+    return key.lower() if key.split("/", 1)[0] == "github.com" else key
+
+
+def _change_repositories(p: Project, element: str) -> set[str] | None:
+    """The repositories the contribution policy of the main line gives a change (4.16.0, h2): the
+    address of each identifier its block names (`mandates.<rel>.repositories`, `repositories`),
+    read at `p.base`, so that a join does not authorize itself. None where the policy says
+    nothing of it: no policy, no block, a block with no repository with an address. A change
+    named by its bare identifier is looked for in every product; its blocks together."""
+    where = B.prefix(p.root)
+    try:
+        policy = json.loads(git(p.root, "show", f"{p.base}:{where}.framework/contribution-policy.json",
+                                check=False).stdout or "{}")
+    except ValueError:
+        policy = {}
+    if not isinstance(policy, dict):
+        return None
+    mandates, repos = policy.get("mandates") or {}, policy.get("repositories") or {}
+    if not isinstance(mandates, dict) or not isinstance(repos, dict):
+        return None
+    product, _, bare = element.rpartition("/")
+    keys = [k for k in mandates if PurePosixPath(k).name.startswith(f"{bare}-")
+            or PurePosixPath(k).name == f"{bare}.md"]
+    if product:
+        keys = [k for k in keys if f"/{product}/" in f"/{k}"]
+    ids = {str(i) for k in keys if isinstance(mandates[k], dict)
+           for i in v.as_list(mandates[k].get("repositories"))}
+    found = {_repo_key(repos[i]) for i in ids if isinstance(repos.get(i), str) and repos[i].strip()}
+    return found or None
+
+
+def _code_refusal(p: Project, element: str | None, link: str, pr: dict,
+                  place: tuple[str, str, str], merged: bool) -> tuple[str | None, str | None]:
+    """Whether a merge request, of the thread's branch, the caller has read, is one `join`
+    merges (4.16.0, A3 and h2): not from a fork, from a repository the change's block in the
+    policy names. `merged`, merged on the forge already, where `join` merges nothing of it and
+    the caller only says why. (why it is refused, what is said)."""
+    if pr.get("isCrossRepository") is not False:
+        return (f"{link} comes from a fork, or the forge did not say where it comes from: the "
+                "code `join` merges is a branch of the code repository itself"), None
+    if element is None:
+        return None, None
+    host, owner, repo = place
+    allowed = _change_repositories(p, element)
+    if allowed is None:
+        if v.rules_hold(B.project_at(p.root, p.base), v.CODE_REPOSITORY_SINCE):
+            return (f"the contribution policy of {p.base} names no repository of {element}: from "
+                    f"{v.CODE_REPOSITORY_SINCE} `join` merges a change's code only from a "
+                    "repository its block names"
+                    + ("" if merged else ". The block names it at a join, and this thread comes "
+                       "in at the one after")), None
+        return None, (f"{link}: no block of the contribution policy names a repository of "
+                      f"{element}, so its repository was not checked")
+    if _repo_key(f"https://{host}/{owner}/{repo}") not in allowed:
+        return (f"{link} is a merge request of {host}/{owner}/{repo}, a repository the block of "
+                f"{element} in the contribution policy of {p.base} does not name"), None
+    return None, None
+
+
 def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
-                out: list) -> dict:
+                out: list, element: str | None = None) -> dict:
     """Step 1 for one merge request. `{"how": ...}` where it comes in -- `merge`, `squash` or
     `rebase`, merged by `--merge`; `merged` or `merged-elsewhere`, on the forge already --,
     `{"wait": why}` where it waits for a later join, `{"ask": question}` where whoever runs the
@@ -1969,7 +2039,7 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
                        "waits: name the threads to join without it"}
     host, owner, repo, _ = m.groups()
     r = _gh("pr", "view", link, "--json",
-            "state,mergeable,mergeStateStatus,headRefName,headRefOid")
+            "state,mergeable,mergeStateStatus,headRefName,headRefOid,isCrossRepository")
     if r is None:
         return {"wait": NO_GH}
     pr = _gh_json(r)
@@ -1981,12 +2051,20 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
     if pr.get("headRefName") != name:
         return {"wait": f"{link} is the merge request of {pr.get('headRefName')!r}, not of {name}: "
                         "the code's branch has the name of the documentation's"}
+    # Merged on the forge already, `join` merges nothing of it: where it comes from a fork, from a
+    # repository the change's block does not name, or, from `v.CODE_REPOSITORY_SINCE`, from one the
+    # policy says nothing of, it is said and counted (4.16.0, h4).
+    why, note = _code_refusal(p, element, link, pr, (host, owner, repo), state == "MERGED")
+    seen = ([f"{link}: merged on the forge already, so `join` merges nothing of it; but {why}"]
+            if why else []) + ([note] if note else [])
     if state == "MERGED" and head == sha:
         return {"how": "merged", "said": [f"{link}: merged on the forge at the delivery's commit "
                                           f"{sha[:12]} already -- counted as merged, and not "
-                                          "merged again"]}
+                                          "merged again"] + seen}
     if state == "MERGED":
-        return _merged_elsewhere(p, name, link, sha, head, (host, owner, repo), out)
+        got = _merged_elsewhere(p, name, link, sha, head, (host, owner, repo), out)
+        got["said"] = got.get("said", []) + seen
+        return got
     if state != "OPEN":
         # Nothing automatic (V-3): what waits is said with its way out.
         return {"wait": f"{link} is closed without being merged. "
@@ -2002,6 +2080,8 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
         return {"wait": f"{link} is not merged yet: the parking branch of a hotfix lands once its "
                         "code is merged, by the project's own way to production and never by a "
                         "join"}
+    if why:
+        return {"wait": why}
     if head != sha:
         return {"wait": f"{link} is at {head[:12]}, not at the delivery's commit {sha[:12]}: the "
                         "thread waits for its new delivery, a new launch whose verification "
@@ -2047,7 +2127,7 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
                        + (f", not {given}" if given else "")
                        + ". `--merge-method <one>`, said once for this run"}
     # What `--merge` will do, said apart: step 1 drops it for a thread that waits.
-    return {"how": how, "said": said, "merges": f"{link}: at the delivery's commit, mergeable; "
+    return {"how": how, "said": said + seen, "merges": f"{link}: at the delivery's commit, mergeable; "
                                                 f"`join --merge` merges it with {how} before the "
                                                 "documentation lands"}
 
@@ -2143,7 +2223,7 @@ def _code_gate(p: Project, r: dict, roles: dict, who: str, args, pending: list[s
                             f"Merged, or no code to merge, `--merged {short}`; otherwise it "
                             "waits: name the threads to join without it")
         for element, link, sha in codes:
-            got = _code_check(p, roles, args, name, link, sha, out)
+            got = _code_check(p, roles, args, name, link, sha, out, element)
             told += got.get("said", [])
             if "wait" in got:
                 waits.setdefault(name, []).append(f"{element}: {got['wait']}")
@@ -2490,7 +2570,8 @@ def _join_finish(p: Project, who: str, review: str | None = None) -> int:
     # join's merges carry -- made by a plugin older than 4.13.0 --, which `--merge` reads.
     mark = REVIEWS[review] if review else None
     lost = set(_merge_requests(p, branch)) - set(_merge_requests(p, branch, signed=True))
-    if not _signed_tip(p, branch) or (mark and _review_of(p, branch) != mark) or lost:
+    extra = any(_signature_excess(p, branch))
+    if not _signed_tip(p, branch) or (mark and _review_of(p, branch) != mark) or lost or extra:
         mark = mark or _default_review(p, branch)
         where = B.prefix(p.root)
         folder = (tree / where / E_THREADS) if where else tree / E_THREADS
@@ -2589,6 +2670,21 @@ def _join_merge(p: Project, who: str) -> int:
                  f"would land with the join, unread. Move them off it -- `git -C {main} branch "
                  f"<name>`, then `git -C {main} reset --keep {p.base}` -- and bring them in on a "
                  "parking branch, which the next join lands. Nothing was merged.")
+    # The main checkout, looked at before any code is merged on the forge (4.16.0, F-3-3): a
+    # change there -- in the index or not -- or a file nobody tracks that the join's arrival
+    # adds stopped the local merge below only after the code was merged, or landed beside it.
+    changed = git(main, "status", "--porcelain", "-z", "--no-renames",
+                  "--untracked-files=no").stdout.split("\0")
+    untracked = set(git(main, "ls-files", "-z", "--others", "--exclude-standard", "--full-name",
+                        check=False).stdout.split("\0")) - {""}
+    added = set(git(main, "diff", "--name-only", "-z", "--no-renames", "--diff-filter=A", "HEAD",
+                    tip, check=False).stdout.split("\0")) - {""}
+    dirty = sorted({c[3:] for c in changed if c.strip()} | (untracked & added))
+    if dirty:
+        v.refuse(f"{main} has changes, or files nobody tracks that the join would bring: "
+                 f"{', '.join(dirty[:10])}{' ...' if len(dirty) > 10 else ''}. Commit them on a "
+                 "branch of their own, or move them away, and `join --merge` again. Nothing was "
+                 "merged, on the forge or here.")
     where = B.prefix(p.root)
     check = subprocess.run([sys.executable, str(Path(v.__file__)), "--root",
                             str(tree / where if where else tree), "--base", p.base, "--json",
@@ -2610,6 +2706,16 @@ def _join_merge(p: Project, who: str) -> int:
                  f"its signature lacks {len(lost)} `{B.MERGE_REQUEST.strip()}` line(s) its "
                  f"merges carry. `join --finish --who \"{who}\"` again with this plugin. Nothing "
                  "was merged.")
+    # And signed by a plugin before 4.16.0, which copied into the signature the lines of every
+    # merge of the branch, one written in a merge inside a thread included: what no merge of
+    # `join` carries is not merged, and `--finish` signs again without it.
+    joined_extra, code_extra = _signature_excess(p, remote_branch)
+    if joined_extra or code_extra:
+        names = sorted({n for n, _ in joined_extra} | {c[0] for c in code_extra})
+        v.refuse(f"the signature of {branch} names {', '.join(names)}, which no merge of the join "
+                 "brought: a line written in a thread, which a plugin before 4.16.0 copied into "
+                 f"it. `join --finish --who \"{who}\"` again signs it with what the join merged. "
+                 "Nothing was merged.")
     left = _not_implemented(p, remote_branch, signed=True)
     if left:
         v.refuse(f"not `implemented` on {branch}, and brought in with their code: "
@@ -2660,10 +2766,16 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
                     "or `join --abandon`, and at the next join what was merged counts as merged "
                     "-- behind its base, or in conflict with it, the thread waits there until "
                     f"{BASE_WAY}."))
-    for name, _, link, sha, how, *_ in _merge_requests(p, ref, signed=True):
+    # Every request read and checked before the first is merged (4.16.0, A3 and h2): of the
+    # thread's branch, not from a fork, from a repository the change's block names -- a join
+    # taken before this plugin, or a policy or a pin changed since step 1, finds it here. Of one
+    # merged since step 1 at the delivery's commit, which `join` merges nothing of, the fork and
+    # the repository are only said (h4, j); its branch stops it as any other's.
+    rows = []
+    for name, element, link, sha, how, *_ in _merge_requests(p, ref, signed=True):
         if how not in B.MERGE_METHODS:
             continue
-        r = _gh("pr", "view", link, "--json", "state,headRefOid")
+        r = _gh("pr", "view", link, "--json", "state,headRefOid,headRefName,isCrossRepository")
         if r is None:
             stop(f"`gh` is not on the PATH: `join --merge` merges {link}, the code of {name}, on "
                  "the forge before the documentation lands")
@@ -2671,8 +2783,21 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
         if pr is None:
             stop(f"`gh` could not read {link}, the code of {name} ({_gh_said(r)})")
         head = str(pr.get("headRefOid") or "")
-        if pr.get("state") == "MERGED" and head == sha:
-            say(f"{link}: merged on the forge already, at {sha[:12]}.")
+        if pr.get("headRefName") != name:
+            stop(f"{link} is the merge request of {pr.get('headRefName')!r}, not of {name}: the "
+                 "code's branch has the name of the documentation's",
+                 "`join --abandon`: at the next join the thread waits at step 1, which says why.")
+        place = GITHUB_PR.fullmatch(link)
+        at_delivery = pr.get("state") == "MERGED" and head == sha
+        why, note = (_code_refusal(p, element, link, pr, place.groups()[:3], at_delivery)
+                     if place else (None, None))
+        if note:
+            say(note + ".")
+        if at_delivery:
+            if why:
+                say(f"{link}: merged on the forge since the join checked it, so `join` merges "
+                    f"nothing of it; but {why}.")
+            rows.append((name, link, sha, how, True))
             continue
         if pr.get("state") == "MERGED":
             stop(f"{link} was merged on the forge at {head[:12]} since the join checked it, not "
@@ -2681,6 +2806,14 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
         if pr.get("state") != "OPEN":
             stop(f"{link}, the code of {name}, was closed since the join checked it",
                  "`join --abandon`: the thread waits for its new delivery.")
+        if why:
+            stop(why, "`join --abandon`: at the next join the thread waits at step 1, which "
+                      "says why.")
+        rows.append((name, link, sha, how, False))
+    for name, link, sha, how, already in rows:
+        if already:
+            say(f"{link}: merged on the forge already, at {sha[:12]}.")
+            continue
         m = _gh("pr", "merge", link, f"--{how}", "--match-head-commit", sha)
         if m is None or m.returncode:
             stop(f"the forge refused to merge {link}, the code of {name}, with {how} at "
@@ -2723,7 +2856,20 @@ def _join_close(p: Project, who: str) -> int:
             "merges with --no-ff and names the branch.")
     claims = p.held(B.CLAIM_REF)
     kept, failed = [], []
+    # A signature of a plugin before 4.16.0 may name a thread no merge of the join brought -- a
+    # line written in a thread, copied into it --: that thread did not land, and stays.
+    extra, code_extra = _signature_excess(p, remote_branch)
+    for name, sha in sorted(extra):
+        say(f"{name}: left -- the join's signature names it at {sha[:12]}, and no merge of the "
+            "join brought it: a line written in a thread, which a plugin before 4.16.0 copied "
+            "into the signature. Its branch and claims stay.")
+    for line in sorted(code_extra):
+        say(f"{line[0]}: the `{B.MERGE_REQUEST.strip()}` line of {line[1]}, {line[2]}, left -- "
+            "the join's signature carries it, and no merge of the join brought it: a line written "
+            "in a thread, which a plugin before 4.16.0 copied into the signature.")
     for name, sha in _landed(p, remote_branch):
+        if (name, sha) in extra:
+            continue
         there = git(p.root, "rev-parse", "--verify", "-q", f"refs/remotes/{p.remote}/{name}",
                     check=False).stdout.strip()
         if there and there != sha:
@@ -3402,11 +3548,32 @@ def _landed_at(p: Project, branch: str) -> str | None:
     if git(p.root, "rev-parse", "--verify", "-q", f"refs/remotes/{p.remote}/{branch}",
            check=False).returncode == 0:
         return None
-    for line in git(p.root, "log", "--format=%B", p.base, check=False).stdout.splitlines():
-        parts = line[len(B.JOINED):].split() if line.startswith(B.JOINED) else []
-        if len(parts) == 2 and parts[0] == branch:
-            return parts[1]
-    return None
+    return _landings(p).get(branch)
+
+
+_LANDINGS: dict[tuple[str, str], dict[str, str]] = {}
+
+
+def _landings(p: Project) -> dict[str, str]:
+    """Each branch a join landed, with the commit it landed: the `joined:` lines of the signed
+    commits and of the merges of `join` on the main line, walked as a join's (`B.join_line`) --
+    not a line, or a trailer, written in a thread a join merged --, the most recent first, in
+    the order of `git log` as before: the walk takes the whole first-parent chain before a second
+    parent, so that a join landed by a fast-forward would come before a later one. A merge of
+    `join` counts too: a thread merged after the last signature and landed by hand is on the main
+    line all the same. Read once per command and main line."""
+    head = git(p.root, "rev-parse", "--verify", "-q", f"{p.base}^{{commit}}", check=False).stdout.strip()
+    key = (str(p.root), head)
+    if key not in _LANDINGS:
+        line, out = B.join_line(p.root, head), {}
+        walked, joins = set(line.commits), set(line.joins)
+        for c in (c for c in line.graph if c in walked):
+            parents, signer, body = line.graph[c]
+            for name, sha in B.marked_lines(body, B.JOINED, (2,)):
+                if signer or (c in joins and sha == parents[1]):
+                    out.setdefault(name, sha)
+        _LANDINGS[key] = out
+    return _LANDINGS[key]
 
 
 def _landed_note(p: Project, branch: str, sha: str) -> str:

@@ -342,7 +342,9 @@ checks:
       QUIET ON WHAT A JOIN BROUGHT, WHERE A JOIN WAITS FOR NO READING. In the additive mode with
       `rereading: optional` in `.framework/work.yaml`, a text whose last change reached the main
       line through a join is not reported, here or by `PR005`: what the signed commit of the
-      join reaches and the first parent of the merge that landed it does not, when the merge
+      join reaches and the first parent of the merge that landed it does not -- from the plugin
+      of 4.16.0 a signed commit on the join's own line only, not a trailer written in a thread
+      it merged --, when the merge
       names the join's branch and the signer holds `join` in the `.framework/work.yaml` of that
       first parent -- by a role of `roles`, from 4.14.0 pinned in that commit, or as an admin or a
       deputy below it or without `roles` --, or holds a delegation whose tag is older than that
@@ -1842,8 +1844,10 @@ checks:
       `fetch-depth: 0` on actions/checkout does -- and the branch from HEAD, or from
       `GITHUB_HEAD_REF` where the checkout is detached. It does not stop anybody deleting or
       forcing a tag; it sees what a branch writes. On the branch of a join in the additive mode,
-      a reservation made for one of the threads it merged -- named in its merge messages --
-      holds as well.
+      a reservation made for one of the threads it merged holds as well: from the plugin of
+      4.16.0 a thread named by a `joined:` line of a merge `join` made on the join's own line,
+      naming that merge's second parent -- not one a line written in a merge inside a thread
+      names.
   BR004:
     level: warn
     title: a decision or an approval this branch brings names nobody who may take it

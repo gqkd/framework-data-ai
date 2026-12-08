@@ -16543,6 +16543,403 @@ def _approved_mandates_end_to_end():
     return problems
 
 
+@check("a join reads only what join wrote on its line: the threads, the code and the signature of the true shapes, none of a line, a trailer or a merge written in a thread, nor of another join a sync brings")
+def _join_line_shapes():
+    # The shapes the rule was tried on before it was written, made again here and read by
+    # `branches.join_line`: nine true shapes read as before, four shapes a thread falsifies
+    # read as `join` wrote them, a merge by hand on the join's line naming another commit than
+    # the one it merges and a commit on it that writes a `joined:` line, the residues as before,
+    # and a join that a `sync` hands the landing of another.
+    problems = []
+    v = _load(VALIDATE, "validate")
+    br = importlib.import_module(f"{v._CORE_NAME}.branches")
+    T = "Ricongiungimento-di"
+
+    class R(_Repo):
+        def __init__(self, path):
+            super().__init__(path)
+            self.t = 1_760_000_000
+
+        def at(self, date=None):
+            self.t += 60
+            d = f"{date or self.t} +0000"
+            return {"GIT_AUTHOR_DATE": d, "GIT_COMMITTER_DATE": d}
+
+        def c(self, branch, msg, date=None):
+            if self.has():
+                self.git("checkout", "-q", branch)
+            self.git("commit", "-q", "--allow-empty", "-m", msg, env=self.at(date))
+            return self.git("rev-parse", "HEAD")
+
+        def has(self):
+            return subprocess.run(["git", "-C", str(self.path), "rev-parse", "--verify", "-q",
+                                   "HEAD"], capture_output=True).returncode == 0
+
+        def m(self, branch, other, msg, date=None):
+            self.git("checkout", "-q", branch)
+            self.git("merge", "-q", "--no-ff", "--no-commit", other)
+            self.git("commit", "-q", "--allow-empty", "-m", msg, env=self.at(date))
+            return self.git("rev-parse", "HEAD")
+
+        def ff(self, branch, to):
+            self.git("checkout", "-q", branch)
+            self.git("merge", "-q", "--ff-only", to)
+            return self.git("rev-parse", "HEAD")
+
+    def jm(j, name, sha, extra=""):
+        return f"Join {j}: merge {name}\n\njoined: {name} {sha}\n{extra}"
+
+    def fm(j, pairs, mrs=()):
+        return (f"Join {j} finished\n\n" + "".join(f"joined: {n} {s}\n" for n, s in pairs)
+                + "".join(f"merge-request: {x}\n" for x in mrs) + f"\n{T}: chi\n")
+
+    def base(tmp, name):
+        r = R(tmp / name)
+        m0 = r.c("main", "m0")
+        for t in ("A", "B", "U", "J"):
+            r.git("branch", t, m0)
+        return r, m0, r.c("A", "a1"), r.c("B", "b1"), r.c("U", "u1")
+
+    def joined(r, ref, base_):
+        return sorted(n for n, _ in br.join_line(r.path, ref, base_).joined())
+
+    def landed(r, ref, base_):
+        return sorted(n for n, _ in br.join_line(r.path, ref, base_).signed_joined())
+
+    from types import SimpleNamespace
+    w = _load(WORK, "work_for_shapes")
+
+    def landed_at(r, name):
+        # What `sync` and `list` read of a branch gone from the remote (`work._landings`).
+        return w._landings(SimpleNamespace(root=r.path, base="main")).get(name)
+
+    def expect(shape, what, got, want):
+        if got != want:
+            problems.append(f"{shape}, {what}: {got!r}, not {want!r}")
+
+    def genuine(shape, r, m0, J, L, la):
+        expect(shape, "the threads", joined(r, J, m0), ["A", "B"])
+        expect(shape, "the signature's threads", landed(r, J, m0), ["A", "B"])
+        expect(shape, "signed", bool(br.join_line(r.path, J, m0).signed), True)
+        if L:
+            expect(shape, "the threads of the landing", joined(r, L, r.git("rev-parse", f"{L}^1")),
+                   ["A", "B"])
+        expect(shape, f"where {la[0]} landed", landed_at(r, la[0]), la[1])
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        r, m0, a1, b1, u1 = base(tmp, "V1")
+        r.m("J", a1, jm("J", "A", a1)); r.m("J", b1, jm("J", "B", b1))
+        F = r.c("J", fm("J", [("A", a1), ("B", b1)])); L = r.m("main", F, "Merge J into main")
+        genuine("V1 a join landed by --merge", r, m0, F, L, ("A", a1))
+
+        r, m0, a1, b1, u1 = base(tmp, "V3")
+        r.m("J", a1, f"Unione di A, conflitto risolto\n\njoined: A {a1}\n")
+        r.m("J", b1, jm("J", "B", b1))
+        F = r.c("J", fm("J", [("A", a1), ("B", b1)])); L = r.m("main", F, "Merge J into main")
+        genuine("V3 a merge whose subject was changed", r, m0, F, L, ("A", a1))
+
+        r, m0, a1, b1, u1 = base(tmp, "V4")
+        r.git("branch", "J2", m0)
+        J1 = r.m("J", a1, jm("J", "A", a1)); r.m("J2", b1, jm("J", "B", b1))
+        r.m("J2", J1, "Merge origin/J into J")
+        F = r.c("J2", fm("J", [("A", a1), ("B", b1)])); L = r.m("main", F, "Merge J into main")
+        genuine("V4 two clones and a sync", r, m0, F, L, ("B", b1))
+
+        r, m0, a1, b1, u1 = base(tmp, "V5")
+        r.git("branch", "P", m0); p1 = r.c("P", "p1"); r.git("branch", "H", m0)
+        r.m("H", p1, jm("H", "P", p1)); FH = r.c("H", fm("H", [("P", p1)]))
+        m1 = r.m("main", FH, "Merge H into main")
+        r.m("J", a1, jm("J", "A", a1)); r.m("J", m1, "Merge origin/main into J")
+        r.m("J", b1, jm("J", "B", b1)); F = r.c("J", fm("J", [("A", a1), ("B", b1)]))
+        L = r.m("main", F, "Merge J into main")
+        genuine("V5 a hotfix landed and synced into the branch", r, m1, F, L, ("P", p1))
+        # Read from the claim, the line goes down the sync into the hotfix's landing: its
+        # signature is not on J's line, and J's signature comes first.
+        expect("V5 from the claim", "the signature's threads", landed(r, F, m0), ["A", "B"])
+
+        r, m0, a1, b1, u1 = base(tmp, "V6")
+        r.m("J", a1, jm("J", "A", a1)); r.m("J", b1, jm("J", "B", b1))
+        F = r.c("J", fm("J", [("A", a1), ("B", b1)])); r.ff("main", F)
+        genuine("V6 a landing by fast-forward", r, m0, F, None, ("A", a1))
+
+        r, m0, a1, b1, u1 = base(tmp, "V7")
+        r.m("J", a1, jm("J", "A", a1)); r.m("J", b1, jm("J", "B", b1))
+        F = r.c("J", fm("J", [("A", a1), ("B", b1)])); L = r.m("main", F, "Merge branch 'J'")
+        genuine("V7 a landing by hand", r, m0, F, L, ("B", b1))
+
+        r, m0, a1, b1, u1 = base(tmp, "V8")
+        r.m("J", a1, jm("J", "A", a1)); r.m("J", b1, jm("J", "B", b1))
+        r.c("J", fm("J", [("A", a1), ("B", b1)])); Tc = r.c("J", "a correction after the signature")
+        L = r.m("main", Tc, "Merge J into main")
+        genuine("V8 a tip not signed after the signature", r, m0, Tc, L, ("A", a1))
+
+        # V9: a thread merged after the signature, the tip landed by hand: it is on the main line,
+        # and `sync` and `list` read it as landed, as before.
+        r, m0, a1, b1, u1 = base(tmp, "V9")
+        r.m("J", a1, jm("J", "A", a1)); r.m("J", b1, jm("J", "B", b1))
+        r.c("J", fm("J", [("A", a1), ("B", b1)])); Tm = r.m("J", u1, jm("J", "U", u1))
+        r.m("main", Tm, "Merge J into main")
+        expect("V9", "the signature's threads", landed(r, Tm, m0), ["A", "B"])
+        expect("V9", "where U landed", landed_at(r, "U"), u1)
+        expect("V9", "where A landed", landed_at(r, "A"), a1)
+
+        # V10: a join landed by a fast-forward, a later one landed by `--merge` that joins the same
+        # thread again: the later landing comes first, as in `git log`.
+        r, m0, a1, b1, u1 = base(tmp, "V10")
+        r.m("J", a1, jm("J", "A", a1)); F1 = r.c("J", fm("J", [("A", a1)])); r.ff("main", F1)
+        a2 = r.c("A", "a2"); r.git("branch", "J2", F1)
+        r.m("J2", a2, jm("J2", "A", a2)); F2 = r.c("J2", fm("J2", [("A", a2)]))
+        r.m("main", F2, "Merge J2 into main")
+        expect("V10", "where A landed", landed_at(r, "A"), a2)
+
+        # F1: a `joined:` and a `merge-request:` line in a merge inside a thread.
+        r, m0, a1, b1, u1 = base(tmp, "F1")
+        X = r.m("A", u1, jm("J", "U", u1, f"merge-request: U CHG-9 link {u1} merge\n"))
+        r.m("J", X, jm("J", "A", X)); r.m("J", b1, jm("J", "B", b1))
+        expect("F1", "the threads", joined(r, "J", m0), ["A", "B"])
+        expect("F1", "the code", [x[0] for x in br.join_line(r.path, "J", m0).merge_requests()], [])
+        F = r.c("J", fm("J", [("A", X), ("B", b1)])); L = r.m("main", F, "Merge J into main")
+        expect("F1", "the threads of the landing", joined(r, L, m0), ["A", "B"])
+
+        # F5: a merge on the join's line, made by hand, whose `joined:` line names another commit
+        # than the one it merges, with a `merge-request:` line: neither counts.
+        r, m0, a1, b1, u1 = base(tmp, "F5")
+        r.m("J", a1, jm("J", "U", u1, f"merge-request: U CHG-9 link {u1} merge\n"))
+        expect("F5", "the threads", joined(r, "J", m0), [])
+        expect("F5", "the code", br.join_line(r.path, "J", m0).merge_requests(), [])
+        # Landed, with a commit on the join's line, not signed, that writes a `joined:` line: U is
+        # not on the main line, and not read as landed.
+        Tn = r.c("J", f"nota\n\njoined: U {u1}\n")
+        r.m("main", Tn, "Merge J into main")
+        expect("F5", "where U landed", landed_at(r, "U"), None)
+
+        # F2: a trailer written in a thread, dated later, and a tip not signed.
+        r, m0, a1, b1, u1 = base(tmp, "F2")
+        Tf = r.c("A", f"nota\n\njoined: U {u1}\n\n{T}: falso\n", date=1_760_000_000 + 10**7)
+        r.m("J", Tf, jm("J", "A", Tf))
+        expect("F2", "signed before the signature", bool(br.join_line(r.path, "J", m0).signed), False)
+        r.m("J", b1, jm("J", "B", b1))
+        r.c("J", fm("J", [("A", Tf), ("B", b1)])); Tc = r.c("J", "a correction after the signature")
+        expect("F2", "the signature's threads", landed(r, Tc, m0), ["A", "B"])
+        r.m("main", Tc, "Merge J into main")
+        expect("F2", "where U landed", landed_at(r, "U"), None)
+
+        r, m0, a1, b1, u1 = base(tmp, "F3")
+        Tf = r.c("A", f"nota\n\njoined: U {u1}\n\n{T}: falso\n", date=1_760_000_000 + 10**7)
+        r.m("J", Tf, jm("J", "A", Tf)); F = r.c("J", fm("J", [("A", Tf)])); r.ff("main", F)
+        expect("F3", "where U landed", landed_at(r, "U"), None)
+
+        # F4: a merge after the signature brings a thread with a trailer written by hand.
+        r, m0, a1, b1, u1 = base(tmp, "F4")
+        r.m("J", b1, jm("J", "B", b1)); r.c("J", fm("J", [("B", b1)]))
+        Tf = r.c("A", f"nota\n\njoined: U {u1}\n\n{T}: falso\n", date=1_760_000_000 + 10**7)
+        Tm = r.m("J", Tf, jm("J", "A", Tf))
+        expect("F4", "the signature's threads", landed(r, Tm, m0), ["B"])
+
+        # The residues, read as before: a thread brought onto the main line by hand, and a
+        # `joined:` line taken out of a merge of `join` by hand.
+        r, m0, a1, b1, u1 = base(tmp, "R1")
+        Tf = r.c("A", f"nota\n\njoined: U {u1}\n\n{T}: falso\n")
+        r.m("main", Tf, "Merge branch 'A'")
+        expect("R1", "where U landed", landed_at(r, "U"), u1)
+        # A merge with a `joined:` line inside a thread brought onto the main line by hand: u1 is on
+        # the main line, and read as landed, as before.
+        r, m0, a1, b1, u1 = base(tmp, "R1b")
+        X = r.m("A", u1, jm("J", "U", u1)); r.m("main", X, "Merge branch 'A'")
+        expect("R1b", "where U landed", landed_at(r, "U"), u1)
+        r, m0, a1, b1, u1 = base(tmp, "R2")
+        X = r.m("A", u1, jm("J", "U", u1)); r.m("J", X, "Unione di A, riga tolta a mano")
+        expect("R2", "the threads", joined(r, "J", m0), ["U"])
+
+        # Two joins: K lands, J syncs the main line into its branch, and reads only its own.
+        r, m0, a1, b1, u1 = base(tmp, "two")
+        r.git("branch", "K", m0)
+        r.m("K", b1, jm("K", "B", b1, f"merge-request: B CHG-2 link {b1} merge\n"))
+        FK = r.c("K", fm("K", [("B", b1)], [f"B CHG-2 link {b1} merge"]))
+        m1 = r.m("main", FK, "Merge K into main")
+        r.m("J", a1, jm("J", "A", a1)); FJ = r.c("J", fm("J", [("A", a1)]))
+        S = r.m("J", m1, "Merge origin/main into J")
+        line = br.join_line(r.path, S, m1)
+        expect("two joins", "the threads", sorted(n for n, _ in line.joined()), ["A"])
+        expect("two joins", "the code", line.merge_requests(), [])
+        expect("two joins", "the signature", line.signature(), FJ)
+        # From the claim the line goes down the sync to K's landing, and K's signature is on it,
+        # after J's own: the base of a join not landed is the main line (`_join_span`).
+        expect("two joins", "the signature from the claim", br.join_line(r.path, S, m0).signature(), FJ)
+    return problems
+
+
+@check("work.py reads a join's own line when a sync brought another join's landing: its threads, its code, its signature, its review, and whether it landed")
+def _join_reads_with_two_joins():
+    # Join 2 lands by hand, as `join --merge` lands it, after approving a hotfix with one pass;
+    # join 1, signed with the full review before, takes the main line in with a `sync`, and its
+    # tip is no longer signed. Its own lines, read by `work.py`, and not join 2's, which the
+    # `sync` brought: below 4.16.0 `git log` gave join 2's signature first, dated later.
+    problems = []
+    x = _load(WORK, "work_for_two_joins")
+    T = "Ricongiungimento-di"
+
+    def at(where, when, *args):
+        d = f"2026-06-{when} +0200"
+        r = subprocess.run(["git", "-C", str(where), *args], capture_output=True, text=True,
+                           env={**os.environ, **_WORK_ENV, "GIT_AUTHOR_DATE": d,
+                                "GIT_COMMITTER_DATE": d})
+        if r.returncode:
+            raise RuntimeError(f"git {' '.join(args)}: {r.stderr}")
+        return _g(where, "rev-parse", "HEAD").stdout.strip()
+
+    def thread(a, name, when):
+        _g(a, "checkout", "-q", "-b", name, "origin/main")
+        (a / f"{name.replace('/', '-')}.txt").write_text(name)
+        _g(a, "add", "-A")
+        return at(a, when, "commit", "-qm", name)
+
+    def merge_in(a, join, name, sha, when):
+        _g(a, "checkout", "-q", join)
+        return at(a, when, "merge", "--no-ff", "-q", "-m",
+                  f"Join {join}: merge {name}\n\njoined: {name} {sha}\n"
+                  f"merge-request: {name} CHG-00{join[-1]} https://github.com/o/r/pull/{join[-1]} "
+                  f"{'c' * 40} merge\n", sha)
+
+    def sign(a, join, name, sha, review, when):
+        return at(a, when, "commit", "-q", "--allow-empty", "-m",
+                  f"Join {join} finished: {name}\n\njoined: {name} {sha}\nmerge-request: {name} "
+                  f"CHG-00{join[-1]} https://github.com/o/r/pull/{join[-1]} {'c' * 40} merge\n\n"
+                  f"{T}: Owner\nRevisione: {review}\n")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        _, a, _ = _work_origin(Path(tmp))
+        m0 = _g(a, "rev-parse", "HEAD").stdout.strip()
+        _g(a, "tag", "-a", "claim/ricongiungimento", "-m",
+           "claim\n\nbranch: work/ricongiungimento-1\n", m0)
+        args = argparse.Namespace(root=a, remote="origin", main="main", retries=1, pause=0)
+        for join in ("work/ricongiungimento-1", "work/ricongiungimento-2", "work/ricongiungimento-3"):
+            _g(a, "branch", join, "origin/main")
+        t1, t2 = thread(a, "work/a-1", "02T09:00:00"), thread(a, "work/b-1", "02T10:00:00")
+        merge_in(a, "work/ricongiungimento-1", "work/a-1", t1, "03T09:00:00")
+        sign(a, "work/ricongiungimento-1", "work/a-1", t1, "completa", "03T10:00:00")
+        merge_in(a, "work/ricongiungimento-2", "work/b-1", t2, "04T09:00:00")
+        (a / "products" / "a" / "changes").mkdir(parents=True, exist_ok=True)
+        (a / "products" / "a" / "changes" / "CHG-090-x.md").write_text(
+            "---\nartifact_type: change-contract\nid: CHG-090\nstatus: approved\nhotfix: true\n"
+            "---\n\n# x\n")
+        _g(a, "add", "-A")
+        at(a, "04T10:00:00", "commit", "-qm", "the hotfix approved")
+        sign(a, "work/ricongiungimento-2", "work/b-1", t2, "una passata", "04T11:00:00")
+        _g(a, "checkout", "-q", "main")
+        at(a, "05T09:00:00", "merge", "--no-ff", "-q", "-m",
+           "Merge work/ricongiungimento-2 into main", "work/ricongiungimento-2")
+        _g(a, "push", "-q", "origin", "main")
+        _g(a, "fetch", "-q", "origin")
+        for join in ("work/ricongiungimento-1", "work/ricongiungimento-3"):
+            _g(a, "checkout", "-q", join)
+            at(a, "06T09:00:00", "merge", "--no-ff", "-q", "-m", f"Merge origin/main into {join}",
+               "origin/main")
+        p = x.Project(args)
+        one = "work/ricongiungimento-1"
+        got = {"_joined": [n for n, _ in x._joined(p, one)],
+               "_landed": [n for n, _ in x._landed(p, one)],
+               "_merge_requests signed": [c[0] for c in x._merge_requests(p, one, True)],
+               "_merge_requests": [c[0] for c in x._merge_requests(p, one)],
+               "_default_review": x._default_review(p, one),
+               "_finished": x._finished(p, one)}
+        want = {"_joined": ["work/a-1"], "_landed": ["work/a-1"],
+                "_merge_requests signed": ["work/a-1"], "_merge_requests": ["work/a-1"],
+                "_default_review": "completa", "_finished": True}
+        problems += [f"join 1, {k}: {got[k]!r}, not {want[k]!r}" for k in want if got[k] != want[k]]
+        if x._signed_tip(p, one):
+            problems.append("join 1: the tip after the sync reads as signed")
+        # Join 3, never signed, lands by hand after its `sync`: not landed, since nothing on
+        # its line is signed -- join 2's signature, which the `sync` brought, is join 2's.
+        _g(a, "push", "-q", "origin", "work/ricongiungimento-3")
+        _g(a, "checkout", "-q", "main")
+        at(a, "07T09:00:00", "merge", "--no-ff", "-q", "-m",
+           "Merge work/ricongiungimento-3 into main", "work/ricongiungimento-3")
+        _g(a, "push", "-q", "origin", "main")
+        _g(a, "fetch", "-q", "origin")
+        p = x.Project(args)
+        if x._join_landed(p, "work/ricongiungimento-3"):
+            problems.append("join 3, never signed, reads as landed: join 2's signature counted")
+        # Join 1 lands by hand, its tip not signed: landed, and its own lines read after.
+        _g(a, "push", "-q", "origin", one)
+        _g(a, "checkout", "-q", "main")
+        at(a, "08T09:00:00", "merge", "--no-ff", "-q", "-m", f"Merge {one} into main", one)
+        _g(a, "push", "-q", "origin", "main")
+        _g(a, "fetch", "-q", "origin")
+        p = x.Project(args)
+        remote = f"origin/{one}"
+        if not x._join_landed(p, one):
+            problems.append("join 1, landed by hand with a signature on its line, reads as not landed")
+        after = {"_landed": [n for n, _ in x._landed(p, remote)],
+                 "_merge_requests signed": [c[0] for c in x._merge_requests(p, remote, True)]}
+        problems += [f"join 1 landed, {k}: {after[k]!r}, not ['work/a-1']"
+                     for k in after if after[k] != ["work/a-1"]]
+        # Read after the landing, an honest signature has no excess, so `--close` releases every
+        # thread it names (h3 a): the signature and the merges are read from one line.
+        if any(x._signature_excess(p, remote)):
+            problems.append(f"join 1 landed, an excess in its signature: "
+                            f"{x._signature_excess(p, remote)}")
+    return problems
+
+
+@check("join --close after a signature of a plugin before 4.16.0 that names a thread no merge of the join brought: that thread's branch and claims stay, and it is named")
+def _join_close_signature_excess():
+    # Before 4.16.0 `--finish` copied into the signature the `joined:` lines of every merge of
+    # the branch: one written in a merge inside a thread came along. Landed so, `--close`
+    # deletes and releases only what the merges of `join` brought (h3 a).
+    problems = []
+    x = _load(WORK, "work_for_close_excess")
+    with tempfile.TemporaryDirectory() as tmp:
+        _, a, _ = _work_origin(Path(tmp))
+        m0 = _g(a, "rev-parse", "HEAD").stdout.strip()
+        shas = {}
+        for name in ("work/a-1", "work/u-1"):
+            _g(a, "checkout", "-q", "-b", name, m0)
+            (a / f"{name[5:]}.txt").write_text(name)
+            _commit_all(a, name)
+            shas[name] = _g(a, "rev-parse", "HEAD").stdout.strip()
+        code = f"merge-request: work/u-1 CHG-009 https://github.com/o/r/pull/9 {'c' * 40} merge\n"
+        _g(a, "checkout", "-q", "work/a-1")
+        _g(a, "merge", "--no-ff", "-q", "-m", "Join work/ricongiungimento-1: merge work/u-1\n\n"
+           f"joined: work/u-1 {shas['work/u-1']}\n{code}", "work/u-1")
+        a1 = _g(a, "rev-parse", "HEAD").stdout.strip()
+        _g(a, "checkout", "-q", "-b", "work/ricongiungimento-1", m0)
+        _g(a, "merge", "--no-ff", "-q", "-m", "Join work/ricongiungimento-1: merge work/a-1\n\n"
+           f"joined: work/a-1 {a1}\n", a1)
+        _g(a, "commit", "-q", "--allow-empty", "-m", "Join work/ricongiungimento-1 finished: "
+           f"work/a-1, work/u-1\n\njoined: work/a-1 {a1}\njoined: work/u-1 {shas['work/u-1']}\n"
+           f"{code}\nRicongiungimento-di: Owner\nRevisione: completa\n")
+        _g(a, "tag", "-a", "claim/ricongiungimento", "-m",
+           "claim\n\nbranch: work/ricongiungimento-1\n", m0)
+        _g(a, "tag", "-a", "claim/OD-001", "-m", "claim OD-001\n\nbranch: work/u-1\n", m0)
+        _g(a, "tag", "-a", "claim/OD-002", "-m", "claim OD-002\n\nbranch: work/a-1\n", m0)
+        _g(a, "checkout", "-q", "main")
+        _g(a, "merge", "--no-ff", "-q", "-m", "Merge work/ricongiungimento-1 into main",
+           "work/ricongiungimento-1")
+        _g(a, "push", "-q", "origin", "main", "work/a-1", "work/u-1", "work/ricongiungimento-1",
+           "claim/ricongiungimento", "claim/OD-001", "claim/OD-002")
+        args = argparse.Namespace(root=a, remote="origin", main="main", retries=1, pause=0)
+        p = x.Project(args)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            try:
+                x._join_close(p, "Owner")
+            except SystemExit as e:
+                print(f"exit {e.code}")
+        said = out.getvalue()
+        heads = _g(a, "ls-remote", "origin").stdout
+        if "work/u-1: left" not in said or "refs/heads/work/u-1" not in heads \
+                or "refs/tags/claim/OD-001" not in heads:
+            problems.append(f"--close released a thread the join never merged: {said[-500:]!r}")
+        if "the `merge-request:` line of CHG-009, https://github.com/o/r/pull/9, left" not in said:
+            problems.append(f"--close did not name the `merge-request:` line no merge brought: "
+                            f"{said[-500:]!r}")
+        if "refs/heads/work/a-1" in heads or "refs/tags/claim/OD-002" in heads:
+            problems.append(f"--close did not release the thread the join merged: {said[-500:]!r}")
+    return problems
+
+
 @check("a hotfix: join --finish writes the review a join had, join lists the hotfixes a join with one pass approved until a full one lands, and from the version that brought it the to-do keeps a hotfix out of the threads, holding mandates on its code, and open refuses it")
 def _hotfix_joins():
     # The lightning join signs with `Revisione: una passata`, and the next join with the whole
@@ -17718,7 +18115,7 @@ def _join_brings_code_in():
         def view(n, state="OPEN", head=None, mergeable="MERGEABLE", status="CLEAN", branch=None):
             return {"state": state, "isDraft": False, "mergeable": mergeable,
                     "mergeStateStatus": status, "headRefOid": head or s[n],
-                    "headRefName": branch or f"work/q-chg-00{n}"}
+                    "headRefName": branch or f"work/q-chg-00{n}", "isCrossRepository": False}
 
         def edit(thread: str, rel: str, change, msg: str) -> None:
             tree = a.parent / f"docs--{thread}"
@@ -17908,17 +18305,61 @@ def _join_brings_code_in():
                 != expected:
             return problems + [f"--finish: exit {rc}, {said[-400:]!r}, signed {signed!r}"]
 
-        # A signature that names a change the tip does not hold `implemented`: `--merge` refuses
-        # it too (V-2), whatever signed it.
+        # A signature of a plugin before 4.16.0, which copied into it a line written in a
+        # thread: here a `merge-request:` line no merge of the join carries, of a change written
+        # `implemented`, which the plugin before merged. `--merge` refuses it before any call to
+        # the forge, and `--finish` signs again with what the join merged.
+        calls_before = len(json.loads(scene.read_text())["log"])
         _g(tree, "commit", "-q", "--allow-empty", "-m", "Join work/ricongiungimento-1 finished\n\n"
-           + "\n".join(expected) + f"\nmerge-request: work/q-chg-009 CHG-009 {pr[1]} {s[1]} "
+           + "\n".join(expected) + f"\nmerge-request: work/q-chg-009 CHG-001 {pr[1]} {s[1]} "
            "rebase\n\nRicongiungimento-di: Owner\nRevisione: completa\n")
         _g(tree, "push", "-q", "origin", "HEAD")
         rc, said = _work(a, "join", "--who", "Owner", "--merge", env=with_gh)
+        calls = json.loads(scene.read_text())["log"][calls_before:]
+        if rc != 2 or "the signature of work/ricongiungimento-1 names work/q-chg-009, which no " \
+                "merge of the join brought" not in said or any(c[:2] == ["pr", "merge"] for c in calls):
+            problems.append(f"--merge on a signature with a line no merge carries: exit {rc}, "
+                            f"calls {calls}, {said[-500:]!r}")
+        rc, said = _work(a, "join", "--who", "Owner", "--finish", env=with_gh)
+        signed = _g(a, "log", "-1", "--format=%B", "origin/work/ricongiungimento-1").stdout
+        if rc or sorted(x for x in signed.splitlines() if x.startswith("merge-request: ")) \
+                != expected:
+            return problems + [f"--finish over a signature with a line no merge carries: exit "
+                               f"{rc}, {said[-400:]!r}, signed {signed!r}"]
+        # And a `joined:` line no merge of the join carries, as a merge inside a thread wrote it
+        # (F1): refused alike, and signed again without it.
+        honest = sorted(x for x in signed.splitlines() if x.startswith("joined: "))
+        calls_before = len(json.loads(scene.read_text())["log"])
+        _g(tree, "commit", "-q", "--allow-empty", "-m", "Join work/ricongiungimento-1 finished\n\n"
+           + "\n".join(honest + [f"joined: work/q-chg-009 {s[1]}"] + expected)
+           + "\n\nRicongiungimento-di: Owner\nRevisione: completa\n")
+        _g(tree, "push", "-q", "origin", "HEAD")
+        rc, said = _work(a, "join", "--who", "Owner", "--merge", env=with_gh)
+        calls = json.loads(scene.read_text())["log"][calls_before:]
+        if rc != 2 or "the signature of work/ricongiungimento-1 names work/q-chg-009, which no " \
+                "merge of the join brought" not in said or any(c[:2] == ["pr", "merge"] for c in calls):
+            problems.append(f"--merge on a signature with a `joined:` line no merge carries: exit "
+                            f"{rc}, calls {calls}, {said[-500:]!r}")
+        rc, said = _work(a, "join", "--who", "Owner", "--finish", env=with_gh)
+        signed = _g(a, "log", "-1", "--format=%B", "origin/work/ricongiungimento-1").stdout
+        if rc or sorted(x for x in signed.splitlines() if x.startswith("joined: ")) != honest:
+            return problems + [f"--finish over a signature with a `joined:` line no merge "
+                               f"carries: exit {rc}, {said[-400:]!r}, signed {signed!r}"]
+        # A signature that names a change the tip does not hold `implemented`: `--merge` refuses
+        # it too (V-2), whatever signed it -- here a change taken back to `approved` after it.
+        one = tree / "products" / "q" / "changes" / "CHG-001-x.md"
+        one.write_text(one.read_text().replace("status: implemented", "status: approved", 1))
+        _commit_all(tree, "CHG-001 back to approved")
+        _g(tree, "commit", "-q", "--allow-empty", "-m", "Join work/ricongiungimento-1 finished\n\n"
+           + "\n".join(expected) + "\n\nRicongiungimento-di: Owner\nRevisione: completa\n")
+        _g(tree, "push", "-q", "origin", "HEAD")
+        rc, said = _work(a, "join", "--who", "Owner", "--merge", env=with_gh)
         if rc != 2 or "not `implemented` on work/ricongiungimento-1, and brought in with their " \
-                "code: CHG-009 (not written), of work/q-chg-009. Write each" not in said:
+                "code: CHG-001 (approved), of work/q-chg-001. Write each" not in said:
             problems.append(f"--merge on a signature naming a change not implemented: exit {rc}, "
                             f"{said[-500:]!r}")
+        one.write_text(one.read_text().replace("status: approved", "status: implemented", 1))
+        _commit_all(tree, "CHG-001 implemented again")
         # Signed by a plugin older than 4.13.0, without the `merge-request:` lines its merges
         # carry: `--merge` refuses, and `--finish` with this plugin signs it again, with the
         # review the last signature said.
@@ -17936,9 +18377,50 @@ def _join_brings_code_in():
             return problems + [f"--finish after an older plugin's: exit {rc}, {said[-400:]!r}, "
                                f"signed {signed!r}"]
 
+        # The main checkout, looked at before any code is merged (4.16.0, F-3-3): a file nobody
+        # tracks that the join's arrival adds, or a change to a tracked file the arrival does not
+        # touch, outside the index, stops `--merge` before any call that merges.
+        # A file the join adds, committed on its branch and signed again.
+        (tree / "notes").mkdir(exist_ok=True)
+        (tree / "notes" / "aggiunta.txt").write_text("from the join\n")
+        _commit_all(tree, "a file the join adds")
+        _g(tree, "push", "-q", "origin", "HEAD")
+        rc, said = _work(a, "join", "--who", "Owner", "--finish", env=with_gh)
+        if rc:
+            return problems + [f"--finish after a file added: exit {rc}, {said[-400:]!r}"]
+        main_before = _g(a, "ls-remote", "origin", "refs/heads/main").stdout
+        adds = _g(a, "diff", "--name-only", "--no-renames", "--diff-filter=A", "origin/main",
+                  "origin/work/ricongiungimento-1").stdout.split()
+        kept = _g(a, "ls-files").stdout.split()
+        # The tracked file is one the arrival does not touch: below 4.16.0 `--merge` merged the
+        # code and landed beside the change, which only a look at every change finds.
+        touched = set(_g(a, "diff", "--name-only", "--no-renames", "origin/main",
+                         "origin/work/ricongiungimento-1").stdout.split())
+        before_calls = len(json.loads(scene.read_text())["log"])
+        for what, path, text in (("an untracked file the join adds", adds[0], "here first\n"),
+                                 ("a tracked file the arrival does not touch, changed outside "
+                                  "the index",
+                                  next(k for k in ("framework.yaml", *kept)
+                                       if k in kept and k not in touched),
+                                  None)):
+            target = a / path
+            old = target.read_text() if target.exists() else None
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text if text is not None else (old or "") + "# changed here\n")
+            rc, said = _work(a, "join", "--who", "Owner", "--merge", env=with_gh)
+            calls = json.loads(scene.read_text())["log"][before_calls:]
+            if rc != 2 or path not in said or "Nothing was merged, on the forge or here" not in said \
+                    or any(c[:2] == ["pr", "merge"] for c in calls) \
+                    or _g(a, "ls-remote", "origin", "refs/heads/main").stdout != main_before:
+                problems.append(f"--merge with {what} in the main checkout: exit {rc}, calls "
+                                f"{calls}, {said[-400:]!r}")
+            if old is None:
+                target.unlink()
+            else:
+                target.write_text(old)
+
         # Step 6: the forge refuses, and nothing lands; then it merges, and the documentation
         # lands after it. Only what the join merges is merged; the rest counts as merged.
-        main_before = _g(a, "ls-remote", "origin", "refs/heads/main").stdout
         state = json.loads(scene.read_text())
         state["refuse"] = {pr[1]: "Head branch was modified. Review and try the merge again."}
         scene.write_text(json.dumps(state))
@@ -17973,7 +18455,14 @@ def _join_code_on_github():
         _fake_gh(bin_)
         scene = tmp / "scena-gh.json"
         out = tmp / "scratchpad"
-        p = types.SimpleNamespace(prefix="work/", remote="origin")
+        # The documentation: a repository with no contribution policy, pinned below the version
+        # from which the repository of a request is checked -- said and not checked (h2) --,
+        # whatever version the registry says; read at HEAD.
+        since, below = work.v.CODE_REPOSITORY_SINCE, "4.15.0"
+        docs = _Repo(tmp / "docs")
+        docs.write("framework.yaml", f"framework_version: {below}\n")
+        docs.commit("base", "2026-06-01T09:00:00+02:00")
+        p = types.SimpleNamespace(prefix="work/", remote="origin", root=docs.path, base="HEAD")
         args = types.SimpleNamespace(merged=set(), merged_elsewhere=set(), merge_method=None)
         roles = {"merge_method": "squash"}
 
@@ -17981,7 +18470,8 @@ def _join_code_on_github():
                  **more) -> None:
             scene.write_text(json.dumps({
                 "prs": {link: {"state": state, "mergeable": mergeable, "mergeStateStatus": status,
-                               "headRefName": branch, "headRefOid": head}},
+                               "headRefName": branch, "headRefOid": head,
+                               "isCrossRepository": False}},
                 "repos": {"github.com/acme/app": {"mergeCommitAllowed": False,
                                                   "squashMergeAllowed": True,
                                                   "rebaseMergeAllowed": False}},
@@ -18047,7 +18537,8 @@ def _join_code_on_github():
             def gate(links: dict, ways: tuple, already=(), opened=False) -> str:
                 scene.write_text(json.dumps({
                     "prs": {k: {"state": "OPEN", "mergeable": "MERGEABLE",
-                                "mergeStateStatus": "CLEAN", "headRefName": n, "headRefOid": sha}
+                                "mergeStateStatus": "CLEAN", "headRefName": n, "headRefOid": sha,
+                                "isCrossRepository": False}
                             for k, n in heads.items()},
                     "repos": {f"github.com/acme/{x}": {
                         "mergeCommitAllowed": "merge" in ways,
@@ -18098,6 +18589,166 @@ def _join_code_on_github():
             rc, said = merge()
             if rc or f"{link}: merged on the forge with squash" not in said:
                 problems.append(f"--merge, the forge merges: exit {rc}, {said[-400:]!r}")
+
+            # The request's branch, fork and repository (4.16.0, A3 and h2), at step 1 and at
+            # `--merge` before any merge; of one merged on the forge already, which `join` merges
+            # nothing of, the fork and the repository are said and it is counted (h4), at step 1
+            # and when merged since at the delivery's commit (j); its branch stops it.
+            def policy(repos, pin=None, block="products/q/changes/CHG-007-x.md"):
+                rel = docs.path / ".framework" / "contribution-policy.json"
+                if repos is None:
+                    rel.unlink(missing_ok=True)
+                else:
+                    rel.parent.mkdir(parents=True, exist_ok=True)
+                    rel.write_text(json.dumps({
+                        "repositories": {"repository:product:q:app": "https://github.com/ACME/App.git",
+                                         "repository:product:q:lib": "https://github.com/acme/lib"},
+                        "mandates": {block: {"repositories": repos, "paths": {}}}}))
+                docs.write("framework.yaml", f"framework_version: {pin or below}\n")
+                docs.commit("policy", "2026-06-02T09:00:00+02:00", allow_empty=True)
+
+            def fork(flag=True):
+                state = json.loads(scene.read_text())
+                state["prs"][link]["isCrossRepository"] = flag
+                scene.write_text(json.dumps(state))
+
+            def take():
+                return work._code_check(p, roles, args, name, link, sha, [out], "CHG-007")
+
+            def merges_made():
+                return [c for c in json.loads(scene.read_text()).get("log", [])
+                        if c[:2] == ["pr", "merge"]]
+
+            app_id, lib_id = "repository:product:q:app", "repository:product:q:lib"
+            for given, want, says in (
+                    (dict(repos=[app_id]), "how", None),
+                    (dict(repos=[lib_id]), "wait", "github.com/acme/app, a repository the block "
+                                                   "of CHG-007 in the contribution policy of HEAD "
+                                                   "does not name"),
+                    (dict(repos=None), "how", "no block of the contribution policy names a "
+                                              "repository of CHG-007"),
+                    (dict(repos=None, pin=since), "wait", "names no repository of CHG-007"),
+                    (dict(repos=[app_id], pin=since, block="products/q/changes/CHG-008-x.md"),
+                     "wait", "names no repository of CHG-007"),
+                    (dict(repos=[], pin=since), "wait", "names no repository of CHG-007")):
+                policy(**given)
+                play()
+                got = take()
+                text = got.get("wait", "") + " ".join(got.get("said", []))
+                if want not in got or (says and says not in text):
+                    problems.append(f"step 1, the request's repository, {given}: {got}")
+            policy([app_id])
+            play()
+            fork()
+            got = take()
+            if "comes from a fork" not in got.get("wait", ""):
+                problems.append(f"step 1, a request from a fork: {got}")
+            # Merged already, each reason alone: said, and counted as merged (h4).
+            for given, forked, says in (
+                    (dict(repos=[app_id]), True, "comes from a fork"),
+                    (dict(repos=[lib_id]), False, "a repository the block of CHG-007"),
+                    (dict(repos=None, pin=since), False, "names no repository of CHG-007")):
+                policy(**given)
+                play(state="MERGED")
+                if forked:
+                    fork()
+                got = take()
+                text = " ".join(got.get("said", []))
+                if got.get("how") != "merged" or "so `join` merges nothing of it; but" not in text \
+                        or says not in text or "comes in at the one after" in text:
+                    problems.append(f"step 1, a request merged already, {given}, from a fork "
+                                    f"{forked}: {got}")
+            # Merged already with another branch: it waits, as before 4.16.0.
+            policy([app_id])
+            play(state="MERGED", branch="work/other")
+            got = take()
+            if "is the merge request of 'work/other'" not in got.get("wait", ""):
+                problems.append(f"step 1, a request merged already of another branch: {got}")
+            # A hotfix's, merged as every hotfix's is, from a fork; and one merged at another
+            # head from a fork: said, and they come in.
+            play(state="MERGED", branch=hot)
+            fork()
+            got = work._code_check(p, roles, args, hot, link, sha, [out], "CHG-007")
+            if got.get("how") != "merged" \
+                    or "comes from a fork" not in " ".join(got.get("said", [])):
+                problems.append(f"step 1, a hotfix's request from a fork: {got}")
+            play(state="MERGED", head=other)
+            fork()
+            got = take()
+            if got.get("how") != "merged-elsewhere" \
+                    or "comes from a fork" not in " ".join(got.get("said", [])):
+                problems.append(f"step 1, a request merged at another head from a fork: {got}")
+            policy([lib_id])
+            for given, says in (({}, "a repository the block of CHG-007"),
+                                ({"branch": "work/other"}, "is the merge request of 'work/other'")):
+                play(**given)
+                before = len(merges_made())
+                rc, said = merge()
+                if rc != 2 or says not in said or len(merges_made()) != before \
+                        or "at the next join the thread waits at step 1" not in said:
+                    problems.append(f"--merge, a request `join` does not merge, {given}: exit "
+                                    f"{rc}, {said[-400:]!r}")
+            policy([app_id])
+            play()
+            fork()
+            rc, said = merge()
+            if rc != 2 or "comes from a fork" not in said or merges_made() \
+                    or "`join --abandon`" not in said:
+                problems.append(f"--merge, a request from a fork: exit {rc}, {said[-400:]!r}")
+            play(state="MERGED")
+            fork()
+            before = len(merges_made())
+            rc, said = merge()
+            if rc or "merged on the forge since the join checked it, so `join` merges nothing " \
+                    "of it; but" not in said or len(merges_made()) != before:
+                problems.append(f"--merge, a request merged since step 1 from a fork: exit {rc}, "
+                                f"{said[-400:]!r}")
+            # Merged since step 1 but of another branch: its branch stops it (j leaves only the
+            # fork and the repository to be said).
+            play(state="MERGED", branch="work/other")
+            rc, said = merge()
+            if rc != 2 or "is the merge request of 'work/other'" not in said or merges_made() \
+                    or "`join --abandon`" not in said:
+                problems.append(f"--merge, a request merged since step 1 of another branch: exit "
+                                f"{rc}, {said[-400:]!r}")
+            # Where no block names the request's repository (h2): from the version `--merge`
+            # refuses before any merge, below it merges and says so; one merged since step 1 is
+            # said and counted from the version too (j).
+            policy(None, pin=since)
+            play()
+            rc, said = merge()
+            if rc != 2 or "names no repository of CHG-007" not in said or merges_made():
+                problems.append(f"--merge, no block from {since}: exit {rc}, {said[-400:]!r}")
+            play(state="MERGED")
+            rc, said = merge()
+            if rc or "so `join` merges nothing of it; but the contribution policy of HEAD names " \
+                    "no repository of CHG-007" not in said or "comes in at the one after" in said \
+                    or merges_made():
+                problems.append(f"--merge, no block from {since}, merged since step 1: exit {rc}, "
+                                f"{said[-400:]!r}")
+            policy(None)
+            play()
+            rc, said = merge()
+            if rc or "no block of the contribution policy names a repository of CHG-007" \
+                    not in said or f"{link}: merged on the forge with squash" not in said:
+                problems.append(f"--merge, no block below {since}: exit {rc}, {said[-400:]!r}")
+            # Two rows, the second from a fork: nothing is merged, the first neither -- every
+            # request is read and checked before the first is merged.
+            policy([app_id])
+            play()
+            second = "https://github.com/acme/app/pull/8"
+            state = json.loads(scene.read_text())
+            state["prs"][second] = dict(state["prs"][link], headRefName="work/q-chg-008",
+                                        isCrossRepository=True)
+            scene.write_text(json.dumps(state))
+            work._merge_requests = lambda *_, **__: [
+                (name, "CHG-007", link, sha, "squash"),
+                ("work/q-chg-008", "CHG-007", second, sha, "squash")]
+            rc, said = merge()
+            if rc != 2 or f"{second} comes from a fork" not in said or merges_made():
+                problems.append(f"--merge, two requests and the second from a fork: exit {rc}, "
+                                f"merges {merges_made()}, {said[-400:]!r}")
+            work._merge_requests = lambda *_, **__: [(name, "CHG-007", link, sha, "squash")]
         finally:
             for k, value in saved.items():
                 if value is None:
@@ -18739,6 +19390,49 @@ def _join_quiet_by_role():
     return problems
 
 
+@check("what a join brought is read from the signatures on its line: a trailer written in a thread, with the name of who holds join, does not make the thread quiet for LC006")
+def _join_quiet_by_its_line():
+    # A join signed by a contributor, who does not hold `join`, lands a thread one of whose
+    # commits carries the trailer with the name of a product owner, who does. Below 4.16.0
+    # `read_joins` counted every signature the landing brought, and the thread's text read as
+    # a join's: quiet. Only the signatures on the join's line count (A3).
+    problems = []
+    since = _load(VALIDATE, "validate").ROLES_SINCE
+    roles = ("mode: additive\npeople: [anna, luca, sara]\nrereading: optional\nadmins: [anna]\n"
+             "roles:\n"
+             "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+             "  product-owner: {people: [luca], can: [write, implement, decide, join]}\n"
+             "  contributor: {people: [sara], can: [write, implement, decide]}\n")
+
+    def ago(days: float) -> str:
+        return (datetime.now().astimezone() - timedelta(days=days)).isoformat(timespec="seconds")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        repo.write("framework.yaml", f"framework_version: {since}\n")
+        repo.write(".framework/work.yaml", roles)
+        repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        repo.write("products/p/PBR.md", _brief("p", "2026-06-01 09:00", body="First."))
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        repo.git("checkout", "-q", "-b", "work/p-t1")
+        repo.write("products/p/PBR.md", _brief("p", "2026-06-01 09:00", body="Rewritten."))
+        thread = repo.commit("a thread\n\nRicongiungimento-di: luca", ago(3))
+        repo.git("checkout", "-q", "-b", "work/ricongiungimento-1", "main")
+        repo.git("merge", "-q", "--no-ff", "-m", f"Join work/ricongiungimento-1: merge work/p-t1"
+                 f"\n\njoined: work/p-t1 {thread}\n", thread,
+                 env={"GIT_AUTHOR_DATE": ago(2.5), "GIT_COMMITTER_DATE": ago(2.5)})
+        repo.commit("join 1\n\nRicongiungimento-di: sara", ago(2), allow_empty=True)
+        repo.git("checkout", "-q", "main")
+        repo.git("merge", "-q", "--no-ff", "-m", "Merge work/ricongiungimento-1 into main",
+                 "work/ricongiungimento-1",
+                 env={"GIT_AUTHOR_DATE": ago(1.9), "GIT_COMMITTER_DATE": ago(1.9)})
+        owed = [f["path"] for f in repo.findings("LC006")]
+        if not any(p.endswith("PBR.md") for p in owed):
+            problems.append(f"a thread with a trailer written by hand, landed by a join signed "
+                            f"by a contributor: LC006 was quiet on its text ({owed})")
+    return problems
+
+
 @check("work.py doctor says what a machine has of what references/workstation.md asks")
 def _doctor_reads_a_machine():
     problems = []
@@ -19240,6 +19934,43 @@ def _branch_reservations_are_owned():
         codes = [f["code"] for f in repo.validate("--base", "main")[1]["findings"]]
         if "BR003" in codes:
             problems.append(f"a reservation for this branch did not clear BR003: {codes}")
+    return problems
+
+
+@check("BR003 on the branch of a join accepts the reservations of the threads join merged, not of one a joined: line written inside a thread names")
+def _join_reservations_by_its_line():
+    # A thread merges another by hand, with a `joined:` line as `join` writes it; the join
+    # merges the first. Below 4.16.0 `BR003` read every `joined:` line of the branch, and the
+    # number reserved for the second thread passed as one of a thread the join merged (A3).
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "r")
+        repo.write(".framework/work.yaml", "people:\n  Owner: {}\n")
+        repo.write("OPEN.md", _open_register({"OD-001": "open"}))
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        repo.git("checkout", "-q", "-b", "work/u-1")
+        repo.write("decisions/DEC-001.md", _decision("DEC-001", "OD-001"))
+        u1 = repo.commit("a decision", "2026-06-02T09:00:00+02:00")
+        repo.git("tag", "-a", "id/DEC-001", "-m", "reserve DEC-001\n\nwho: Owner\nbranch: work/u-1\n")
+        repo.git("checkout", "-q", "-b", "work/a-1", "main")
+        repo.write("a.txt", "a\n")
+        repo.commit("a thread", "2026-06-02T10:00:00+02:00")
+        repo.git("merge", "-q", "--no-ff", "-m", "Join work/ricongiungimento-1: merge work/u-1\n\n"
+                 f"joined: work/u-1 {u1}\n", u1)
+        a1 = repo.git("rev-parse", "HEAD")
+        repo.git("checkout", "-q", "-b", "work/ricongiungimento-1", "main")
+        repo.git("merge", "-q", "--no-ff", "-m", "Join work/ricongiungimento-1: merge work/a-1\n\n"
+                 f"joined: work/a-1 {a1}\n", a1)
+        codes = [(f["code"], f["path"]) for f in repo.validate("--base", "main")[1]["findings"]]
+        if ("BR003", "decisions/DEC-001.md") not in codes:
+            problems.append(f"a number reserved for a thread only a line written inside another "
+                            f"named as joined passed on the join's branch: {codes}")
+        repo.git("checkout", "-q", "-b", "work/ricongiungimento-2", "main")
+        repo.git("merge", "-q", "--no-ff", "-m", "Join work/ricongiungimento-2: merge work/u-1\n\n"
+                 f"joined: work/u-1 {u1}\n", u1)
+        codes = [(f["code"], f["path"]) for f in repo.validate("--base", "main")[1]["findings"]]
+        if ("BR003", "decisions/DEC-001.md") in codes:
+            problems.append(f"the reservation of a thread the join merged did not pass: {codes}")
     return problems
 
 

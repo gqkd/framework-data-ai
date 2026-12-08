@@ -505,7 +505,12 @@ step 3 is skipped, and the review reads them committed.
    line pins 4.13.0 or later, or no version that reads, before it merges it asks the forge, with
    `gh` on GitHub, about the code of each thread with a change and of each hotfix's parking
    branch: a merge request of the branch with the thread's name, at the delivery's commit, that
-   the forge lets merge now, and the way to merge it -- `merge_method` in `.framework/work.yaml`
+   the forge lets merge now -- from the plugin of 4.16.0 not from a fork, and from a repository
+   the change's block in the contribution policy names; where the policy says nothing of the
+   change, from 4.16.0 pinned, or no version that reads, it waits, below it says so; one merged
+   already, a hotfix's always, from a fork, from another repository or from one the policy says
+   nothing of, is said and counted, and of another branch waits --, and the way to merge it --
+   `merge_method` in `.framework/work.yaml`
    where its repository admits it, else the one way it admits, else the one whoever runs the join
    says once, `--merge-method <way>` --; and it says what `--merge` will merge. One merged at that
    commit already counts as merged; one merged at another head comes in, with the commits after
@@ -711,6 +716,20 @@ When it goes wrong:
   code brought up to date (*The code behind its base*). One merged on the forge at another head
   since step 1, or closed: `join --abandon`, and the next join reads its commits, or the thread
   waits for its new delivery;
+- **a merge request `join` does not merge**, from the plugin of 4.16.0, found at `--merge`
+  before any merge -- of another branch, from a fork, from a repository the change's block does
+  not name or, from 4.16.0 pinned, or no version that reads, one the policy says nothing of, a
+  join taken before the plugin or a policy or a pin changed since --: `join --abandon`, and at
+  the next join the thread waits at step 1, which says why. Of one found merged on the forge at
+  the delivery's commit since step 1 `join` merges nothing: from a fork or such a repository it
+  is said, and counted merged; of another branch it stops `--merge` as any;
+- **the main checkout has changes**, or files nobody tracks that the join would bring:
+  `--merge` refuses before any merge, on the forge or here; the person commits them on a branch
+  of their own, or moves them, then `--merge` again;
+- **a signature of a plugin before 4.16.0 that names a thread, or a merge request, no merge of
+  the join brought** -- a line written in a thread, copied into it --: `--merge` refuses, and
+  `join --finish` signs it again with what the join merged; landed, `--close` leaves that
+  thread, its branch and claims, and names the lines it left;
 - **a join that will not land**: `join --abandon` drops it.
 
 `--merge` is the one time anything writes the main line -- and, from 4.13.0, merges the code of

@@ -305,6 +305,23 @@ key outside the mode `WK002`. Where it says `rebase`, a code branch behind its b
 to date by re-applying its commits on the base, its push forced with lease on the person's yes,
 not by joining the base into it (`contribute`, *The code behind its base*).
 
+**Which merge request a join merges.** From the plugin of 4.16.0, whatever the pin, a join takes
+and merges only a merge request of the thread's branch, not from a fork, and from a repository
+the change's block in the contribution policy of the main line names -- `repositories` of the
+block, each with its address in the policy's `repositories` --: one that is not waits at step 1,
+which says why, and `join --merge`, which checks every request again before it merges the first,
+refuses it, the way out `join --abandon`. Where the policy says nothing of the change -- no
+policy, no block, a block with no repository --, from 4.16.0 pinned, or no version that reads,
+the thread waits until its block names the repository, and `join --merge` refuses it; below, the
+join says so and merges as before. A merge request merged on the forge already -- found so at
+step 1, a hotfix's always, or found at `join --merge` merged at the delivery's commit since step
+1 -- is one the
+join merges nothing of: where it comes from a fork, from a repository the block does not name, or
+from one the policy says nothing of, the join says so and counts it merged; one of another branch
+waits, or stops `--merge`, as any. And
+before it merges any code, `join --merge` refuses a main checkout with changes, or with files
+nobody tracks that the join would bring.
+
 The reviewer's log of a thread is `_filoni/<slug>/revisione.md` on its branch, appended to and
 never rewritten, and that of a join `_filoni/ricongiungimento-<n>/revisione.md`: both stay in the
 history when `--finish` removes the folder. Where the project pins 4.12.0 or later, or no
@@ -401,7 +418,17 @@ the branch of a join read without `--base`, silenced there as on a thread. With
 the readings a merge makes due. `LC009` reminds of a join's text nobody has read once it has waited
 longer than `thresholds.unread_days`, and the to-do lists it. Text that reached the main line
 outside a join -- a direct commit, a join signed by somebody who does not hold `join`, one landed
-by a fast-forward -- is read as before.
+by a fast-forward -- is read as before. From the plugin of 4.16.0, whatever the pin, a join's
+lines and signature count only on its own line -- from its tip along the first parent, down a
+merge with no `joined:` line, never into the thread a merge of `join` brought --: a `joined:` or
+`merge-request:` line written in a merge inside a thread does not make `join` take a thread for
+merged or merge its code, a trailer written in a thread with the name of whoever holds `join`
+does not make the thread's commits a join's, and what a `sync` brings of another join's landing
+is that join's. A signature a plugin before 4.16.0 wrote may carry such a line, copied from every
+merge of the branch: a `joined:` or `merge-request:` line of the signature that no merge of `join`
+on its line carries counts as one it lacks -- `join --finish` signs again without it, `join
+--merge` refuses before it calls the forge, and `join --close`, on a join landed already, deletes
+and releases only the threads the merges of `join` brought and names the lines it left.
 
 ## Who may do what
 
