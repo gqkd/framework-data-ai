@@ -454,8 +454,11 @@ mechanics, and none of it is yours to run without the person's word but `reserve
 skill writing a new identifier runs itself, before writing it; `check` in the worktree of a
 work branch, which writes there only the views and reaches nothing; from 4.12.0 `renumber`,
 which the skill of whoever holds a branch runs as soon as a number the branch created is found
-taken, since a number is form; and `meetings`, at a join, which writes its cards in the
-session's scratchpad and nothing in the repository:
+taken, since a number is form; and `meetings`, at a join, which writes its cards and nothing
+else -- from 4.16.0 pinned on the join's branch, or no version that reads, with no `--out`, in
+the join's folder `_filoni/ricongiungimento-<n>/incontri/` of its worktree, a text of the join
+committed with its review's log; below, in the session's scratchpad, where its `--out` says,
+and nothing in the repository --:
 
 ```bash
 W="${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/work.py"
@@ -464,7 +467,7 @@ python3 "$W" --root <project> reserve DEC --who "<name>"                   # bef
 python3 "$W" --root <project> list                                         # who works on what
 python3 "$W" --root <worktree> check                                       # offline round
 python3 "$W" --root <worktree> renumber DEC-012 --who "<name>"             # a number taken
-python3 "$W" --root <join worktree> meetings --out <scratchpad>/incontri  # where threads meet
+python3 "$W" --root <join worktree> meetings                               # where threads meet (below 4.16.0, --out <scratchpad>/incontri)
 python3 "$W" --root <project> sync                                         # bring the branch up to date
 python3 "$W" --root <project> release OD-042 --who "<name>"                # when the work is over
 ```
@@ -533,7 +536,8 @@ it stays withdrawn, and what it would have done comes back as a new `CHG`, deriv
 the decision. `ci/branches.yml` runs the same comparison on every pull request, and opens an issue
 for what reaches the main line without one; `ci/refs.yml`, copied beside it from 4.12.0, opens
 another, after the fact, for a reservation deleted or moved, a delegation moved and a work branch
-pushed with force.
+pushed with force -- a copy from 4.16.0 also for a join's saved tip, `salvataggio/`, deleted or
+moved.
 
 ## The exchange between sessions
 

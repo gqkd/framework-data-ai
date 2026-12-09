@@ -289,7 +289,9 @@ hand that conflicts is still a correction, and a removal no command reads, whose
 cards still count --; every
 removal is followed by a whole pass, then at most three on the corrections alone;
 and once the passes are spent, substance is only taken off -- an act, a thread by abandoning the
-join, or the whole join -- (`agents/reviser.md`).
+join, or the whole join -- (`agents/reviser.md`). A join abandoned and resumed by `join --from`,
+from 4.16.0 pinned on the join's branch, or no version that reads, starts the whole review again,
+from a whole pass, the passes of the one abandoned counting for nothing.
 A brief keeps up to three passes wherever it is written: it reaches no join, and a code session
 follows it to the letter. A hotfix is the one exception the other way, and `cycle` says it: one
 pass on its lightning join, before anybody decides, and one on its brief, written in that join --

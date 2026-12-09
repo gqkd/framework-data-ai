@@ -11,12 +11,14 @@
 # `refs`, is never a required check: on most pushes it is skipped.
 #
 # WHAT IT SEES. A reservation (`id/...`) deleted or moved, a delegation (`delega/...`) moved in
-# the additive mode, and a work branch -- named by the `branch_prefix` of the main line's
+# the additive mode, the saved tip of a join abandoned (`salvataggio/...`, from 4.16.0) deleted or
+# moved, and a work branch -- named by the `branch_prefix` of the main line's
 # `.framework/work.yaml` -- pushed with force open an issue of their own. `work.py` does none of
-# the three: a number it reserved and did not use stays burned, a delegation is given once and
-# taken back by deleting it, and a branch is brought up to date by merging the main line, never
-# by a rebase. Deleting a claim, a delegation or a branch is legitimate -- `release`, `revoke`,
-# `join --close` -- and is not said.
+# the four: a number it reserved and did not use stays burned, a delegation is given once and
+# taken back by deleting it, a saved tip is created by `join --abandon` and kept for `join
+# --from`, and a branch is brought up to date by merging the main line, never by a rebase.
+# Deleting a claim, a delegation or a branch is legitimate -- `release`, `revoke`, `join
+# --close` -- and is not said; creating a saved tip neither.
 #
 # WHAT IT CANNOT SEE, by GitHub's rules for these events: more than three tags pushed, or deleted,
 # at once make no event; a push runs the copy of this file in the commit it pushes, so a tag
@@ -26,8 +28,8 @@
 # the workflows: `[skip ci]`, `[ci skip]`, `[no ci]`, `[skip actions]` or `[actions skip]` in the
 # message, or a `skip-checks: true` trailer.
 #
-# WHAT IT COSTS. Every push of a branch other than the main line, of a reservation or of a
-# delegation, and every deletion, starts a run whose job is skipped, at no cost, but in the cases
+# WHAT IT COSTS. Every push of a branch other than the main line, of a reservation, of a
+# delegation or of a saved tip, and every deletion, starts a run whose job is skipped, at no cost, but in the cases
 # above and two more where it runs and says nothing -- a branch outside the prefix pushed with
 # force and, outside the additive mode, a delegation moved: its condition cannot read the
 # project's prefix or mode. Then two checkouts, the install of the framework's requirements and a
@@ -42,22 +44,25 @@ on:
   push:
     # Every branch but the main line, which `branches.yml` reads: a work branch pushed with
     # force, whose prefix the project's `.framework/work.yaml` declares and this file cannot
-    # name. Of the tags, the reservations and the delegations; a claim is taken and let go
-    # legitimately.
+    # name. Of the tags, the reservations, the delegations and the saved tips of the joins
+    # abandoned; a claim is taken and let go legitimately.
     branches-ignore: [main]
-    tags: ["id/**", "delega/**"]
+    tags: ["id/**", "delega/**", "salvataggio/**"]
   # A deleted tag. GitHub takes no filter on this event and runs it with the copy of this file on
   # the default branch only; the `push` of a deletion is not read, so that it is said once.
   delete:
 
 jobs:
   refs:
-    # A reservation deleted, its name in either form; a reservation or a delegation moved; a
-    # branch other than the main line pushed with force. Nothing else starts it: a claim, a
-    # delegation or a branch deleted, a tag or a branch created, a ref deleted by a push.
+    # A reservation or a saved tip deleted, its name in either form; a reservation, a delegation
+    # or a saved tip moved; a branch other than the main line pushed with force. Nothing else
+    # starts it: a claim, a delegation or a branch deleted, a tag or a branch created, a ref
+    # deleted by a push.
     if: >-
       (github.event_name == 'delete' && github.event.ref_type == 'tag' &&
-      (startsWith(github.event.ref, 'id/') || startsWith(github.event.ref, 'refs/tags/id/'))) ||
+      (startsWith(github.event.ref, 'id/') || startsWith(github.event.ref, 'refs/tags/id/') ||
+      startsWith(github.event.ref, 'salvataggio/') ||
+      startsWith(github.event.ref, 'refs/tags/salvataggio/'))) ||
       (github.event_name == 'push' && github.ref != 'refs/heads/main' &&
       !github.event.created && !github.event.deleted &&
       (startsWith(github.ref, 'refs/tags/') || github.event.forced))
@@ -130,10 +135,17 @@ jobs:
                   print(f"- the reservation `{tag}` was deleted. A reservation is never deleted -- "
                         "a number reserved and not used stays burned --, and without it nothing "
                         "tells somebody else that the number is taken.")
+              elif tag and tag.startswith("salvataggio/"):
+                  print(f"- the saved tip `{tag}` was deleted. The tip of a join abandoned is kept "
+                        "for `work.py join --from`, which resumes it, and nothing deletes it: "
+                        "without it the commits and the texts only that join held are gone from "
+                        "the remote, and its reservations no longer pass on the join that resumes "
+                        "it.")
           elif (event == "push" and not said("CREATED") and not said("DELETED")
                 and before.strip("0")):
               if tag is not None:
                   what = ("reservation" if tag.startswith("id/") else
+                          "saved tip" if tag.startswith("salvataggio/") else
                           "delegation" if tag.startswith("delega/") and additive else None)
                   if what:
                       print(f"- the {what} `{tag}` was moved, from `{before}` to `{after}`. It is "

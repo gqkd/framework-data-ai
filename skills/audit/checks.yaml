@@ -1849,7 +1849,15 @@ checks:
       a reservation made for one of the threads it merged holds as well: from the plugin of
       4.16.0 a thread named by a `joined:` line of a merge `join` made on the join's own line,
       naming that merge's second parent -- not one a line written in a merge inside a thread
-      names.
+      names. From 4.16.0 pinned, or no version that reads, so does a reservation made for an
+      abandoned join, saved, that this one resumes, so that the numbers do not change from one attempt to the next: a
+      branch `work/ricongiungimento-<k>` named by a `resumes:` line of a commit with one parent
+      on the join's own first-parent line -- not one written inside a thread, under a merge by
+      hand or under a `sync` of the branch's own copy --, whose saved tip
+      `salvataggio/ricongiungimento-<k>` is an annotated tag the run can see. A chain of resumed
+      joins holds by itself. Where the reservation is a join's, the finding adds that, if this
+      join resumes it, the saved tips are fetched with
+      `git fetch origin '+refs/tags/salvataggio/*:refs/tags/salvataggio/*'`.
   BR004:
     level: warn
     title: a decision or an approval this branch brings names nobody who may take it

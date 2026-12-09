@@ -171,7 +171,9 @@ of `GLOSSARY`, `risks`, `stack`, `increments` and `delivery_stages` of `RMP`), o
 document. An effect stands within its thread's forecast when its anchor is forecast or is inside
 one forecast by name; one on a section is within a forecast on its whole document, and not the
 reverse. The join names the other threads whose forecast meets it, either way; from 4.12.0
-`work.py meetings` writes, outside the repository, one card for each place two threads meet,
+`work.py meetings` writes, outside the repository -- from 4.16.0 pinned on the join's branch, or
+no version that reads, with no `--out`, in the join's folder,
+`_filoni/ricongiungimento-<n>/incontri/` --, one card for each place two threads meet,
 within their forecasts or not, for the session of the join to put two texts that differ to
 whoever runs it, and for its review (`contribute`, the join). `Da` names
 the identifiers it comes from, `Diventa vero` what the document should say, `Perché` where that
@@ -347,6 +349,36 @@ brief holds every answer -- one of its passes where one is left, one more where 
 and none after it: a brief changed after it, but for a command at the launch proposed, is reviewed
 again whole (`cycle`, Step 6, *The answers to its review*).
 
+**A join abandoned, and resumed.** From 4.16.0 pinned on the join's branch, or no version that
+reads, the texts of a join are on its branch, under `_filoni/ricongiungimento-<n>/`: the log, the
+outcome of its rehearsal in `prova.md`, the questions its review put to whoever runs it with the
+answers in `domande.md`, and the meeting cards in `incontri/`, which `join --corrections` commits
+after each launch of the reviser; the diffs of the code `join` writes stay outside the
+repository. `join --abandon` keeps the join: it saves its tip in an annotated tag,
+`salvataggio/ricongiungimento-<n>`, whose message names the tip and the lock (`tip:`, `lock:`),
+pushed with the branch and the lock deleted, so that the commits made in one clone alone and the
+texts reach the remote; what the worktree had not committed it names and does not carry. No
+command deletes a saved tip, as none deletes a reservation, and the copy of `ci/refs.yml` from
+4.16.0 opens an issue for one deleted or moved. `join --from <n>` resumes it, whoever holds
+`join`, on a new branch with a new number, from the commit it started from -- read on the
+reservation `id/ricongiungimento-<n>`, which the `lock:` line has to match --: the merges of the
+threads at the commits of then, the cascades, the corrections, the removals and the texts taken
+again commit by commit, the signatures and the commit `join: the acts of decision` skipped; then a
+commit `join: resumes ricongiungimento-<n>` with its `resumes:` line, which moves the texts to the
+new join's folder and begins its log again; last, where the main line moved, its merge. It takes
+only the tip the tag names, started from the main line, with only the merges a join makes; a
+commit that does not apply clean stops it with nothing opened, and
+`join --from <n> --drop-act <ID>` resumes it without that act, its commits skipped and named by
+the `skips:` lines of a commit `join: the removal of <ID>` after that of `resumes`, before the
+merge of the main line. The join resumed has a review of its own, from a whole pass. The numbers do not
+change from one attempt to the next: on the branch of a join, `BR003` and `work.py renumber`
+take a number reserved for the abandoned join it resumes, saved, as reserved for it -- a
+`resumes:` line on the join's own line, its saved tip an annotated tag the run can see, once the
+saved tips are fetched. `sync` on the branch of a join
+wants `--who`, of somebody who holds `join`. Below 4.16.0 pinned, `join --from` refuses, saying to
+pin it, and the rest goes as before: `join --abandon` deletes the branch and the lock, and keeps
+nothing.
+
 ## A decision a launch waits for
 
 Where the project pins 4.14.0 or later, or no version that reads. A question the review of a
@@ -448,7 +480,7 @@ no roles by product.
 | `write` | bringing information in: a new `OD` or `KI`, a requirement, parking lines, a `CHG` or an `ICG` in draft, a `DEC` `proposed`; taking a thread of work -- a `KI` to repair, an entry to write -- and writing its effects; proposing to split an open decision or to change its question, dependencies or `affects`, as an effect, and the forecast of an approved `CHG` -- from 4.15.0 pinned, or no version that reads, what it waits for, too -- on a parking line (`requirement`, `start`, `contribute`) | `open --branch` of a parking branch and `open --thread` of a thread of work refuse whoever does not hold it |
 | `implement` | taking a mandate's thread: writing its brief, launching its code session, opening its merge request; opening the parking branch of an approved hotfix and launching its code (`cycle`, `contribute`) | `open --thread` of a mandate's thread and `open --branch hotfix-...` refuse |
 | `decide` | taking a thread with a decision and deciding it -- a `DEC` `accepted`, the entry closed --; accepting a `DEC`, one deriving from a `CHG` included; superseding a `DEC`; accepting a risk; closing a `KI` without repairing it; confirming the classification of an `ICG`; settling a substantive objection of the reviewer on a decision (`resolve`, `cycle`) | `open --thread` of a thread with a decision refuses; `BR004` on a `DEC` accepted |
-| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; releasing somebody else's claim, deleting an abandoned thread's branch (`contribute`, `release`) | `join` refuses, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it; `LC006` and `PR005` quiet only on a join signed by whoever holds it; the main-line job of `ci/branches.yml` |
+| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; releasing somebody else's claim, deleting an abandoned thread's branch, and from 4.16.0 pinned, or no version that reads, resuming an abandoned join, `join --from` (`contribute`, `release`) | `join` refuses -- from 4.16.0 pinned on the join's branch, or no version that reads, `sync` on it too, asking `--who` --, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it; `LC006` and `PR005` quiet only on a join signed by whoever holds it; the main-line job of `ci/branches.yml` |
 | `administer` | `.framework/work.yaml` and its roles; giving and revoking a delegation -- whoever holds one may give it up --; adopting a framework version; annotating an expected finding (`audit`); what is under `.github/`, the workflows among it | `delegate` and `revoke` refuse; the main-line job reports a join that changes `.framework/work.yaml`, `framework.yaml`, the annotations or -- in a copy of `ci/branches.yml` from 4.16.0 or later -- what is under `.github/` signed by whoever does not hold it |
 
 `join` brings `decide` with it: whoever runs a join accepts there the decisions proposed and

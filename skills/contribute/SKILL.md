@@ -485,13 +485,16 @@ from 4.13.0 whether code on a forge `join` does not call is merged and how to me
 project does not say -- and gives the yes that lands it. Without the sandbox you run every
 command below, `--merge` only after that yes. With it, the commands that reach the remote or
 write beside the repository -- `join` and its `--finish`, `--merge`, `--close` and
-`--abandon`, `sync` -- are the person's: give each as a line ready to paste and wait for them
+`--abandon`, `sync` and, from 4.16.0 pinned, or no version that reads, `join --from <n>`, the
+resumption of a join abandoned (*When it goes wrong*, below), and on the join's branch
+`sync --who "<name>"` -- are the person's: give each as a line ready to paste and wait for them
 to say it ran
 (`references/workstation.md`); `reserve` and `renumber` stay yours, each run alone with the
 absolute path, where the settings let them out of the sandbox, and a line to paste where it
 stops one anyway; from 4.16.0 pinned on the join's branch, or no version that reads,
 `join --corrections` and `join --drop-act` are yours too, run inside the sandbox in the join's
-worktree, since neither fetches nor pushes: `--finish` pushes what they commit; once the join
+worktree, since neither fetches nor pushes: `--finish` pushes what they commit -- and so is
+`meetings` with no `--out`, which writes its cards in the join's worktree --; once the join
 is open, have the work go on in a session started in its worktree, as for a thread, since the
 views and an adoption are written there. Where the
 project pins a version before 4.12.0, the acts of step 5 are written at step 2 with the texts,
@@ -555,7 +558,10 @@ step 3 is skipped, and the review reads them committed.
    for a later join. The skill of whoever holds it renumbers it at their next session, where
    `BR003` shows it once the reservations are fetched -- reserved for another branch, or for none
    --; nobody else writes on that branch. If the thread holds the reservation instead, the copy to
-   renumber is the one the join wrote itself, which `--finish` shows as `BR003`. A number a merged
+   renumber is the one the join wrote itself, which `--finish` shows as `BR003` -- from 4.16.0
+   pinned on the join's branch, or no version that reads, `join --corrections` first: `renumber`
+   refuses a worktree with files nobody tracks, and the join's texts are so until that command
+   commits them (step 4) --. A number a merged
    thread created is never renumbered at the join: one found wrong after the merge -- `BR001` or
    `BR003` at `--finish`, `sync` refusing it -- is for whoever runs the join, who abandons it
    (`join --abandon`) and opens it again without that thread. A conflict it leaves is two texts of
@@ -586,11 +592,16 @@ step 3 is skipped, and the review reads them committed.
    a delivery without asking, and the new entries a parking branch wrote beside them, from 4.12.0
    pinned, or no version that reads, are read beside its
    `_filoni/<slug>/consegne/<CHG>/documentazione.md`. Where two threads meet, the cards say it:
-   `python3 "$F/work.py" --root <join worktree> meetings --out <your scratchpad>/incontri`, once
+   `python3 "$F/work.py" --root <join worktree> meetings`, once
    the threads are merged and again once the cascades are committed, writes one for each place
    two threads, or a thread and a cascade, meet -- one target, or one section inside another;
    an entry whose state two threads changed; two elements two threads created from the same
-   one --, each text with its thread, who holds it, the commit, the day, `Da:` and `Perché:`.
+   one --, each text with its thread, who holds it, the commit, the day, `Da:` and `Perché:`:
+   from 4.16.0 pinned on the join's branch, or no version that reads, with no `--out`, in
+   `_filoni/ricongiungimento-<n>/incontri/` of the join's worktree, a text of the join that
+   `join --corrections` commits (step 4); below, `--out <your scratchpad>/incontri` is needed,
+   and with no `--out` it refuses, naming it. At every pin an `--out` inside the repository is
+   refused.
    Two texts that say the same become one, and you say so; two that differ are put to the
    person, each with where it comes from, asking which holds; the cards go to the review
    (step 4). Confirm or change, with
@@ -635,13 +646,17 @@ step 3 is skipped, and the review reads them committed.
    scratchpad, outside the worktree. Then take away the acts and what `check` wrote, the files
    `git status` shows now and did not before: those tracked or in the index with `git restore
    --source=HEAD --staged --worktree -- <files>`, which takes away a file HEAD does not have
-   too, the untracked ones deleted. What speaks only from a state -- `CHG002` and `CHG003`,
-   from `approved` up -- speaks before the review.
+   too, the untracked ones deleted. From 4.16.0 pinned on the join's branch, or no version that
+   reads, once that is done, copy the outcome to `_filoni/ricongiungimento-<n>/prova.md`, a text
+   of the join that `join --corrections` commits (step 4): written there before, the cleanup
+   would delete it with the other files nobody tracks. What speaks only from a state --
+   `CHG002` and `CHG003`, from `approved` up -- speaks before the review.
 4. **The review** the preamble asks for, before anybody decides -- from 4.12.0 pinned, or no
    version that reads, whole, on the diff of the join's branch against `origin/main`:
    everything the threads bring and what the join writes, the living documents rewritten
-   included, and a join that brings only states reviewed too --, with the outcome of the
-   rehearsal, the folder of the meeting cards, the hotfixes `join` listed to review in full,
+   included, and a join that brings only states reviewed too; from 4.16.0 pinned on the join's
+   branch, or no version that reads, the join's texts left out of it, below --, with the outcome
+   of the rehearsal, the folder of the meeting cards, the hotfixes `join` listed to review in full,
    which are not in the diff -- the path of each `CHG`, read whole --, the log of each thread and
    parking branch merged, `_filoni/<slug>/revisione.md` in the join's worktree, whose substance
    left open is reviewed again against that diff, and
@@ -668,25 +683,41 @@ step 3 is skipped, and the review reads them committed.
    `_filoni/ricongiungimento-<n>/revisione.md`; below 4.16.0 pinned, commit the corrections, the
    reviser's and those of whoever runs the join, with the log -- from 4.16.0 pinned, with
    `join --corrections`, below --, since the reviser runs no git -- in a join with no thread the
-   log is all `_filoni/` holds, and `--finish` removes only what is tracked.
+   log, from 4.16.0 with the other texts of the join, is all `_filoni/` holds, and `--finish`
+   removes only what is tracked.
 
    From 4.16.0 pinned, or no version that reads -- the pin of the join's branch, which `join`
    reads for what is left, so that the join that adopts 4.16.0 works this way already --, the
    review goes by commits, and what is taken off goes by a command, as `agents/reviser.md` says:
+   - **the join's texts are on its branch**, under `_filoni/ricongiungimento-<n>/`: the log,
+     `revisione.md`; the outcome of the rehearsal, `_filoni/ricongiungimento-<n>/prova.md`
+     (step 3); the questions with the person's answers, `domande.md` (below); and the meeting
+     cards, `_filoni/ricongiungimento-<n>/incontri/` (step 2). They go to the reviser as inputs,
+     by their paths in the join's worktree, and stay out of every diff it reads, which leaves
+     them out with
+     `':(exclude)_filoni/ricongiungimento-<n>/revisione.md'`,
+     `':(exclude)_filoni/ricongiungimento-<n>/prova.md'`,
+     `':(exclude)_filoni/ricongiungimento-<n>/domande.md'` and
+     `':(exclude)_filoni/ricongiungimento-<n>/incontri'` after `-- .`; its `consegne/` stays in
+     the diff, the text of a cascade. The diffs of the code `join` writes stay outside the
+     repository, in `--out`.
    - **before each relaunch of the reviser, and before step 5**, `git add` the files you
-     created, then `python3 "$F/work.py" --root <join worktree> join --corrections --who "<name>"`:
+     created -- the join's texts need not be --, then
+     `python3 "$F/work.py" --root <join worktree> join --corrections --who "<name>"`:
      it regenerates the views and commits what the worktree changed, the reviser's fixes and
      your corrections, each hunk to whoever wrote the lines it replaces, read by blame, the line
      above it and the line below counting too -- `join: the corrections of <ID>` for an act,
      `join: the corrections of thread <branch>` for a thread,
      `join: the corrections shared by <A>, <B>` for a hunk of more than one,
      `join: the corrections of the rest` for what is nobody's, and `join: the review's log` last,
-     to which it adds a `corrections:` line for each commit --; a file nobody added it names and
-     leaves. Then relaunch the reviser on your corrections with the diff from the commit the
-     log's last `read:` line names to HEAD, the log left out,
-     `git diff <commit> HEAD -- . ':(exclude)_filoni/ricongiungimento-<n>/revisione.md'`. At
+     with the join's texts, tracked or not, to which it adds a `corrections:` line for each
+     commit --; any other file nobody added it names and leaves. Then relaunch the reviser on
+     your corrections with the diff from the commit the log's last `read:` line names to HEAD,
+     the join's texts left out, `git diff <commit> HEAD -- .` with the four exclusions above. At
      every launch, the first included, give it HEAD as the commit read: each block of its log
-     begins `read: <commit> <whole|changed|fixes>`.
+     begins `read: <commit> <whole|changed|fixes>`. The log of a join `join --from <n>` resumed
+     begins instead with its `resumes:` line and has no `read:` line yet: its first pass is
+     whole (*When it goes wrong*, below).
    - **an act left** is
      `python3 "$F/work.py" --root <join worktree> join --drop-act <ID> --who "<name>"`: one
      commit, `join: the removal of <ID>`, that reverts its cascade and the corrections
@@ -721,10 +752,13 @@ step 3 is skipped, and the review reads them committed.
      rest committed with the views, the corrections of the rest, the acts of step 5.
 
    At every pin, a question the review puts to the person is written before the pass that reads
-   it: the advice, the costs and the sentences you propose to the person go in a file in your
-   scratchpad, which the reviser receives with your corrections and reads with the person's
-   answers, and after that pass nothing more is written on it. No answer is carried out before
-   that pass is back -- neither the acts of step 5 nor `--finish`. A sentence proposed for a
+   it: the advice, the costs and the sentences you propose to the person go in a file -- from
+   4.16.0 pinned on the join's branch, or no version that reads,
+   `_filoni/ricongiungimento-<n>/domande.md`, a text of the join, each round of questions added
+   at its end under a heading that names the pass that put it; below, one in your scratchpad for
+   each round --, which the reviser receives with your corrections and reads with the person's
+   answers, and after that pass nothing more is written on what it read. No answer is carried
+   out before that pass is back -- neither the acts of step 5 nor `--finish`. A sentence proposed for a
    text is neutral -- "the join accepts it or leaves it" --, so that no text outside the
    cascade gives the act as done.
 5. **The acts of decision**, committed with the views `check` regenerates: the changes in draft
@@ -772,7 +806,9 @@ step 3 is skipped, and the review reads them committed.
    `in-arrivo/`. A join abandoned has moved nothing out of `in-arrivo/`.
 
 When it goes wrong:
-- **the main line moved before `--merge`**, which refuses: `sync` in the join's worktree, `check`,
+- **the main line moved before `--merge`**, which refuses: `sync` in the join's worktree -- from
+  4.16.0 pinned on the join's branch, or no version that reads, `sync --who "<name>"`, which
+  wants `join`, `--no-push` too, since only whoever runs the join works its branch --, `check`,
   `--finish` again with the same `--review`, the `BR` read back and "procedo?", and after the yes
   `--merge` again;
 - **the main line moved while `--merge` pushed**: first `git -C <main checkout> reset --keep
@@ -804,7 +840,52 @@ When it goes wrong:
   the join brought** -- a line written in a thread, copied into it --: `--merge` refuses, and
   `join --finish` signs it again with what the join merged; landed, `--close` leaves that
   thread, its branch and claims, and names the lines it left;
-- **a join that will not land**: `join --abandon` drops it.
+- **a join that will not land**: `join --abandon --who "<name>"` drops it. From 4.16.0 pinned on
+  the join's branch, or no version that reads, it keeps it: first, as at step 4, `git add` the
+  files you created and `join --corrections`, which commits them with the join's texts -- where
+  it refuses, a merge in progress or the branch here behind or apart from the remote's, go on --,
+  then give the person the line of `--abandon`. It saves the tip -- the local branch where it holds the remote
+  one; the remote one where the local is missing or behind; with the two apart, the local one,
+  naming the commits of the remote it lacks, which live in other clones alone; with neither,
+  nothing, as below -- in an annotated
+  tag, `salvataggio/ricongiungimento-<n>`, whose message has a `tip:` and a `lock:` line, pushed
+  with the branch and the lock deleted, so that the commits made in this clone alone and the
+  join's texts reach the remote; what the worktree has not committed, and a merge, a revert or a
+  cherry-pick in progress, it names and does not carry. It ends with the tag, the tip, the line
+  that resumes it and how to remove the worktree. Below 4.16.0 pinned it deletes the branch and
+  the lock and keeps nothing;
+- **a join abandoned, to take up again**, where the person wants it: from 4.16.0 pinned, or no
+  version that reads -- read on the saved tip --,
+  `python3 "$F/work.py" --root <documentation> join --from <n> --who "<name>"`, the person's under
+  the sandbox, which opens a new join, with a new number `<m>`, from the commit the abandoned one
+  started from. Before it creates anything it asks the forge again about each merge request, a
+  wait or a question stopping it as at step 1, answered with the same `--merged`,
+  `--merged-elsewhere` and `--merge-method`. Then it takes again, commit by commit, the merges of
+  the threads at the commits of then -- a thread whose branch went on since is said, and merged
+  at that commit --, the cascades, the corrections, the removals and the texts, and skips the
+  signatures and the commit titled `join: the acts of decision`, whose acts the resumed join
+  takes at its step 5; then its commit `join: resumes ricongiungimento-<n>`, with the line
+  `resumes: ricongiungimento-<n> <tip>`, moves the texts to `_filoni/ricongiungimento-<m>/`,
+  where the log begins again with a `resumes:` line alone -- the abandoned one's stays in
+  `salvataggio/ricongiungimento-<n>` --; and last it merges the main line where it moved, as
+  `sync` does. It takes only the tip its tag
+  names, started from the main line, with only the merges a join makes: a join open, the tag
+  moved, a merge by hand, a `sync` that merged the copy of the branch another clone pushed, the
+  tip landed already, a thread landed since or its branch gone or rewritten, each refuses it with
+  nothing created. A commit that does not apply clean -- a conflict the rules of `sync` leave to a
+  person -- stops it, and nothing is opened: it names the commit, the files and the commits of
+  the saved line that wrote them, and where those hold an act's cascade or correction it gives
+  `join --from <n> --drop-act <ID> --who "<name>"`, which resumes it without that act -- its
+  commits skipped, a commit `join: the removal of <ID>` after that of `resumes`, with a `skips:`
+  line for each and the parking line, which names `<n>`; an act that shares a commit with another goes only with it,
+  as with `join --drop-act` -- else a new join; ask the person which. A thread whose merge
+  request now waits at the head of a new delivery stops it too, and the way out is a new join.
+  The numbers do not change between attempts: on the resumed join's branch a number reserved for
+  the join it resumes counts as its own, for `BR003` and `renumber`, once the saved tips are
+  fetched, which `list` does. Resumed, it has a review of its own: `meetings` and the rehearsal
+  again (steps 2 and 3), then the review from a whole pass (step 4), the passes of the abandoned
+  join counting for nothing, then as every join; have the work go on in a session started in
+  its new worktree. Below 4.16.0 pinned `join --from` refuses, saying to pin it.
 
 `--merge` is the one time anything writes the main line -- and, from 4.13.0, merges the code of
 the threads on the forge --, and the person's yes is its gesture. A
@@ -985,9 +1066,10 @@ rewrite a living document on a thread**: write the effect. **Do not take a decis
 person holds `decide`**, nor approve a change on a thread's branch. **Never force a push** -- the
 one exception, from 4.13.0, is the push with lease of a code branch re-applied on its base, which
 `code --join-base` prints and the person approves (*The code behind its base*) --, and never
-delete a claim or a reservation by hand: no hook stops either, and the project's `ci/refs.yml`,
-copied from 4.12.0, opens an issue for a reservation deleted or moved, a delegation moved and a
-work branch pushed with force. **Do not run `attest.py` to attest**, as the preamble says, even
+delete a claim, a reservation or a saved tip by hand: no hook stops any, and the project's
+`ci/refs.yml`, copied from 4.12.0, opens an issue for a reservation deleted or moved, a
+delegation moved and a work branch pushed with force -- a copy from 4.16.0 also for a saved tip
+`salvataggio/` deleted or moved. **Do not run `attest.py` to attest**, as the preamble says, even
 where the rereading is optional: `--commit` alone, which writes no stamp, you run once the person
 has attested.
 
@@ -1004,6 +1086,8 @@ the verification, what waits for the person -- a stop to answer, a command to pa
 whether the thread is ready; for a hotfix, its parking branch and whether its code is merged.
 For a join: the threads landed and kept, the effects
 applied, what the person decided at the join, and what the main line holds now -- from 4.13.0
-also the merge requests merged on the forge, and those that wait, each with its way out.
+also the merge requests merged on the forge, and those that wait, each with its way out; a join
+abandoned, from 4.16.0 pinned on its branch, or no version that reads, its saved tip and the line
+`join --from <n>` that resumes it.
 Then the two closing blocks the preamble describes, last. The next steps are derived: the to-do's
 threads to take, the thread that waits for this one, the join when the to-do suggests one.

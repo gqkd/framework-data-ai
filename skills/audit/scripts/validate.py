@@ -5057,6 +5057,10 @@ def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, sc
     # written in a merge inside a thread.
     joined = ({n for n, _ in _branches.join_line(root, "HEAD", tip).joined()} if on_join
               else set())
+    # From 4.16.0 pinned, the joins abandoned and kept that this one resumes (`join --from`): their
+    # numbers are this join's own, reserved before it was abandoned.
+    resuming = on_join and rules_hold(project or {}, PARTIAL_LANDING_SINCE)
+    resumed = _branches.resumed_joins(root, "HEAD", tip, prefix) if resuming else set()
     fresh = {k for k in head.ids() - main.ids() - start if id_form.fullmatch(k[1])}
     for key in sorted(fresh):
         scope, ident = key
@@ -5078,16 +5082,22 @@ def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, sc
             continue
         held = _git(["for-each-ref", "--format=%(contents)", ref], root)
         owner = _branches.message_fields(held.stdout if held is not None else "").get("branch")
-        if owner and owner in joined:
-            continue                     # reserved for a thread this join merged
+        if owner and (owner in joined or owner in resumed):
+            continue                 # reserved for a thread this join merged, or a join it resumes
         if not owner or (branch and owner != branch):
+            # A reservation of a join, where this join may resume it: the saved tips are fetched
+            # by every command of `work.py` from 4.16.0, and by nothing else.
+            saved = (" If this join resumes that one (`work.py join --from`), fetch the saved "
+                     "tips: `git fetch origin '+refs/tags/salvataggio/*:refs/tags/salvataggio/*'`."
+                     if resuming and owner and owner.startswith(prefix)
+                     and owner[len(prefix):].startswith(_branches.JOIN) else "")
             report.add("BR003", where(key),
                        f"{named(key)} is new on this branch, and its reservation ({ref}) was "
                        f"made for {owner or 'no branch it names'}. The number is somebody "
                        "else's, or nobody's: the likeliest way two branches meet on one number "
                        "is the second writing the next free one while the first holds it. "
                        f"`work.py renumber {written(key)}` reserves one of this branch's own "
-                       "and renumbers." + at_join)
+                       "and renumbers." + saved + at_join)
 
 
 # Where a change has gone once it is no longer only approved: carried out, verified, taken out

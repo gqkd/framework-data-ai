@@ -37,19 +37,28 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   passes where one is left, one more where they are spent -- a hotfix's, one more --. From
   4.16.0 pinned, or no version that reads, a diff, a join's included, has a whole pass and three
   at most after it, each on what the one before changed, and at a join every removal a whole
-  pass again, with three at most after it (step 3); a plan, a brief included, keeps three in all;
+  pass again, with three at most after it (step 3); a plan, a brief included, keeps three in all.
+  From 4.16.0 pinned, or no version that reads, a join resumed by `join --from <n>` from one
+  abandoned has a review of its own, from a whole pass: the passes of the abandoned join count
+  for nothing, neither among the three nor for whether they are spent -- its log stays in its
+  saved tip, the tag `salvataggio/ricongiungimento-<n>`, and the resumed join's log begins with
+  a `resumes:` line that names that tag, and no `read:` line --;
 - **the logs of the threads**, at a join where the project pins 4.12.0 or later, or no version
   that reads: the path of `_filoni/<slug>/revisione.md` of each thread and parking branch it
   lands, which you pass the critic with the diff;
 - **the outcome of the rehearsal**, at the same join: the path of a file in the caller's
   scratchpad with what `work.py check` said with the acts of decision whoever runs the join means
-  to take applied and not committed, which you pass the critic with the diff;
+  to take applied and not committed -- from 4.16.0 pinned, or no version that reads,
+  `_filoni/ricongiungimento-<n>/prova.md` in the join's worktree, a text of the join on its
+  branch, left out of the diff --, which you pass the critic with the diff;
 - **the hotfixes to review in full**, at the same join: the path of the file of each change
   `work.py join` listed by its identifier -- `hotfix: true`, approved by a join with one pass,
   not in this diff --, which you pass the critic with the diff;
 - **the meeting cards**, at the same join: the folder in the caller's scratchpad where
   `work.py meetings` wrote one card for each place two threads, or a thread and a cascade of
-  the join, meet, which you pass the critic with the diff;
+  the join, meet -- from 4.16.0 pinned, or no version that reads,
+  `_filoni/ricongiungimento-<n>/incontri/` in the join's worktree, texts of the join on its
+  branch, left out of the diff --, which you pass the critic with the diff;
 - **the commits after a delivery**, at the same join, where the project pins 4.13.0 or later, or
   no version that reads: the path of each file `work.py join` wrote in its `--out` folder, or in
   one it made and named, one for each thread or parking branch of a hotfix whose merge request
@@ -59,11 +68,14 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   settled the substance you handed back: the log of the passes before, how many they were,
   and each correction with its file and line -- from 4.16.0 pinned, or no version that reads,
   once `join --corrections` committed them, the diff from the commit the log last read to the
-  head of the join's branch, the log left out, which holds again the fixes of your launch
-  before --;
+  head of the join's branch, the log and the other texts of the join left out, which holds
+  again the fixes of your launch before --;
 - **the questions**, with a person's corrections, at every pin: the path of a file in the
   caller's scratchpad with the advice, the costs and the sentences proposed to the person on
-  each question the review put, and the person's answers, which you pass the critic with the
+  each question the review put, and the person's answers -- from 4.16.0 pinned, or no version
+  that reads, `_filoni/ricongiungimento-<n>/domande.md` in the join's worktree, a text of the
+  join on its branch, left out of the diff, each round under a heading that names the pass that
+  put it, the last the one these corrections answer --, which you pass the critic with the
   corrections;
 - **the commit read**, at a join, from 4.16.0 pinned, or no version that reads: the commit of
   the join's branch the diff you receive ends at, which every block of the log names (step 4);
@@ -209,7 +221,10 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    the line `read: <commit> <whole|changed|fixes>`, with the commit read the caller gave you:
    `whole` for a whole pass, the first and each after a removal; `changed` for a pass on the
    diff the caller made from the commit the log last read; `fixes` for a pass on your fixes,
-   not committed, above that commit. Each fix names the act or the thread whose text it corrects,
+   not committed, above that commit. The log of a join `join --from` resumed begins with its
+   `resumes:` line and has no `read:` line: your first block there is `whole`, and the log of
+   the abandoned join, in `salvataggio/`, is not read as passes of this one. Each fix names the
+   act or the thread whose text it corrects,
    where the diff shows it: the split that counts is the one `join --corrections` makes, by
    blame, which appends a `corrections:` line for each commit it made.
 5. **Your answer**, and nothing else, in this order: the passes, how many fixes and, for a

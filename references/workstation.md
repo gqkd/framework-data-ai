@@ -399,9 +399,12 @@ above. `work.py check` reaches no remote: it writes in the worktree, in `$TMPDIR
 `.git`, so by the same documentation it passes, and the agent runs it. `work.py meetings` reaches no
 remote either; it writes in `$TMPDIR` while it reads the threads, and its cards in the folder
 `--out` names: given one the sandbox lets Bash write -- `$TMPDIR` or a folder below it --, it
-passes too. **Part of this was tried with 4.13.0**, on Claude Code 2.1.319 on Linux under WSL2,
-with `bubblewrap` and `socat` installed: a write of the session's Bash outside its folder, in the
-code session's worktree beside the code repository, fails with `Read-only file system` -- a file
+passes too. From 4.16.0 pinned on the join's branch, or no version that reads, with no `--out` it
+writes them in the join's worktree, `_filoni/ricongiungimento-<n>/incontri/`, the folder the
+session of the join started in, so it passes as well. **Part of this was tried with 4.13.0**,
+on Claude Code 2.1.319 on Linux under WSL2, with `bubblewrap` and `socat` installed: a write of
+the session's Bash outside its folder, in the code session's worktree beside the code
+repository, fails with `Read-only file system` -- a file
 created, the preparation, a commit, a ref updated after a push --; the network fails as a
 command that fails, naming the host, not as a permission denied; and the entry
 `python3 *exchange.py* code *` lets that command out, with the network and writes in the

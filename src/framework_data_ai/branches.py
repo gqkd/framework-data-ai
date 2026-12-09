@@ -94,6 +94,10 @@ THRESHOLDS = {"items_per_thread": 5, "effects_per_section": 3, "ready_days": 3, 
 # object on the remote can be compared with the one made here.
 CLAIM_REF = "refs/tags/claim/"
 RESERVED_REF = "refs/tags/id/"
+# From 4.16.0, the tip of a join abandoned, kept: `salvataggio/ricongiungimento-<n>`, annotated,
+# which `work.py join --abandon` pushes with the join's branch and claim deleted, and `join
+# --from <n>` resumes. Never deleted by a command, as a reservation is not.
+SAVED_REF = "refs/tags/salvataggio/"
 # The branch of a join, after the prefix: where living documents are rewritten, and the one
 # branch the additive check does not read.
 JOIN = "ricongiungimento-"
@@ -109,6 +113,10 @@ JOIN_TRAILER = "Ricongiungimento-di"
 # `join --merge` before the documentation lands; `merged`, merged on the forge at that commit
 # already; `merged-elsewhere`, merged there at another head, which follows where `gh` read it.
 MERGE_REQUEST = "merge-request: "
+# From 4.16.0, the line of the commit `join: resumes ricongiungimento-<n>` that `work.py join
+# --from <n>` makes on the branch of the join that resumes another: the join resumed and the tip
+# its tag saved. `BR003` and `work.py renumber` read the reservations of that join as this one's.
+RESUMES = "resumes: "
 
 
 def landing(subject: str) -> str | None:
@@ -239,6 +247,22 @@ class JoinLine:
         sha = self.signature()
         return marked_lines(self.graph[sha][2], MERGE_REQUEST, (5, 6)) if sha else []
 
+    def resumed(self) -> list[tuple[str, str]]:
+        """The joins this one resumes, each with the tip it resumed: the `resumes:` lines of the
+        commits with one parent on the first-parent line from the tip -- where `join --from`
+        writes them, and where a resume of a resume brings the first one's. Not as `walk_line`
+        reads, which goes down the second parent of a merge that is not `join`'s: a line written
+        in a thread, under a merge by hand or under a `sync` of the branch's own copy does not
+        count."""
+        out: list[tuple[str, str]] = []
+        c = self.commits[0] if self.commits else None
+        while c is not None and c in self.graph:
+            parents, _, body = self.graph[c]
+            if len(parents) == 1:
+                out += [(n, s) for n, s in marked_lines(body, RESUMES, (2,))]
+            c = parents[0] if parents else None
+        return out
+
 
 def read_graph(root: Path, tip: str, base: str | None = None) -> dict:
     """`tip ^base` read once: each commit with its parents, the join's trailer and its message, in
@@ -265,6 +289,24 @@ def join_line(root: Path, tip: str, base: str | None = None) -> JoinLine:
     order, joins = walk_line(sha, lambda c: graph[c][0] if c in graph else None,
                              lambda c: graph[c][2])
     return JoinLine(tuple(order), tuple(joins), tuple(c for c in order if graph[c][1]), graph)
+
+
+def resumed_joins(root: Path, tip: str, base: str, branch_prefix: str) -> set[str]:
+    """The branches of the joins the join's branch at `tip` resumes (`JoinLine.resumed`, above
+    `base`) whose tip is kept: `<branch_prefix>ricongiungimento-<k>` where
+    `salvataggio/ricongiungimento-<k>` is an annotated tag in this clone. `BR003` and `work.py
+    renumber` read a number reserved for one of them as reserved for this branch, from 4.16.0."""
+    out: set[str] = set()
+    for name, _ in join_line(root, tip, base).resumed():
+        if not re.fullmatch(rf"{re.escape(JOIN)}\d+", name):
+            continue
+        try:
+            kind = str(git(root, "cat-file", "-t", f"{SAVED_REF}{name}")).strip()
+        except BranchError:
+            continue
+        if kind == "tag":
+            out.add(f"{branch_prefix}{name}")
+    return out
 
 
 def prefix(root: Path) -> str:

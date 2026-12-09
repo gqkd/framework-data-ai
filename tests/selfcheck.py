@@ -14366,7 +14366,7 @@ def _roles_in_work_yaml():
     return problems
 
 
-@check("the CI sees after the fact, in a workflow of its own beside branches.yml, a reservation deleted or moved, a delegation moved and a work branch pushed with force, and nothing a work.py command does")
+@check("the CI sees after the fact, in a workflow of its own beside branches.yml, a reservation deleted or moved, a delegation moved, the saved tip of a join abandoned deleted or moved, and a work branch pushed with force, and nothing a work.py command does")
 def _ci_sees_tags_and_branches_changed_by_hand():
     # No hook on a machine stops a tag deleted or forced, or a branch forced: the `refs` job of
     # `ci/refs.yml` says it after the fact, in an issue of its own. Its events and filters are
@@ -14382,9 +14382,10 @@ def _ci_sees_tags_and_branches_changed_by_hand():
         problems.append(f"push listens to the branches {push.get('branches')}, ignoring "
                         f"{push.get('branches-ignore')}: every branch but the main line, since a "
                         "work branch is named by the project's prefix")
-    if sorted(push.get("tags") or []) != ["delega/**", "id/**"]:
-        problems.append(f"push listens to the tags {push.get('tags')}: the reservations and the "
-                        "delegations, and not the claims, which are taken and let go legitimately")
+    if sorted(push.get("tags") or []) != ["delega/**", "id/**", "salvataggio/**"]:
+        problems.append(f"push listens to the tags {push.get('tags')}: the reservations, the "
+                        "delegations and the saved tips of the joins abandoned, and not the "
+                        "claims, which are taken and let go legitimately")
     if set(on) - {"push", "delete"} or set(wf.get("jobs") or {}) != {"refs"}:
         problems.append(f"ci/refs.yml listens to {sorted(map(str, on))} with the jobs "
                         f"{sorted(wf.get('jobs') or {})}: only `push` and `delete`, and `refs`")
@@ -14403,7 +14404,8 @@ def _ci_sees_tags_and_branches_changed_by_hand():
     jobs.update(wf.get("jobs") or {})
     refs = jobs.get("refs") or {}
     cond = str(refs.get("if"))
-    for part in ("'delete'", "ref_type == 'tag'", "'id/'", "'refs/tags/id/'",
+    for part in ("'delete'", "ref_type == 'tag'", "'id/'", "'refs/tags/id/'", "'salvataggio/'",
+                 "'refs/tags/salvataggio/'",
                  "!github.event.created", "!github.event.deleted", "github.event.forced",
                  "startsWith(github.ref, 'refs/tags/')", "refs/heads/main"):
         if part not in cond:
@@ -14446,6 +14448,15 @@ def _ci_sees_tags_and_branches_changed_by_hand():
                 (branches, ("delete", "refs/tags/id/a/KI-003", "tag"),
                  "reservation `id/a/KI-003` was deleted",
                  "a reservation of a product's family deleted, the ref in full, branches mode"),
+                (additive, ("delete", "salvataggio/ricongiungimento-3", "tag"),
+                 "saved tip `salvataggio/ricongiungimento-3` was deleted", "a saved tip deleted"),
+                (branches, ("delete", "refs/tags/salvataggio/ricongiungimento-3", "tag"),
+                 "saved tip `salvataggio/ricongiungimento-3` was deleted",
+                 "a saved tip deleted, the ref in full"),
+                (additive, ("push", "refs/tags/salvataggio/ricongiungimento-3"),
+                 "saved tip `salvataggio/ricongiungimento-3` was moved", "a saved tip moved"),
+                (additive, ("push", "refs/tags/salvataggio/ricongiungimento-3", "", nothing, True),
+                 "", "a saved tip created, by `join --abandon`"),
                 (additive, ("delete", "claim/KI-003", "tag"), "", "a claim let go"),
                 (additive, ("delete", "delega/del", "tag"), "", "a delegation revoked"),
                 (additive, ("delete", "work/x", "branch"), "", "a branch deleted"),
@@ -19118,6 +19129,11 @@ def _join_corrections_by_owner():
         _partial_put(notes / "d.md", rows)
         log = tree / "_filoni" / "ricongiungimento-1" / "revisione.md"
         _partial_put(log, ["read: 0000000 whole", "- a finding"])
+        # The other texts of the join, which nobody added: they go with the log (passo 6).
+        join_texts = {"_filoni/ricongiungimento-1/prova.md", "_filoni/ricongiungimento-1/domande.md",
+                      "_filoni/ricongiungimento-1/incontri/incontro-1.md"}
+        for rel in join_texts:
+            _partial_put(tree / rel, [f"# {rel}"])
         (tree / "stray.txt").write_text("added by nobody\n", encoding="utf-8")
         heads = _g(tmp / "origin.git", "for-each-ref", "refs/heads").stdout
         url = _g(a, "remote", "get-url", "origin").stdout.strip()
@@ -19168,6 +19184,12 @@ def _join_corrections_by_owner():
                      for (sha, _, _), (_, o, _) in zip(made[:-1], want[:-1])]
             if lines != named:
                 problems.append(f"the log names {lines}, expected {named}")
+            touching = {subject: set(_g(tree, "show", "--format=", "--name-only", sha).stdout.split())
+                        & join_texts for sha, subject, _ in made}
+            if touching.get("join: the review's log") != join_texts \
+                    or any(t for subject, t in touching.items() if subject != "join: the review's log"):
+                problems.append(f"the texts of the join nobody added are not committed with the "
+                                f"log, and by no other commit: {touching}")
         if _g(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip() \
                 or _partial_lines(notes / "a.md") != want_a or _partial_lines(notes / "b.md") != want_b:
             problems.append("after join --corrections the copy is not clean, or a file is not as "
@@ -19438,6 +19460,757 @@ def _passes_from_partial_landing():
                             "<whole|changed|fixes>`")
     return problems
 
+
+# --- 4.16.0 passo 6, Q5: join --abandon keeps the tip, join --from resumes it ---
+
+def _resume_views(tree: Path) -> None:
+    """The views of `tree` regenerated, as `work.py check` writes them."""
+    subprocess.run([sys.executable, str(VALIDATE), "--root", str(tree), "--emit-index", "--json",
+                    "--stale-days", "36500"], capture_output=True, text=True,
+                   env={**os.environ, **_WORK_ENV})
+
+
+def _resume_reserve(a: Path, ident: str, branch: str) -> None:
+    """A reservation of `ident` for `branch`, an annotated tag pushed as `work.py reserve` pushes
+    one, made by hand so that the number is the case's."""
+    _g(a, "tag", "-a", f"id/{ident}", "-m", f"reserve {ident}\n\nwho: Owner\nbranch: {branch}\n"
+       "when: 2026-06-02 09:00 +02:00\n", "origin/main")
+    _g(a, "push", "-q", "origin", f"refs/tags/id/{ident}")
+
+
+def _resume_refs(origin: Path) -> str:
+    """What the remote holds of branches and tags, each with its object."""
+    return _g(origin, "for-each-ref", "--format=%(refname) %(objectname)").stdout
+
+
+def _resume_line(tree: Path, since: str) -> list[tuple[str, list[str], str]]:
+    """The first-parent line of `tree` after `since`, oldest first: each commit's sha, its
+    parents and its message."""
+    rows = _g(tree, "log", "--first-parent", "--reverse", "--format=%H%x00%P%x00%B%x1e",
+              f"{since}..HEAD").stdout.split("\x1e")
+    return [(c, ps.split(), body.strip()) for c, ps, body in
+            (r.strip("\n").split("\x00") for r in rows if r.strip())]
+
+
+def _resume_world(tmp: Path, branch_pin: str) -> tuple[Path, Path, str, Path]:
+    """The ground of a resume: `_partial_world` with the main line below the version that keeps a
+    join's tip and the join's branch at `branch_pin`, as at the join that adopts it; `DEC-900`
+    reserved for the join, its cascade, `join: the cascade of DEC-900`, with the views, and a
+    correction of it; the thread pushed. The clone, the join's copy, the thread's commit, the
+    remote."""
+    _, below = _partial_since()
+    a, tree, sha = _partial_world(tmp, below, branch_pin)
+    _g(a, "push", "-q", "origin", "work/t")
+    _resume_reserve(a, "DEC-900", "work/ricongiungimento-1")
+    (tree / "decisions").mkdir(exist_ok=True)
+    (tree / "decisions" / "DEC-900.md").write_text(_decision("DEC-900", "OD-001"), encoding="utf-8")
+    _partial_put(tree / "notes" / "a.md", _partial_set(
+        {10: "a10 by DEC-900", 11: "a11 by DEC-900"})(_partial_lines(tree / "notes" / "a.md")))
+    _resume_views(tree)
+    _commit_all(tree, "join: the cascade of DEC-900")
+    _partial_commit(tree, "join: the corrections of DEC-900",
+                    {"notes/a.md": _partial_set({11: "a11 corrected"})},
+                    "corrects: DEC-900\nnotes/a.md:11-11 notes/a.md\n")
+    return a, tree, sha, tmp / "origin.git"
+
+
+@check("from 4.16.0 pinned on the tip it keeps, join --abandon keeps the join's tip in salvataggio/ricongiungimento-<n>, pushed with the branch and the claim deleted, and names what no commit holds; join --from resumes it as a join of its own from where it started, its merges, cascades, corrections and texts taken again, its signature left, the texts moved into its folder with a review's log of no pass, the reservations of the join resumed its own")
+def _join_abandon_keeps_and_from_resumes():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join's tip is kept ({since}), or none before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, t_sha, origin = _resume_world(tmp, since)
+        folder = tree / "_filoni" / "ricongiungimento-1"
+        root = _g(a, "rev-parse", "refs/tags/id/ricongiungimento-1^{commit}").stdout.strip()
+        _partial_commit(tree, "the rest", {"notes/c.md": _partial_set({2: "c2 rewritten"})})
+        _partial_put(folder / "revisione.md", ["read: 0000000 whole", "- a finding"])
+        _partial_put(folder / "prova.md", ["# The rehearsal of ricongiungimento-1",
+                                           "Not ricongiungimento-12."])
+        _partial_put(folder / "domande.md", ["- a question, and its answer"])
+        _partial_put(folder / "incontri" / "incontro-1.md", ["# Meeting 1 of ricongiungimento-1"])
+        _commit_all(tree, "join: the review's log")
+        # Signed by hand, as `--finish` signs: `_filoni/` taken away. A correction after it brings
+        # the log back, which the resume, with the signature left, finds in conflict there.
+        _g(tree, "rm", "-q", "-r", "_filoni")
+        _g(tree, "commit", "-q", "--allow-empty", "-m",
+           "Join work/ricongiungimento-1 finished: work/t\n\nRicongiungimento-di: Owner\n"
+           "Revisione: completa\n")
+        signed = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        _partial_commit(tree, "join: the corrections of the rest",
+                        {"notes/b.md": _partial_set({2: "b2 corrected after the signature"})})
+        _partial_put(folder / "revisione.md", ["read: 1111111 changed", "corrections: x the rest"])
+        _commit_all(tree, "join: the review's log")
+        # The main line moves and the join's branch brings it in, by whoever runs the join.
+        b = tmp / "other" / "docs"
+        b.parent.mkdir()
+        _g(tmp, "clone", "-q", str(origin), str(b))
+        _partial_put(b / "notes" / "e.md", ["e1 by the main line", "e2", "e3"])
+        _commit_all(b, "the main line moves")
+        _g(b, "push", "-q", "origin", "main")
+        rc, out = _work(tree, "sync", "--who", "Owner", "--no-push")
+        if rc:
+            return problems + [f"sync on the join's branch, by whoever runs it (exit {rc}): "
+                               f"{out[-300:]!r}"]
+        (tree / "stray.txt").write_text("added by nobody\n", encoding="utf-8")
+        tip = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        held = _g(origin, "cat-file", "-e", tip, ok=False).returncode == 0
+
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        refs = _resume_refs(origin)
+        kind = _g(origin, "cat-file", "-t", "refs/tags/salvataggio/ricongiungimento-1",
+                  ok=False).stdout.strip()
+        points = _g(origin, "rev-parse", "--verify", "-q",
+                    "refs/tags/salvataggio/ricongiungimento-1^{commit}", ok=False).stdout.strip()
+        said = _g(origin, "for-each-ref", "--format=%(contents)",
+                  "refs/tags/salvataggio/ricongiungimento-1").stdout
+        lock = _g(a, "rev-parse", "refs/tags/id/ricongiungimento-1^{commit}").stdout.strip()
+        if rc or held or kind != "tag" or points != tip or f"tip: {tip}" not in said \
+                or f"lock: ricongiungimento {lock}" not in said \
+                or "branch: work/ricongiungimento-1" not in said:
+            problems.append(f"join --abandon (exit {rc}) did not keep the local tip {tip[:12]}, "
+                            f"which the remote did not hold ({held}), in an annotated tag naming "
+                            f"the tip and the claim: {kind!r} at {points[:12]}, {said!r}: "
+                            f"{out[-400:]!r}")
+        if "refs/heads/work/ricongiungimento-1 " in refs or "refs/tags/claim/ricongiungimento " in refs:
+            problems.append(f"join --abandon left the join's branch or claim on the remote: {refs}")
+        if "stray.txt" not in out or "join --from 1" not in out:
+            problems.append(f"join --abandon did not name what it does not keep, or the line that "
+                            f"resumes it: {out[-400:]!r}")
+        _work(b, "list")
+        if _g(b, "cat-file", "-t", "refs/tags/salvataggio/ricongiungimento-1",
+              ok=False).stdout.strip() != "tag":
+            problems.append("another clone, after `list`, does not have the tip kept")
+
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1")
+        refs = _resume_refs(origin)
+        new = tmp / "projects" / "docs--ricongiungimento-2"
+        at = lambda ref: _g(origin, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}",
+                            ok=False).stdout.strip()
+        if rc or not new.is_dir() or "refs/heads/work/ricongiungimento-2 " not in refs \
+                or at("refs/tags/claim/ricongiungimento") != root \
+                or at("refs/tags/id/ricongiungimento-2") != root:
+            return problems + [f"join --from 1 (exit {rc}) did not open work/ricongiungimento-2 with "
+                               f"its claim and reservation at {root[:12]}, where the join resumed "
+                               f"started: {refs}\n{out[-600:]!r}"]
+        line = _resume_line(new, root)
+        subjects = [body.partition("\n")[0] for _, _, body in line]
+        want = ["Join work/ricongiungimento-2: merge work/t", "join: the cascade of DEC-900",
+                "join: the corrections of DEC-900", "the rest", "join: the review's log",
+                "join: the corrections of the rest", "join: the review's log",
+                "Merge origin/main (", "join: resumes ricongiungimento-1"]
+        place, ok = 0, True
+        for w in want:
+            found = next((i for i in range(place, len(subjects)) if subjects[i].startswith(w)), None)
+            if found is None:
+                ok = False
+                break
+            place = found + 1
+        if not ok or subjects[-1] != "join: resumes ricongiungimento-1":
+            problems.append(f"the line of the join resumed is {subjects}, expected in order {want}")
+        synced = [x for x in subjects if x.startswith("Merge origin/main (")]
+        if len(synced) != 1 or not synced[0].endswith(" into work/ricongiungimento-2"):
+            problems.append(f"the main line's merge of the line kept is not made again for the "
+                            f"new branch: {synced}")
+        first = line[0] if line else ("", [], "")
+        if first[1][1:] != [t_sha] or f"joined: work/t {t_sha}" not in first[2]:
+            problems.append(f"the thread is not merged again at the commit of then {t_sha[:12]}: "
+                            f"{first[1]}, {first[2]!r}")
+        if any("Ricongiungimento-di:" in body for _, _, body in line) \
+                or any(c == signed for c, _, _ in line):
+            problems.append("the signature of the join resumed was taken again")
+        if line and f"resumes: ricongiungimento-1 {tip}" not in line[-1][2]:
+            problems.append(f"the resume's commit has no `resumes:` line naming the tip: "
+                            f"{line[-1][2]!r}")
+        picked = [body for _, _, body in line if body.startswith("join: the cascade of DEC-900")]
+        if not picked or "(cherry picked from commit " not in picked[0]:
+            problems.append(f"a commit taken again does not say where it comes from: {picked!r}")
+        if _g(new, "diff", "--quiet", tip, "HEAD", "--", ".", ":(exclude)_filoni",
+              ok=False).returncode:
+            problems.append("outside _filoni/ the join resumed is not the tip kept: "
+                            + _g(new, "diff", "--stat", tip, "HEAD", "--", ".",
+                                 ":(exclude)_filoni").stdout)
+        moved = new / "_filoni" / "ricongiungimento-2"
+        log = (moved / "revisione.md").read_text(encoding="utf-8") \
+            if (moved / "revisione.md").is_file() else ""
+        rehearsal = (moved / "prova.md").read_text(encoding="utf-8") \
+            if (moved / "prova.md").is_file() else ""
+        if not (moved / "domande.md").is_file() or not (moved / "incontri" / "incontro-1.md").is_file() \
+                or "ricongiungimento-2" not in rehearsal or "ricongiungimento-12" not in rehearsal \
+                or (new / "_filoni" / "ricongiungimento-1").exists():
+            problems.append(f"the texts of the join are not moved into its folder, renamed where "
+                            f"they name it: {sorted(str(x.relative_to(new)) for x in (new / '_filoni').rglob('*'))}, "
+                            f"{rehearsal!r}")
+        if "read:" in log or "resumes: ricongiungimento-1" not in log \
+                or "salvataggio/ricongiungimento-1" not in log:
+            problems.append(f"the review's log of the join resumed is not one of no pass: {log!r}")
+        rc, out = _work(new, "check", "--json")
+        try:
+            found = json.JSONDecoder().raw_decode(out.lstrip())[0].get("new", [])
+        except ValueError:
+            found = None
+        if found is None or any(f.get("code") == "BR003" and "DEC-900" in f.get("path", "")
+                                for f in found):
+            problems.append(f"check on the join resumed: BR003 on the number the join resumed "
+                            f"reserved, or no report: {out[-400:]!r}")
+        before = _resume_refs(origin)
+        rc, out = _work(new, "renumber", "DEC-900", "--who", "Owner")
+        if rc != 2 or "not taken" not in out or "join --from" not in out \
+                or _resume_refs(origin) != before:
+            problems.append(f"renumber of a number the join resumed reserved: exit {rc}, a "
+                            f"reservation made or not said: {out[-300:]!r}")
+    return problems
+
+
+@check("join --from takes only the tip its tag names, of the join it names, started from the main line with only the merges a join makes, its threads where they were; it never settles a conflict -- it stops, puts back what it made and names the act to leave -- and leaves an act out on request, with its parking line")
+def _join_from_refuses_and_drops():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join's tip is kept ({since}), or none before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, t_sha, origin = _resume_world(tmp, since)
+        _resume_reserve(a, "DEC-901", "work/ricongiungimento-1")
+        _partial_commit(tree, "join: the cascade of DEC-901",
+                        {"notes/b.md": _partial_set({5: "b5 by DEC-901", 6: "b6 by DEC-901"})})
+        shared = _partial_commit(tree, "join: the corrections shared by DEC-900, DEC-901",
+                                 {"notes/a.md": _partial_set({12: "a12 corrected"}),
+                                  "notes/b.md": _partial_set({4: "b4 corrected"})},
+                                 "corrects: DEC-900\ncorrects: DEC-901\n")
+        # A decision of nobody's, which writes again the view the cascade of DEC-900 created; the
+        # rest; and the acts of decision, which a resume does not take.
+        (tree / "decisions" / "DEC-902.md").write_text(_decision("DEC-902", "OD-001"),
+                                                       encoding="utf-8")
+        _resume_views(tree)
+        _commit_all(tree, "the texts rewritten")
+        _partial_commit(tree, "the rest", {"notes/c.md": _partial_set({2: "c2 rewritten"})})
+        acts = _partial_commit(tree, "join: the acts of decision",
+                               {"notes/d.md": _partial_set({2: "d2 by the acts"})})
+        tip = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        obj = _g(origin, "rev-parse", "--verify", "-q", "refs/tags/salvataggio/ricongiungimento-1",
+                 ok=False).stdout.strip()
+        if rc or not obj:
+            return [f"join --abandon (exit {rc}) kept no tip: {out[-300:]!r}"]
+        b = tmp / "other" / "docs"
+        b.parent.mkdir()
+        _g(tmp, "clone", "-q", str(origin), str(b))
+        _g(b, "fetch", "-q", "origin", "+refs/tags/*:refs/tags/*")
+        main_was = _g(origin, "rev-parse", "refs/heads/main").stdout.strip()
+        saved_msg = _g(b, "for-each-ref", "--format=%(contents)",
+                       "refs/tags/salvataggio/ricongiungimento-1").stdout
+
+        def keep(at: str, text: str | None = None, name: str = "ricongiungimento-1") -> None:
+            """The tag that keeps a tip, put on the remote by hand at `at`, with `text`."""
+            _g(b, "tag", "-f", "-a", f"salvataggio/{name}", "-m", text or saved_msg, at)
+            _g(b, "push", "-q", "-f", "origin", f"refs/tags/salvataggio/{name}")
+
+        def side(subject: str, base: str) -> str:
+            """A commit of `b` on `base`, not on any branch."""
+            _g(b, "checkout", "-q", "--detach", base)
+            _partial_put(b / "side.md", [subject])
+            _commit_all(b, subject)
+            got = _g(b, "rev-parse", "HEAD").stdout.strip()
+            _g(b, "checkout", "-q", "main")
+            return got
+
+        def refused(why: str, args: tuple, token: str, code: int = 2) -> str:
+            before = _resume_refs(origin)
+            rc, out = _work(a, "join", "--who", "Owner", *args)
+            if rc != code or token not in out or _resume_refs(origin) != before \
+                    or _g(a, "rev-parse", "--verify", "-q", "refs/heads/work/ricongiungimento-2",
+                          ok=False).returncode == 0 \
+                    or (tmp / "projects" / "docs--ricongiungimento-2").exists():
+                problems.append(f"{why}: exit {rc}, a ref or a copy made, or {token!r} not said: "
+                                f"{out[-400:]!r}")
+            return out
+
+        # The tag moved, its message as it was.
+        keep(_g(b, "rev-parse", f"{tip}^").stdout.strip())
+        refused("the tag moved onto another commit", ("--from", "1"), "moved after")
+        # A merge by hand, and a `sync` of the branch's own copy pushed from another clone.
+        for subject, why in (("Merge branch 'mine'", "a merge by hand on the line kept"),
+                             ("Merge origin/work/ricongiungimento-1 (x) into "
+                              "work/ricongiungimento-1", "a sync of the branch's own copy")):
+            other = side("a commit elsewhere", tip)
+            _g(b, "checkout", "-q", "--detach", tip)
+            _g(b, "merge", "-q", "--no-ff", "-m", subject, other)
+            merged = _g(b, "rev-parse", "HEAD").stdout.strip()
+            _g(b, "checkout", "-q", "main")
+            keep(merged, saved_msg.replace(f"tip: {tip}", f"tip: {merged}"))
+            refused(why, ("--from", "1"), merged[:12])
+        keep(tip)
+        # A join open.
+        _g(b, "tag", "-a", "claim/ricongiungimento", "-m", "claim\n\nwho: Owner\nbranch: "
+           "work/ricongiungimento-9\n", "main")
+        _g(b, "push", "-q", "origin", "refs/tags/claim/ricongiungimento")
+        refused("a join open", ("--from", "1"), "a join is open")
+        _g(b, "push", "-q", "origin", ":refs/tags/claim/ricongiungimento")
+        _g(b, "tag", "-d", "claim/ricongiungimento")
+        # With threads named.
+        refused("threads named with --from", ("t", "--from", "1"), "no thread is")
+        # Below the pin: a tag by hand on a tip that pins it, no tag with the main line below.
+        keep(main_was, saved_msg.replace("work/ricongiungimento-1", "work/ricongiungimento-7")
+             .replace(f"tip: {tip}", f"tip: {main_was}"), "ricongiungimento-7")
+        refused("a tag by hand on a tip below the pin", ("--from", "7"), since)
+        refused("no tag, the main line below the pin", ("--from", "8"), since)
+        # Landed by hand with no signature, or landed by a resume.
+        _g(b, "push", "-q", "-f", "origin", f"{tip}:refs/heads/main")
+        refused("the tip kept on the main line, by hand", ("--from", "1"), "on origin/main already")
+        _g(b, "push", "-q", "-f", "origin", f"{main_was}:refs/heads/main")
+        _g(b, "checkout", "-q", "--detach", main_was)
+        _g(b, "commit", "-q", "--allow-empty", "-m",
+           f"join: resumes ricongiungimento-1\n\nresumes: ricongiungimento-1 {tip}\n")
+        _g(b, "push", "-q", "-f", "origin", "HEAD:refs/heads/main")
+        _g(b, "checkout", "-q", "main")
+        refused("the main line with the resume of the join", ("--from", "1"), "resumed by another join")
+        _g(b, "push", "-q", "-f", "origin", f"{main_was}:refs/heads/main")
+        # A thread gone from the remote.
+        _g(b, "push", "-q", "origin", ":refs/heads/work/t")
+        refused("the thread's branch gone", ("--from", "1"), "is gone from origin")
+        _g(b, "push", "-q", "origin", f"{t_sha}:refs/heads/work/t")
+        # An act sharing a correction with another: the line naming both.
+        refused("an act sharing a correction with another", ("--from", "1", "--drop-act", "DEC-901"),
+                '`join --from 1 --drop-act DEC-900 --drop-act DEC-901 --who "Owner"`', 1)
+        # A commit that does not apply as it was: the main line changed the cascade's line, which
+        # the final merge leaves to a person.
+        _g(b, "fetch", "-q", "origin")
+        _g(b, "reset", "-q", "--hard", "origin/main")
+        _partial_put(b / "notes" / "a.md", _partial_set({10: "a10 by the main line"})(
+            _partial_lines(b / "notes" / "a.md")))
+        _commit_all(b, "the main line changes a line of the cascade")
+        _g(b, "push", "-q", "origin", "main")
+        cascade = _g(a, "log", "-1", "--format=%H", "--grep=^join: the cascade of DEC-900$",
+                     tip).stdout.strip()
+        out = refused("a conflict in the merge of the main line", ("--from", "1"), "notes/a.md", 1)
+        if cascade[:12] not in out or "--drop-act DEC-900" not in out:
+            problems.append(f"the stop does not name the cascade {cascade[:12]} and the line that "
+                            f"leaves its act: {out[-500:]!r}")
+        # The thread moved on; the two acts left: no conflict, the removal and its parking line,
+        # then the main line.
+        _g(b, "fetch", "-q", "origin")
+        _g(b, "checkout", "-q", "-b", "work/t", "origin/work/t")
+        _partial_put(b / "late.md", ["late"])
+        _commit_all(b, "a commit after the join")
+        _g(b, "push", "-q", "origin", "work/t")
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--drop-act", "DEC-900",
+                        "--drop-act", "DEC-901")
+        new = tmp / "projects" / "docs--ricongiungimento-2"
+        if rc or not new.is_dir():
+            return problems + [f"join --from 1 --drop-act (exit {rc}): {out[-600:]!r}"]
+        line = _resume_line(new, _g(a, "rev-parse", "refs/tags/id/ricongiungimento-1^{commit}")
+                            .stdout.strip())
+        subjects = [body.partition("\n")[0] for _, _, body in line]
+        removal = next((body for _, _, body in line
+                        if body.startswith("join: the removal of DEC-900, DEC-901")), "")
+        skips = sorted(x[len("skips: "):] for x in removal.splitlines() if x.startswith("skips: "))
+        left = sorted(_g(a, "log", "--format=%H", "--grep=DEC-90[01]", tip,
+                         f"^{t_sha}").stdout.split())
+        if any(s.startswith(("join: the cascade of DEC-90", "join: the corrections of DEC-900",
+                             "join: the corrections shared")) for s in subjects):
+            problems.append(f"the acts left are still on the line: {subjects}")
+        if not removal or skips != left \
+                or subjects[-2:] != ["join: the removal of DEC-900, DEC-901",
+                                     subjects[-1]] or not subjects[-1].startswith("Merge origin/main"):
+            problems.append(f"no removal with a `skips:` line for each commit left ({skips} against "
+                            f"{left}), before the merge of the main line: {subjects}")
+        register = (new / "OPEN.md").read_text(encoding="utf-8")
+        for act in ("DEC-900", "DEC-901"):
+            if f"- {act}: taken off ricongiungimento-1 after its review, to take up again." \
+                    not in register:
+                problems.append(f"no parking line for {act}, naming the join it was taken off")
+        joined = next((ps for _, ps, body in line if "joined: work/t" in body), [])
+        if joined[1:] != [t_sha] or "work/t" not in out or "Moved on" not in out:
+            problems.append(f"the thread that moved on is not merged at the commit of then, or "
+                            f"not said: {joined}, {out[-400:]!r}")
+        if _partial_lines(new / "notes" / "a.md")[9] != "a10 by the main line":
+            problems.append("the main line's change is not in the join resumed without the act")
+        index = (new / "decisions" / "INDEX.md").read_text(encoding="utf-8") \
+            if (new / "decisions" / "INDEX.md").is_file() else ""
+        if "DEC-902" not in index or "DEC-900" in index or "DEC-901" in index:
+            problems.append(f"the view the act left created, written again by a later commit, is "
+                            f"not this tree's: {index!r}")
+        if "join: the acts of decision" in subjects or f"{acts[:12]} join: the acts of decision" \
+                not in out or _partial_lines(new / "notes" / "d.md")[1] != "d2":
+            problems.append(f"the acts of decision were taken again, or not said left: {subjects}")
+    return problems
+
+
+def _resume_held(where: Path, ref: str) -> str:
+    """The object `ref` names in `where`, empty where there is none."""
+    return _g(where, "rev-parse", "--verify", "-q", ref, ok=False).stdout.strip()
+
+
+def _resume_hook(origin: Path, words: str) -> Path:
+    """A `pre-receive` hook in `origin` that refuses every push with `words`: the remote's rule,
+    not a race. Its path, to take it away."""
+    hook = origin / "hooks" / "pre-receive"
+    hook.write_text(f"#!/bin/sh\necho '{words}' >&2\nexit 1\n")
+    hook.chmod(0o755)
+    return hook
+
+
+@check("join --abandon keeps this clone's tip where the two copies of the join's branch are apart, naming the remote's commits it does not keep and losing none of this clone's; a push the remote refuses leaves the branch and the claim there and no tag here, and says so; a saved tip there already refuses it with nothing moved, and the way out it says lets it go on")
+def _join_abandon_apart_refused_and_kept_before():
+    # The paths of `--abandon` that keep nothing or keep the wrong tip: in the order the case
+    # runs, the push refused by the remote's hook, the saved tip there already (a number used
+    # twice), then the two copies apart -- one commit only on the remote, from another clone.
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join's tip is kept ({since}), or none before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _, origin = _resume_world(tmp, since)
+        saved = "refs/tags/salvataggio/ricongiungimento-1"
+        claim = "refs/tags/claim/ricongiungimento"
+        local = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        # The push refused: the remote as it was, the tag made for it gone from here, the claim
+        # still here.
+        hook = _resume_hook(origin, "nothing is taken here")
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        hook.unlink()
+        if rc != 2 or "could not be abandoned" not in out or "nothing is taken here" not in out:
+            problems.append(f"join --abandon with its push refused by the remote: exit {rc}, or "
+                            f"not said: {out[-400:]!r}")
+        if _resume_refs(origin) != before or "refs/heads/work/ricongiungimento-1 " not in before \
+                or f"{claim} " not in before:
+            problems.append(f"join --abandon with its push refused: the remote moved, or held "
+                            f"no branch and claim: {before!r} -> {_resume_refs(origin)!r}")
+        if _resume_held(a, saved) or not _resume_held(a, claim):
+            problems.append("join --abandon with its push refused left the tag of the tip kept "
+                            "here, or took the claim away here")
+        # A saved tip there already, made by hand: refused with nothing moved; the way out the
+        # refusal gives, run as it says, keeps that tip under another name and lets it go on.
+        b = tmp / "other" / "docs"
+        b.parent.mkdir()
+        _g(tmp, "clone", "-q", str(origin), str(b))
+        _g(b, "tag", "-a", "salvataggio/ricongiungimento-1", "-m",
+           "save ricongiungimento-1\n\nwho: Owner\nbranch: work/ricongiungimento-1\n"
+           "when: 2026-06-01 09:00 +02:00\n", "origin/main")
+        _g(b, "push", "-q", "origin", saved)
+        before_tag = _resume_held(origin, saved)
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        way = re.search(r"`(git push [^`]+)`", out)
+        if rc != 2 or "exists already" not in out or "join --abandon" not in out or not way \
+                or _resume_refs(origin) != before:
+            return problems + [f"join --abandon with its saved tip there already: exit {rc}, the "
+                               f"remote moved, or no way out said: {out[-500:]!r}"]
+        _g(a, *shlex.split(way.group(1))[1:])
+        if _resume_held(origin, saved) or before_tag not in _resume_refs(origin):
+            problems.append(f"the way out of a saved tip there already, `{way.group(1)}`, did not "
+                            f"keep it under another name and free its own: "
+                            f"{_resume_refs(origin)!r}")
+        # The two copies apart.
+        _g(b, "fetch", "-q", "origin")
+        _g(b, "checkout", "-q", "-b", "elsewhere", "origin/work/ricongiungimento-1")
+        _partial_put(b / "notes" / "e.md", ["e1 from another clone", "e2", "e3"])
+        _commit_all(b, "a commit from another clone")
+        theirs = _g(b, "rev-parse", "HEAD").stdout.strip()
+        _g(b, "push", "-q", "origin", "HEAD:refs/heads/work/ricongiungimento-1")
+        mine = _g(a, "rev-list", local, "^origin/main").stdout.split()
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        refs = _resume_refs(origin)
+        said = _g(origin, "for-each-ref", "--format=%(contents)", saved).stdout
+        if rc or _g(origin, "cat-file", "-t", saved, ok=False).stdout.strip() != "tag" \
+                or _resume_held(origin, f"{saved}^{{commit}}") != local \
+                or f"tip: {local}" not in said:
+            problems.append(f"join --abandon with the two copies apart (exit {rc}) did not keep "
+                            f"this clone's tip {local[:12]} in an annotated tag naming it: "
+                            f"{said!r}, {out[-500:]!r}")
+        lost = [c[:12] for c in mine if _g(origin, "merge-base", "--is-ancestor", c, saved,
+                                            ok=False).returncode]
+        if not mine or lost:
+            problems.append(f"join --abandon with the two copies apart lost commits of this "
+                            f"clone's line, not on the remote under the tip kept: {lost}")
+        if theirs[:7] not in out or "a commit from another clone" not in out:
+            problems.append(f"join --abandon with the two copies apart did not name the remote's "
+                            f"commit {theirs[:12]}, which it does not keep: {out[-500:]!r}")
+        if "refs/heads/work/ricongiungimento-1 " in refs or f"{claim} " in refs:
+            problems.append(f"join --abandon with the two copies apart left the branch or the "
+                            f"claim on the remote: {refs!r}")
+    return problems
+
+
+@check("a join --from that stops leaves nothing open and the tip kept as it was -- its opening push refused, a conflict inside a cherry-pick, git refusing a commit inside it: the tags, the branch and the copy it made go, and nothing else here, nothing is pushed -- and then resumes")
+def _join_from_stops_put_back():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join's tip is kept ({since}), or none before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _, origin = _resume_world(tmp, since)
+        # A commit of nobody's on a line the cascade of DEC-900 wrote: without the act, it does
+        # not apply -- a conflict in a document's body, which no rule settles.
+        rest = _partial_commit(tree, "the rest",
+                               {"notes/a.md": _partial_set({10: "a10 by the rest"})})
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        if rc:
+            return [f"join --abandon (exit {rc}): {out[-300:]!r}"]
+        saved = "refs/tags/salvataggio/ricongiungimento-1"
+        kept = _resume_held(origin, saved)
+        new = tmp / "projects" / "docs--ricongiungimento-2"
+        old = tmp / "projects" / "docs--ricongiungimento-1"
+        made = ("refs/heads/work/ricongiungimento-2", "refs/tags/claim/ricongiungimento",
+                "refs/tags/id/ricongiungimento-2")
+        here = lambda: (_g(a, "for-each-ref", "--format=%(refname) %(objectname)").stdout,
+                        _g(a, "status", "--porcelain").stdout, _g(old, "rev-parse", "HEAD").stdout,
+                        _g(old, "status", "--porcelain").stdout)
+
+        def stopped(why: str, args: tuple, code: int, words: tuple, env: dict | None = None):
+            remote, was = _resume_refs(origin), here()
+            rc, out = _work(a, "join", "--who", "Owner", "--from", "1", *args, env=env)
+            left = [x for x in made if _resume_held(a, x)] + ([str(new)] if new.exists() else [])
+            if "docs--ricongiungimento-2" in _g(a, "worktree", "list", "--porcelain").stdout \
+                    or (a / ".git" / "worktrees" / "docs--ricongiungimento-2").exists():
+                left.append("the copy's entry in the worktrees")
+            if rc != code or any(w not in out for w in words):
+                problems.append(f"{why}: exit {rc}, or {words} not all said: {out[-600:]!r}")
+            if left or _resume_refs(origin) != remote:
+                problems.append(f"{why}: {left} left here, or the remote moved: {out[-300:]!r}")
+            if here() != was or _resume_held(a, saved) != kept \
+                    or _resume_held(origin, saved) != kept:
+                problems.append(f"{why}: what was here before it ran, or the tip kept, was touched")
+
+        # The opening push refused by the remote's hook, after the line was taken again.
+        hook = _resume_hook(origin, "nothing is taken here")
+        stopped("join --from with its opening push refused", (), 2,
+                ("could not be opened", "nothing is taken here"))
+        hook.unlink()
+        # A cherry-pick in conflict: the commit, the file, and nothing opened.
+        stopped("join --from stopped inside a cherry-pick", ("--drop-act", "DEC-900"), 1,
+                (f"{rest[:12]} `the rest`", "notes/a.md", "Nothing was opened"))
+        # Git refusing the first commit the resume makes, its own `join: resumes`.
+        stopped("join --from with a commit refused inside it", (), 1,
+                ("-m join: resumes ricongiungimento-1", "refused by a hook", "stopped on a refusal",
+                 "Nothing was opened"),
+                _partial_git_failing(tmp, 1))
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1")
+        if rc or not new.is_dir() or not _resume_held(origin, "refs/heads/work/ricongiungimento-2"):
+            problems.append(f"after its stops, join --from 1 did not resume (exit {rc}): "
+                            f"{out[-400:]!r}")
+    return problems
+
+
+@check("join --from settles what the generator alone writes, in one cherry-pick: a view a later commit wrote again, which this tree's generator no longer writes with the acts that created it left, goes; a conflict confined to the generated regions of OPEN.md takes them from the commit and writes them again; the rest of the commit is taken")
+def _join_from_views_and_regions():
+    # Two acts left. DEC-903 decides OD-001: its cascade sets the entry decided, so the union
+    # empties. A decision of nobody's comes, and a later commit takes it back and opens OD-002:
+    # on the saved line that commit writes again the two views the acts created and the union.
+    # Without the acts, the cherry-pick of it meets the views in conflict -- and no decision
+    # left for the generator to write them -- and the union in conflict, inside its markers.
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join's tip is kept ({since}), or none before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _, origin = _resume_world(tmp, since)
+        register = tree / "OPEN.md"
+        edit = lambda old, new: register.write_text(
+            register.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
+        (tree / "decisions" / "DEC-903.md").write_text(_decision("DEC-903", "OD-001"),
+                                                       encoding="utf-8")
+        edit("  OD-001:\n    status: open", "  OD-001:\n    status: decided")
+        _resume_views(tree)
+        _commit_all(tree, "join: the cascade of DEC-903")
+        (tree / "decisions" / "DEC-902.md").write_text(_decision("DEC-902", "OD-001"),
+                                                       encoding="utf-8")
+        _resume_views(tree)
+        _commit_all(tree, "a decision of nobody's")
+        _g(tree, "rm", "-q", "decisions/DEC-902.md")
+        edit("    products: [all]\n---", "    products: [all]\n  OD-002:\n    status: open\n"
+             "    cost_to_reverse: low\n    default_in_force: none\n    products: [all]\n---")
+        _resume_views(tree)
+        _commit_all(tree, "the decision taken back, OD-002 opened")
+        written = _g(tree, "show", "--name-only", "--format=", "HEAD").stdout.split()
+        if not {"OPEN.md", "TRACEABILITY.md", "decisions/INDEX.md"} <= set(written):
+            return [f"the case's commit does not write the views and the union again: {written}"]
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        if rc:
+            return [f"join --abandon (exit {rc}): {out[-300:]!r}"]
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--drop-act", "DEC-900",
+                        "--drop-act", "DEC-903")
+        new = tmp / "projects" / "docs--ricongiungimento-2"
+        if rc or not new.is_dir():
+            return [f"join --from 1 without the two acts (exit {rc}): {out[-800:]!r}"]
+        subjects = [body.partition("\n")[0] for _, _, body in _resume_line(
+            new, _g(a, "rev-parse", "refs/tags/id/ricongiungimento-1^{commit}").stdout.strip())]
+        if "the decision taken back, OD-002 opened" not in subjects:
+            problems.append(f"the commit with the views and the union in conflict is not taken: "
+                            f"{subjects}")
+        for view in ("TRACEABILITY.md", "decisions/INDEX.md"):
+            if (new / view).exists() or f"{view}: a view this tree's generator does not write, " \
+                    "removed" not in out:
+                problems.append(f"{view}, which no decision left makes the generator write, is "
+                                f"still there or not said removed: {out[-800:]!r}")
+        text = (new / "OPEN.md").read_text(encoding="utf-8")
+        if "OPEN.md: its generated regions written again by the generator" not in out \
+                or any(x in text for x in ("<<<<<<<", "|||||||", ">>>>>>>")) \
+                or "    status: open\n    cost_to_reverse: low\n    default_in_force: none\n" \
+                   "    products: [all]\n  OD-002:" not in text \
+                or "| `OD-001` |" not in text or "| `OD-002` |" not in text:
+            problems.append(f"the union in conflict is not written again by the generator, with "
+                            f"OD-001 open and OD-002: {out[-800:]!r}\n{text[-1500:]}")
+        _resume_views(new)
+        if _g(new, "status", "--porcelain").stdout.strip():
+            problems.append(f"the views of the join resumed are not what the generator writes: "
+                            f"{_g(new, 'status', '--porcelain').stdout!r}")
+    return problems
+
+
+@check("from 4.16.0 BR003 on the branch of a join accepts the reservations of the abandoned join it resumes, its tip kept, as its first-parent line says it: not a line written in a thread or under a merge by hand, nor below the pin; a chain of resumes passes")
+def _join_reservations_resumed():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join resumes another ({since}), or none before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "r")
+        repo.write("framework.yaml", f"framework_version: {since}\n")
+        repo.write(".framework/work.yaml", "people:\n  Owner: {}\n")
+        repo.write("OPEN.md", _open_register({"OD-001": "open"}))
+        root = repo.commit("base", "2026-06-01T09:00:00+02:00")
+        repo.git("tag", "-a", "id/DEC-001", "-m",
+                 "reserve DEC-001\n\nwho: Owner\nbranch: work/ricongiungimento-1\n")
+        repo.git("checkout", "-q", "-b", "work/ricongiungimento-1")
+        repo.write("decisions/DEC-001.md", _decision("DEC-001", "OD-001"))
+        tip1 = repo.commit("join: the cascade of DEC-001", "2026-06-02T09:00:00+02:00")
+        resumes = f"join: resumes ricongiungimento-1\n\nresumes: ricongiungimento-1 {tip1}\n"
+
+        def br003(branch: str) -> list[dict]:
+            repo.git("checkout", "-q", branch)
+            out = repo.validate("--base", "main")[1]
+            return [f for f in (out or {}).get("findings", [])
+                    if f["code"] == "BR003" and f["path"] == "decisions/DEC-001.md"]
+
+        def on(branch: str, start: str) -> None:
+            repo.git("checkout", "-q", "-b", branch, start)
+
+        on("work/ricongiungimento-2", root)
+        repo.git("cherry-pick", "-x", tip1)
+        repo.commit(resumes, "2026-06-03T09:00:00+02:00", allow_empty=True)
+        found = br003("work/ricongiungimento-2")
+        if not found or "+refs/tags/salvataggio/*:refs/tags/salvataggio/*" not in found[0]["message"]:
+            problems.append(f"with no tag that keeps the tip resumed, BR003 does not speak or does "
+                            f"not name the fetch of the tips kept: {found}")
+        repo.git("tag", "-a", "salvataggio/ricongiungimento-1", "-m",
+                 f"save ricongiungimento-1\n\nwho: Owner\nbranch: work/ricongiungimento-1\n"
+                 f"tip: {tip1}\n", tip1)
+        if br003("work/ricongiungimento-2"):
+            problems.append("the reservation of the join resumed, its tip kept, did not pass")
+        repo.write("framework.yaml", f"framework_version: {below}\n")
+        repo.commit("below", "2026-06-03T10:00:00+02:00")
+        if not br003("work/ricongiungimento-2"):
+            problems.append(f"pinned at {below}, the reservation of the join resumed passed")
+        # The `resumes:` line inside a thread the join merged, or under a merge by hand.
+        on("work/u", root)
+        repo.git("cherry-pick", "-x", tip1)
+        repo.commit(resumes, "2026-06-03T09:00:00+02:00", allow_empty=True)
+        u = repo.git("rev-parse", "HEAD")
+        on("work/ricongiungimento-3", root)
+        repo.git("merge", "-q", "--no-ff", "-m", f"Join work/ricongiungimento-3: merge work/u\n\n"
+                 f"joined: work/u {u}\n", u)
+        if not br003("work/ricongiungimento-3"):
+            problems.append("a `resumes:` line written inside a thread the join merged passed")
+        on("work/ricongiungimento-4", root)
+        repo.git("merge", "-q", "--no-ff", "-m", "Merge branch 'work/u'", u)
+        if not br003("work/ricongiungimento-4"):
+            problems.append("a `resumes:` line under a merge by hand on the line passed")
+        # A chain: 6 resumes 5, which resumed 1.
+        on("work/ricongiungimento-5", root)
+        repo.git("cherry-pick", "-x", tip1)
+        tip5 = repo.commit(resumes, "2026-06-04T09:00:00+02:00", allow_empty=True)
+        repo.git("tag", "-a", "salvataggio/ricongiungimento-5", "-m",
+                 f"save ricongiungimento-5\n\nwho: Owner\nbranch: work/ricongiungimento-5\n"
+                 f"tip: {tip5}\n", tip5)
+        on("work/ricongiungimento-6", root)
+        repo.git("cherry-pick", "-x", "--allow-empty", "--keep-redundant-commits", f"{root}..{tip5}")
+        repo.commit(f"join: resumes ricongiungimento-5\n\nresumes: ricongiungimento-5 {tip5}\n",
+                    "2026-06-05T09:00:00+02:00", allow_empty=True)
+        if br003("work/ricongiungimento-6"):
+            problems.append("on a chain of resumes, the reservation of the first join did not pass")
+    return problems
+
+
+@check("from 4.16.0 pinned on the branch, sync on a join's branch wants --who with join, --no-push too; meetings writes the cards in the join's folder when given no --out, refuses one inside the repository at every pin, and below the pin still wants it")
+def _join_branch_sync_and_meetings():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join's texts are on its branch ({since}), or none "
+                f"before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _, origin = _resume_world(tmp, since)
+        b = tmp / "other" / "docs"
+        b.parent.mkdir()
+        _g(tmp, "clone", "-q", str(origin), str(b))
+        _partial_put(b / "notes" / "e.md", ["e1 by the main line", "e2", "e3"])
+        _commit_all(b, "the main line moves")
+        _g(b, "push", "-q", "origin", "main")
+        head = lambda: _g(tree, "rev-parse", "HEAD").stdout.strip()
+        at = head()
+        for args, token, why in ((("--no-push",), "`--who` is required", "no --who"),
+                                 (("--no-push", "--who", "Junior"), "does not hold `join`",
+                                  "--who of a person without join")):
+            rc, out = _work(tree, "sync", *args)
+            if rc != 2 or token not in out or head() != at:
+                problems.append(f"sync on the join's branch with {why}: exit {rc}, {out[-300:]!r}")
+        rc, out = _work(tree, "sync", "--no-push", "--who", "Owner")
+        if rc or head() == at or "Merge origin/main" not in _g(tree, "log", "-1", "--format=%s").stdout:
+            problems.append(f"sync on the join's branch by whoever runs it: exit {rc}, {out[-300:]!r}")
+        # The meetings: the cascade of DEC-900 meets the thread's effect on notes/a.md.
+        cards = tree / "_filoni" / "ricongiungimento-1" / "incontri"
+        rc, out = _work(tree, "meetings")
+        if rc or not list(cards.glob("incontro-*.md")):
+            problems.append(f"meetings with no --out wrote no card in the join's folder (exit "
+                            f"{rc}): {out[-300:]!r}")
+        for path in (tree / "cards", tmp / "projects" / "docs" / "cards"):
+            rc, out = _work(tree, "meetings", "--out", str(path))
+            if rc != 2 or "inside the repository" not in out or path.exists():
+                problems.append(f"meetings --out {path.name} inside the repository: exit {rc}, "
+                                f"{out[-200:]!r}")
+        # Below the pin: sync as before, meetings wants --out.
+        _g(tree, "checkout", "-q", "--", ".")
+        shutil.rmtree(cards, ignore_errors=True)
+        (tree / "framework.yaml").write_text(f"framework_version: {below}\n", encoding="utf-8")
+        _commit_all(tree, "back below")
+        _partial_put(b / "notes" / "e.md", ["e1 by the main line again", "e2", "e3"])
+        _commit_all(b, "the main line moves again")
+        _g(b, "push", "-q", "origin", "main")
+        rc, out = _work(tree, "sync", "--no-push")
+        if rc:
+            problems.append(f"sync on the join's branch below {since}, with no --who: exit {rc}, "
+                            f"{out[-300:]!r}")
+        rc, out = _work(tree, "meetings")
+        if rc != 2 or "`--out` is required" not in out or cards.exists():
+            problems.append(f"meetings with no --out below {since}: exit {rc}, {out[-300:]!r}")
+        rc, out = _work(tree, "meetings", "--out", str(tree / "cards"))
+        if rc != 2 or "inside the repository" not in out:
+            problems.append(f"meetings --out inside the repository below {since}: exit {rc}")
+    return problems
+
+
+@check("the resume is written alike: the contribute skill, the reviser and additive.md name join --from and salvataggio/, and the skill and the reviser the rehearsal's prova.md and the incontri/ of the join's folder")
+def _resume_written_alike():
+    # The contract of the two builders of the step: the words of the resume in the three texts.
+    problems = []
+    texts = {"skills/contribute/SKILL.md": ("join --from", "salvataggio/", "prova.md", "incontri/"),
+             "agents/reviser.md": ("join --from", "salvataggio/", "prova.md", "incontri/"),
+             "references/additive.md": ("join --from", "salvataggio/")}
+    for rel, words in texts.items():
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for word in words:
+            if word not in text:
+                problems.append(f"{rel} does not name `{word}`")
+    return problems
 
 # A fake `gh`: it records each call and answers from the scene of the case, a JSON file it
 # rewrites -- a merge request merged by `gh pr merge` is merged at the next `gh pr view`.
