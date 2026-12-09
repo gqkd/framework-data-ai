@@ -394,12 +394,18 @@ with this configuration and no network allowed: `work.py open` and `join`, which
 beside the repository, in the parent folder; a push and a fetch -- `work.py list`, `sync`,
 `release`, `delegate`, `revoke` and the steps of `join` that reach the remote, from 4.16.0 pinned
 on the join's branch, or no version that reads, `join --drop` among them, which builds the join
-again in a worktree beside the repository, then abandons the one open and opens the one built
---, which need the
+again in a worktree beside the repository, then abandons the one open and opens the one built,
+and from 4.16.0 pinned on the main line, or no version that reads, `join --widen <area>`, which
+takes the lock of an area on the remote --, which need the
 network or, for a remote on disk, a folder outside the repository. Those are the person's to run,
 and the `contribute` skill says so rather than retrying them; `reserve` and `renumber` are let out,
-above. `work.py check` reaches no remote: it writes in the worktree, in `$TMPDIR` and in the shared
-`.git`, so by the same documentation it passes, and the agent runs it. `work.py meetings` reaches no
+above. `--join <n>`, which says which join a step is for where more than one is open, changes
+none of this: a step is the person's, or the agent's, with it as without it; nor does what
+4.16.0 pinned on the main line adds to two of them, `join --finish` deleting in its push the locks
+of the areas the join does not write, and `join --abandon` of a join whose branch is gone from the
+remote pushing the tag that keeps this clone's tip. `work.py check`
+reaches no remote: it writes in the worktree, in `$TMPDIR` and in the shared `.git`, so by the
+same documentation it passes, and the agent runs it. `work.py meetings` reaches no
 remote either; it writes in `$TMPDIR` while it reads the threads, and its cards in the folder
 `--out` names: given one the sandbox lets Bash write -- `$TMPDIR` or a folder below it --, it
 passes too. From 4.16.0 pinned on the join's branch, or no version that reads, with no `--out` it

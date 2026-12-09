@@ -319,6 +319,17 @@ ROWS_SPLIT_SINCE = "4.16.0"
 # areas of the true diff through `--landing` (`landing_report`). Below, the key is a `WK001`,
 # and nobody holds a role by product.
 PRODUCT_ROLES_SINCE = "4.16.0"
+# From this version pinned on the main line when a join opens, or no version that reads, its locks
+# are its areas (P1-P3): one tag for each, `claim/ricongiungimento/<kind>/...`
+# (`branches.lock_name`), so that a join of one product and a join of another are open together;
+# a join that writes the configuration, or declares nothing, takes the single lock of before,
+# `claim/ricongiungimento`, which holds every area and keeps every other out. `work.py join`
+# chooses the join a step works on (`--join <n>`, the join's copy, the only one open), takes an
+# area more before it merges or with `--widen <area>`, and refuses at `--finish` and at `--merge`
+# a true diff outside the locks it holds. Read once, at the opening: a branch that adopts the
+# version does not change the form of its own locks, which stays for the join's life. Below, one
+# join at a time, and `--join` and `--widen` are refused.
+AREA_LOCKS_SINCE = "4.16.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:

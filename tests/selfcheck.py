@@ -18199,8 +18199,11 @@ def _join_reads_with_two_joins():
     with tempfile.TemporaryDirectory() as tmp:
         _, a, _ = _work_origin(Path(tmp))
         m0 = _g(a, "rev-parse", "HEAD").stdout.strip()
-        _g(a, "tag", "-a", "claim/ricongiungimento", "-m",
-           "claim\n\nbranch: work/ricongiungimento-1\n", m0)
+        # From 4.16.0 (`AREA_LOCKS_SINCE`) a join's root is read from its own locks: join 1 and
+        # join 3 each hold one, so that join 3 is read on its line and not as a join with none.
+        for n, area in ((1, "a"), (3, "b")):
+            _g(a, "tag", "-a", f"claim/ricongiungimento/prodotto/{area}", "-m",
+               f"claim\n\nbranch: work/ricongiungimento-{n}\n", m0)
         args = argparse.Namespace(root=a, remote="origin", main="main", retries=1, pause=0)
         for join in ("work/ricongiungimento-1", "work/ricongiungimento-2", "work/ricongiungimento-3"):
             _g(a, "branch", join, "origin/main")
@@ -19374,7 +19377,8 @@ def _join_drop_act():
         _g(tree, "reset", "-q", "--hard", at)
         (notes / "a.md").write_text((notes / "a.md").read_text() + "x\n", encoding="utf-8")
         rc, out = drop("DEC-900", "DEC-901")
-        if rc != 2 or "join --corrections" not in out or head() != at:
+        # From 4.16.0 (`AREA_LOCKS_SINCE`) on the main line, the line printed names the join.
+        if rc != 2 or "join --join 1 --corrections" not in out or head() != at:
             problems.append(f"--drop-act over changes not committed: exit {rc}, {out[-300:]!r}")
         _g(tree, "checkout", "-q", "--", "notes/a.md")
         # The meetings: the card where the two cascades meet the thread's effect, before.
@@ -20420,10 +20424,18 @@ def _join_fixes_heads():
         _commit_all(b, "a commit after the opening")
         _g(b, "push", "-q", "origin", "work/a-ki-003")
         moved = _g(b, "rev-parse", "HEAD").stdout.strip()
+        # From 4.16.0 (`AREA_LOCKS_SINCE`) the commit after the opening writes the root, which the
+        # join does not hold: named alone the threads would open a join of their own, refused on
+        # `prodotto:a`, so the join is named, and each line it prints carries it.
         rc, out = _work(a, "join", "--who", "Owner", "a-ki-003", "a-ki-004")
+        if rc != 2 or _q_merged(a) or '`join --join 1 --who "Owner" a-ki-003 a-ki-004`' not in out:
+            problems.append(f"threads that write more than the open join holds, named alone: not "
+                            f"refused with the line that merges them into it (exit {rc}): "
+                            f"{out[-500:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--join", "1", "a-ki-003", "a-ki-004")
         if rc != 1 or _q_merged(a) or "work/a-ki-003 waits for the next join" not in out \
                 or heads["work/a-ki-003"][:12] not in out or moved[:12] not in out \
-                or '`join --who "Owner" a-ki-004`' not in out:
+                or '`join --who "Owner" --join 1 a-ki-004`' not in out:
             problems.append(f"a thread moved since the opening (exit {rc}, merged "
                             f"{_q_merged(a)}): {out[-500:]!r}")
         rc, out = _work(a, "join", "--who", "Owner", "a-ki-004")
@@ -20510,7 +20522,9 @@ def _join_late_threads():
                             f"{out[-400:]!r}")
         _partial_put(log, ["read: 0123456789ab whole", "- a finding"])
         _q_thread(a, "KI-004")
-        lines = ['join --abandon --who "Owner"', 'join --from 1 --who "Owner"',
+        # From 4.16.0 (`AREA_LOCKS_SINCE`) the line that abandons it names the join; the resume's
+        # number is not known before it opens.
+        lines = ['join --abandon --join 1 --who "Owner"', 'join --from 1 --who "Owner"',
                  'join --who "Owner" a-ki-002 a-ki-003 a-ki-004']
         for how in ("in the join's copy, not committed", "committed",
                     "committed, read at the tip alone, the join's copy removed"):
@@ -20527,7 +20541,9 @@ def _join_late_threads():
                 problems.append(f"a pass spent, its log {how}: the late thread not refused before "
                                 f"any merge, with the three lines (exit {rc}): {out[-600:]!r}")
         # A thread the opening fixed, moved since, once a pass is spent: refused as any late
-        # thread, before the wait for a moved one is said.
+        # thread, before the wait for a moved one is said. Its new commit writes the root, an area
+        # the join does not hold: from 4.16.0 (`AREA_LOCKS_SINCE`) `join` naming it goes on with
+        # the open join only with `--join 1` -- without, it would open another.
         c = a.parent / "docs--a-ki-005"
         _partial_put(c / "notes.md", ["after the opening"])
         _commit_all(c, "a commit after the opening")
@@ -20535,7 +20551,7 @@ def _join_late_threads():
         fixed = _g(a, "for-each-ref", "--format=%(contents)",
                    "refs/tags/id/ricongiungimento-1").stdout
         head = _g(a, "rev-parse", "work/ricongiungimento-1").stdout.strip()
-        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-005")
+        rc, out = _work(a, "join", "--who", "Owner", "--join", "1", "a-ki-002", "a-ki-005")
         if "head: work/a-ki-005 " not in fixed or rc != 2 \
                 or "not merged: work/a-ki-005" not in out or "fixed its head" in out \
                 or 'join --who "Owner" a-ki-002 a-ki-003 a-ki-005' not in out \
@@ -20847,8 +20863,9 @@ def _join_drop_thread():
         unchanged(a, origin, "--drop with --from", ("--from", "1", "--drop", "a-h"),
                   "`--drop` leaves a thread out of the join that is open", 2)
         (tree / "notes" / "e.md").write_text("e1 changed\n", encoding="utf-8")
+        # From 4.16.0 (`AREA_LOCKS_SINCE`) on the main line, the line printed names the join.
         unchanged(a, origin, "changes not committed", ("--drop", "a-h"),
-                  "has changes not committed: `join --corrections", 2)
+                  "has changes not committed: `join --join 1 --corrections", 2)
         _g(tree, "checkout", "-q", "--", ".")
         (tree / "framework.yaml").write_text(f"framework_version: {below}\n", encoding="utf-8")
         _commit_all(tree, "below the pin")
@@ -21454,7 +21471,9 @@ def _join_ways_out_say_drop():
             tmp = Path(tmp)
             a, tree = _q_ways_world(tmp, pin)
             drop = pin is None
-            want = '`join --drop t --who "Owner"`' if drop else "`join --abandon` and a join"
+            # From 4.16.0 (`AREA_LOCKS_SINCE`) on the main line, each line printed for the join
+            # names it, `--join 1`.
+            want = '`join --join 1 --drop t --who "Owner"`' if drop else "`join --abandon` and a join"
             rc, out = _work(a, "join", "--who", "Owner", "--finish")
             if rc != 2 or "CHG-001 (not written), of work/t" not in out or want not in out:
                 problems.append(f"pinned {pin or 'nothing'}: --finish on a change not implemented "
@@ -21473,7 +21492,7 @@ def _join_ways_out_say_drop():
                 problems.append(f"pinned {pin or 'nothing'}: --finish on a decision not accepted "
                                 f"(exit {rc}): {out[-400:]!r}")
             rc, out = _work(tree, "renumber", "DEC-050", "--who", "Owner")
-            said = "`join --drop t`, which resumes the join without it" if drop \
+            said = "`join --join 1 --drop t`, which resumes the join without it" if drop \
                 else "(`join --abandon`)"
             if rc != 2 or "DEC-050 comes from work/t, which this join merged" not in out \
                     or said not in out:
@@ -21493,13 +21512,15 @@ def _join_ways_out_say_drop():
                 problems.append(f"pinned {pin or 'nothing'}: the BR003 of the join's branch on a "
                                 f"number a merged thread created: {br or r.stderr[-300:]!r}")
             rc, out = _work(tree, "check")
-            said = "`join --drop <thread>`, which resumes the join" if drop else "(`join --abandon`)"
+            said = "`join --join 1 --drop <thread>`, which resumes the join" if drop \
+                else "(`join --abandon`)"
             if "BR003" not in out or said not in out:
                 problems.append(f"pinned {pin or 'nothing'}: check on the join's branch, the way "
                                 f"out of a BR003 (exit {rc}): {out[-400:]!r}")
             if drop:
                 rc, out = _work(a, "join", "--who", "Owner", "--drop-act", "work/t")
-                if rc != 2 or "a thread already merged is left out with `join --drop t" not in out:
+                if rc != 2 or "a thread already merged is left out with `join --join 1 --drop t" \
+                        not in out:
                     problems.append(f"--drop-act given a thread (exit {rc}): {out[-300:]!r}")
     # `--merge` stopped by the forge on one thread, in this process on a fake `gh`.
     link, name, sha = "https://github.com/acme/app/pull/7", "work/q-chg-007", "a" * 40
@@ -23569,8 +23590,10 @@ def _p11_commands_by_product():
         if not nothing():
             problems.append("a join refused on the root left a branch or a claim on the remote")
         run(("join", "--who", "sara", "p-ki-001"), 0, why="a join of p by p's product owner")
-        # A thread added to the open join: on what it writes and on the thread's forecast.
-        run(("join", "--who", "sara", "p-ki-001", "p-ki-005"), 2,
+        # A thread added to the open join: on what it writes and on the thread's forecast. From
+        # 4.16.0 (`AREA_LOCKS_SINCE`) a thread that writes an area the join does not hold, the
+        # root, is brought into it by `--join 1`: named alone, it would open a join of its own.
+        run(("join", "--who", "sara", "--join", "1", "p-ki-001", "p-ki-005"), 2,
             ["`radice`", "STACK.md", "Nothing was merged."],
             why="a thread that writes the root added to the open join by p's product owner")
         if "joined: work/p-ki-005" in _g(a, "log", "--format=%B",
@@ -23614,8 +23637,9 @@ def _p11_commands_by_product():
         if _g(jt, "push", "-q", "origin", branch, ok=False).returncode:
             return problems + ["the signature by hand could not be pushed: nothing more is read"]
         before = main_at()
+        # From 4.16.0 (`AREA_LOCKS_SINCE`) a command line printed for a join carries its number.
         run(("join", "--who", "sara", "--merge"), 2,
-            ["signed by ugo, vera, who do not hold", "join --finish --who \"sara\"",
+            ["signed by ugo, vera, who do not hold", "join --join 1 --finish --who \"sara\"",
              "Nothing was merged."], ["anna,"],
             why="a join signed by names that do not hold `join` on what it lands, landed")
         if main_at() != before:
@@ -24391,6 +24415,1122 @@ def _p12_roles_by_product_written_alike():
     if "`product_roles`" not in lc006 or "`area:" not in lc006:
         problems.append("LC006 in checks.yaml does not name `product_roles` and the `area:` "
                         "lines")
+    return problems
+
+
+# --- 4.16.0 passo 13, P1-P3: i lucchetti per area, la scelta del ricongiungimento, l'impronta che cresce ---
+
+
+@check("from 4.16.0 the areas of a join are its locks, and back")
+def _p13_lock_names():
+    # P1, on `branches.py`: one lock for each area, the single lock for everything, and none for
+    # what is not a ref git accepts, which is everything; a claim on an element is never a lock.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_names")
+    B = v._branches
+    if not all(hasattr(B, n) for n in ("lock_name", "lock_area", "read_area", "JOIN_LOCK")) \
+            or not hasattr(v, "AREA_LOCKS_SINCE"):
+        return ["branches.py has no lock_name, lock_area, read_area or JOIN_LOCK, or validate.py "
+                "no AREA_LOCKS_SINCE"]
+    app = "codice:repository:product:q:app"
+    for area, want in (("prodotto:p", "ricongiungimento/prodotto/p"),
+                       ("piattaforma", "ricongiungimento/piattaforma"),
+                       ("radice", "ricongiungimento/radice"),
+                       (app, "ricongiungimento/codice/repository/product/q/app"),
+                       ("tutto", "ricongiungimento"),
+                       ("codice:repository:platform:a..b", None), ("prodotto:x.lock", None),
+                       ("prodotto:a b", None), ("nope:x", None)):
+        if B.lock_name(area) != want:
+            problems.append(f"lock_name({area!r}) is {B.lock_name(area)!r}, not {want!r}")
+        if want is not None and B.lock_area(want) != area:
+            problems.append(f"lock_area({want!r}) is {B.lock_area(want)!r}, not {area!r}")
+    if B.lock_name("prodotto:radice") in (None, B.lock_name("radice")):
+        problems.append("the lock of a product named `radice` is the root's")
+    for name in ("OD-001", "p/RSK-001", "ricongiungimento/nope", "ricongiungimento-1"):
+        if B.lock_area(name) is not None:
+            problems.append(f"lock_area({name!r}) reads a claim of an element as a lock")
+    for text in ("prodotto:p", "piattaforma", "radice", "tutto", app):
+        if B.read_area(text) != text:
+            problems.append(f"read_area({text!r}) is {B.read_area(text)!r}")
+    for text in ("nope:x", "codice:repo-x", "prodotto:", "prodotto:a/b"):
+        if B.read_area(text) is not None:
+            problems.append(f"read_area({text!r}) reads {B.read_area(text)!r}")
+    return problems
+
+
+def _p13_safe(fn):
+    """A check of this block whose git call fails -- a ref the step under test did not make --
+    reports it as a problem, and the run goes on to the next check."""
+    def run():
+        try:
+            return fn()
+        except RuntimeError as e:
+            return [f"stopped: {str(e)[-500:]}"]
+    run.__name__ = fn.__name__
+    return run
+
+
+def _p13_world(tmp: Path, pinned: str, sara: bool = False, anchor: bool = False,
+               root_entry: bool = False) -> tuple[Path, Path, Path]:
+    """A remote and two clones of it, `a` for Owner and `b` for Bea, in the additive mode pinned at
+    `pinned`, both holding `join` for the repository; with `sara`, sara product owner of `p` alone.
+    The products `p` and `q`, each with its manifest; four threads ready, `p-ki-001`, `p-ki-003`
+    and `p-ki-007` on `products/p/OPEN.md`, the last writing the root's `STACK.md` too, and
+    `q-ki-002` on `products/q/OPEN.md`; with `anchor`, `KI-009` of `q` with no `affects` too, which
+    the to-do keeps to be anchored at a join; with `root_entry`, `KI-020` in the root's `OPEN.md`,
+    `products: [p]` and no `affects`, kept the same way."""
+    origin = tmp / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                   env={**os.environ, **_WORK_ENV})
+    seed = _Repo(tmp / "seed")
+    seed.write("framework.yaml", f"framework_version: {pinned}\n")
+    seed.write(".framework/work.yaml",
+               f"mode: additive\npeople: [Owner, Bea{', sara' if sara else ''}]\nroles:\n"
+               "  admin: {people: [Owner, Bea], can: [write, implement, decide, join, "
+               "administer]}\n" + ("product_roles:\n  p: {product-owner: [sara]}\n" if sara else ""))
+    seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+    for product, entries in (("p", ("KI-001", "KI-003", "KI-007")), ("q", ("KI-002",))):
+        seed.write(f"products/{product}/product.yaml",
+                   "schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+                   f"lifecycle: living\nstatus: active\nproducts: [{product}]\nname: {product}\n"
+                   "owners: [o]\ncreated: 2026-01-01 09:00\nlast_review: 2026-01-01 09:10\n")
+        seed.write(f"products/{product}/OPEN.md", _register({
+            **{k: {"status": "open", "affects": f"[products/{product}/OPEN.md#{k}]"}
+               for k in entries}, **({"KI-009": {"status": "open"}}
+                                     if anchor and product == "q" else {})}))
+    seed.write("STACK.md", _p10_stack({"query-engine": ("DuckDB", "[all]")}))
+    if root_entry:
+        seed.write("OPEN.md", _register({"KI-020": {"status": "open", "products": "[p]"}}))
+    seed.validate("--emit-index")
+    seed.commit("base", "2026-06-01T09:00:00+02:00")
+    seed.git("remote", "add", "origin", str(origin))
+    seed.git("push", "-q", "origin", "main")
+    clones = []
+    for parent in ("projects", "other"):
+        c = tmp / parent / "docs"
+        c.parent.mkdir()
+        subprocess.run(["git", "clone", "-q", str(origin), str(c)], check=True,
+                       env={**os.environ, **_WORK_ENV})
+        clones.append(c)
+    a, b = clones
+    for thread, entry, product, stack in (("p-ki-001", "KI-001", "p", False),
+                                          ("p-ki-003", "KI-003", "p", False),
+                                          ("p-ki-007", "KI-007", "p", True),
+                                          ("q-ki-002", "KI-002", "q", False)):
+        rc, out = _work(a, "open", "--who", "Owner", "--thread", thread)
+        tree = a.parent / f"docs--{thread}"
+        if rc or not tree.is_dir():
+            raise RuntimeError(f"open --thread {thread}: exit {rc}: {out[-300:]}")
+        reg = tree / "products" / product / "OPEN.md"
+        reg.write_text(reg.read_text().replace(f"  {entry}:\n    status: open",
+                                               f"  {entry}:\n    status: decided"))
+        if stack:
+            (tree / "STACK.md").write_text((tree / "STACK.md").read_text() + "\nA note.\n")
+        _commit_all(tree, f"{entry} closed")
+        _g(tree, "push", "-q", "origin", f"work/{thread}")
+    return origin, a, b
+
+
+def _p13_refs(origin: Path, prefix: str = "") -> dict[str, str]:
+    """The remote's refs under `prefix`, each with the commit it points at."""
+    rows = _g(origin, "for-each-ref", "--format=%(refname) %(*objectname) %(objectname)",
+              *( [prefix] if prefix else [])).stdout.split("\n")
+    out = {}
+    for row in filter(None, rows):
+        parts = row.split()
+        out[parts[0]] = parts[1] if len(parts) == 3 else parts[-1]
+    return out
+
+
+@check("from 4.16.0 a join of one product and a join of another are open together, and a third on one of their areas is refused")
+@_p13_safe
+def _p13_two_joins_together():
+    # The owner's case: a join of `p` does not stop one of `q`. Each step finds its join by
+    # `--join <n>`, by its copy, or as the one that holds every area of the threads; `join` with
+    # no names opens what no join holds and says the rest (D-1). Below the pin, as before.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_two")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        origin, a, b = _p13_world(tmp, since)
+        refs = lambda: _p13_refs(origin)
+
+        def run(where, args, want, says=(), absent=(), why=""):
+            rc, out = _work(where, *args)
+            if rc != want or not all(s in out for s in says) or any(s in out for s in absent):
+                problems.append(f"{why}: exit {rc}, expected {want}, saying {list(says)}"
+                                + (f" and not {list(absent)}" if absent else "")
+                                + f": {out[-900:]!r}")
+            return out
+
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        got = refs()
+        root = got.get("refs/tags/id/ricongiungimento-1")
+        if "refs/heads/work/ricongiungimento-1" not in got or lock in got \
+                or not root or got.get(f"{lock}/prodotto/p") != root:
+            problems.append(f"the join of p does not hold the lock of p alone, at its "
+                            f"reservation: {sorted(k for k in got if 'ricongiungimento' in k)}")
+        # A thread and every area beside the join of p: refused, and no line printed that brings
+        # them into it, which a join by area never widens to every area.
+        before = refs()
+        out = run(a, ("join", "--who", "Owner", "--widen", "tutto", "p-ki-003"), 2,
+                  ["Nothing was opened."], why="a join of every area beside the join of p")
+        if re.search(r"`join --join 1[^`]*--widen tutto", out) or refs() != before:
+            problems.append(f"a join of every area refused beside a join by area gives a line "
+                            f"into it, or changed the remote: {out[-600:]!r}")
+        # D-1: Bea's `join` with no names opens what no join holds, and says the rest.
+        out = run(b, ("join", "--who", "Bea"), 0, why="a join with no names beside the join of p")
+        got = refs()
+        if got.get(f"{lock}/prodotto/q") != got.get("refs/tags/id/ricongiungimento-2") \
+                or f"{lock}/radice" in got:
+            problems.append(f"the second join does not hold q alone: {sorted(got)}")
+        if "joined: work/q-ki-002" not in _g(b, "log", "--format=%B",
+                                              "work/ricongiungimento-2").stdout \
+                or "joined: work/p-" in _g(b, "log", "--format=%B",
+                                           "work/ricongiungimento-2").stdout:
+            problems.append("the second join did not merge q-ki-002 alone")
+        for thread in ("p-ki-001", "p-ki-003", "p-ki-007"):
+            if not re.search(rf"work/{thread} waits for work/ricongiungimento-1\b[^\n]*"
+                             rf"--join 1 --who \"Bea\" {thread}", out):
+                problems.append(f"{thread} is not said waiting for ricongiungimento-1 with "
+                                f"`--join 1`: {out[-900:]!r}")
+        # A third, on an area the first holds: refused whole, the remote as it was.
+        before = refs()
+        run(b, ("join", "--who", "Bea", "p-ki-007"), 2,
+            ["`prodotto:p`", "ricongiungimento-1", "Owner", "Nothing was opened.",
+             '`join --join 1 --who "Bea" p-ki-007`'],
+            why="a join on p and the root beside the join of p")
+        if refs() != before:
+            problems.append("a refused opening changed the remote")
+        # Gone on with from the main copy, the join holding every area of the thread.
+        run(a, ("join", "--who", "Owner", "p-ki-003"), 0, ["It goes on from where it is"],
+            why="a thread of p added to the join of p from the main copy")
+        one = a.parent / "docs--ricongiungimento-1"
+        if "joined: work/p-ki-003" not in _g(one, "log", "--format=%B").stdout:
+            problems.append("p-ki-003 is not merged in the join of p")
+        if refs() != before:
+            problems.append("a thread within the join's areas took a lock")
+        # With `--join`, a thread that writes the root too: the lock taken before the merge.
+        run(a, ("join", "--who", "Owner", "--join", "1", "p-ki-007"), 0,
+            why="a thread of p and the root added to the join of p with --join")
+        got = refs()
+        if got.get(f"{lock}/radice") != root \
+                or "branch: work/ricongiungimento-1" not in _g(
+                    origin, "for-each-ref", "--format=%(contents)", f"{lock}/radice").stdout:
+            problems.append("the lock of the root was not taken at the join's root, for it")
+        if "joined: work/p-ki-007" not in _g(one, "log", "--format=%B").stdout:
+            problems.append("p-ki-007 is not merged in the join of p")
+        # Each step finds its join.
+        run(a, ("join", "--who", "Owner", "--finish", "--review", "full"), 2,
+            ["work/ricongiungimento-1", "work/ricongiungimento-2", "--join"],
+            why="--finish from the main copy with two joins open")
+        run(b, ("join", "--who", "Bea", "--finish", "--join", "2", "--review", "full"), 0,
+            why="--finish --join 2")
+        run(one, ("join", "--who", "Owner", "--finish", "--review", "full"), 0,
+            ["--join 1 --merge"], why="--finish in the copy of the join of p")
+        data = json.loads(_work(a, "list", "--json")[1] or "{}")
+        if any("ricongiungimento" in k for k in data.get("landed", {})):
+            problems.append(f"list says a join open is closed: {data.get('landed')}")
+        run(b, ("join", "--who", "Bea", "--merge", "--join", "2"), 0, why="--merge --join 2")
+        got = refs()
+        if any("prodotto/q" in k or k.endswith("ricongiungimento-2") and "heads" in k
+               for k in got) or f"{lock}/prodotto/p" not in got or f"{lock}/radice" not in got:
+            problems.append(f"the landing of q took off other than its own: {sorted(got)}")
+        run(a, ("join", "--who", "Owner", "--merge", "--join", "1"), 2, ["moved past"],
+            why="--merge of the join of p after the main line moved")
+        rc, out = _work(one, "sync", "--who", "Owner")
+        if rc:
+            problems.append(f"sync in the join of p: exit {rc}: {out[-400:]!r}")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 0,
+            why="--finish --join 1 after the sync")
+        run(a, ("join", "--who", "Owner", "--merge", "--join", "1"), 0, why="--merge --join 1")
+        left = [k for k in refs() if k.startswith(lock)]
+        if left:
+            problems.append(f"locks left after both joins landed: {left}")
+    # Below the pin: one join at a time, as before.
+    below = _previous_version(since)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), below)
+        rc, out = _work(a, "join", "--who", "Owner", "p-ki-001")
+        if rc or lock not in _p13_refs(origin):
+            problems.append(f"pinned at {below}, the join holds no single lock: exit {rc}: "
+                            f"{out[-300:]!r}")
+        rc, out = _work(b, "join", "--who", "Bea", "q-ki-002")
+        if rc or "It goes on from where it is" not in out:
+            problems.append(f"pinned at {below}, a thread of q does not go on in the open join: "
+                            f"exit {rc}: {out[-300:]!r}")
+        rc, out = _work(b, "join", "--who", "Bea", "--join", "1", "q-ki-002")
+        if rc != 2 or since not in out:
+            problems.append(f"pinned at {below}, --join is not refused with {since}: exit {rc}: "
+                            f"{out[-300:]!r}")
+    return problems
+
+
+
+def _p13_inproc(x, root: Path, *args: str) -> tuple[int, str]:
+    """`work.py` run inside this process, `x` the module loaded: its exit and what it said."""
+    out, argv, code = io.StringIO(), sys.argv, 0
+    sys.argv = ["work.py", "--root", str(root), "--retries", "1", "--pause", "0", *args]
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
+            code = x.main()
+    except SystemExit as e:
+        code = e.code if isinstance(e.code, int) else 1
+    finally:
+        sys.argv = argv
+    return code, out.getvalue()
+
+
+def _p13_race(x, then):
+    """`x.Project.push` hooked: before its first push the other clone runs `then()`, after the
+    fetch and the reads of this one, as when two people run at one moment. The hook is taken off
+    by the caller (`x.Project.push = real`)."""
+    real, said = x.Project.push, {}
+
+    def push(self, refspecs, expect, extra=()):
+        if "other" not in said:
+            said["other"] = then()
+        return real(self, refspecs, expect, extra)
+    x.Project.push = push
+    return real, said
+
+
+@check("from 4.16.0 two openings in a race: a number taken goes to the next one, an area taken is refused")
+@_p13_safe
+def _p13_race_at_the_opening():
+    # P1, §1.1: the atomic push decides. B, in this process, has read the remote and the locks;
+    # A opens in between. The remote refuses B's push whole; B reads again and tells a number
+    # taken -- the next one -- from an area taken, or every area -- refused, nothing left here.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_race")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+    for case, theirs, mine in (("disjoint", ("p-ki-001",), ("q-ki-002",)),
+                               ("the same area", ("p-ki-001",), ("p-ki-003",)),
+                               ("every area", ("--no-threads",), ("q-ki-002",))):
+        x = _load(WORK, f"work_for_p13_race_{case.replace(' ', '_')}")
+        with tempfile.TemporaryDirectory() as tmp:
+            origin, a, b = _p13_world(Path(tmp), since)
+            real, said = _p13_race(x, lambda: _work(a, "join", "--who", "Owner", *theirs))
+            try:
+                rc, out = _p13_inproc(x, b, "join", "--who", "Bea", *mine)
+            finally:
+                x.Project.push = real
+            refs = _p13_refs(origin)
+            who = lambda ref: re.search(r"^who: (.*)$", _g(origin, "for-each-ref",
+                                                           "--format=%(contents)", ref).stdout,
+                                        re.M)
+            if said.get("other", (1,))[0] != 0:
+                problems.append(f"{case}: A's opening in the race failed: {said.get('other')}")
+                continue
+            if case == "disjoint":
+                if rc or "was taken a moment ago" not in out \
+                        or refs.get(f"{lock}/prodotto/q") != refs.get("refs/tags/id/ricongiungimento-2") \
+                        or refs.get(f"{lock}/prodotto/p") != refs.get("refs/tags/id/ricongiungimento-1") \
+                        or not who(f"{lock}/prodotto/q") or who(f"{lock}/prodotto/q").group(1) != "Bea":
+                    problems.append(f"disjoint areas, one number: B is not the next join, exit "
+                                    f"{rc}: {out[-600:]!r}: {sorted(k for k in refs if 'ricong' in k)}")
+                continue
+            word = "`prodotto:p`" if case == "the same area" else "every area"
+            if rc != 2 or word not in out or "ricongiungimento-1" not in out \
+                    or "Nothing was opened." not in out:
+                problems.append(f"{case}: B is not refused naming the join that holds it, exit "
+                                f"{rc}: {out[-600:]!r}")
+            if "refs/tags/id/ricongiungimento-2" in refs or any(
+                    who(k) is None or who(k).group(1) != "Owner" for k in refs
+                    if k.startswith(lock) or k == "refs/tags/id/ricongiungimento-1"):
+                problems.append(f"{case}: the remote holds a lock or a number of B's: "
+                                f"{sorted(k for k in refs if 'ricong' in k)}")
+            mine_here = [r.split("\x00")[0].strip() for r in _g(
+                b, "for-each-ref", "--format=%(refname)%00%(contents)%00%00", "refs/tags/claim",
+                "refs/tags/id").stdout.split("\x00\x00") if "who: Bea" in r]
+            if mine_here or _g(b, "rev-parse", "--verify", "-q", "refs/heads/work/"
+                                "ricongiungimento-1", ok=False).returncode == 0:
+                problems.append(f"{case}: B kept a tag or the branch of its opening here: "
+                                f"{mine_here}")
+    return problems
+
+
+
+@check("from 4.16.0 the footprint grown past the locks: check says it, --finish refuses, --widen takes, --merge reads the locks again")
+@_p13_safe
+def _p13_footprint_grown():
+    # P3 and `--widen`: what a join writes, on its true diff, within the locks it holds; an area
+    # more taken with `--widen` where it is free, at the join's root and with its branch, the
+    # branch pushed onto itself as the remote has it; everything never taken after the opening;
+    # and the race of `--widen` with `--abandon`, both ways, leaves no lock with no branch.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_footprint")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+    trailer = lambda where, ref: _g(where, "log", "--format=%(trailers:key=Ricongiungimento-di,"
+                                    "valueonly)", ref).stdout.split()
+
+    def run(where, args, want, says=(), absent=(), why=""):
+        rc, out = _work(where, *args)
+        if rc != want or not all(s in out for s in says) or any(s in out for s in absent):
+            problems.append(f"{why}: exit {rc}, expected {want}, saying {list(says)}"
+                            + (f" and not {list(absent)}" if absent else "") + f": {out[-900:]!r}")
+        return out
+
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since, anchor=True)
+        refs = lambda: _p13_refs(origin)
+        # The entries to anchor of the join's areas alone: q's waits for a join that holds q.
+        out = run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        listed = out.partition("To anchor at this join")[2].partition("\n\n")[0]
+        if "KI-009" in listed or not re.search(r"Not anchored here[^\n]*KI-009", out):
+            problems.append(f"the join of p anchors q's KI-009, or does not say it waits: "
+                            f"{out[:900]!r}")
+        one = a.parent / "docs--ricongiungimento-1"
+        (one / "STACK.md").write_text((one / "STACK.md").read_text() + "\nA correction.\n")
+        _commit_all(one, "a correction on the root")
+        rc, out = _work(one, "check")
+        rcj, js = _work(one, "check", "--json")
+        data = json.loads(js[js.find("{"):] or "{}") if "{" in js else {}
+        failed = 1 if data.get("counts", {}).get("error") or data.get("hand_maintained") else 0
+        if "`radice`" not in out or "STACK.md" not in out \
+                or "--widen radice" not in out or rc != failed or rcj != failed \
+                or "radice" not in data.get("outside_locks", {}):
+            problems.append(f"check on a join that writes the root, holding p: exit {rc}, "
+                            f"validator {failed}: {out[-700:]!r}; {data.get('outside_locks')}")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 2,
+            ["`radice`", "STACK.md", "join --join 1 --widen radice", "Nothing was signed."],
+            why="--finish of a join that writes the root, holding p")
+        if trailer(a, "work/ricongiungimento-1"):
+            problems.append("a refused --finish signed")
+        # The root held by another join, then let go.
+        run(b, ("join", "--who", "Bea", "--no-threads", "--widen", "radice"), 0,
+            why="a join with no thread that declares the root")
+        if f"{lock}/radice" not in refs() or lock in refs():
+            problems.append(f"--no-threads --widen radice does not hold the root alone: "
+                            f"{sorted(k for k in refs() if 'claim' in k)}")
+        run(a, ("join", "--who", "Owner", "--widen", "radice", "--join", "1"), 2,
+            ["`radice`", "ricongiungimento-2", "Nothing was taken."],
+            why="--widen of an area another join holds")
+        run(b, ("join", "--who", "Bea", "--abandon", "--join", "2"), 0, why="the other abandoned")
+        tip = refs().get("refs/heads/work/ricongiungimento-1")
+        run(a, ("join", "--who", "Owner", "--widen", "radice", "--join", "1"), 0,
+            why="--widen of an area let go")
+        got = refs()
+        if got.get(f"{lock}/radice") != got.get("refs/tags/id/ricongiungimento-1") \
+                or "branch: work/ricongiungimento-1" not in _g(
+                    origin, "for-each-ref", "--format=%(contents)", f"{lock}/radice").stdout \
+                or got.get("refs/heads/work/ricongiungimento-1") != tip:
+            problems.append("--widen did not take the root at the join's root, for its branch, "
+                            "leaving the remote's branch as it was")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 0,
+            why="--finish once the root is held")
+        # A lock taken off by hand after --finish: --merge reads the locks again.
+        _g(a, "push", "-q", "origin", f":{lock}/radice")
+        main = refs().get("refs/heads/main")
+        run(a, ("join", "--who", "Owner", "--merge", "--join", "1"), 2,
+            ["`radice`", "Nothing was merged."], why="--merge with a lock taken off by hand")
+        if refs().get("refs/heads/main") != main:
+            problems.append("a refused --merge moved the main line")
+        run(a, ("join", "--who", "Owner", "--widen", "radice", "--join", "1"), 0,
+            why="--widen again")
+        run(a, ("join", "--who", "Owner", "--merge", "--join", "1"), 0, why="--merge, the root held")
+        # A product born on the join's branch, then a landed join widened.
+        run(a, ("join", "--who", "Owner", "p-ki-003"), 0, why="a second join of p")
+        two = a.parent / "docs--ricongiungimento-3"
+        (two / "products" / "n").mkdir(parents=True, exist_ok=True)
+        (two / "products" / "n" / "x.md").write_text("A product born here.\n")
+        _commit_all(two, "a product born on the join's branch")
+        run(a, ("join", "--who", "Owner", "--finish", "--review", "full"), 2,
+            ["`prodotto:n`", "Nothing was signed."], why="--finish of a join that writes a new product")
+        run(a, ("join", "--who", "Owner", "--widen", "prodotto:n"), 0, ["is not on"],
+            why="--widen of a product the main line does not have")
+        run(a, ("join", "--who", "Owner", "--finish", "--review", "full"), 0,
+            why="--finish once the new product is held")
+        _g(a, "fetch", "-q", "origin")
+        _g(a, "merge", "-q", "--no-ff", "-m", "Merge work/ricongiungimento-3 into main",
+           "origin/work/ricongiungimento-3")
+        _g(a, "push", "-q", "origin", "main")
+        run(a, ("join", "--who", "Owner", "--widen", "piattaforma"), 2, ["already"],
+            why="--widen of a join landed and not closed")
+        if f"{lock}/piattaforma" in refs():
+            problems.append("--widen of a landed join took a lock")
+    # Everything, on a join by area: never widened to, left by --abandon and --from.
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since, anchor=True)
+        refs = lambda: _p13_refs(origin)
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        out = run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="a join of q beside it")
+        if not re.search(r"To anchor at this join[^\n]*\n  - [^\n]*KI-009", out) \
+                or "Not anchored here" in out:
+            problems.append(f"the join of q does not anchor q's KI-009: {out[:900]!r}")
+        one = a.parent / "docs--ricongiungimento-1"
+        (one / "framework.yaml").write_text((one / "framework.yaml").read_text() + "# a note\n")
+        _commit_all(one, "the configuration written")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 2,
+            ["`tutto`", "--abandon", "join --from 1", "Nothing was signed."], ["--widen tutto"],
+            why="--finish of a join by area that writes the configuration")
+        before = refs()
+        run(a, ("join", "--who", "Owner", "--widen", "tutto", "--join", "1"), 2,
+            ["Nothing was taken."], why="--widen tutto on a join by area")
+        if refs() != before:
+            problems.append("--widen tutto changed the remote")
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "1"), 0, why="abandoned")
+        run(a, ("join", "--who", "Owner", "--from", "1"), 1, ["ricongiungimento-2"],
+            why="the resume of a join that writes everything, another open")
+        if any(k.startswith("refs/heads/work/ricongiungimento-3") for k in refs()) \
+                or (a.parent / "docs--ricongiungimento-3").exists():
+            problems.append("a refused resume left its branch or its copy")
+        run(b, ("join", "--who", "Bea", "--abandon", "--join", "2"), 0, why="the other abandoned")
+        run(a, ("join", "--who", "Owner", "--from", "1"), 0, why="the resume, alone")
+        got = refs()
+        if got.get(lock) != got.get("refs/tags/id/ricongiungimento-3") \
+                or any(k.startswith(lock + "/") for k in got):
+            problems.append(f"the resume of a join that writes everything does not hold the "
+                            f"single lock: {sorted(k for k in got if 'claim' in k)}")
+        run(a, ("join", "--who", "Owner", "--finish", "--review", "full"), 0,
+            why="--finish of the resume with the single lock")
+    # The race of --widen and --abandon, both ways: no lock left with no branch.
+    x = _load(WORK, "work_for_p13_widen_race")
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        left = lambda n: [r.split("\x00")[0] for r in _g(
+            origin, "for-each-ref", "--format=%(refname)%00%(contents)%00%00",
+            "refs/tags/claim").stdout.split("\x00\x00")
+            if f"branch: work/ricongiungimento-{n}\n" in r]
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        real, said = _p13_race(x, lambda: _work(b, "join", "--who", "Bea", "--abandon",
+                                                "--join", "1"))
+        try:
+            rc, out = _p13_inproc(x, a, "join", "--who", "Owner", "--widen", "radice",
+                                  "--join", "1")
+        finally:
+            x.Project.push = real
+        if said.get("other", (1,))[0] != 0 or rc != 2 or "no longer on" not in out or left(1):
+            problems.append(f"--widen while the join is abandoned: exit {rc}: {out[-500:]!r}; "
+                            f"left {left(1)}; {said.get('other', ('',''))[1][-300:]!r}")
+        run(a, ("join", "--who", "Owner", "p-ki-003"), 0, why="another join of p")
+        real, said = _p13_race(x, lambda: _work(a, "join", "--who", "Owner", "--widen", "radice",
+                                                "--join", "2"))
+        try:
+            rc, out = _p13_inproc(x, b, "join", "--who", "Bea", "--abandon", "--join", "2")
+        finally:
+            x.Project.push = real
+        if said.get("other", (1,))[0] != 0 or rc != 0 or left(2):
+            problems.append(f"--abandon while the join takes the root: exit {rc}, the other "
+                            f"{said.get('other', ('', ''))[0]}: {out[-500:]!r}; left {left(2)}")
+    # The close of a landing and a lock that reaches the remote between its fetch and its push,
+    # as from a step that read the join before it landed: none left of the join closed.
+    x = _load(WORK, "work_for_p13_close_race")
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        left = lambda n: [r.split("\x00")[0] for r in _g(
+            origin, "for-each-ref", "--format=%(refname)%00%(contents)%00%00",
+            "refs/tags/claim").stdout.split("\x00\x00")
+            if f"branch: work/ricongiungimento-{n}\n" in r]
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        run(a, ("join", "--who", "Owner", "--finish", "--review", "full"), 0,
+            why="--finish of the join of p")
+        root = _g(origin, "rev-parse", "refs/tags/id/ricongiungimento-1^{commit}").stdout.strip()
+        real, late = x.Project.push, {}
+
+        def push(self, refspecs, expect, extra=()):
+            if not late and ":refs/heads/work/ricongiungimento-1" in refspecs:
+                _g(b, "tag", "-a", "claim/ricongiungimento/radice", "-m",
+                   "claim ricongiungimento/radice\n\nwho: Bea\nbranch: work/ricongiungimento-1\n"
+                   "when: 2026-06-02 09:00 +0200\n", root)
+                late["rc"] = _g(b, "push", "-q", "origin", "refs/tags/claim/ricongiungimento/radice",
+                                ok=False).returncode
+            return real(self, refspecs, expect, extra)
+        x.Project.push = push
+        try:
+            rc, out = _p13_inproc(x, a, "join", "--who", "Owner", "--merge")
+        finally:
+            x.Project.push = real
+        if late.get("rc") != 0 or rc != 0 or left(1):
+            problems.append(f"--merge closing while a lock of the join reaches the remote: exit "
+                            f"{rc}, the late lock pushed {late.get('rc')}: {out[-500:]!r}; left "
+                            f"{left(1)}")
+    return problems
+
+
+
+@check("from 4.16.0 a join with no threads declares its areas, and without a declaration holds every area")
+@_p13_safe
+def _p13_no_threads_declared():
+    # g1 a and f5 a: `--no-threads --widen <area>` holds those areas alone; with no declaration,
+    # every area, the single lock, which opens only where no join is open and then holds every
+    # thread's areas. The roles by product read the declaration.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_declared")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+
+    def run(where, args, want, says=(), absent=(), why=""):
+        rc, out = _work(where, *args)
+        if rc != want or not all(s in out for s in says) or any(s in out for s in absent):
+            problems.append(f"{why}: exit {rc}, expected {want}, saying {list(says)}"
+                            + (f" and not {list(absent)}" if absent else "") + f": {out[-900:]!r}")
+        return out
+
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since, sara=True)
+        claims = lambda: sorted(k for k in _p13_refs(origin) if k.startswith(lock))
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "prodotto:p"), 0,
+            why="a join with no thread that declares p")
+        if claims() != [f"{lock}/prodotto/p"]:
+            problems.append(f"--no-threads --widen prodotto:p holds {claims()}")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="a join of q beside the declared one")
+        run(a, ("join", "--who", "Owner", "--no-threads"), 2,
+            ["every area", "ricongiungimento-1", "ricongiungimento-2", "--join <n>"],
+            why="a join with no thread and no declaration beside two joins by area")
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "1"), 0, why="the first abandoned")
+        run(b, ("join", "--who", "Bea", "--abandon", "--join", "2"), 0, why="the second abandoned")
+        run(a, ("join", "--who", "Owner", "--no-threads"), 0, why="a join with no declaration alone")
+        if claims() != [lock]:
+            problems.append(f"--no-threads with no declaration holds {claims()}")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, ["It goes on from where it is"],
+            why="a thread of q into the join that holds every area")
+        if claims() != [lock] or "joined: work/q-ki-002" not in _g(
+                b.parent / "docs--ricongiungimento-3", "log", "--format=%B").stdout:
+            problems.append(f"the thread of q is not merged in the join that holds every area, "
+                            f"or a lock by area was born: {claims()}")
+        run(a, ("join", "--who", "Owner", "--abandon"), 0, why="the join of every area abandoned")
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "nope:x"), 2,
+            ["prodotto:<folder>", "piattaforma", "codice:<repository-id>"],
+            why="--widen of what is no area")
+        if claims():
+            problems.append(f"a refused --widen left {claims()}")
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "prodotto:a..b"), 0,
+            why="--widen of a folder that is no name of ref")
+        if claims() != [lock]:
+            problems.append(f"an area with no name of ref does not take the single lock: {claims()}")
+        run(a, ("join", "--who", "Owner", "--abandon"), 0, why="abandoned")
+        # The roles by product read the declaration.
+        run(a, ("join", "--who", "sara", "--no-threads", "--widen", "prodotto:p"), 0,
+            why="p's product owner opens a join that declares p")
+        run(a, ("join", "--who", "sara", "--abandon"), 0, why="abandoned by whoever opened it")
+        run(a, ("join", "--who", "sara", "--no-threads"), 2, ["for the repository"],
+            why="p's product owner opens a join that holds every area")
+        if claims():
+            problems.append(f"a refused opening left {claims()}")
+    return problems
+
+
+@check("from 4.16.0 the single lock and the locks by area keep each other out, across plugins and pins")
+@_p13_safe
+def _p13_two_forms():
+    # The two forms on one remote: a join opened by a plugin before 4.16.0 holds every area and
+    # is gone on with; the remote refuses one form beside the other; a clone's stale tag of the
+    # other form goes at the fetch; below the pin a lock by area is gone on with as before.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_forms")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+
+    def by_hand(a: Path, n: int, name: str) -> None:
+        """A join opened by hand, as a plugin of before opens it: its branch, the lock `name` and
+        its reservation at the main line, pushed."""
+        branch = f"work/ricongiungimento-{n}"
+        _g(a, "fetch", "-q", "origin")
+        _g(a, "branch", "-f", branch, "origin/main")
+        for tag, what in ((f"claim/{name}", f"claim {name}"),
+                          (f"id/ricongiungimento-{n}", f"reserve ricongiungimento-{n}")):
+            _g(a, "tag", "-a", tag, "-m", f"{what}\n\nwho: Owner\nbranch: {branch}\n"
+               "when: 2026-06-02 09:00 +0200\n", "origin/main")
+        _g(a, "push", "-q", "--atomic", "origin", f"refs/heads/{branch}", f"refs/tags/claim/{name}",
+           f"refs/tags/id/ricongiungimento-{n}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        refs = lambda: _p13_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "p-ki-001")
+        rc2, out2 = _work(a, "join", "--who", "Owner", "--abandon")
+        if rc or rc2:
+            return problems + [f"a join of p, abandoned: exit {rc}, {rc2}: {out2[-300:]!r}"]
+        by_hand(a, 2, "ricongiungimento")
+        rc, out = _work(b, "join", "--who", "Bea", "q-ki-002")
+        if rc or "It goes on from where it is" not in out or "cannot lock ref" in out \
+                or any(k.startswith(lock + "/") for k in refs()):
+            problems.append(f"a thread of q into the join a plugin of before opened: exit {rc}: "
+                            f"{out[-500:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1")
+        if rc != 1 or "every area" not in out or "ricongiungimento-2" not in out \
+                or (a.parent / "docs--ricongiungimento-3").exists() \
+                or "refs/heads/work/ricongiungimento-3" in refs():
+            problems.append(f"the resume of a join by area beside a join of every area: exit "
+                            f"{rc}: {out[-500:]!r}")
+        two = b.parent / "docs--ricongiungimento-2"
+        rc, out = _work(b, "join", "--who", "Bea", "--finish", "--review", "full")
+        rc2, out2 = _work(b, "join", "--who", "Bea", "--merge")
+        if rc or rc2 or lock in refs() or not two.is_dir():
+            problems.append(f"--finish and --merge of the join of before, the only one open: exit "
+                            f"{rc}, {rc2}: {out2[-500:]!r}")
+        # A clone with the tag of the other form, left by a fetch of before: the fetch prunes it.
+        rc, out = _work(a, "join", "--who", "Owner", "p-ki-003")
+        _g(b, "tag", "-a", "claim/ricongiungimento", "-m", "stale", "main")
+        _work(b, "list")
+        here = _g(b, "tag", "-l", "claim/ricongiungimento*").stdout.split()
+        if rc or here != ["claim/ricongiungimento/prodotto/p"]:
+            problems.append(f"a clone with a stale single lock holds after list: {here} (the "
+                            f"join of p: exit {rc})")
+    # The remote refuses one form beside the other, both ways.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _g(tmp, "init", "-q", "--bare", "-b", "main", str(tmp / "o.git"))
+        seed = _Repo(tmp / "s")
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(tmp / "o.git"))
+        seed.git("push", "-q", "origin", "main")
+        seed.git("tag", "-a", "claim/ricongiungimento/prodotto/p", "-m", "p")
+        seed.git("push", "-q", "origin", "refs/tags/claim/ricongiungimento/prodotto/p")
+        other = tmp / "c"
+        _g(tmp, "clone", "-q", "--no-tags", str(tmp / "o.git"), str(other))
+        _g(other, "tag", "-a", "claim/ricongiungimento", "-m", "all")
+        if _g(other, "push", "origin", "refs/tags/claim/ricongiungimento", ok=False).returncode == 0:
+            problems.append("the remote took the single lock beside a lock by area")
+        seed.git("push", "-q", "origin", ":refs/tags/claim/ricongiungimento/prodotto/p")
+        _g(other, "push", "-q", "origin", "refs/tags/claim/ricongiungimento")
+        if subprocess.run(["git", "-C", str(seed.path), "push", "origin",
+                           "refs/tags/claim/ricongiungimento/prodotto/p"],
+                          capture_output=True).returncode == 0:
+            problems.append("the remote took a lock by area beside the single lock")
+    # Below the pin, a lock by area by hand on the remote is the open join, gone on with.
+    below = _previous_version(since)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), below)
+        by_hand(b, 1, "ricongiungimento/prodotto/p")
+        rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+        if rc or "It goes on from where it is" not in out or "cannot lock ref" in out:
+            problems.append(f"pinned at {below}, a join by area made by hand is not gone on with: "
+                            f"exit {rc}: {out[-500:]!r}")
+    return problems
+
+
+
+@check("from 4.16.0 abandon, resume and drop keep to their own join's locks")
+@_p13_safe
+def _p13_abandon_resume_drop():
+    # §1.6: `--abandon` takes off its join's locks alone and writes each in the tag; a resume
+    # takes the form of what it resumes -- the areas of its line, or the single lock --, beside
+    # the joins open, never twice for one tip; `--drop` resumes with the areas left; a number
+    # taken at the push of a resume leaves nothing here.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_resume")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+
+    def run(where, args, want, says=(), absent=(), why=""):
+        rc, out = _work(where, *args)
+        if rc != want or not all(s in out for s in says) or any(s in out for s in absent):
+            problems.append(f"{why}: exit {rc}, expected {want}, saying {list(says)}"
+                            + (f" and not {list(absent)}" if absent else "") + f": {out[-900:]!r}")
+        return out
+
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        refs = lambda: _p13_refs(origin)
+        saved = lambda n: _g(origin, "for-each-ref", "--format=%(contents)",
+                             f"refs/tags/salvataggio/ricongiungimento-{n}").stdout
+        nothing_of = lambda n: not (a.parent / f"docs--ricongiungimento-{n}").exists() \
+            and f"refs/heads/work/ricongiungimento-{n}" not in refs() \
+            and _g(a, "rev-parse", "--verify", "-q", f"refs/heads/work/ricongiungimento-{n}",
+                   ok=False).returncode != 0 \
+            and not _g(a, "tag", "-l", f"id/ricongiungimento-{n}").stdout.strip()
+        # The single lock saved, then wanted again beside joins by area: refused, nothing left.
+        run(a, ("join", "--who", "Owner", "--no-threads"), 0, why="a join with no thread")
+        root1 = refs().get("refs/tags/id/ricongiungimento-1")
+        one = a.parent / "docs--ricongiungimento-1"
+        (one / "products" / "p" / "notes.md").write_text("A note of the join.\n")
+        _commit_all(one, "a note of the join")
+        run(a, ("join", "--who", "Owner", "--abandon"), 0, why="abandoned")
+        if f"lock: ricongiungimento {root1}" not in saved(1):
+            problems.append(f"the single lock is not written in the tag as before: {saved(1)!r}")
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="a join of q")
+        before = refs()
+        run(a, ("join", "--who", "Owner", "--from", "1"), 1, ["every area", "ricongiungimento-2"],
+            why="the resume of a join of every area beside joins by area")
+        if refs() != before or not nothing_of(4):
+            problems.append("the refused resume of the single lock left a ref or a copy")
+        # The abandon of one of two: its locks alone, each written.
+        three = refs()
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "2"), 0, why="the join of p abandoned")
+        root2 = three.get("refs/tags/id/ricongiungimento-2")
+        if f"lock: ricongiungimento/prodotto/p {root2}" not in saved(2):
+            problems.append(f"the lock of p is not written in the tag: {saved(2)!r}")
+        after = refs()
+        if f"{lock}/prodotto/p" in after or any(
+                after.get(k) != three.get(k) for k in three if "ricongiungimento-3" in k
+                or k == f"{lock}/prodotto/q"):
+            problems.append("the abandon of the join of p touched the join of q, or left its lock")
+        # Resumed beside the join of q, with the lock of p; not twice.
+        run(a, ("join", "--who", "Owner", "--from", "2"), 0, why="the resume of the join of p")
+        got = refs()
+        if got.get(f"{lock}/prodotto/p") != got.get("refs/tags/id/ricongiungimento-4") \
+                or lock in got:
+            problems.append(f"the resume does not hold the lock of p: "
+                            f"{sorted(k for k in got if 'claim' in k)}")
+        before = refs()
+        out = run(b, ("join", "--who", "Bea", "--from", "2"), 2,
+                  ["ricongiungimento-4 resumes it"], why="a second resume of one tip")
+        if refs() != before or (b.parent / "docs--ricongiungimento-5").exists():
+            problems.append("a second resume made something")
+        # A number taken at the push of a resume: nothing left here, and the way on.
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "4"), 0, why="the resume abandoned")
+        x = _load(WORK, "work_for_p13_resume_race")
+        real, said = _p13_race(x, lambda: _work(b, "join", "--who", "Bea", "--no-threads",
+                                                "--widen", "piattaforma"))
+        try:
+            rc, out = _p13_inproc(x, a, "join", "--who", "Owner", "--from", "4")
+        finally:
+            x.Project.push = real
+        if said.get("other", (1,))[0] != 0 or rc != 1 or "join --from 4" not in out \
+                or "again" not in out or (a.parent / "docs--ricongiungimento-5").exists() \
+                or _g(a, "rev-parse", "--verify", "-q", "refs/heads/work/ricongiungimento-5",
+                      ok=False).returncode == 0 \
+                or "who: Owner" in _g(origin, "for-each-ref", "--format=%(contents)",
+                                      "refs/tags/id/ricongiungimento-5").stdout:
+            problems.append(f"a resume whose number was taken at its push: exit {rc}: "
+                            f"{out[-600:]!r}")
+    # `--drop` keeps the locks of what it keeps.
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        refs = lambda: _p13_refs(origin)
+        run(a, ("join", "--who", "Owner", "p-ki-001", "q-ki-002"), 0, why="a join of p and q")
+        if not {f"{lock}/prodotto/p", f"{lock}/prodotto/q"} <= set(refs()):
+            problems.append(f"a join of p and q does not hold both: {sorted(refs())}")
+        run(a, ("join", "--who", "Owner", "--drop", "q-ki-002"), 0, why="q's thread left out")
+        claims = sorted(k for k in refs() if k.startswith(lock))
+        if claims != [f"{lock}/prodotto/p"] \
+                or refs().get(f"{lock}/prodotto/p") != refs().get("refs/tags/id/ricongiungimento-1"):
+            problems.append(f"the join without q's thread holds {claims}")
+    return problems
+
+
+def _p13_runner(problems: list[str]):
+    """The `run` of the checks of this block: a step's exit and what it says, or a problem."""
+    def run(where, args, want, says=(), absent=(), why=""):
+        rc, out = _work(where, *args)
+        if rc != want or not all(s in out for s in says) or any(s in out for s in absent):
+            problems.append(f"{why}: exit {rc}, expected {want}, saying {list(says)}"
+                            + (f" and not {list(absent)}" if absent else "") + f": {out[-900:]!r}")
+        return out
+    return run
+
+
+def _p13_json(out: str) -> dict:
+    return json.loads(out[out.find("{"):]) if "{" in out else {}
+
+
+@check("from 4.16.0 a join lets go at --finish of the locks its true diff does not write, in the push that signs, and list and check say them before")
+@_p13_safe
+def _p13_unused_locks_let_go():
+    # After the review of the diff (1): a lock a join holds and does not write -- a `--widen` of
+    # more than it writes, a thread left out once its areas were taken -- is let go by `--finish`,
+    # in the atomic push that signs, under a lease on the tag the fetch saw; `check` and `list` say
+    # it before. A join that writes nothing keeps its locks: with none it would be no join open.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_unused")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+    run = _p13_runner(problems)
+    x = _load(WORK, "work_for_p13_unused")
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        refs = lambda: _p13_refs(origin)
+        signer = lambda: _g(origin, "log", "-1", "--format=%(trailers:key=Ricongiungimento-di,"
+                            "valueonly)", "refs/heads/work/ricongiungimento-1",
+                            ok=False).stdout.strip()
+        run(a, ("join", "--who", "Owner", "--widen", "prodotto:q", "p-ki-001"), 0,
+            why="a join of p that takes q too")
+        if not {f"{lock}/prodotto/p", f"{lock}/prodotto/q"} <= set(refs()):
+            return problems + [f"the join does not hold p and q: {sorted(refs())}"]
+        one = a.parent / "docs--ricongiungimento-1"
+        rc, out = _work(one, "check")
+        data = _p13_json(_work(one, "check", "--json")[1])
+        if "`prodotto:q`" not in out or "join --join 1 --finish" not in out \
+                or data.get("unused_locks") != ["prodotto:q"] or data.get("outside_locks"):
+            problems.append(f"check does not say the lock of q held and not written: "
+                            f"{data.get('unused_locks')}: {out[-600:]!r}")
+        listed = _p13_json(_work(a, "list", "--json")[1])
+        out = _work(a, "list")[1]
+        if listed.get("unused_locks") != {"work/ricongiungimento-1": ["prodotto:q"]} \
+                or not re.search(r"work/ricongiungimento-1 holds and does not write[^\n]*"
+                                 r"`prodotto:q`[^\n]*join --join 1 --finish", out):
+            problems.append(f"list does not say the lock of q held and not written: "
+                            f"{listed.get('unused_locks')}: {out[-600:]!r}")
+        # The lease: the lock of q made again on the remote meanwhile, another tag; the push that
+        # signs is refused whole -- nothing signed there, that lock kept.
+        root = _g(origin, "rev-parse", "refs/tags/id/ricongiungimento-1^{commit}").stdout.strip()
+        real, late = x.Project.push, {}
+
+        def push(self, refspecs, expect, extra=()):
+            if not late and f":{lock}/prodotto/q" in refspecs:
+                _g(b, "fetch", "-q", "origin")
+                _g(b, "tag", "-f", "-a", "claim/ricongiungimento/prodotto/q", "-m",
+                   "claim ricongiungimento/prodotto/q\n\nwho: Owner\nbranch: "
+                   "work/ricongiungimento-1\nwhen: 2026-06-03 09:00 +0200\n", root)
+                late["rc"] = _g(b, "push", "-q", "-f", "origin",
+                                f"{lock}/prodotto/q", ok=False).returncode
+                late["tag"] = _g(b, "rev-parse", f"{lock}/prodotto/q").stdout.strip()
+            return real(self, refspecs, expect, extra)
+        x.Project.push = push
+        try:
+            rc, out = _p13_inproc(x, one, "join", "--who", "Owner", "--finish", "--review", "full")
+        finally:
+            x.Project.push = real
+        if late.get("rc") != 0 or rc != 2 or "nor the locks it lets go" not in out or signer() \
+                or refs().get(f"{lock}/prodotto/q") is None:
+            problems.append(f"the push that signs and lets q go, past a lock made again: exit {rc}"
+                            f", made again {late.get('rc')}, signed by {signer()!r}: "
+                            f"{out[-600:]!r}")
+        if _g(origin, "rev-parse", f"{lock}/prodotto/q", ok=False).stdout.strip() \
+                != late.get("tag"):
+            problems.append("the lock of q made again was not kept")
+        # Again: signed, and q let go in the same push; p kept.
+        run(one, ("join", "--who", "Owner", "--finish", "--review", "full"), 0,
+            ["lets go of `prodotto:q`"], why="--finish of a join that holds q and writes p")
+        got = refs()
+        if signer() != "Owner" or f"{lock}/prodotto/q" in got \
+                or got.get(f"{lock}/prodotto/p") != root \
+                or _g(a, "tag", "-l", "claim/ricongiungimento/prodotto/q").stdout.strip():
+            problems.append(f"--finish did not sign and let q go alone: signed by {signer()!r}, "
+                            f"{sorted(k for k in got if 'claim' in k)}")
+        # q is free: a join of q opens beside it, and the join of p lands.
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="a join of q once q was let go")
+        run(a, ("join", "--who", "Owner", "--merge", "--join", "1"), 0,
+            why="--merge of the join of p, holding p alone")
+        # A join that writes nothing keeps its locks.
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "piattaforma"), 0,
+            why="a join with no thread that declares the platform")
+        three = refs().get("refs/tags/id/ricongiungimento-3")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "3", "--review", "full"), 0,
+            why="--finish of a join that writes nothing")
+        if refs().get(f"{lock}/piattaforma") != three or three is None:
+            problems.append("a join that writes nothing let its lock go at --finish")
+    return problems
+
+
+@check("from 4.16.0 a thread added takes its areas before it is merged or is refused, three numbers taken in a row stop an opening, and the root's register is anchored by a join that holds the root")
+@_p13_safe
+def _p13_added_numbers_anchors():
+    # After the review of the diff (4): `_lock_more` refuses a thread added that writes
+    # everything, and one whose area another join holds, before any merge; an opening whose number
+    # three other openings take in a row stops, with nothing left; an entry of the root's register
+    # is anchored only by a join that holds the root, where its anchor is written.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_added")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+    run = _p13_runner(problems)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since, root_entry=True)
+        refs = lambda: _p13_refs(origin)
+        one = a.parent / "docs--ricongiungimento-1"
+        merged = lambda thread: f"joined: work/{thread}" in _g(one, "log", "--format=%B").stdout
+        out = run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        listed = out.partition("To anchor at this join")[2].partition("\n\n")[0]
+        if "KI-020" in listed or not re.search(r"Not anchored here[^\n]*KI-020", out):
+            problems.append(f"a join of p alone anchors KI-020, of the root's register: "
+                            f"{out[:900]!r}")
+        # A thread that writes the configuration, added to a join by area: refused before any
+        # merge.
+        t3 = a.parent / "docs--p-ki-003"
+        (t3 / "framework.yaml").write_text((t3 / "framework.yaml").read_text() + "# a note\n")
+        _commit_all(t3, "the configuration written in a thread")
+        _g(t3, "push", "-q", "origin", "work/p-ki-003")
+        before = refs()
+        run(a, ("join", "--who", "Owner", "--join", "1", "p-ki-003"), 2,
+            ["work/p-ki-003 writes everything, or an area with no name of ref", "framework.yaml",
+             "Nothing was merged."], why="a thread that writes everything added to a join by area")
+        if refs() != before or merged("p-ki-003"):
+            problems.append("a thread that writes everything was merged, or took a lock")
+        # A thread whose area another join holds: refused before any merge, naming that join.
+        run(b, ("join", "--who", "Bea", "--no-threads", "--widen", "radice"), 0,
+            why="a join that declares the root")
+        before = refs()
+        run(a, ("join", "--who", "Owner", "--join", "1", "p-ki-007"), 2,
+            ["`radice` is held by work/ricongiungimento-2", "Without what writes it",
+             "Nothing was merged."], why="a thread of the root added while another holds it")
+        if refs() != before or merged("p-ki-007"):
+            problems.append("a thread whose area another join holds was merged, or took a lock")
+        # The root let go: taken, and the root's entry anchored with it.
+        run(b, ("join", "--who", "Bea", "--abandon", "--join", "2"), 0, why="the other abandoned")
+        out = run(a, ("join", "--who", "Owner", "--join", "1", "p-ki-007"), 0,
+                  why="a thread of the root added once the root is free")
+        if not re.search(r"To anchor at this join[^\n]*\n(  - [^\n]*\n)*  - [^\n]*KI-020", out) \
+                or re.search(r"Not anchored here[^\n]*KI-020", out) or not merged("p-ki-007"):
+            problems.append(f"a join that holds p and the root does not anchor KI-020: "
+                            f"{out[:900]!r}")
+    # Three numbers taken in a row: the opening stops, nothing of it left.
+    x = _load(WORK, "work_for_p13_three")
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        real, others = x.Project.push, []
+
+        def push(self, refspecs, expect, extra=()):
+            if any(r.startswith("refs/heads/work/ricongiungimento-") for r in refspecs) \
+                    and len(others) < 3:
+                area = ("prodotto:p", "piattaforma", "radice")[len(others)]
+                others.append(_work(a, "join", "--who", "Owner", "--no-threads", "--widen", area))
+            return real(self, refspecs, expect, extra)
+        x.Project.push = push
+        try:
+            rc, out = _p13_inproc(x, b, "join", "--who", "Bea", "q-ki-002")
+        finally:
+            x.Project.push = real
+        got = _p13_refs(origin)
+        mine = [r.split("\x00")[0].strip() for where in (origin, b) for r in _g(
+            where, "for-each-ref", "--format=%(refname)%00%(contents)%00%00", "refs/tags/claim",
+            "refs/tags/id").stdout.split("\x00\x00") if "who: Bea" in r]
+        if [o[0] for o in others] != [0, 0, 0] or rc != 2 or "three times" not in out \
+                or "Nothing was opened." not in out or mine or f"{lock}/prodotto/q" in got \
+                or any(_g(b, "rev-parse", "--verify", "-q", f"refs/heads/work/ricongiungimento-{n}",
+                          ok=False).returncode == 0 for n in (1, 2, 3, 4)):
+            problems.append(f"an opening whose number was taken three times: exit {rc}, the "
+                            f"others {[o[0] for o in others]}, Bea's tags {mine}: {out[-600:]!r}")
+    return problems
+
+
+@check("from 4.16.0 --abandon of a join whose branch is gone from the remote keeps this clone's tip where none is kept, and takes its locks alone off elsewhere")
+@_p13_safe
+def _p13_abandon_branch_gone():
+    # After the review of the diff (2): a join's locks left on the remote with its branch gone --
+    # by a race, or deleted by hand -- and its work in this clone alone: `--abandon` keeps that
+    # tip in `salvataggio/`, as every abandon, and `--from` resumes it; with no branch here, or a
+    # tip kept already, it takes the locks alone off.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_gone")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+    run = _p13_runner(problems)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        refs = lambda: _p13_refs(origin)
+        saved = lambda n: _g(origin, "for-each-ref", "--format=%(contents)",
+                             f"refs/tags/salvataggio/ricongiungimento-{n}").stdout
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="a join of q")
+        root1 = refs().get("refs/tags/id/ricongiungimento-1")
+        tip = _g(a, "rev-parse", "refs/heads/work/ricongiungimento-1").stdout.strip()
+        for n in (1, 2):
+            _g(a, "push", "-q", "origin", f":refs/heads/work/ricongiungimento-{n}")
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "1"), 0,
+            ["was not on", "join --from 1"], why="the join of p, its branch gone, abandoned here")
+        got = refs()
+        if got.get("refs/tags/salvataggio/ricongiungimento-1") != tip \
+                or f"lock: ricongiungimento/prodotto/p {root1}" not in saved(1) \
+                or f"{lock}/prodotto/p" in got or f"{lock}/prodotto/q" not in got \
+                or "refs/heads/work/ricongiungimento-1" in got:
+            problems.append(f"the tip of a join whose branch is gone was not kept: "
+                            f"{saved(1)!r}, {sorted(k for k in got if 'ricong' in k)}")
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "2"), 0,
+            ["Nothing else was touched."], why="the join of q, its branch gone and not here")
+        got = refs()
+        if f"{lock}/prodotto/q" in got or "refs/tags/salvataggio/ricongiungimento-2" in got:
+            problems.append(f"a join whose branch is nowhere left a lock or a tag: "
+                            f"{sorted(k for k in got if 'ricong' in k)}")
+        # A lock left for the join kept, its branch still here: the locks alone, the tip kept as
+        # it was.
+        kept = got.get("refs/tags/salvataggio/ricongiungimento-1")
+        _g(a, "tag", "-a", "claim/ricongiungimento/radice", "-m", "claim ricongiungimento/radice"
+           "\n\nwho: Owner\nbranch: work/ricongiungimento-1\nwhen: 2026-06-03 09:00 +0200\n",
+           root1)
+        _g(a, "push", "-q", "origin", f"{lock}/radice")
+        if _g(a, "rev-parse", "--verify", "-q", "refs/heads/work/ricongiungimento-1",
+              ok=False).returncode:
+            problems.append("the branch of the join kept is not here any more")
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "1"), 0,
+            ["Nothing else was touched."], why="a lock left for the join kept, its branch here")
+        got = refs()
+        if f"{lock}/radice" in got or got.get("refs/tags/salvataggio/ricongiungimento-1") != kept \
+                or f"lock: ricongiungimento/prodotto/p {root1}" not in saved(1):
+            problems.append(f"a lock left for a join kept: not taken off alone, or the tip kept "
+                            f"touched: {saved(1)!r}, {sorted(k for k in got if 'ricong' in k)}")
+        run(a, ("join", "--who", "Owner", "--from", "1"), 0, why="the join kept, resumed")
+        got = refs()
+        if got.get(f"{lock}/prodotto/p") != got.get("refs/tags/id/ricongiungimento-3") \
+                or "refs/heads/work/ricongiungimento-3" not in got:
+            problems.append(f"the join kept is not resumed with the lock of p: "
+                            f"{sorted(k for k in got if 'ricong' in k)}")
+    return problems
+
+
+@check("below 4.16.0 a single lock whose branch is not a join's is the join open, as before")
+@_p13_safe
+def _p13_below_single_lock_elsewhere():
+    # After the review of the diff (3): below the pin every step reads the single lock as the join
+    # open, whatever its `branch:` -- made by hand, or `branch_prefix` changed with a join open --,
+    # as before 4.16.0; from the pin a lock that names no join's branch holds and is never chosen.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p13_elsewhere")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(v._branches, "lock_name"):
+        return ["validate.py has no AREA_LOCKS_SINCE, or branches.py no lock_name"]
+    lock = "refs/tags/claim/ricongiungimento"
+    below = _previous_version(since)
+    run = _p13_runner(problems)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), below)
+        _g(a, "branch", "-f", "work/integrazione", "origin/main")
+        _g(a, "tag", "-a", "claim/ricongiungimento", "-m", "claim ricongiungimento\n\nwho: Owner\n"
+           "branch: work/integrazione\nwhen: 2026-06-02 09:00 +0200\n", "origin/main")
+        _g(a, "push", "-q", "--atomic", "origin", "refs/heads/work/integrazione",
+           "refs/tags/claim/ricongiungimento")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0,
+            ["work/integrazione", "It goes on from where it is"],
+            why=f"pinned at {below}, a thread into the join of a single lock on another branch")
+        got = _p13_refs(origin)
+        if "joined: work/q-ki-002" not in _g(b.parent / "docs--integrazione", "log",
+                                              "--format=%B", ok=False).stdout \
+                or any("id/ricongiungimento" in k or "heads/work/ricongiungimento" in k
+                       for k in got):
+            problems.append(f"pinned at {below}, the thread is not merged in the join of the "
+                            f"single lock, or another join opened: {sorted(got)}")
+        run(b, ("join", "--who", "Bea", "--abandon"), 0,
+            why=f"pinned at {below}, the join of a single lock on another branch abandoned")
+        if lock in _p13_refs(origin):
+            problems.append(f"pinned at {below}, --abandon left the single lock")
+    return problems
+
+
+@check("from 4.16.0 the texts say which join, and --widen")
+def _p13_texts():
+    # The contract of §8 with the texts: the skill gives `--join <n>` and `--widen`, the
+    # lightning join declares its product, and the sandbox's page counts `--widen` among the
+    # steps that reach the remote.
+    problems = []
+    flat = lambda rel: " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    skill = flat("skills/contribute/SKILL.md")
+    for word in ("`--join <n>`", "`join --widen <area>`", "every area"):
+        if word not in skill:
+            problems.append(f"skills/contribute/SKILL.md does not say {word}")
+    hotfix = skill.partition("## The hotfix")[2].partition(" ## ")[0]
+    if "--widen prodotto:" not in hotfix:
+        problems.append("the lightning join of skills/contribute/SKILL.md does not declare its "
+                        "product with `--widen prodotto:`")
+    station = flat("references/workstation.md")
+    if not re.search(r"the steps of `join` that reach the remote.{0,700}`join --widen <area>`",
+                     station):
+        problems.append("references/workstation.md does not count `join --widen` among the "
+                        "steps of `join` that reach the remote")
     return problems
 
 

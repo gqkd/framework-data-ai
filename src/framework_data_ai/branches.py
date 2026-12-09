@@ -21,7 +21,9 @@ one block in one place, and none of them reads what it would have to guess. And 
 set of changes writes -- a product's folder, the platform, the root, a code repository, or
 everything (`areas_of`, `path_areas`) --, read at both trees, which the roles by product and the
 locks of the joins compare: the roles by product read them from 4.16.0 pinned (`product_table`,
-`can` with its areas), and whoever reads them says the pin.
+`can` with its areas), and whoever reads them says the pin. The locks themselves are named here
+too, one for each area (`lock_name`, `lock_area`), and an area a person writes read
+(`read_area`).
 """
 from __future__ import annotations
 
@@ -1562,3 +1564,91 @@ def disk_side(root: Path, arts) -> Side:
         except (OSError, UnicodeError):
             return None
     return Side(frozenset(str(a.rel).replace("\\", "/") for a in arts), tuple(arts), text)
+
+
+# THE LOCKS OF THE JOINS (4.16.0, P1): a tag under `claim/` for each area a join holds, made at
+# the commit of its reservation, `id/ricongiungimento-<n>`, where it started, with its branch in
+# the message, and pushed atomically with the branch that opens it. `ricongiungimento` alone, the
+# single lock every join took before, holds every area, known or not -- one born on the join's
+# branch among them --; each other is one area's: `ricongiungimento/prodotto/<folder>`,
+# `.../piattaforma`, `.../radice`, `.../codice/<repository-id>` with each `:` a `/`. The two forms
+# keep each other out on the remote by a rule of git's refs: a tag and a tag under its name are
+# never both there, so a push of one beside the other is refused whole, and in a clone `git tag`
+# refuses to make it ("cannot lock ref"). Read by `work.py` (`_open_joins`) from 4.16.0 pinned on
+# the main line at the opening, `v.AREA_LOCKS_SINCE`; whoever reads one says the pin. A claim on
+# an element -- `claim/OD-001`, `claim/<product>/RSK-001` -- is never a lock.
+JOIN_LOCK = "ricongiungimento"
+LOCK_PRODUCT = f"{JOIN_LOCK}/prodotto/"
+LOCK_PLATFORM = f"{JOIN_LOCK}/piattaforma"
+LOCK_ROOT = f"{JOIN_LOCK}/radice"
+LOCK_CODE = f"{JOIN_LOCK}/codice/"
+_REF_NAMES: dict[str, bool] = {}
+
+
+def _ref_name(name: str) -> bool:
+    """Whether `claim/<name>` is a tag git accepts (`git check-ref-format`), asked once a name."""
+    if name not in _REF_NAMES:
+        r = subprocess.run(["git", "check-ref-format", f"{CLAIM_REF}{name}"],
+                           capture_output=True, env=ENV)
+        _REF_NAMES[name] = r.returncode == 0
+    return _REF_NAMES[name]
+
+
+def lock_name(area) -> str | None:
+    """The lock of `area`, its name under `claim/`: `ricongiungimento` for everything, one of the
+    four kinds for each other area. None where the name is not a ref git accepts -- a folder or a
+    repository's id the schema admits and a ref does not, `a..b`, `x.lock`, a space -- or the
+    area is no area: such an area is everything, which the single lock alone holds."""
+    area = str(area)
+    if area == AREA_ALL:
+        return JOIN_LOCK
+    if area == AREA_PLATFORM:
+        return LOCK_PLATFORM
+    if area == AREA_ROOT:
+        return LOCK_ROOT
+    if area.startswith(AREA_PRODUCT):
+        folder = area[len(AREA_PRODUCT):]
+        name = LOCK_PRODUCT + folder if folder and "/" not in folder else None
+    elif area.startswith(AREA_CODE):
+        rid = area[len(AREA_CODE):]
+        # Back by `lock_area` only where the id holds no `/`, which a repository's id never does.
+        name = LOCK_CODE + rid.replace(":", "/") if rid and "/" not in rid else None
+    else:
+        return None
+    return name if name is not None and _ref_name(name) else None
+
+
+def lock_area(name) -> str | None:
+    """The area a lock holds, `lock_name` turned back: `tutto` for the single lock; None for a
+    claim that is not a lock -- of an element, or under `ricongiungimento/` of no kind."""
+    name = str(name)
+    if name == JOIN_LOCK:
+        return AREA_ALL
+    if name == LOCK_PLATFORM:
+        return AREA_PLATFORM
+    if name == LOCK_ROOT:
+        return AREA_ROOT
+    if name.startswith(LOCK_PRODUCT):
+        folder = name[len(LOCK_PRODUCT):]
+        return AREA_PRODUCT + folder if folder and "/" not in folder else None
+    if name.startswith(LOCK_CODE):
+        rid = name[len(LOCK_CODE):]
+        return AREA_CODE + rid.replace("/", ":") if rid else None
+    return None
+
+
+def read_area(text) -> str | None:
+    """An area as a person writes it, `--widen <area>`: `prodotto:<folder>` -- or a product's
+    name, which the caller turns into its folder (`product_folders`) --, `piattaforma`, `radice`,
+    `tutto`, or `codice:<repository-id>` as the policy's contract writes the id
+    (`REPOSITORY_ID`). None for anything else. Its shape alone: whether it is a ref is
+    `lock_name`'s, and whether the main line has the folder the caller's."""
+    t = str(text).strip()
+    if t in (AREA_PLATFORM, AREA_ROOT, AREA_ALL):
+        return t
+    if t.startswith(AREA_PRODUCT):
+        folder = t[len(AREA_PRODUCT):]
+        return t if folder.strip() and "/" not in folder and folder not in (".", "..") else None
+    if t.startswith(AREA_CODE):
+        return t if REPOSITORY_ID.fullmatch(t[len(AREA_CODE):]) else None
+    return None
