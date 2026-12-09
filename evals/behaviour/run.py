@@ -621,7 +621,8 @@ def scene_delivery(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
          str(thread), "code", "CHG-001", "--repo", "../atlas-backend", "--brief", str(brief),
          where=thread)
     tree = tmp / "atlas-backend-chg-001"
-    safe = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
+    safe = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
+            "-c", "protocol.ext.allow=never")
     branch = step("the code's branch", "git", "-C", str(tree), *safe, "rev-parse",
                   "--abbrev-ref", "HEAD").strip()
     step("the code's branch pushed", "git", "-C", str(tree), *safe, "push", "-q", "-u", "origin",

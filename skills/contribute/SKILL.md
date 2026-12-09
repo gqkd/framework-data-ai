@@ -178,7 +178,8 @@ Each stop is said to the person in plain words, and no approval is ever yours:
   approve?". On the yes, `code <CHG> --resume --allow <file>`, the rule written whole, for that
   run alone, several together where the person approves them together; for a commit, show
   first what would enter, `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
-  status --short` and the same `diff --no-ext-diff --no-textconv --cached --stat`. A step of a
+  -c protocol.ext.allow=never status --short` and the same `diff --no-ext-diff --no-textconv
+  --cached --stat`. A step of a
   rebase, and the commit that concludes a merge of the base, you run on the yes, as the stop
   prints them, and the resume then carries no rule. A push or a merge request is never the code
   session's and is no question; a block of the framework's guard, or of a hook of the person's,
@@ -197,9 +198,10 @@ Each stop is said to the person in plain words, and no approval is ever yours:
 
 Every git command you run in the code's worktree, or give the person to paste -- the status and
 the diff before a commit, the push, the steps of a rebase, the commit that concludes a merge of
-the base --, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false`, and a diff
-`--no-ext-diff --no-textconv`, as the stops print them: a hook or an fsmonitor the code session
-wrote in its repository would otherwise run with the person's whole access. The project's hooks
+the base --, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c
+protocol.ext.allow=never`, and a diff `--no-ext-diff --no-textconv`, as the stops print them: a
+hook or an fsmonitor the code session wrote in its repository, or a remote's command, would
+otherwise run with the person's whole access. The project's hooks
 run on the code session's own commits, inside its sandbox.
 
 What `code` says besides, which you tell the person as facts, without a question:
@@ -210,17 +212,23 @@ What `code` says besides, which you tell the person as facts, without a question
   who: say it so, and go on. What the launch grants, and the lines a stop prints to run, come
   from the copy. A resume that put it back resumed nothing: make the same resume again, with
   what it carried. A change you mean to make is a new launch's, below.
-- **an alarm.** `ALARM`: the launch file, the worktree's git files, the delivery folder or the
-  sandbox its settings declare were found changed during the launch. The launch stops there: say
-  it, and propose a new launch, the first call, which starts again from the copy -- for the
-  worktree's git files, after removing the worktree as `code` prints it, on the person's yes.
-  The sandbox is said as an incident, not a routine question: `code` names the worktree's settings
-  file and the keys that weakened -- or a link in its place --, and says a code session may have
-  switched its sandbox off there, without saying who did. The new launch's first call puts that
-  file back to the base's version, or sets it aside, by itself, and goes on: tell the person so, as
-  a fact, with nothing for them to do. A first call may say it put one back with no alarm before
-  -- a launch whose last stop was not resumed, a worktree added on a branch that carries the
-  change --: tell it the same way. A sandbox weaker in their own settings, the organisation's
+- **an alarm.** `ALARM`: the launch file, the worktree's git files, the delivery folder or what
+  Claude Code loads from the worktree -- its settings, anything under a `.claude` folder, a
+  `CLAUDE.md`, a `.mcp.json`, a file those name -- were found changed during the launch. The launch
+  stops there: say it, and propose a new launch, the first call, which starts again from the copy
+  -- for the worktree's git files, after removing the worktree as `code` prints it, on the
+  person's yes. The worktree's configuration is said as an incident, not a routine question:
+  `code` names the files and the keys that changed -- or a link in place of one --, says when a
+  settings file weakened the sandbox, and says a code session may have written them, without
+  saying who did; a preparation or a change of the person's there between two runs is not told
+  apart. Before the first call, show the person the files named, for them to remove or put back:
+  the new launch takes the worktree as it finds it, but for its two settings files, which it puts
+  back to the base's version, or sets aside, by itself, and goes on: tell the person so, as a
+  fact. A change the project's `.claude/` needs is made on the base, never in the worktree. A
+  settings file that sets `FRAMEWORK_DATA_AI_*` in its `env` is refused always: say which, and
+  that it is removed there. A first call may say it put one back with no alarm before
+  -- a worktree added on a branch that carries the change, a launch prepared before 4.16.0 --:
+  tell it the same way. A sandbox weaker in their own settings, the organisation's
   or the project's as the base has it is the first call's notice alone, said as a fact. A first
   call that says it could not put a settings file back: tell the person what stands in its way,
   which is theirs to clear; the launch stops on it until a first call can.

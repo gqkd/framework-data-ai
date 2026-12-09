@@ -112,8 +112,8 @@ folder or the plugin's checkout -- the launch names those it leaves out. With Wr
 NotebookEdit that session writes there and in its scratchpad, and nowhere else: not Claude Code's
 memory nor its plans -- what it would keep goes in the evidence of its delivery --, not the main
 checkout of the code repository, not a file a link brings into its worktree, which is read and
-never written, never anything in a folder named `.claude` nor `CLAUDE.md`, `CLAUDE.local.md` or
-`.mcp.json`, at any depth; with the mark and without those folders, nothing. The guard runs no git
+never written, never anything in a folder named `.claude` nor `CLAUDE.md`, `CLAUDE.local.md`,
+`AGENTS.md` or `.mcp.json`, at any depth; with the mark and without those folders, nothing. The guard runs no git
 for it.
 
 It judges Write, Edit and NotebookEdit; of Bash, only the commands of the launched code session,
@@ -244,11 +244,15 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
   sandbox's `allowWrite` does not cover it, or a folder above it -- from the plugin's 4.16.0 the
   launch gives the code session none of the person's `allowed_dirs` that does, and before it as
   long as they did not either;
-- every git command `code` runs, and every one it prints for the code session's worktree,
-  carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false`, a diff `--no-ext-diff
+- every git command `code` runs, and every one it prints for the code session's worktree and
+  the code repository, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c
+  protocol.ext.allow=never` -- the last from the plugin's 4.16.0 --, a diff `--no-ext-diff
   --no-textconv` too: run outside the sandbox, it would otherwise run a hook or an fsmonitor the
-  code session wrote in its repository with the person's whole access. From the plugin's
-  4.14.0 the write guard stops Write and Edit in a repository's git folder, for every session;
+  code session wrote in its repository, or a remote's command, with the person's whole access;
+  and from the plugin's 4.16.0 none runs there before the repository's `.git` is read from its
+  files as its own folder, with its `config.worktree` as the first call found it. From the
+  plugin's 4.14.0 the write guard stops Write and Edit in a repository's git folder, for every
+  session;
 - an `allow` rule in the person's own settings adds to what the launch grants: one that covers
   `git commit` lets the code session commit without the question, and the documentation session
   then shows the commits before it pushes them. A hook of the person's that stops a write of the
@@ -326,9 +330,13 @@ generated files -- each writes in the code session's worktree, outside the sessi
 reaches the network. `work.py doctor` says whether the settings files hold it.
 
 The code session reads the person's settings and opens its own sandbox in the folder it starts
-in, its worktree: there Bash writes the worktree, the shared `.git` but for its `hooks/` and
-`config`, `$TMPDIR`, the delivery folder the launch adds and the exchange of `allowWrite`, and
-not the main checkout of the code repository, where the files the launch links are only read.
+in, its worktree: there Bash writes the worktree, of the shared `.git` what a commit needs --
+under `worktrees/` the worktree's own folder, where its index is, not the others' --, `$TMPDIR`,
+the delivery folder the launch adds and the exchange of `allowWrite`, and not the main checkout
+of the code repository, where the files the launch links are only read. With the recommended
+configuration the trial of 7/12 found `git add` and `git commit` succeeding in the worktree, and
+its `.git` file, another folder under `.git/worktrees/`, `git config --local` and
+`.claude/settings.local.json` closed.
 With the default `autoAllowBashIfSandboxed`, a command in the sandbox runs without asking -- in
 the trial every Bash did, `git commit` included --: the launch passes
 `sandbox.autoAllowBashIfSandboxed: false`, so that a command outside what it grants is denied,
@@ -356,22 +364,32 @@ and an option a variable, an alias or `eval` builds it does not see. The launch 
 that deny them, a second layer which alone was not tried. A stop says such a command apart, and
 proposes no rule. The guard stops, besides, the launched code session's Write and Edit on what Claude Code reads at
 its next run -- from the plugin's 4.16.0 anything in a folder named `.claude`, its skills, rules,
-agents and commands with its settings, and `CLAUDE.md`, `CLAUDE.local.md`, `.mcp.json` --, and
-`code` holds the worktree's `.claude/settings.json` and `.claude/settings.local.json`, which the
-code session's shell can write without the recommended sandbox -- under it, the trial of 7/12
-found the second closed, the first untried --: one weakening the sandbox
-against what it said at the first call, or a link in its place, is an alarm at `--launch` and
-`--resume`, and the next first call puts it back to the version of the base the branch stands on,
-or sets it aside where the base has none, says so and goes on -- a `.claude` that is a link, or no
-folder, set aside first. The sandbox weaker in your own
+agents and commands with its settings, and `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`
+--, and `code` compares the files Claude Code loads from the worktree by their names, which the code session's shell can
+write without the recommended sandbox -- under it, the trial of 7/12 found
+`.claude/settings.local.json` closed, the rest untried --: from the plugin's 4.16.0 the worktree's
+two settings files whole, every file under a `.claude` folder -- but in the `.cc-writes` right
+under one, Claude Code's probe of the file system, unless the settings name it --, every
+`CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` and `.mcp.json` outside `.git`, `node_modules` and the
+folders beginning with a dot, and the files of the worktree those settings and `.mcp.json` name, kept at the first call out of the code session's reach. One written, removed or changed
+between two commands of the launch is an alarm at `--launch`, at `--resume` and at a first call
+made again, naming the files and the keys; the next first call, a new launch, puts the two
+settings files back whole to the version of the base the branch stands on, or sets one aside where
+the base has none, says so and goes on, and takes the rest as it finds it, once you have looked at
+what the alarm named -- a `.claude` that is a link, or no folder, set aside first. A preparation of
+the brief, or a change of yours, that writes there between two runs is not told from the code
+session's: it costs a new launch, and a change the project's `.claude/` needs is made on the base.
+The framework's variables, `FRAMEWORK_DATA_AI_*`, in the `env` of those settings are refused
+always. The sandbox weaker in your own
 settings, the organisation's, or the project's as the base has it, is only said, as a fact: it
 stays recommended and not required.
 
 What it lets Bash write, by Claude Code's documentation: the folder the session started in and what
 is below it, `$TMPDIR`, the directories added with `--add-dir` or
 `permissions.additionalDirectories`, those in `allowWrite`, and the shared `.git` of the repository
-a worktree belongs to, but for its `hooks/` and `config`: by that, a commit in a thread's worktree
-succeeds, where the plan of this version had assumed it would not. What it does not let through,
+a worktree belongs to, but for its `hooks/` and `config` -- with the recommended configuration,
+the trial of 7/12 found, under `.git/worktrees/` the worktree's own folder alone, and
+`git config --local` closed --: by that, a commit in a thread's worktree succeeds, where the plan of this version had assumed it would not. What it does not let through,
 with this configuration and no network allowed: `work.py open` and `join`, which create a worktree
 beside the repository, in the parent folder; a push and a fetch -- `work.py list`, `sync`,
 `release`, `delegate`, `revoke` and the steps of `join` that reach the remote --, which need the

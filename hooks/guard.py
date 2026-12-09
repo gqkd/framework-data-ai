@@ -73,7 +73,7 @@ LAUNCH_DIRS = f"{LAUNCHED}_CARTELLE"
 # a folder -- or beneath it --: never the launched code session's to write, nor anything in a
 # folder named `.claude`, whatever Claude Code keeps there -- settings, skills, rules, agents,
 # commands, the scripts of hooks -- since `exchange.py code` resumes it under them (4.16.0).
-CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json")
+CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json", "AGENTS.md")
 CLAUDE_FOLDER = ".claude"
 # The folders of `.claude` that Claude Code loads as instructions, which a session not launched
 # writes only in its own repository and its worktrees (4.16.0).
@@ -82,8 +82,9 @@ INSTRUCTIONS = ("skills", "rules")
 GIT_VALUED = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
               "--config-env")
 # git as `exchange.py` runs it (`SAFE_GIT`), copied, since the guard imports nothing of the
-# framework: no hook, no fsmonitor.
-SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
+# framework: no hook, no fsmonitor, no `ext` protocol.
+SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
+            "-c", "protocol.ext.allow=never")
 # How the guard asks the launched code session to write a command again (4.16.0): not a denied
 # action, and `exchange.py` reads it apart (`GUARD_ASKS_A_REWRITE`), never as a stop.
 REWRITE = "The framework's guard cannot read this command as written"

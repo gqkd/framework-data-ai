@@ -121,8 +121,9 @@ never by what they hold.
 > Keep this section only if `.framework/sessions.yaml` declares `exchange:`, and write its
 > value for `EXCHANGE_PATH`; delete the section otherwise. `migrate.py` lists a value that
 > differs from the declared one and `--adopt` corrects it; no check of the validator does.
-> Code sessions, which read no `sessions.yaml`, reach only `../_scambio` beside the
-> repositories: another name serves the documentation sessions alone.
+> A code session opened by hand, which reads no `sessions.yaml`, reaches only `../_scambio`
+> beside the repositories; one `exchange.py code` launches reaches its element's folder in the
+> exchange declared here, whatever its name.
 
 This project hands material between sessions through `EXCHANGE_PATH`, outside every repository:
 one folder per element in `in-arrivo/`, named by its identifier, with the fixed names of the

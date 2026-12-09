@@ -412,8 +412,10 @@ Done when          CHG-NNN §how-we-know-it-worked
 line, each command or file between backticks: `test:` a test the code session may run without
 asking; `prepare:` what its worktree needs before the tests run -- installing the dependencies, a
 build --, which the documentation session runs, in view, before the launch, and never one that
-writes the worktree's git files, as `git config --worktree` or `git sparse-checkout`, or its
-`.claude/settings*.json`: `--launch` would stop on the alarm (`references/contributions.md`, *The
+writes the worktree's git files, as `git config --worktree` or `git sparse-checkout`, or what
+Claude Code loads from it -- anything under a `.claude` folder, a `CLAUDE.md` or `.mcp.json`
+outside `node_modules/` and the folders beginning with a dot, a file its settings or a `.mcp.json`
+name --: `--launch` and `--resume` would stop on the alarm (`references/contributions.md`, *The
 copy of the brief*); `generated:` a file the preparation writes, such as the lockfile, `by` the
 command that regenerates it: the code session never writes it, and the documentation session
 regenerates it at a step of a rebase, or a merge of the base, that has it in conflict; `link:` a
@@ -616,7 +618,8 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    file and line, and one its first event shows stops it on `account`.
 4. Each run ends on a stop, said in a few lines, which you tell in plain words. `negata`: "the code
    session asks to run `<command>`, because <its why>: approve?" -- for a commit, with `git -C
-   <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false status --short` and the same
+   <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.ext.allow=never
+   status --short` and the same
    `diff --no-ext-diff --no-textconv --cached --stat` beside --; on the yes, each rule the stop
    proposes that the person approves, whole, in a file of your scratchpad, `--resume --allow
    <file>`, for that run only; a read that writes a file -- `git log --output`, the validator's
@@ -632,13 +635,15 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    of network its sandbox stopped is a command you give the person. `--status` says whether it runs
    and where it stopped, from any documentation session of the machine. Said besides, as facts: the
    brief put back from its copy, with its lines (*The commands*); an `ALARM` -- the launch file,
-   the worktree's git files, the delivery folder or the sandbox its settings declare found changed
-   during the launch --, which stops it, and a new launch, the first call, starts again from the
-   copy -- a settings file of the worktree weakening the sandbox is an incident: `code` names the
-   file and the keys, and the new first call puts it back to the base's version, or sets it aside
-   where the base has none, by itself and goes on, as it may with no alarm before; weaker in the
-   person's settings, the organisation's or the project's as the base has it, the
-   notice alone --; a resume refused because processes of the last run still run, made again, and
+   the worktree's git files, the delivery folder or what Claude Code loads from the worktree found
+   changed during the launch --, which stops it, and a new launch, the first call, starts again
+   from the copy -- what Claude Code loads from the worktree changed between two commands of the
+   launch is an incident: `code` names the files and the keys, the person looks at them and
+   removes them before the new first call, which puts the two settings files back whole to the
+   base's version, or sets one aside where the base has none, by itself and goes on, as it may
+   with no alarm before, and takes the rest as it finds it; `FRAMEWORK_DATA_AI_*` in their `env`
+   refused always; the sandbox weaker in the person's settings, the organisation's or the
+   project's as the base has it, the notice alone --; a resume refused because processes of the last run still run, made again, and
    refused again, a new launch, whose first call names those it could not stop; which brief the
    first call took after the yes -- given, kept with its day, found in the delivery folder below
    4.14.0 pinned, or the copy --, relayed as a fact.
@@ -666,9 +671,10 @@ entry of `sandbox.excludedCommands`, `python3 *exchange.py* code *` (`references
 run each alone, with the absolute path `$F` holds written out, and nothing around it. The push,
 the preparation, the rebase and each step of it stay inside, and where the sandbox stops one,
 give the person the command and do not retry it outside. Every git command in the code's
-worktree, yours or the person's, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false`,
-and a diff `--no-ext-diff --no-textconv`, as the stops print them: a hook the code session wrote
-there would run with the person's whole access. Below 4.13.0 pinned nothing
+worktree, yours or the person's, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false
+-c protocol.ext.allow=never`, and a diff `--no-ext-diff --no-textconv`, as the stops print them:
+a hook the code session wrote there would run with the person's whole access. Below 4.13.0
+pinned nothing
 is launched: the brief goes as before, and the person opens the code session. From 4.13.0, where
 it does not launch, say why, and do not propose opening it by hand: without `claude` on the
 `PATH` -- the desktop app or the extension alone --, the launch wants the CLI, and

@@ -24,7 +24,7 @@ where there is no such folder -- with a short time limit, no terminal, and git's
 turned off; a credential helper that is another system's program, as Git Credential Manager from
 Windows under WSL, does not see those variables and may still open a window for a private source.
 When it cannot be read it says so and uses the last answer kept. From 4.16.0 the git the hook
-runs itself runs with no hook and no fsmonitor (`SAFE_GIT`, as `exchange.py` runs it), and
+runs itself has no hook, fsmonitor or `ext` protocol (`SAFE_GIT`, as `exchange.py` runs it), and
 `ls-remote` with a URL in the data folder, made first, git climbing to no repository above it, so
 that no repository's configuration says what it runs; `todo.py` runs its own. The mode and the pin
 are read as the to-do reads them: the main line's `.framework/work.yaml` and, in the mode, its
@@ -71,8 +71,9 @@ SINCE = (4, 9, 0)
 MAIN_LINE = ("origin/main", "main")   # as `todo.py` reads it, by its defaults
 # The mark of the code session `exchange.py code` launches (4.14.0), where the hook does nothing.
 LAUNCHED = "FRAMEWORK_DATA_AI_TRANCHE"
-# git as `exchange.py` runs it (`SAFE_GIT`): no hook, no fsmonitor (4.16.0).
-SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
+# git as `exchange.py` runs it (`SAFE_GIT`): no hook, no fsmonitor, no `ext` protocol (4.16.0).
+SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
+            "-c", "protocol.ext.allow=never")
 AGAIN = ("resume", "clear", "compact", "fork")
 # Set by Claude Code to `0` in a session nobody attends, as under `claude -p` (seen with 2.1.317;
 # its documentation does not name it). Missing, or with another value, the session counts as

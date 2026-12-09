@@ -307,7 +307,16 @@ delivered again taking the place of the one with its name, `evidenze/` adding up
 name is taken getting the number of its block --, and a block `parts: {}` beside the others is
 a launch closed with nothing delivered; outside the additive mode it says `documentazione.md`
 `written into the documents by <commit>`. It refuses an element whose last run of a code
-session is running or was never read.
+session is running or was never read: from the plugin's 4.16.0 it reads that run from the
+state beside the copy of the brief (*The copy of the brief*, below), where only `code` writes
+that the run ended, once its process has gone, never from a `fine` of the launch file, which
+anyone can write; for a launch with no state, from the run's process alone: one gone is
+integrated, its stop read or not. An alarm the state keeps refuses it too, until the person has
+looked at what the alarm names and a new launch's first call has read and stopped its last run:
+the delivery is then integrated as it stands. And it follows no link in the exchange, which the code session can write: a link in
+`in-arrivo/<ID>/` or `integrati/<ID>/`, at any depth, or in place of one of them, stops it
+before anything is moved, said where -- through it, the questions would be appended, the
+evidence moved or `INTEGRATO` written in a file outside the exchange.
 
 On the parking branch of a hotfix, in the additive mode and from 4.13.0 pinned or no version
 that reads, the whole delivery goes on the branch, in its delivery folder
@@ -456,8 +465,14 @@ it:
   copy's *Commands*, the runs and
   whether each ended, the rules the last stop proposed -- the only ones `--allow` takes --,
   each run's process group, and what the worktree's settings files said of the sandbox at the
-  first call. `code` decides from it, and the launch file stays the history: a
-  `fine` the code session writes in it does not skip a stop;
+  first call; from the plugin's 4.16.0 also the inventory of what Claude Code loads from the
+  worktree (*Claude Code's settings*, below), the keys of the code repository's
+  `.git/config.worktree`, and those of the forced push -- its lease, the base and how it was
+  joined, the start, the commits the code session did not make --, which the first call made
+  again, or the first after a close, reads from it: one the launch file says otherwise -- or the
+  closed launch's in `integrati/` -- is said with its two values, and no forced push is proposed
+  in that call. `code` decides from it, and the launch file stays the
+  history: a `fine` the code session writes in it does not skip a stop;
 - **the alarm.** At each stop, `--launch` and `--resume`, the launch file is compared with
   `stato.json` -- at a stop read by the run, read again from the disk first; its code repository
   and branch at `--status` and at the first call too, which go on with the state's --, and the
@@ -481,11 +496,25 @@ it:
   names them, each with its number and command, as a fact -- its brief and copy are written
   from the brief of the launch, never from one found, and every stop puts the brief back;
 - **git without hooks.** `code` runs git, outside the sandbox, with `-c core.hooksPath=/dev/null
-  -c core.fsmonitor=false`, and a diff with `--no-ext-diff --no-textconv`, and prints the same
-  options in the commands it gives for the code session's worktree: the status and the diff
-  before a commit, the push, the steps of a rebase, the commit that concludes a merge of the
-  base. The project's hooks run on the code session's own commits, inside its sandbox. The write
-  guard stops Write and Edit in a repository's git folder, for every session;
+  -c core.fsmonitor=false -c protocol.ext.allow=never` -- the last from the plugin's 4.16.0 --,
+  and a diff with `--no-ext-diff --no-textconv`, and prints the same options in the commands it
+  gives for the code session's worktree and the code repository: the status and the diff before
+  a commit, the push, the steps of a rebase, the commit that concludes a merge of the base, the
+  rows of `risorse.md`. The project's hooks run on the code session's own commits, inside its
+  sandbox. The write guard stops Write and Edit in a repository's git folder, for every session;
+- **the code repository's own `.git`.** From the plugin's 4.16.0 `code` runs no git in the code
+  repository, nor in the code session's worktree, before it reads from the files, without git,
+  that the repository's `.git` is its own folder -- not a file or a link sending git to another
+  repository's configuration and hooks, no `commondir` in it -- and that its `config.worktree`,
+  which git reads for the main checkout and the sandbox lets the code session write, gives the
+  keys the first call found, one of blanks alone counting as none; then git must name that
+  `.git` as the repository's. The repository is the one `stato.json` names, never the launch
+  file's, and at the first call the one given too: made again, both. Not so, git is not run
+  there: an alarm, kept in `stato.json`, which a stop says, `--status` says without running git
+  there, and `--launch` and `--resume` refuse on; at the first call of a launch not made yet, a
+  refusal. The person looks at the file it names and takes it away, and the first call makes a
+  new launch, taking the `config.worktree` as it is. A code repository whose `.git` is a file --
+  a worktree, the checkout of a bare repository, a submodule -- is refused at the first call;
 - **reads that write.** The write guard stops, in the launched code session alone -- the one that
   carries the mark --, a Bash command that writes a file through an option of a read: git's
   `--output` and `--output-directory`, `-o` for `format-patch` and `archive`, the validator's
@@ -494,18 +523,50 @@ it:
   layer, which alone was not tried. A stop says such a command apart, and proposes no rule;
 - **Claude Code's settings.** The write guard stops the launched code session's Write and Edit on
   the files Claude Code reads at its next run -- `.claude/settings*.json`, `CLAUDE.md`,
-  `CLAUDE.local.md`, `.mcp.json`, and from the plugin's 4.16.0 anything in a folder named
-  `.claude`, at any depth --; its shell, which the sandbox lets write in the worktree, it
-  does not stop. So `code` holds the worktree's `.claude/settings.json` and
-  `.claude/settings.local.json` itself. At `--launch` and `--resume`, against what they said at the
-  first call: one that weakens the sandbox -- a key declared as recommended declared otherwise, or
-  no more, or one left out now set otherwise -- or a link in its place, or in place of `.claude`,
-  never read through, is an alarm, which names the file and the keys. At a first call, against the
-  version of the base the branch stands on, its merge base with the base: one that weakens the
-  sandbox against it, or a link, is put back to it by `code`, which runs outside the sandbox, in
-  the worktree and not committed, or set aside where the base has none -- a link alone, its target
-  as it was --, what was found kept in `trovati/` beside the copy and said, naming the file and the
-  keys; the call goes on, with nothing for the person to do. A `.claude` that is a link, or no
+  `CLAUDE.local.md`, `.mcp.json`, and from the plugin's 4.16.0 `AGENTS.md`, which Claude Code reads
+  too, and anything in a folder named `.claude`, at any depth --; its shell, which the sandbox lets write in the worktree, it
+  does not stop. So `code` keeps in `stato.json`, from the plugin's 4.16.0, the inventory of the
+  files Claude Code loads from the worktree at a resume by their names: the worktree's `.claude/settings.json` and
+  `.claude/settings.local.json` whole; every file under a folder `.claude`, at any depth -- but in
+  the folder `.cc-writes` right under one, where Claude Code writes its probe of the file system
+  and reads no configuration from, unless those settings name it --, and every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` and `.mcp.json` -- the folders `.git`,
+  `node_modules` and those beginning with a dot but `.claude` left out, the others visited --, each
+  by its print, a link as a link with its
+  target; and every file of the worktree a string of those two settings files or of a `.mcp.json`
+  names, or a word of it as the shell splits it, against the worktree or with
+  `$CLAUDE_PROJECT_DIR` -- the scripts of `hooks`, `statusLine`, `mcpServers`, `apiKeyHelper`, and
+  of whatever key Claude Code adds. The visit follows no link and skips `.git`, `node_modules` and
+  every folder whose name begins with a dot but `.claude`, `.venv` among them. Each command of the
+  launch that reads or writes the worktree -- `--launch`, `--resume`, a first call made again --
+  compares the worktree with the inventory before it writes there, and takes it again once it has
+  written -- the first call alone writes there: the worktree, its join of the base, the settings
+  held, the links --: what counts is what changed between two commands of the launch, never what
+  one of them wrote. A file written, removed
+  or changed since is an alarm, which names the files and, for the two settings files, the keys
+  that changed, those of `sandbox` and of `permissions` one by one, never a value; a settings
+  file that weakens the sandbox against what it said at the first call -- a key declared as
+  recommended declared otherwise, or no more, or one left out now set otherwise -- or a link in
+  its place, or in place of `.claude`, never read through, is said so besides. What the
+  documentation session writes between two runs is not told from the code session's: a
+  preparation, a regeneration or a `git rebase --continue` that writes in what the inventory holds,
+  as a change of the person's there, costs a new launch, and a change of the code repository's `.claude/` that a
+  change asks for is made on the base of the branch, never in the worktree. The way out of the
+  alarm is to look at each file it names and remove it, or put it back, before the first call: the
+  new launch takes the worktree as it finds it, but for its two settings files, and names what it
+  takes that changed since the last command of the launch, after an alarm of any kind. A launch prepared
+  before 4.16.0, with no inventory, compares only what the two settings files say of the
+  sandbox, as before, and says so. A settings file of the worktree that sets the framework's
+  variables in its `env`, `FRAMEWORK_DATA_AI_*`, is refused always, at the first call too, naming
+  them and never their values. At every first call, against the version of the base the branch
+  stands on, its merge base with the base: a settings file whose text is not the base's -- before
+  4.16.0, one that weakened the sandbox against it --, or a link, is put back whole to it by
+  `code`, which runs outside the sandbox, in the worktree and not committed, or set aside where the
+  base has none -- a link alone, its target as it was --, what was found kept in `trovati/` beside
+  the copy and said, naming the file and the keys; the call goes on, with nothing for the person
+  to do. A branch that commits a change of one of them finds it put back so at every first call,
+  the worktree left with the base's version uncommitted: a later `--join-base rebase` fails on
+  it, and a `git commit -a` of the code session would commit the return to the base -- such a
+  change is made on the base. A `.claude` that is a link, or no
   folder, is set aside first, and what the branch has under it checked out again. One that cannot
   be put back is said, and `--launch` and `--resume` stop on it, an alarm, until a first call can:
   what stands in its way is the person's to clear. While a merge or a rebase is in progress in the
@@ -514,9 +575,12 @@ it:
   person's settings and the organisation's are theirs: weaker there, only the first call's notice
   says it, again at `--launch` and `--resume`, as a fact -- never an alarm nor a refusal, so the
   sandbox stays recommended and not required. A brief's `link:` under `.claude` is never made;
-- **a launch with no copy**, made with a plugin before 4.14.0, is resumed as 4.13.0 resumed it,
-  its *Commands* held to the print in the launch file, and `code` says the copy is not there;
-  `--launch` on one prepared with no copy wants the first call again;
+- **a launch with no copy**, made with a plugin before 4.14.0, or whose state folder was removed,
+  has no state: from the plugin's 4.16.0 `--launch` and `--resume` refuse it before any git and
+  want the first call again, which checks the repository given and keeps both, and `--status`
+  says what its launch file says and runs no git in the code repository it names, which the
+  code session can write -- before, it was resumed on the print of its *Commands* in the launch
+  file, as 4.13.0 did;
 - **when it goes.** The copy stays while the delivery folder is in `in-arrivo/` or in
   `integrati/` -- a new launch after the close, to bring the code up to its base, starts from it
   -- and while its change is open: a folder missing alone is not enough, since a code session can
@@ -540,12 +604,16 @@ the code the code session writes with the person's whole access, the copy includ
 
 **The stops.** Each run ends on one, said in a few lines and written in the launch file, exit 0:
 
-- `negata`: each action denied, with the rule that would grant it. A write the framework's
-  guard stopped, or a hook of the person's, is said apart and has no rule: the code session
-  proposes what the documentation should say in `documentazione.md`, and writes nothing outside
-  its places. A push or a merge request is said apart too, and is no question, being never the
-  code session's; and so is `git rebase --continue`, or the commit that concludes a merge of the
-  base, which the documentation session runs on the person's yes and never grants;
+- `negata`: each action denied, with the rule that would grant it. A command holding `*`, which
+  Claude Code reads in a rule as a wildcard -- `Bash(rm -rf build/*)` grants other commands too
+  --, or `?` or `[`, held alike as the shell's pattern characters, has none from the plugin's
+  4.16.0, and `--resume` takes none: the stop says to have it written again without them, each
+  file named in full, with `--reply`. A write the
+  framework's guard stopped, or a hook of the person's, is said apart and has no rule: the code
+  session proposes what the documentation should say in `documentazione.md`, and writes nothing
+  outside its places. A push or a merge request is said apart too, and is no question, being
+  never the code session's; and so is `git rebase --continue`, or the commit that concludes a
+  merge of the base, which the documentation session runs on the person's yes and never grants;
 - `account`: a limit or a credential of the account, the five hours or the week of the
   subscription among them;
 - `domanda`: the last entry of `domande.md`, said with any stop of its run;
@@ -564,8 +632,8 @@ and for the next run alone.
   approve? On the yes, the resume with its rule; several rules together where the person
   approves them together. For a commit the question shows what would enter it, read by the
   documentation session, with the options above: `git -C <worktree> -c core.hooksPath=/dev/null
-  -c core.fsmonitor=false status --short`, and the same `diff --no-ext-diff --no-textconv
-  --cached --stat`.
+  -c core.fsmonitor=false -c protocol.ext.allow=never status --short`, and the same `diff
+  --no-ext-diff --no-textconv --cached --stat`.
 - A question of the code session: where the documentation holds the answer, the documentation
   session gives it itself, with the file and the section it comes from, and tells the person
   what was asked and what it answered; where it does not, or the answer is a decision, the
@@ -703,7 +771,8 @@ no provider. The settings read are the organisation's, the person's and the work
 
 **Windows.** On Windows outside WSL `code` refuses: it watches the code session's process with
 POSIX calls, and there asking whether a process runs ends it. There `integrate` refuses too an
-element whose last run has not ended: `--status`, under WSL, Linux or macOS, says which.
+element a code session ran on, since whether the run's process has gone cannot be told there:
+it is integrated under WSL, Linux or macOS, where `--status` says how its last run stands.
 
 **The launch file**, `sessione-codice.json`, holds the launch and its runs -- the session, the
 repository, the worktree, the branch and its start, the rules granted and approved as history,

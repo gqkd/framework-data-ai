@@ -128,7 +128,8 @@ repository. Five forms, each one call:
               of the brief and the state the launch is decided from -- its code repository and
               branch, its session, the print of its *Commands*, its runs and whether each
               ended, the rules the last stop proposed, each run's process group, what the
-              worktree's settings files said of the sandbox at the first call -- are kept in
+              worktree's settings files said of the sandbox at the first call, and from 4.16.0
+              the inventory of what Claude Code loads from the worktree -- are kept in
               the person's state folder, `framework-data-ai/brief/<key>/`, out of the code
               session's reach where the sandbox is on. What is granted, and the lines a stop
               prints to run, come from the copy; at every stop, at `--launch`, `--resume` and
@@ -142,19 +143,39 @@ repository. Five forms, each one call:
               and branch at `--status` and the first call too, which go on with the state's --:
               what differs is an alarm, the launch stops there and a new one starts from the
               copy; a `config.worktree` of blanks alone counts as none. The processes a run leaves are
-              stopped at its end, and at the resume. git runs with no hook and no fsmonitor,
-              and is printed so for the worktree. A launch with no copy, made before, is
-              resumed on the print in its launch file, as 4.13.0 did. A copy goes, with its
+              stopped at its end, and at the resume. git runs with no hook, no fsmonitor and,
+              from 4.16.0, no `ext` protocol, and is printed so for the worktree and the code
+              repository, `risorse.md` too; and from 4.16.0 nowhere in the code repository the
+              state names -- at the first call the one given too -- nor in its worktree before
+              the repository's `.git` is read from its files: its own folder, not a file or a
+              link sending git elsewhere, with no `commondir`, and its `config.worktree` by its
+              keys as the first call found it. Not so, git is not run there: an alarm, kept in
+              the state, `--status` says it and `--launch` and `--resume` refuse; at the first
+              call, a refusal, and a `.git` that is a file -- a worktree, the checkout of a bare
+              repository, a submodule -- is no code repository. The keys of the forced push --
+              its lease, the base and how it was joined, the start, the commits the code session
+              did not make -- are kept in the state too: the first call made again, or the
+              first after a close, reads the state's, and one the launch file says otherwise,
+              or the closed launch's in `integrati/`, is said with its two values and holds
+              the forced push for that call. A launch with no state, made before 4.14.0
+              or its state folder removed, is not launched nor resumed, and `--status` reads
+              its launch file and runs no git: the first call again. A copy goes, with its
               texts found, its state kept, by the next call once its change is closed on the
               documentation's main line, read from `--root`, and its folder is in neither
               `in-arrivo/` nor `integrati/`, its last run ended and no alarm standing; a brief
               kept and never launched, once its change is closed or, launched, its folder gone.
               The first call says which brief it took. The worktree's settings files, which
-              the code session can write, are held: at the first call to the version of the
-              base the branch stands on, one weakening the sandbox against it -- or a link --
-              put back to it, or set aside where the base has none, kept in `trovati/` and
-              said, and the call goes on; at `--launch` and `--resume` to what they said at the
-              first call, one weakening it an alarm. The sandbox weaker in the person's
+              the code session can write, are held at every first call to the version of the
+              base the branch stands on, one whose text is not the base's -- or a link -- put
+              back whole to it (4.16.0; before, one weakening the sandbox), or set aside where
+              the base has none, kept in `trovati/` and said, and the call goes on. What Claude
+              Code loads from the worktree -- those two files, anything under a `.claude`
+              folder, a `CLAUDE.md`, a `.mcp.json`, a file those name -- is compared by
+              `--launch`, `--resume` and a first call made again, before they write there, with
+              what the last command of the launch left: what changed between two commands is an
+              alarm, naming the files and the keys (4.16.0; a launch prepared before compares
+              the three keys of the sandbox alone, and says so). `FRAMEWORK_DATA_AI_*` in the
+              `env` of those settings is refused always. The sandbox weaker in the person's
               settings, the organisation's or the project's as the base has it is said, as a
               fact. Processes of the last run nothing could stop are named by the first call,
               which goes on.
@@ -162,18 +183,20 @@ repository. Five forms, each one call:
               process gone, is read from its output.
 
 Each run ends on a stop, said in a few lines and written into the launch file, exit 0: `negata`
-(each action denied with the rule that would grant it; a block of the framework's guard, or of a
-hook of the person's, said apart; `git rebase --continue`, and with a merge of the base in
-progress the commit that concludes it -- `git commit` or `git merge --continue` --, which the
-documentation session runs on the person's yes and never grants, said with its command; a push
-or a merge request, never the code session's, said apart and no question, and with other
-commands on its line no rule), `account` (a limit or a credential of the account), `domanda`
-(the last entry of `domande.md`, said with any stop of its run), `consegna` (the fixed names
-delivered since the launch began, never with a rebase or a merge of the base in progress) and
-`fine` (with an error of the run, if one ended it). The
+(each action denied with the rule that would grant it, but a command holding `*`, a wildcard in
+a rule, or `?` or `[`, held alike, said to be written again without, since 4.16.0; a block of the
+framework's guard, or of a hook of the person's, said apart; `git rebase --continue`, and with a
+merge of the base in progress the commit that concludes it -- `git commit` or `git merge
+--continue` --, which the documentation session runs on the person's yes and never grants,
+said with its command; a push or a merge request, never the code session's, said apart and no
+question, and with other commands on its line no rule), `account` (a limit or a credential of
+the account), `domanda` (the last entry of `domande.md`, said with any stop of its run),
+`consegna` (the fixed names delivered since the launch began, never with a rebase or a merge of
+the base in progress) and `fine` (with an error of the run, if one ended it). The
 launch file, `sessione-codice.json`, holds no value: one beside a name is withheld. The output of
 a run waits in the person's outputs folder, the person's alone, until its stop is written.
-`--allow` takes only the rules the last stop proposed, compared as the launch file keeps them:
+`--allow` takes only the rules the last stop proposed, and none holding `*`, `?` or `[` -- a
+stop of a plugin before 4.16.0 proposed such rules --, compared as the launch file keeps them:
 with their values withheld, so that a rule differing from one in a value alone passes. A resume
 that finds a stop nobody read says it and resumes nothing. `code` refuses, exit 2 and nothing
 launched: a project below 4.13.0, no exchange or no brief, a change not approved
@@ -193,13 +216,12 @@ commits again without the remote's, or, re-applied on the base, without the base
 after a commit that did not conclude the merge of
 the base, or after the merge was aborted and the branch does not hold the base, from 4.14.0
 pinned a first call with no brief given, kept or copied, `--brief` with a file where the code
-session writes, at `--launch` and `--resume` an alarm, a copy removed or never kept, a brief put
-back at the resume, processes of the last run that could not be stopped, `--join-base`
+session writes, at the first call a code repository whose `.git` is not its own folder, at
+`--launch` and `--resume` a launch with no state, an alarm, a copy removed or never kept, a
+brief put back at the resume, processes of the last run that could not be stopped, `--join-base`
 with a rebase or a merge in progress or a branch diverged from its remote, a join of the base
 that fails short of a conflict (aborted, nothing else changed), at the first call and at
-`--launch` a merge in progress that no `--join-base` made, `claude` not found, at `--resume`
-of a launch with no copy a brief whose *Commands* no longer match the print of its launch, or a
-launch with no print, at
+`--launch` a merge in progress that no `--join-base` made, `claude` not found, at
 `--launch` and `--resume` a settings file of Claude Code's -- the organisation's, the person's,
 the worktree's -- whose `env` sets a provider, an address, a key or a token, or that sets an
 `apiKeyHelper`, or that opens and does not read (each said with its file and line, and by the
@@ -207,8 +229,11 @@ first call ahead; one the person cannot open is skipped, as the code session, th
 process, cannot open it either), and Windows outside WSL, where asking whether a process runs
 ends it. A run is told from a process that took its number after a restart by its session, on
 its command line.
-`integrate` refuses an element whose last run is running or was never read, and on Windows
-outside WSL one whose last run has not ended: `--status`, under WSL, Linux or macOS, says which.
+`integrate` refuses an element whose last run is running or was never read -- read, since
+4.16.0, from the state beside the copy, never from a `fine` of the launch file; for a launch with
+no state, from its process alone, which must have gone --, one whose state keeps an alarm, and a
+link in the exchange, in either folder of the element or in place of one, said where; on Windows
+outside WSL, one a code session ran on: `--status`, under WSL, Linux or macOS, says how it stands.
 
 WHAT IT REFUSES, WITH EXIT 2. A project that declares no exchange, or an `--root` that is not a
 directory. A declared exchange that is not on this machine is not a refusal: it is said, and
@@ -226,6 +251,7 @@ import json
 import os
 import re
 import secrets
+import shlex
 import shutil
 import signal
 import stat
@@ -288,44 +314,67 @@ def _verification_written(body: str | None) -> bool:
 def integrate(root: Path, path: Path, shown: str, ident: str, commit: str | None,
               report: v.Report, states: dict, places: dict[str, str]) -> int:
     """Move `in-arrivo/<ident>/` to `integrati/` and write its `INTEGRATO`. Exit 2, with
-    nothing moved, on anything that would leave the integration unreadable."""
+    nothing moved, on anything that would leave the integration unreadable. Since 4.16.0 it
+    follows no link in the exchange, which the code session can write: a link in either folder
+    of the element, or in place of one, stops it before anything is read or moved, said where,
+    and every name is looked at as it stands before it is written or moved (`_join_into`). And
+    whether the last run of a code session ended it reads from the state beside the copy of the
+    brief, which the code session cannot write -- an alarm kept there refuses --, never from a
+    `fine` of the launch file; without a state, from the process alone (`run_standing`)."""
     if not X.ELEMENT.match(ident):
         v.refuse(f"{ident!r} is not an element's identifier, as `CHG-021`.")
     folder, target = path / X.INCOMING / ident, path / X.INTEGRATED / ident
+    linked = [p for p in (path / X.INCOMING, folder, path / X.INTEGRATED, target)
+              if p.is_symlink()]
+    if linked:
+        v.refuse(_links_said(linked))
     if not folder.is_dir():
         v.refuse(f"{folder}: no such folder. Nothing of {ident} waits in `{X.INCOMING}/`.")
-    # A run of the code session not ended, or whose stop nobody read: the launch file would be
-    # moved under it, and its output left behind.
+    linked = _links_under(folder) + _links_under(target)
+    if linked:
+        v.refuse(_links_said(linked))
+    # A launch whose state keeps an alarm: nothing is moved until the person has looked at what
+    # the alarm names and a new launch's first call has read and stopped its last run.
+    code = Code(root, path, shown, ident)
+    if code.state is not None and code.state.get("allarme"):
+        v.refuse("\n".join([f"{ident}: nothing is moved.", *code.alarm_lines(),
+                            "  `integrate` takes the delivery after that new launch's first "
+                            "call."]))
+    # A run of the code session not ended, or, by the state, whose stop nobody read: the launch
+    # file would be moved under it, and its output left behind. Without a state only its process
+    # tells: one gone is integrated, its stop read or not.
     try:
-        launched = json.loads((folder / X.LAUNCH).read_text(encoding="utf-8"))
-        last = (launched["lanci"][-1].get("tranche") or [{}])[-1]
-        session = launched["lanci"][-1].get("sessione")
-    except (OSError, ValueError, RecursionError, KeyError, IndexError, TypeError,
-            AttributeError):
-        last, session = {}, None
-    if isinstance(last, dict) and last.get("inizio") and not last.get("fine"):
-        alive = _alive(last.get("processo"), session if isinstance(session, str) else None,
-                       last.get("uscita"))
-        if alive is None:                  # Windows outside WSL, where `code` does not run
-            said = ("has not ended, and whether it runs is not told on Windows outside WSL: "
-                    f"`code {ident} --status`, under WSL, Linux or macOS, says it first")
-        else:
-            said = (("is running" if alive else "ended and its stop was not read")
-                    + f": `code {ident} --status` says it first")
-        v.refuse(f"a run of the code session of {ident} {said}. Nothing is moved.")
+        launched = json.loads(_read_unfollowed(folder / X.LAUNCH) or "null")
+    except Unsafe:                            # a link put there since the look above
+        v.refuse(_links_said([folder / X.LAUNCH]))
+    except (OSError, ValueError, RecursionError):
+        launched = None
+    standing, _ = run_standing(code.state if code.decides else None, launched)
+    if standing == "untold":                  # Windows outside WSL, where `code` does not run
+        v.refuse(f"a run of the code session of {ident}: whether its process still runs is not "
+                 "told on Windows outside WSL" + ("" if code.decides else
+                                                  ", and no state of its launch is here to say "
+                                                  "whether it ended")
+                 + ". Wait for it to end, and integrate under WSL, Linux or macOS, where "
+                 f"`code {ident} --status` says it first. Nothing is moved.")
+    if standing in ("running", "unread"):
+        said = "is running" if standing == "running" else "ended and its stop was not read"
+        v.refuse(f"a run of the code session of {ident} {said}: `code {ident} --status` says "
+                 "it first. Nothing is moved.")
     # Since 4.13.0 pinned, as every rule follows the version a project pins: a second
     # integration of the same element -- a change asked for after a launch closed is a new
     # launch, R-2 -- is joined here, one block more in `INTEGRATO`; below, by hand.
     since = v.rules_hold(v.load_project(root), CODE_SINCE)
     blocks: list = []
-    if target.exists() and not since:
+    if os.path.lexists(target) and not since:
         v.refuse(f"{target} already holds an integration of {ident}. A second one joins the "
                  "folders by hand, one block more in `INTEGRATO`, as "
                  "`references/contributions.md` says: nothing is moved.")
-    if target.exists():
+    if os.path.lexists(target):
         try:
-            blocks = X._blocks(v.yaml.safe_load((target / X.MARK).read_text(encoding="utf-8"))) \
-                or []
+            blocks = X._blocks(v.yaml.safe_load(_read_unfollowed(target / X.MARK) or "")) or []
+        except Unsafe:                        # a link put there since the look above
+            v.refuse(_links_said([target / X.MARK]))
         except (OSError, v.yaml.YAMLError, UnicodeError):
             blocks = []
         if not blocks:
@@ -453,19 +502,36 @@ def integrate(root: Path, path: Path, shown: str, ident: str, commit: str | None
                  "already landed that "
                  "folder, which the main line no longer holds, name with `--commit` the commit "
                  "of the thread or of the join that does. Nothing is moved.")
-    target.parent.mkdir(parents=True, exist_ok=True)
-    if blocks:
-        _join_into(folder, target, len(blocks) + 1)
-        block = {"commit": sha_full[:12], "date": date.today().isoformat(), "parts": parts}
-        (target / X.MARK).write_text(_blocks_text([*blocks, block]), encoding="utf-8")
-    else:
-        shutil.move(str(folder), str(target))
-        lines = [f'commit: "{sha_full[:12]}"', f"date: {date.today().isoformat()}",
-                 "parts:" + ("" if parts else " {}")]
-        # Quoted where YAML would not read it back as written -- `dropped: ...` holds `: `.
-        lines += [f"  {_plain(k)}: {_plain(where)}" for k, where in parts.items()]
-        (target / X.MARK).write_text("\n".join(lines) + "\n", encoding="utf-8")
-    _close_launch(target)
+    marked = False
+    try:
+        _unlinked(target.parent)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if blocks:
+            _join_into(folder, target, len(blocks) + 1)
+            block = {"commit": sha_full[:12], "date": date.today().isoformat(), "parts": parts}
+            _write_unfollowed(target / X.MARK, _blocks_text([*blocks, block]))
+        else:
+            _unlinked(folder)
+            if _unlinked(target) is not None:
+                raise Unsafe(f"{target} is there already")
+            shutil.move(str(folder), str(target))
+            lines = [f'commit: "{sha_full[:12]}"', f"date: {date.today().isoformat()}",
+                     "parts:" + ("" if parts else " {}")]
+            # Quoted where YAML would not read it back as written -- `dropped: ...` holds `: `.
+            lines += [f"  {_plain(k)}: {_plain(where)}" for k, where in parts.items()]
+            _write_unfollowed(target / X.MARK, "\n".join(lines) + "\n")
+        marked = True
+        _close_launch(target)
+    except Unsafe as e:
+        # A link put there after the look above: where it stopped is said.
+        if marked:
+            v.refuse(f"{e}: `integrate` follows no link in the exchange. The integration is "
+                     f"done, `{X.MARK}` written, and the launch file is left as it was, not "
+                     "closed. Remove the link -- the link alone, its target as it was.")
+        v.refuse(f"{e}: `integrate` follows no link in the exchange, and stopped there: what "
+                 f"it had moved is in {target}, what it had not in {folder}, and `{X.MARK}` is "
+                 "not written. Remove the link -- the link alone, its target as it was --, look "
+                 "at the two folders, and integrate again.")
     print(f"{ident}: moved to {target}, with `{X.MARK}` naming {sha_full[:12]}"
           + (f", block {len(blocks) + 1}." if blocks else "."))
     for k, where in parts.items():
@@ -509,11 +575,13 @@ MARK_VAR = "FRAMEWORK_DATA_AI_TRANCHE"
 TREE_VAR, FOLDER_VAR, DIRS_VAR = (f"{MARK_VAR}_COPIA", f"{MARK_VAR}_SCAMBIO",
                                   f"{MARK_VAR}_CARTELLE")
 # git as this command runs it, and as it prints the commands the documentation session runs in
-# the code session's worktree: outside the sandbox, with the person's whole access, so with no
-# hook and no fsmonitor, which the code session could have written in the code repository; and
-# a diff with no external driver and no `textconv`. A hook of the project still runs on the
-# code session's own commits, inside its sandbox.
-SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false")
+# the code session's worktree and in the code repository, or gives the person to paste: outside
+# the sandbox, with the person's whole access, so with no hook and no fsmonitor, which the code
+# session could have written in the code repository, and no `ext` protocol, by which a remote's
+# URL runs a command (4.16.0); and a diff with no external driver and no `textconv`. A hook of
+# the project still runs on the code session's own commits, inside its sandbox.
+SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
+            "-c", "protocol.ext.allow=never")
 NO_DRIVERS = ("--no-ext-diff", "--no-textconv")
 # The commands that can write a file through an option of a read: git's `--output`, which
 # `log`, `diff` and `show` take, `--output-directory` and `-o` of `format-patch` and `archive`,
@@ -585,6 +653,10 @@ COMMIT_ANYWHERE = re.compile(rf"(?:^|[^\w-]){_GIT}\s+(?:commit|merge\s+--continu
 # Where a line of the shell holds more than one command. A separator inside quotes splits a
 # message too: what is read here is only whether every command, or some, is one of the above.
 SEPARATORS = re.compile(r"&&|\|\||;|\||\n")
+# `*`, which Claude Code reads in a Bash rule as a wildcard -- `Bash(rm -rf build/*)` grants
+# other commands than the one denied --, and `?` and `[`, held alike as the shell's pattern
+# characters: a command holding one becomes no rule (4.16.0).
+PATTERN = re.compile(r"[*?\[]")
 # A value beside a name, in a command denied or an answer: withheld in the launch file, which
 # like `risorse.md` never holds one. The name stays, so the prose still reads.
 WITHHELD = re.compile(r"\b([A-Za-z_][A-Za-z0-9_]*)(\s*=\s*)(\"[^\"]*\"|'[^']*'|[^\s,;)]+)")
@@ -617,11 +689,27 @@ def _when(text: str | None) -> datetime | None:
         return None
 
 
+# The launch whose code repository git is held to (4.16.0): before git runs in that repository,
+# or in the code session's worktree, `Code.held_git` checks the repository's `.git`, reading
+# files alone. One per command, set by `Code`.
+_HELD: list = []
+
+
 def _git_in(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     """git with no prompt and no translation, never an exception: a failure is its exit code.
-    With no hook and no fsmonitor (`SAFE_GIT`): this command runs outside the sandbox, in the
-    code repository the code session works in, and a hook it wrote there would run with the
-    person's whole access."""
+    With no hook, no fsmonitor and no `ext` protocol (`SAFE_GIT`): this command runs outside the
+    sandbox, in the code repository the code session works in, and a hook it wrote there would
+    run with the person's whole access. The only place this command starts git from: in the code
+    repository of the launch, or in the code session's worktree, never before the repository's
+    `.git` is checked, reading files alone (`Code.held_git`, 4.16.0) -- not as it should be,
+    git is not run, and the command stops."""
+    for code in _HELD:
+        code.held_git(Path(cwd))
+    return _run_git(cwd, *args)
+
+
+def _run_git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+    """`_git_in` without the check: only for git's own word on the folder the check found."""
     try:
         return subprocess.run(["git", "-C", str(cwd), *SAFE_GIT, *args], capture_output=True,
                               text=True, env={**os.environ, **GIT_ENV}, timeout=300)
@@ -635,9 +723,66 @@ def _out(cwd: Path, *args: str) -> str:
 
 
 def shown_git(tree: Path) -> str:
-    """git as a command the documentation session runs in the code session's worktree, or gives
-    the person to paste, is printed: with no hook and no fsmonitor, as this command runs it."""
+    """git as a command the documentation session runs in the code session's worktree or in the
+    code repository, or gives the person to paste, is printed: with no hook, no fsmonitor and no
+    `ext` protocol, as this command runs it -- every such line, `risorse.md`'s too (4.16.0)."""
     return f"git -C {tree} {' '.join(SAFE_GIT)}"
+
+
+def config_keys(path: Path) -> tuple[list[str], str | None]:
+    """The keys a git configuration file gives, read without git, each `section.name=value` in
+    the file's order, and a line that does not read as a section or a key kept whole, so that
+    what this reading misses still counts: none where the file is missing, or holds nothing but
+    blanks and comments, which git reads as none -- Claude Code writes one empty at its start.
+    Or what is wrong with it: a link, not a file, a file that does not read (4.16.0)."""
+    try:
+        mode = os.lstat(path).st_mode
+    except FileNotFoundError:
+        return [], None
+    except OSError:
+        return [], f"{path} does not read"
+    if not stat.S_ISREG(mode):
+        return [], f"{path} is not a file" + (" but a link" if stat.S_ISLNK(mode) else "")
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return [], f"{path} does not read"
+    keys: list[str] = []
+    section = ""
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line[0] in "#;":
+            continue
+        head = re.fullmatch(r'\[\s*([A-Za-z0-9.-]+)(?:\s+"((?:[^"\\]|\\.)*)")?\s*\](.*)', line)
+        if head:
+            section = head.group(1).lower() + (f".{head.group(2)}" if head.group(2) is not None
+                                               else "")
+            line = head.group(3).strip()
+            if not line or line[0] in "#;":
+                continue
+        key = re.fullmatch(r"([A-Za-z][A-Za-z0-9-]*)\s*(?:=\s*(.*))?", line)
+        keys.append(f"{section}.{key.group(1).lower()}" + (f"={key.group(2)}" if key.group(2)
+                                                           is not None else "")
+                    if key and section else f"?{raw}")
+    return keys, None
+
+
+def _config_key_name(entry: str) -> str:
+    """A key of `config_keys` by its name alone, never its value; a line that is no key, said
+    so."""
+    return "a line that reads as no key" if entry.startswith("?") else \
+        f"`{entry.split('=', 1)[0]}`"
+
+
+_MAIN_GIT: list = []
+
+
+def main_git(repo: Path) -> Path | None:
+    """The git folder of a main checkout, as the write guard defines it (`hooks/guard.py`,
+    `main_git`): its `.git`, a folder, not a link, with no `commondir`. The guard loaded once."""
+    if not _MAIN_GIT:
+        _MAIN_GIT.append(_guard())
+    return _MAIN_GIT[0].main_git(repo)
 
 
 def state_folder() -> Path:
@@ -845,11 +990,28 @@ SANDBOX_KEYS = (("enabled", True, "`sandbox.enabled: true`"),
 # The settings files of the code session's worktree, which it can write itself -- its Write and
 # Edit no more, since 4.14.0, and its shell without the recommended sandbox; under it the trial of
 # 7/12 found `.claude/settings.local.json` closed, `.claude/settings.json` untried --: held by
-# this command, to the version of the base the
-# branch stands on at a first call, and to what they said at the first call at `--launch` and
-# `--resume`. The person's and the organisation's are theirs, and only said.
+# this command, put back whole to the version of the base the branch stands on at every first
+# call (4.16.0), and kept whole in the state with the rest of the worktree's configuration
+# (`take_inventory`), which `--launch`, `--resume` and a first call made again compare before
+# they write. The person's and the organisation's are theirs, and only said.
 HELD_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 _NONE = object()
+# What Claude Code loads from the worktree at a resume besides those two (4.16.0): every file
+# under a folder `.claude`, at any depth -- skills, rules, agents, commands, hooks' scripts --,
+# and these files wherever they are, the `CLAUDE_FILES` the launched session's guard never lets
+# it write (`hooks/guard.py`). Names compared without regard to case, as a disk that ignores it
+# loads them.
+CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json", "AGENTS.md")
+# The folders the visit of the worktree does not enter: git's, the packages' a preparation
+# installs, and every folder whose name begins with a dot -- `.venv` among them -- but `.claude`.
+UNVISITED = (".git", "node_modules")
+# Under a `.claude` folder, the one Claude Code writes as a probe of the file system and reads
+# no configuration from: written during a run, it is no change a resume should stop on. A file
+# there that a settings file names is kept all the same, as every file named (`_named`).
+CLAUDE_PROBE = ".cc-writes"
+# The framework's variables, which the launch gives the code session and its guard alone (the
+# mark and the three beside it, `MARK_VAR`): a settings file of the worktree never sets one.
+FRAMEWORK_ENV = "FRAMEWORK_DATA_AI_"
 
 
 def read_held(tree: Path, rel: str) -> tuple[str | None, str]:
@@ -928,6 +1090,289 @@ def held_now(tree: Path) -> dict:
     for rel in HELD_SETTINGS:
         found, kind = read_held(tree, rel)
         out[rel] = kind if held_link(kind) else (settings_box(found) if kind == "file" else None)
+    return out
+
+
+def held_text(found: str | None, kind: str) -> str | dict | None:
+    """A settings file of the worktree as the inventory keeps it: its text; what stands in its
+    place, `{"posto": ...}`, where that is a link, never read through -- never a string, so that
+    no text a file holds reads as one --; `None` where Claude Code reads nothing there --
+    missing, or no file (`held_link`)."""
+    if kind == "file":
+        return found
+    return {"posto": kind} if held_link(kind) else None
+
+
+def _same_text(a, b) -> bool:
+    """Two texts of a settings file the same but for the ends of their lines, which git may check
+    out as Windows has them; what stands in place of one (`held_text`) the same as itself."""
+    if not isinstance(a, str) or not isinstance(b, str):
+        return a == b
+    return a.replace("\r\n", "\n") == b.replace("\r\n", "\n")
+
+
+def _settings_object(text) -> dict | None:
+    """A settings text as the JSON object it holds: empty for none, or for what stands in place
+    of the file (`held_text`); `None` where it does not read as one."""
+    if not isinstance(text, str):
+        return {}
+    try:
+        data = json.loads(text)
+    except (ValueError, RecursionError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def _key_name(key: str) -> str:
+    """A key a settings file names, as a message says it: escaped, and short."""
+    return json.dumps(key, ensure_ascii=False)[1:-1][:80]
+
+
+def _shown(name) -> str:
+    """A name the code session may have chosen -- a path in the worktree or the exchange, a
+    link's target -- as a message says it: its control characters escaped, so that it adds no
+    line to what an alarm or a refusal says (4.16.0)."""
+    return re.sub(r"[\x00-\x1f\x7f]", lambda m: f"\\x{ord(m.group()):02x}", str(name))
+
+
+def held_keys(was: str | None, now: str | None) -> list[str]:
+    """The keys that differ between two texts of a settings file: those of the first level, and
+    those of `sandbox` and of `permissions` one by one. Names alone, never a value."""
+    a, b = _settings_object(was), _settings_object(now)
+    if a is None or b is None:
+        return ["the whole file, which does not read as a JSON object"]
+    out = []
+    for key in sorted(set(a) | set(b)):
+        inner_a, inner_b = a.get(key, {}), b.get(key, {})
+        if key in ("sandbox", "permissions") and isinstance(inner_a, dict) \
+                and isinstance(inner_b, dict):
+            out += [f"`{_key_name(key)}.{_key_name(k)}`"
+                    for k in sorted(set(inner_a) | set(inner_b))
+                    if inner_a.get(k, _NONE) != inner_b.get(k, _NONE)]
+        elif a.get(key, _NONE) != b.get(key, _NONE):
+            out.append(f"`{_key_name(key)}`")
+    return out
+
+
+def framework_env(text: str | None) -> list[str]:
+    """The framework's variables (`FRAMEWORK_ENV`) a settings text sets in its `env`, named, never
+    their values."""
+    data = _settings_object(text)
+    env = data.get("env") if isinstance(data, dict) else None
+    if not isinstance(env, dict):
+        return []
+    return sorted(_key_name(k) for k in env if k.upper().startswith(FRAMEWORK_ENV))
+
+
+def held_env(tree: Path) -> list[str]:
+    """Each settings file of the worktree that sets the framework's variables in its `env`, with
+    their names: always refused (4.16.0), as they would hand the code session's guard another
+    worktree, delivery folder or folders than the launch's, or mark another process as its."""
+    out = []
+    for rel in HELD_SETTINGS:
+        found, kind = read_held(tree, rel)
+        names = framework_env(found if kind == "file" else None)
+        if names:
+            out.append(f"{tree / rel}: " + ", ".join(f"`env.{n}`" for n in names))
+    return out
+
+
+def _print_at(top: int, name: str, keep: bool = False) -> tuple[str | None, bytes | None]:
+    """A name in a folder of the worktree as the inventory keeps it, never through a link and
+    never opening what is no file: `link:<target>`; `sha256:<hex>`, with the bytes where `keep`
+    asks for them, the file read a piece at a time otherwise; `None` for anything else -- a
+    folder, a fifo, a file the person cannot open, nothing."""
+    try:
+        st = os.stat(name, dir_fd=top, follow_symlinks=False)
+    except OSError:
+        return None, None
+    if stat.S_ISLNK(st.st_mode):
+        try:
+            return f"link:{os.readlink(name, dir_fd=top)}", None
+        except OSError:
+            return "link:", None
+    if not stat.S_ISREG(st.st_mode):
+        return None, None
+    try:
+        fd = os.open(name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=top)
+    except OSError:
+        return None, None
+    digest, pieces = hashlib.sha256(), []
+    with open(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            return None, None
+        for piece in iter(lambda: f.read(1 << 20), b""):
+            digest.update(piece)
+            if keep:
+                pieces.append(piece)
+    return "sha256:" + digest.hexdigest(), (b"".join(pieces) if keep else None)
+
+
+def _visit(top: int, prefix: str, inside: bool, found: dict, servers: dict) -> None:
+    """The visit of a folder of the worktree for the inventory (`take_inventory`): never through a
+    link, each folder opened from its parent's descriptor."""
+    try:
+        names = sorted(os.listdir(top))
+    except OSError:
+        return
+    claude = {n.casefold() for n in CLAUDE_FILES}
+    for name in names:
+        rel, folded = prefix + name, name.casefold()
+        here = inside or folded == ".claude"
+        try:
+            st = os.stat(name, dir_fd=top, follow_symlinks=False)
+        except OSError:
+            continue
+        if stat.S_ISDIR(st.st_mode):
+            if not here and (folded in UNVISITED or name.startswith(".")):
+                continue
+            if inside and folded == CLAUDE_PROBE and prefix.rstrip("/").rsplit("/", 1)[-1] \
+                    .casefold() == ".claude":
+                continue
+            try:
+                fd = os.open(name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=top)
+            except OSError:
+                continue
+            try:
+                _visit(fd, rel + "/", here, found, servers)
+            finally:
+                os.close(fd)
+        elif here or folded in claude:
+            kept, data = _print_at(top, name, keep=folded == ".mcp.json")
+            if kept is not None:
+                found[rel] = kept
+                if folded == ".mcp.json" and data is not None:
+                    servers[rel] = data
+
+
+def _strings(data) -> list[str]:
+    """Every string a JSON value holds, at any depth, its keys left out."""
+    if isinstance(data, str):
+        return [data]
+    if isinstance(data, dict):
+        return [s for value in data.values() for s in _strings(value)]
+    if isinstance(data, list):
+        return [s for value in data for s in _strings(value)]
+    return []
+
+
+def _named(tree: Path, top: int, word: str) -> tuple[str, str] | None:
+    """A word of the configuration that names a file of the worktree, against the worktree or
+    with `$CLAUDE_PROJECT_DIR`: its path and how the inventory keeps it, the first link on the way
+    kept at its own path; `None` where it names no file of the worktree. A `..` names none: the
+    shell would read it through the links on the way."""
+    for var in ("${CLAUDE_PROJECT_DIR}", "$CLAUDE_PROJECT_DIR"):
+        word = word.replace(var, str(tree))
+    if os.path.isabs(word):
+        if not word.startswith(str(tree).rstrip(os.sep) + os.sep):
+            return None
+        word = word[len(str(tree).rstrip(os.sep)) + 1:]
+    parts = [p for p in word.split("/") if p not in ("", ".")]
+    if not parts or ".." in parts or any("\0" in p for p in parts):
+        return None
+    fd = os.dup(top)
+    try:
+        for n, part in enumerate(parts):
+            at = "/".join(parts[:n + 1])
+            try:
+                st = os.stat(part, dir_fd=fd, follow_symlinks=False)
+            except OSError:
+                return None
+            if stat.S_ISLNK(st.st_mode) or n == len(parts) - 1:
+                kept, _ = _print_at(fd, part)
+                return (at, kept) if kept is not None else None
+            if not stat.S_ISDIR(st.st_mode):
+                return None
+            try:
+                inner = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            except OSError:
+                return None
+            os.close(fd)
+            fd = inner
+        return None
+    finally:
+        os.close(fd)
+
+
+def take_inventory(tree: Path) -> dict:
+    """What Claude Code loads from the worktree at a resume, as the state keeps it (4.16.0):
+    `testi`, the two settings files whole (`held_text`); `file`, by path, `sha256:<hex>` or
+    `link:<target>`, every file under a folder `.claude`, at any depth, every file of
+    `CLAUDE_FILES`, and every file of the worktree a string of the two settings files or of a
+    `.mcp.json` names -- the string, or a word of it as the shell splits it, against the worktree
+    or with `$CLAUDE_PROJECT_DIR`: the scripts of `hooks`, `statusLine`, `mcpServers`,
+    `apiKeyHelper`, and of whatever key Claude Code adds. A visit of the disk that follows no
+    link and skips `UNVISITED` and every folder beginning with a dot but `.claude`."""
+    texts, sources = {}, []
+    for rel in HELD_SETTINGS:
+        found, kind = read_held(tree, rel)
+        texts[rel] = held_text(found, kind)
+        if kind == "file":
+            sources.append(found)
+    files: dict[str, str] = {}
+    servers: dict[str, bytes] = {}
+    try:
+        top = os.open(tree, os.O_RDONLY | os.O_DIRECTORY)
+    except OSError:
+        return {"testi": texts, "file": files}
+    try:
+        _visit(top, "", False, files, servers)
+        sources += [data.decode("utf-8", errors="replace") for data in servers.values()]
+        for text in sources:
+            try:
+                strings = _strings(json.loads(text))
+            except (ValueError, RecursionError):
+                continue
+            for s in strings:
+                try:
+                    words = shlex.split(s)
+                except ValueError:
+                    words = s.split()
+                for word in dict.fromkeys([s, *words]):
+                    hit = _named(tree, top, word)
+                    if hit is not None:
+                        files.setdefault(*hit)
+    finally:
+        os.close(top)
+    return {"testi": texts, "file": files}
+
+
+def _shown_print(kept: str) -> str:
+    return f"a link to {_shown(kept[5:])}" if kept.startswith("link:") else "a file"
+
+
+def inventory_changes(was: dict, now: dict, tree: Path) -> list[str]:
+    """What differs between two inventories of the worktree (`take_inventory`): each file written,
+    removed or changed, by its path; the two settings files with the keys that changed
+    (`held_keys`), or what stands in their place."""
+    out = []
+    was_texts, now_texts = was.get("testi") or {}, now.get("testi") or {}
+    was_files, now_files = was.get("file") or {}, now.get("file") or {}
+    for rel in HELD_SETTINGS:
+        a, b = was_texts.get(rel), now_texts.get(rel)
+        if _same_text(a, b) and was_files.get(rel) == now_files.get(rel):
+            continue
+        if isinstance(b, dict):
+            said = f"{_shown(b.get('posto'))}, not read through it"
+        elif isinstance(a, dict):
+            said = ("removed" if b is None else "a file now") \
+                + f", where there was {_shown(a.get('posto'))}"
+        else:
+            keys = held_keys(a, b)
+            said = ("written, where there was none" if a is None else
+                    "removed" if b is None else "changed")
+            said += (f": the keys {', '.join(keys)}" if keys else
+                     ", its keys the same")
+        out.append(f"{_shown(tree / rel)}: {said}")
+    for rel in sorted(set(was_files) | set(now_files)):
+        a, b = was_files.get(rel), now_files.get(rel)
+        if rel in HELD_SETTINGS or a == b:
+            continue
+        out.append(f"{_shown(tree / rel)}: " + (f"written, {_shown_print(b)}" if a is None else
+                                        f"removed, {_shown_print(a)} before" if b is None else
+                                        "changed" if a.startswith("sha256:")
+                                        and b.startswith("sha256:") else
+                                        f"{_shown_print(b)} now, {_shown_print(a)} before"))
     return out
 
 
@@ -1304,8 +1749,10 @@ def worktree_pointers(repo: Path, tree: Path) -> tuple[dict | None, str | None]:
     """What git reads to find the repository of the code session's worktree -- its `.git` file,
     and in the repository's `worktrees/` the folder that file names, with its `commondir`, its
     `gitdir` and its `config.worktree` --, as git writes them, with a print of them; or what is
-    not so. The code session can write them, under the sandbox too, which opens it the shared
-    `.git` but for `hooks/` and `config`; and git run here, outside the sandbox, would read them
+    not so. The code session can write them without the recommended sandbox, and under it the
+    folder of its worktree in `worktrees/`, where its index is -- the trial of 7/12 found its
+    `.git` file, the other folders there and `git config --local` closed --; and git run here,
+    outside the sandbox, would read them
     with the person's whole access: another repository's configuration, an fsmonitor, a hook
     (D-2)."""
     common = _out(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
@@ -1464,6 +1911,19 @@ class Code:
         self.state: dict | None = self._read_state()
         # When the brief the first call takes was kept, said with it.
         self.reviewed_on = ""
+        # The code repositories git is held to (4.16.0): the state's, never one the launch file
+        # names; at the first call the one given too (`hold`). Those git confirmed the git
+        # folder of, in this command and since the code session last ran; and whether the first
+        # call takes the main checkout's `config.worktree` as it is, after an alarm (D1).
+        self.held: list[Path] = []
+        self.confirmed: set[Path] = set()
+        self.config_taken = False
+        self.config_before = None
+        # The keys of the push the launch file differs from the state in, at the first call.
+        self.push_differs: list[str] = []
+        if self.state and _word(self.state.get("repository")):
+            self.hold(Path(self.state["repository"]))
+        _HELD[:] = [self]
 
     # The copy and the state ──────────────────────────────────────────────────
 
@@ -1475,11 +1935,14 @@ class Code:
         except (OSError, ValueError, RecursionError) as e:
             v.refuse(f"{self.place / STATE} does not read ({e}): it is the state of the launch of "
                      f"{self.ident}, which only this command writes. Nothing is done on its word; "
-                     f"remove the folder {self.place}, and make a new launch with `--brief`.")
+                     f"remove the folder {self.place}, then make a new launch, the first call, "
+                     f"`code {self.ident} --repo <code repository> --brief <file>`, with the "
+                     "brief reviewed.")
         if not isinstance(data, dict) or data.get("elemento") != self.ident:
             v.refuse(f"{self.place / STATE} is not the state of {self.ident}'s launch: nothing "
-                     f"is done on its word. Remove the folder {self.place}, and make a new launch "
-                     "with `--brief`.")
+                     f"is done on its word. Remove the folder {self.place}, then make a new "
+                     f"launch, the first call, `code {self.ident} --repo <code repository> "
+                     "--brief <file>`, with the brief reviewed.")
         return data
 
     def save_state(self) -> None:
@@ -1523,7 +1986,8 @@ class Code:
 
     def alarm(self, what: str) -> None:
         """Something the code session could write was found written during a launch -- its launch
-        file, its git files, its delivery folder --: the launch stops there, and a new one starts
+        file, its git files, its delivery folder, what Claude Code loads from its worktree --: the
+        launch stops there, and a new one starts
         from the copy (punto 10). Kept in the state, which the code session cannot write."""
         if self.state is None:
             return
@@ -1940,21 +2404,24 @@ class Code:
         return data["lanci"][-1], data
 
     def hold_settings(self, tree: Path, start: str) -> list[str]:
-        """At the first call, the settings files of the worktree, which the code session can
+        """At every first call, the settings files of the worktree, which the code session can
         write, held to the version of the base the branch stands on -- its merge base with the
-        base, the base itself once joined --: one that weakens the sandbox against it, or a link,
-        or what is no file, is put back to it, or set aside where the base has none, by this
-        command, which runs outside the sandbox; what was found kept in `trovati/`, beside the
-        copy, and said as a fact naming the file and the keys. The call goes on: nothing for the
-        person to do. A file as the base has it is the project's, and only the notice says it
-        weaker. A `.claude` that is a link, or no folder, is set aside first, and what the branch
-        has under it checked out again. Nothing is read or written through a link. One that
-        cannot be put back is said, and kept in `held_failed` at the base's version, so that
-        `--launch` and `--resume` stop on it, an alarm, until a first call can. While a merge or
-        a rebase is in progress nothing is held: git has not finished with the files, and the
-        base the branch will stand on is not its yet."""
+        base, the base itself once joined --: one whose text is not the base's (4.16.0; before,
+        one that weakened the sandbox against it), or a link, is put back whole to it, or set
+        aside where the base has none, by this command, which runs outside the sandbox; what was
+        found kept in `trovati/`, beside the copy, and said as a fact naming the file and the
+        keys. The call goes on: nothing for the person to do. A file as the base has it is the
+        project's, and only the notice says it weaker; a change of the project's settings is made
+        on the base, never in the worktree. A `.claude` that is a link, or no folder, is set
+        aside first, and what the branch has under it checked out again. Nothing is read or
+        written through a link. One that cannot be put back is said, and kept in `held_failed`
+        and `held_base` at the base's version, so that `--launch` and `--resume` stop on it, an
+        alarm, until a first call can. While a merge or a rebase is in progress nothing is held:
+        git has not finished with the files, and the base the branch will stand on is not its
+        yet."""
         notes: list[str] = []
         self.held_failed = {}
+        self.held_base: dict[str, str | None] = {}
         if rebase_in(tree) is not None or merge_in(tree) is not None:
             return [f"A merge or a rebase is in progress in {tree}: its settings files are not "
                     "held to the base until it concludes, and `--launch` and `--resume` hold them "
@@ -1997,12 +2464,17 @@ class Code:
                 base = base_version(tree, fork, rel)
                 found, kind = read_held(tree, rel)
                 if not held_link(kind):
-                    weakened = held_weakened(settings_box(base), settings_box(found))
-                    if not weakened:
+                    if _same_text(base, found if kind == "file" else None):
                         continue
-                    why = ", ".join(weakened)
+                    weakened = held_weakened(settings_box(base), settings_box(found))
+                    keys = held_keys(base, found if kind == "file" else None)
+                    why = ", ".join(weakened) if weakened else \
+                        (f"the keys {', '.join(keys)}" if keys else "its keys the same")
                 else:
-                    why = f"{kind}, never read through"
+                    weakened, why = [kind], f"{kind}, never read through"
+                # One that weakens nothing differs all the same: the base's text is the one held.
+                verb = ("weakened the sandbox against", "weakens the sandbox against") \
+                    if weakened else ("differed from", "differs from")
                 kept = keep(rel.replace("/", "-"), found, kind) if kind != "missing" else None
                 try:
                     flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
@@ -2020,7 +2492,8 @@ class Code:
                         os.close(cfd)
                 except (Unsafe, OSError) as e:
                     self.held_failed[rel] = settings_box(base)
-                    notes.append(f"{path} weakens the sandbox against the version of the base the "
+                    self.held_base[rel] = base
+                    notes.append(f"{path} {verb[1]} the version of the base the "
                                  f"branch stands on, {fork[:12]} ({why}), and could not be put "
                                  f"back: {e}." + (f" What was found is kept in {kept}."
                                                   if kept else "")
@@ -2028,7 +2501,7 @@ class Code:
                                  "call can put it back: what stands in its way is the person's to "
                                  "clear.")
                     continue
-                notes.append(f"{path} weakened the sandbox against the version of the base the "
+                notes.append(f"{path} {verb[0]} the version of the base the "
                              f"branch stands on, {fork[:12]} ({why}): "
                              + ("put back to that version, in the worktree and not committed"
                                 if base is not None else "set aside, the base having none")
@@ -2038,14 +2511,46 @@ class Code:
             os.close(top)
         return notes
 
+    def inventory_moved(self, tree: Path) -> list[str] | None:
+        """The worktree's configuration against the inventory the last command of the launch
+        left in the state (4.16.0): what changed since, which no command of the launch wrote, and
+        the inventory taken again, kept by the next save of the state; `None` where the state
+        keeps none -- a launch prepared before 4.16.0, or none at all."""
+        kept = self.lan.get("inventario") if self.decides else None
+        if not isinstance(kept, dict):
+            return None
+        now = take_inventory(tree)
+        changed = inventory_changes(kept, now, tree)
+        if not changed:
+            self.lan["inventario"] = now
+        return changed
+
+    def inventory_alarm(self, changed: list[str]) -> None:
+        """The alarm of the worktree's configuration changed between two commands of the launch,
+        with its way out (D1, 4.16.0)."""
+        shown = changed[:20] + ([f"and {len(changed) - 20} more"] if len(changed) > 20 else [])
+        self.alarm("the configuration Claude Code loads from the code session's worktree changed "
+                   "after the last command of the launch -- a code session may have written it, "
+                   "who did is not known here: " + "; ".join(shown) + ". Look at each file named "
+                   "and remove it, or put it back, before the first call: the new launch takes the "
+                   "worktree as it finds it, but for its two settings files, put back whole to the "
+                   "version of the base. A change of the code repository's `.claude/` is made on "
+                   "the base of the branch, never in the worktree between two runs")
+
     def check_sandbox(self, what: str) -> None:
-        """The sandbox the settings the code session reads declare, read again before each run.
-        A settings file of the worktree that weakens it against what it said at the first call
-        -- the guard stops the code session's Write and Edit there, not its shell, which the
-        sandbox lets write there -- or that is a link now, or `.claude` is, never read through,
-        is an alarm naming the file and the keys, and a new launch, whose first call puts it
-        back. Never as
-        recommended, whatever file says so -- the person's, the organisation's, the project's
+        """The configuration of the worktree and the sandbox the settings the code session reads
+        declare, read again before each run. Against the inventory the last command of the
+        launch left (4.16.0, `take_inventory`): a file Claude Code loads from the worktree --
+        under `.claude`, a `CLAUDE.md`, a `.mcp.json`, a file the settings or a `.mcp.json` name
+        -- written, removed or changed since, or a settings file whose keys changed, or a link
+        now, never read through, is an alarm naming the files and the keys, and a new launch,
+        whose first call puts the two settings files back whole to the base and takes the rest as
+        it finds it; the inventory is taken again once compared. The guard stops the code
+        session's Write and Edit there, not its shell, which the sandbox lets write there. A
+        launch prepared before 4.16.0, with no inventory, compares as before what the two
+        settings files say of the sandbox's three keys against the first call, and says so. A
+        settings file that sets the framework's variables in its `env` is refused always. Never
+        as recommended, whatever file says so -- the person's, the organisation's, the project's
         as the base has it --, the notice of the first call said again, as a fact."""
         recorded = (self.state or {}).get("impostazioni")
         changed = []
@@ -2066,8 +2571,27 @@ class Code:
             self.alarm("a settings file of the code session's worktree weakens the sandbox "
                        "against what it said at the first call -- a code session may have "
                        "switched it off, who did is not known here: " + "; ".join(changed))
+        moved = self.inventory_moved(self.tree)
+        if moved:
+            self.inventory_alarm(moved)
+        if changed or moved:
             self.save_state()
             v.refuse("\n".join([f"{self.ident}: nothing is {what}.", *self.alarm_lines()]))
+        if moved is None and self.decides:
+            print(f"  {self.ident} was prepared before the plugin's 4.16.0: of the configuration "
+                  "Claude Code loads from the worktree, what the two settings files say of the "
+                  "sandbox's three keys is compared, as before, and nothing else. A first call "
+                  "made again takes the whole of it.")
+        framework = held_env(self.tree)
+        if framework:
+            said = ("a settings file of the code session's worktree sets the framework's "
+                    "variables in its `env`, which the launch gives the code session and its "
+                    "guard alone: " + "; ".join(framework))
+            self.alarm(said)
+            self.save_state()
+            # Said whole even where no state keeps the alarm.
+            v.refuse("\n".join([f"{self.ident}: nothing is {what}: {said}.",
+                                 *self.alarm_lines()]))
         now = sandbox_missing(self.tree)
         if now:
             print(f"  {sandbox_notice(now)}")
@@ -2081,6 +2605,134 @@ class Code:
                      f"the exchange then: {what} is not made on a brief nobody "
                      "can compare. A new launch, the first call, with the brief reviewed and given "
                      "with `--brief`.")
+
+    def refuse_without_state(self, what: str) -> None:
+        """`--launch` and `--resume` on a launch with no state beside the copy of its brief --
+        prepared by a plugin before 4.14.0, or its state folder removed since --, refused before
+        any git: only the state names the code repository git may run in, never the launch file,
+        which the code session can write (4.16.0, D4)."""
+        self.refuse_without_copy(what)
+        if not self.decides:
+            v.refuse(f"{self.ident} was prepared with no copy of its brief kept and no state of "
+                     "its launch -- by a plugin before 4.14.0, or its state folder removed since "
+                     f"--: {what} is not made, and git is not run in the code repository its "
+                     "launch file names, which the code session can write. Make the first call "
+                     f"again, `code {self.ident} --repo <code repository>`, which checks the "
+                     "repository given and keeps both.")
+
+    # The code repository's own git folder (4.16.0) ───────────────────────────
+
+    def hold(self, repo: Path) -> None:
+        """A code repository git is held to: the state's, and at the first call the one given."""
+        repo = Path(os.path.realpath(os.path.expanduser(str(repo))))
+        if repo not in self.held:
+            self.held.append(repo)
+
+    def first_call(self, repo_arg: Path) -> None:
+        """The first call holds git to the repository given too, and after an alarm takes the
+        main checkout's `config.worktree` as it is, as the alarm named it (D1)."""
+        self.hold(repo_arg)
+        self.config_taken = bool((self.state or {}).get("allarme"))
+        self.config_before = self.lan.get("config_principale") if self.decides else None
+
+    def tree_of(self, repo: Path) -> Path:
+        """The code session's worktree, as this command names it for the repository."""
+        return repo.parent / f"{repo.name}-{self.ident.lower()}"
+
+    def kept_repo(self) -> Path | None:
+        """The code repository the state names, held: `None` with no state that names one."""
+        if not (self.state and _word(self.state.get("repository"))):
+            return None
+        return Path(os.path.realpath(self.state["repository"]))
+
+    def main_problem(self, repo: Path) -> str | None:
+        """Whether git may be run in the code repository and in the code session's worktree,
+        read from files alone, git never run before (F-4-1): the repository's `.git` a folder,
+        not a link, with no `commondir` (`main_git`) -- no file or link sending git to another
+        repository's configuration, hooks and objects --; its `config.worktree`, which git reads
+        for the main checkout and the sandbox lets the code session write, by its keys as the
+        first call of this launch found it, where the state keeps them and the first call does
+        not take it as it is (D1); then, once in this command and after each run, git's own word
+        that its git folder is that `.git`. Not so, what is wrong."""
+        git = repo / ".git"
+        if main_git(repo) is None:
+            if not os.path.lexists(git):
+                return f"{repo} has no `.git`: it is not the top of a git repository"
+            kind = ("a link" if git.is_symlink() else
+                    "a file -- as in a worktree, the checkout of a bare repository or a "
+                    "submodule --" if git.is_file() else
+                    "a folder with a `commondir`" if (git / "commondir").exists() else
+                    "not a folder")
+            return (f"{git} is {kind}: the code repository's `.git` is its own folder, and git "
+                    "would read through it another repository's configuration and hooks")
+        keys, bad = config_keys(git / "config.worktree")
+        if bad is not None:
+            return f"{bad}: git reads it for the main checkout of {repo}"
+        held = self.lan.get("config_principale") if self.decides and not self.config_taken \
+            and repo == self.kept_repo() else None
+        if isinstance(held, list) and keys != held:
+            changed = sorted({_config_key_name(k) for k in set(keys) ^ set(held)}) or \
+                ["the order of its keys"]
+            return (f"{git / 'config.worktree'}, which git reads for the main checkout, is not as "
+                    "the first call of this launch found it: " + ", ".join(changed))
+        if repo not in self.confirmed:
+            r = _run_git(repo, "rev-parse", "--path-format=absolute", "--git-common-dir")
+            said = r.stdout.strip() if r.returncode == 0 else ""
+            if not said or Path(said).resolve() != git.resolve():
+                return (f"git does not say {git} is the git folder of {repo}"
+                        + (f": it says {said}" if said else ""))
+            self.confirmed.add(repo)
+        return None
+
+    def main_way_out(self, repo: Path) -> str:
+        if self.decides and repo == self.kept_repo():
+            return (f"The person looks at what is named and puts back the repository's own "
+                    "`.git` -- or removes the file written --; then the first call, `code "
+                    f"{self.ident} --repo {repo}`, makes a new launch, its branch and repository "
+                    "from the state.")
+        return ("`--repo` is the code repository, beside the documentation: a main checkout of "
+                "its own, whose `.git` is its own folder. Nothing is prepared.")
+
+    def refuse_main(self, repo: Path, problem: str, what: str = "nothing is done") -> None:
+        """git not run: an alarm, kept in the state, where the repository is the launch's."""
+        if self.decides and repo == self.kept_repo():
+            self.alarm(f"the code repository's git folder: {problem}")
+            self.save_state()
+        v.refuse("\n".join([f"{problem}. git is not run in {repo} nor in the code session's "
+                            f"worktree, and {what}.", *self.alarm_lines(),
+                            self.main_way_out(repo)]))
+
+    def held_git(self, cwd: Path) -> None:
+        """Before git runs in `cwd` (`_git_in`): where it is a code repository git is held to, or
+        the code session's worktree of it, or a folder in either, the repository checked
+        (`main_problem`), and not as it should be git is not run and the command stops. Every
+        command checks before its first git, and says so; this is the floor under them."""
+        place = Path(os.path.realpath(cwd))
+        for repo in self.held:
+            if not any(place == f or f in place.parents for f in (repo, self.tree_of(repo))):
+                continue
+            problem = self.main_problem(repo)
+            if problem is not None:
+                self.refuse_main(repo, problem)
+
+    def main_checked(self) -> tuple[Path | None, str | None]:
+        """The code repositories git is held to, checked before the first git of a command: the
+        first that is not as it should be, and what is wrong -- an alarm, kept in the state,
+        where it is the launch's."""
+        for repo in self.held:
+            problem = self.main_problem(repo)
+            if problem is not None:
+                if self.decides and repo == self.kept_repo():
+                    self.alarm(f"the code repository's git folder: {problem}")
+                    self.save_state()
+                return repo, problem
+        return None, None
+
+    def check_main(self, what: str) -> None:
+        """At `--launch`, `--resume` and the first call, before any git."""
+        repo, problem = self.main_checked()
+        if problem is not None:
+            self.refuse_main(repo, problem, what)
 
     def check_subscription(self) -> None:
         """Before every run: the settings Claude Code reads that would take the code session off
@@ -2142,8 +2794,9 @@ class Code:
     def pointers_way_out(self, repo: Path, tree: Path) -> str:
         return (f"git is not run in {tree}: it would read what was written there with the "
                 "person's whole access. The worktree is made again: remove it, as commands of "
-                f"yours on the person's yes -- rm -rf {tree}, then git -C {repo} worktree prune "
-                "--, its commits stay on the branch and what it holds uncommitted is lost --, and "
+                f"yours on the person's yes -- rm -rf {tree}, then {shown_git(repo)} worktree "
+                "prune --, its commits stay on the branch and what it holds uncommitted is lost "
+                "--, and "
                 "the first call creates it again on its branch, a new launch")
 
     def check_tree(self, tolerate: bool = False) -> bool:
@@ -2326,6 +2979,11 @@ class Code:
         mandate = self.check_mandate(no_chg)
         text, source = self.brief_for_launch(given)
         refuse_spelled(spelled(brief_commands(text)), "Nothing is done.")
+        # Before any git in a code repository (4.16.0): the one given and, made again, the
+        # launch's, which the state names, each checked reading files alone -- before the run
+        # whose end was never written is read in it.
+        self.first_call(repo_arg)
+        self.check_main("nothing is prepared")
         repo = self.check_repo(repo_arg)
         if claude_binary() is None:
             v.refuse("`claude` is not on the PATH: the launch runs the code session with the "
@@ -2393,6 +3051,11 @@ class Code:
         # The closed launch's history before the branch and repository a broken file kept:
         # it is whole in `integrati/`. Not after an alarm, whose launch files are not taken.
         previous = self.data or (None if alarmed else self._closed_launch()) or self.kept
+        # The keys of the push as the state keeps them, in the place of the launch file's -- or
+        # of the closed launch's in `integrati/`, which the code session can write too (4.16.0).
+        self.push_differs = self.held_push(previous) if previous else []
+        pushed_from = self.file if previous is self.data else \
+            self.exchange / X.INTEGRATED / self.ident / X.LAUNCH
         if previous and previous.get("ramo") not in (None, mandate["branch"]):
             v.refuse(f"{self.ident} was launched before on the branch {previous.get('ramo')}, "
                      f"and would be on {mandate['branch']} now: a change is one branch.")
@@ -2421,6 +3084,12 @@ class Code:
         if self.broken:
             notes.append(f"{self.file} was not as this command writes it ({self.broken}): a new "
                          "one takes its place, without the history it held.")
+        if self.push_differs:
+            notes.append(f"{pushed_from} does not hold the keys of the push as the state beside "
+                         "the copy keeps them, which the code session cannot write: "
+                         + "; ".join(self.push_differs) + ". The state's are used, and no forced "
+                         "push is proposed in this call: the person looks at what wrote the file, "
+                         "and the first call made again proposes it, from the state.")
         if self.closed_broken:
             notes.append(f"The closed launch's file in `{X.INTEGRATED}/` is not as this command "
                          f"writes it ({self.closed_broken}): its history is not carried over.")
@@ -2476,6 +3145,30 @@ class Code:
                 v.refuse(f"{tree} is the code session's worktree, on {on or 'a detached HEAD'} "
                          f"and not on {branch}: check it out there again (`{shown_git(tree)} "
                          f"switch {branch}`), and nothing is created until then.")
+            # A first call made again, before it writes in the worktree (D2, 4.16.0): what Claude
+            # Code loads from it changed since the last command of the launch is an alarm, and
+            # the next first call a new launch, which takes the worktree as it finds it (D1).
+            if not alarmed and not (self.state or {}).get("tolta"):
+                moved = self.inventory_moved(tree)
+                if moved:
+                    self.inventory_alarm(moved)
+                    self.save_state()
+                    v.refuse("\n".join([f"{self.ident}: nothing is prepared.",
+                                         *self.alarm_lines()]))
+            elif alarmed and self.decides and isinstance(self.lan.get("inventario"), dict):
+                # After an alarm -- of the inventory or of anything else -- the new launch takes
+                # the worktree's configuration as it finds it (D1): what changed since the last
+                # command of the launch is named, so that nobody takes it unseen.
+                moved = inventory_changes(self.lan["inventario"], take_inventory(tree), tree)
+                if moved:
+                    shown = moved[:20] + ([f"and {len(moved) - 20} more"]
+                                          if len(moved) > 20 else [])
+                    notes.append("After the alarm this first call takes the configuration Claude "
+                                 "Code loads from the worktree as it finds it, but for its two "
+                                 "settings files, put back to the base: changed since the last "
+                                 "command of the launch, and taken -- " + "; ".join(shown)
+                                 + ". Look at each before `--launch`, and remove what is not "
+                                 "yours.")
         elif local:
             where = next((t for t, b in trees.items() if b == branch), None)
             if where is not None:
@@ -2546,9 +3239,9 @@ class Code:
             if theirs and local and _git_in(repo, "merge-base", "--is-ancestor", theirs,
                                             local).returncode != 0:
                 notes.append(f"{remote} has commits {branch} has not: the push after the merge "
-                             "will be refused (R-28), unless the merge is aborted (`git -C "
-                             f"{tree} merge --abort`, in view, on the person's yes) and the first "
-                             "call made again.")
+                             "will be refused (R-28), unless the merge is aborted "
+                             f"(`{shown_git(tree)} merge --abort`, in view, on the person's yes) "
+                             "and the first call made again.")
         elif rebase is not None:
             notes.append(f"A rebase is in progress in {tree}, stopped at step {rebase.step} of "
                          f"{rebase.of}: it is not applied again, and the launch gives the code "
@@ -2683,6 +3376,14 @@ class Code:
         # and put back here, as the brief is: said as a fact, and the call goes on. Before the
         # brief's links are made and the settings read for the subscription, so that neither
         # goes through a `.claude`, or a settings file, the code session made a link.
+        # The framework's variables in a settings file's `env`, refused always (4.16.0), before
+        # the files are put back to the base: whoever set them is said to, not covered.
+        framework = held_env(tree)
+        if framework:
+            v.refuse("the framework's variables, which the launch gives the code session and its "
+                     "guard alone, are set in the `env` of a settings file of the worktree: "
+                     + "; ".join(framework) + ". Remove them there -- on the base too, and then "
+                     "the base joined, `--join-base`, where it has them. Nothing is prepared.")
         notes += self.hold_settings(tree, start)
         links = self._links(repo, tree, notes, commands)
         blocked = off_subscription(tree)
@@ -2729,8 +3430,35 @@ class Code:
                                       "brief": hashlib.sha256(text.encode("utf-8")).hexdigest(),
                                       "sessione": None, "comandi": None, "tranche": [],
                                       "git": record}})
+        # Out of the code session's reach (4.16.0): the keys of the main checkout's
+        # `config.worktree`, compared before every git of the launch, and those of the push the
+        # next first call reads -- the lease, the base and how it was joined, of the latest
+        # launch that joined it, the start, the commits the code session did not make.
+        self.lan["config_principale"] = config_keys(repo / ".git" / "config.worktree")[0]
+        if self.config_taken and isinstance(self.config_before, list) \
+                and self.lan["config_principale"] != self.config_before:
+            notes.append(f"{repo / '.git' / 'config.worktree'}, which git reads for the main "
+                         "checkout, is taken as it is after the alarm, and kept for this launch: "
+                         + (", ".join(_config_key_name(k) for k in self.lan["config_principale"])
+                            or "no key") + ".")
+        joined_last = next((e for e in reversed(self.data["lanci"]) if e.get("base")), {})
+        self.lan["spinta"] = {"lease": joined_last.get("lease"), "base": joined_last.get("base"),
+                              "modo": joined_last.get("modo"),
+                              "partenza": self.data.get("partenza"),
+                              "estranei": list(self.launch.get("estranei") or [])}
         # What the worktree's settings files say once held, for `--launch` and `--resume`.
         self.state["impostazioni"] = {**held_now(tree), **self.held_failed}
+        # What Claude Code loads from the worktree once this call has written there (D2,
+        # 4.16.0), which the next command of the launch compares before it writes: a settings
+        # file that could not be put back kept at the base's version, so that it stops on it.
+        inventory = take_inventory(tree)
+        for rel, base in self.held_base.items():
+            inventory["testi"][rel] = base
+            inventory["file"].pop(rel, None)
+            if base is not None:
+                inventory["file"][rel] = "sha256:" + hashlib.sha256(
+                    base.encode("utf-8")).hexdigest()
+        self.state["lancio"]["inventario"] = inventory
         self.save_state()
         notes += found
         taken = {"given": "the one given to this call with `--brief`",
@@ -2746,6 +3474,38 @@ class Code:
         self._prepared(mandate, repo, tree, branch, remote, diverged, over_base, forced, push,
                        merging, rebase, commands, notes, unread, no_chg)
         return 0
+
+    def held_push(self, data: dict) -> list[str]:
+        """The keys of the push the launch file `data` holds -- this launch's, or the closed
+        launch's in `integrati/` -- the lease, the base and how it was joined, of the latest
+        launch that joined it; the start; the commits of the last launch the code session did not
+        make -- compared with those the state keeps, which the code session cannot write
+        (F-4-4): each that differs, said with its two values, and the state's put in the file's
+        place, so that what the first call reads, runs and proposes, the forced push first, is
+        the state's. Nothing where the state keeps none, a launch prepared before 4.16.0, which
+        reads the file as before."""
+        held = self.lan.get("spinta") if self.decides else None
+        lanci = data.get("lanci") or []
+        if not isinstance(held, dict) or not lanci:
+            return []
+        at = next((n for n in range(len(lanci) - 1, -1, -1) if lanci[n].get("base")), None)
+        last = lanci[at] if at is not None else {}
+        found = {"lease": last.get("lease"), "base": last.get("base"), "modo": last.get("modo"),
+                 "partenza": data.get("partenza"),
+                 "estranei": list(lanci[-1].get("estranei") or [])}
+        held = {k: (list(held.get(k) or []) if k == "estranei" else held.get(k)) for k in found}
+        differs = [f"`{k}`, {found[k]!r} in the launch file and {held[k]!r} in the state"
+                   for k in found if found[k] != held[k]]
+        if differs:
+            data["partenza"] = held["partenza"]
+            lanci[-1]["estranei"] = held["estranei"]
+            for entry in lanci:
+                if entry.get("base"):
+                    entry.update({"base": None, "modo": None, "lease": None})
+            if held["base"]:
+                lanci[at if at is not None else -1].update(
+                    {k: held[k] for k in ("base", "modo", "lease")})
+        return differs
 
     def write_brief(self, fd: int, text: str, source: str) -> tuple[list[str], Path | None]:
         """The first call's brief, written into the delivery folder from the text its copy is
@@ -2885,7 +3645,10 @@ class Code:
                       f"{diverged['remoto_sha'][:12]}")
             print("  `--launch` refuses while they diverge with no rebase in progress.")
         print("\nNext, each as a command of yours, in view:")
-        if forced and rebase is None and not diverged:
+        if forced and rebase is None and not diverged and self.push_differs:
+            print("  the forced push, not in this call: the launch file does not hold its keys as "
+                  "the state does, said above.")
+        elif forced and rebase is None and not diverged:
             print(f"  on the person's yes, forced with lease (V-7): {shown_git(tree)} push "
                   f"--force-with-lease=refs/heads/{branch}:{forced} origin {branch}")
         elif push and not diverged and merging is None and rebase is None:
@@ -2930,7 +3693,7 @@ class Code:
         if not head:
             v.refuse(f"{repo} does not say the default branch of its remote "
                      f"(refs/remotes/origin/HEAD). Name the start with `--base <branch>`, or "
-                     f"set it: git -C {repo} remote set-head origin --auto")
+                     f"set it: {shown_git(repo)} remote set-head origin --auto")
         return head[len("refs/remotes/"):]
 
     @staticmethod
@@ -2988,8 +3751,8 @@ class Code:
         found, _ = read_at(fd, X.RESOURCES)
         text = found if found is not None else \
             "| Tipo | Percorso o nome | Comando che la toglie |\n|---|---|---|\n"
-        rows = [f"| worktree | {tree} | git -C {repo} worktree remove {tree} |",
-                f"| ramo locale | {branch} in {repo} | git -C {repo} branch -D {branch} |"]
+        rows = [f"| worktree | {tree} | {shown_git(repo)} worktree remove {tree} |",
+                f"| ramo locale | {branch} in {repo} | {shown_git(repo)} branch -D {branch} |"]
         rows += [f"| altro | link {tree / rel} to {repo / rel}, gone with the worktree | "
                  f"rm {tree / rel} |" for rel in links if (tree / rel).is_symlink()]
         added = [r for r in rows if r.split("|")[2].strip() not in text]
@@ -3000,6 +3763,10 @@ class Code:
 
     def start(self) -> int:
         self.load()
+        # Before any git: a launch with no state, whose code repository only its launch file
+        # names, is prepared again (D4); the state's repository checked from its files (4.16.0).
+        self.refuse_without_state("a launch")
+        self.check_main("nothing is launched")
         self.check_tree()
         if self.running():
             v.refuse(f"a code session of {self.ident} is running: `--status` says where it is.")
@@ -3013,8 +3780,7 @@ class Code:
                      "prepare a new launch with the first call.")
         # The copy, from which the launch takes its brief: one prepared without it -- by a
         # plugin before 4.14.0, or its state folder removed since -- is prepared again.
-        self.refuse_without_copy("a launch")
-        if not self.decides or self.copy_text() is None:
+        if self.copy_text() is None:
             v.refuse(f"{self.ident} was prepared with no copy of its brief kept -- by a plugin "
                      "before 4.14.0, or its copy removed since --: make the first call again, "
                      "which keeps it. Nothing is launched.")
@@ -3061,13 +3827,15 @@ class Code:
 
     def resume(self, allow: list[Path], reply: Path | None) -> int:
         self.load()
+        # Before any git, as at the launch (4.16.0, D4).
+        self.refuse_without_state("a resume")
+        self.check_main("nothing is resumed")
         self.check_tree()
         if self.data.get("stato") == "chiuso":
             v.refuse(f"the launch of {self.ident} is closed: a change asked for after is a new "
                      "launch, prepared by the first call.")
         launch = self.launch
-        self.refuse_without_copy("a resume")
-        if self.decides and self.copy_text() is None:
+        if self.copy_text() is None:
             v.refuse(f"the copy of {self.ident}'s brief is missing from {self.place}: nothing is "
                      "resumed on a brief nobody can compare. A new launch, the first call, with "
                      "the brief reviewed and given with `--brief`.")
@@ -3112,10 +3880,6 @@ class Code:
                                      "the launch is a new launch's, from the documentation "
                                      "session, its brief reviewed. Resumed again, the launch "
                                      "goes on with the brief put back.", *put_back]))
-        else:
-            print(f"{self.ident}: no copy of the brief is kept for this launch -- made before "
-                  "4.14.0 --: the resume holds its *Commands* to the print in the launch file, "
-                  "as 4.13.0 did.")
         self.check_sandbox("resumed")
         if claude_binary() is None:
             v.refuse("`claude` is not on the PATH: the resume needs the command line.")
@@ -3140,6 +3904,14 @@ class Code:
                 v.refuse(f"--allow: {rule!r} is not a rule the last stop proposed. A yes grants "
                          "the action denied, written whole as the stop said it, for the next run "
                          "only: nothing is resumed.")
+            bash = re.fullmatch(r"Bash\((.*)\)", rule, re.S)
+            if bash and PATTERN.search(bash.group(1)):
+                # Proposed by a stop of a plugin before 4.16.0, which still made one.
+                v.refuse(f"--allow: {rule!r} holds `*`, `?` or `[`: `*` is a pattern in a rule "
+                         "for Claude Code, and would grant other commands than the one denied, "
+                         "`?` and `[` are held alike. Nothing is resumed: resume with `--reply` "
+                         "asking the code session to write the command again without them, and "
+                         "the stop after proposes it written in full.")
         answer = None
         if reply is not None:
             try:
@@ -3466,6 +4238,9 @@ class Code:
         # code session left running would write the brief, or its launch file, after the stop
         # compared them (risposta 1).
         left = stop_run(proc.pid, mark, fresh=True)
+        # The code repository is checked again from its files, and git's word asked again, after
+        # the run: the code session ran meanwhile (4.16.0).
+        self.confirmed.clear()
         # The first event is read again from the output by `finish`: a run that ended between
         # two looks, or is read back later, passes the same check (T-2).
         return self.finish(run, credential=source if source not in (None, "none") else None,
@@ -3545,8 +4320,17 @@ class Code:
             if found:
                 self.alarm("the launch file: " + "; ".join(found)
                            + " -- not as the state beside the copy keeps them")
-            # git is run in the worktree below only where its git files are as they were (D-2).
-            tree_ok = self.pointers_problem(self.repo, self.tree) is None
+        # git is run in the worktree below only where it is the worktree of a code repository git
+        # is held to -- the state's, or at the first call the one given, never one the launch
+        # file names --, that repository's `.git` as it should be, read again after the run
+        # (4.16.0), and, with a state, the worktree's git files as they were (D-2).
+        place = Path(os.path.realpath(self.tree))
+        repo = next((r for r in self.held if place == self.tree_of(r)), None)
+        problem = None if repo is None else self.main_problem(repo)
+        if problem is not None and self.decides and repo == self.kept_repo():
+            self.alarm(f"the code repository's git folder: {problem}")
+        tree_ok = repo is not None and problem is None and not (
+            self.decides and self.pointers_problem(repo, self.tree) is not None)
         stop, said = self.classify(events, kept or run, credential, tree_ok)
         result = next((e for e in reversed(events) if e.get("type") == "result"), {})
         # With no answer, what the command line wrote outside its events -- an option it
@@ -3602,7 +4386,7 @@ class Code:
         """The stop, of the five, and what to say of it. Without `tree_ok`, git is not run in
         the worktree, whose git files are not as they were: no rebase or merge is read there."""
         said: dict = {"denied": [], "guard": [], "hook": [], "not_b": [], "continue": [],
-                      "denied_raw": [], "writes": [], "grafie": [], "lost": []}
+                      "denied_raw": [], "writes": [], "grafie": [], "lost": [], "patterns": []}
         if credential is not None:
             where = (f"its credential came from `{credential}`" if credential else
                      "its first event did not say where its credential comes from")
@@ -3681,6 +4465,10 @@ class Code:
                     # A push, a merge request or the commit of a step among other commands, or
                     # inside another shell: no rule for the line, which would grant it too.
                     said["denied"].append((tool, what, None))
+                elif PATTERN.search(what):
+                    # A rule would read it as a pattern, and grant other commands too
+                    # (4.16.0): no rule, and the stop asks for it written again without.
+                    said["patterns"].append(what)
                 else:
                     said["denied"].append((tool, what, f"Bash({what})"))
             else:
@@ -3697,7 +4485,7 @@ class Code:
             # Said with any stop of this run: the next run reads only its own.
             said["domanda"] = self._last_question(questions)
         if said["denied"] or said["guard"] or said["hook"] or said["continue"] \
-                or said["writes"] or said["lost"]:
+                or said["writes"] or said["lost"] or said["patterns"]:
             return "negata", said
         if failed.startswith("error"):
             said["fine"] = (f"the run ended on an error of its own, `{failed}`, not of the "
@@ -3811,8 +4599,18 @@ class Code:
         if commands["prepare"]:
             print("    if that finished the rebase, the preparation on the final tree: "
                   + "; ".join(f"(in {t}) {c}" for c in commands["prepare"]))
-        lease = self.launch.get("lease") if self._rebased() else None
-        if self._rebased() and not lease:
+        # The lease the state keeps, which the code session cannot write; where the launch file
+        # says another, no forced push is printed (4.16.0).
+        held = (self.lan.get("spinta") if self.decides else None) or {}
+        lease = (held["lease"] if "lease" in held else self.launch.get("lease")) \
+            if self._rebased() else None
+        if lease and lease != self.launch.get("lease"):
+            print(f"    the forced push, not now: the launch file says the lease "
+                  f"{self.launch.get('lease')!r}, the state beside the copy {lease!r}, which the "
+                  "code session cannot write; the person looks at what wrote the file, and the "
+                  "first call made again proposes the push, from the state")
+            lease = None
+        elif self._rebased() and not lease:
             print(f"    if that finished the rebase on the base, the push: {shown_git(t)} push -u "
                   f"origin {self.data.get('ramo')}")
         if lease:
@@ -3843,6 +4641,13 @@ class Code:
             else:
                 print(f"  denied: {tool} `{what}`\n    on the person's yes, resume with the "
                       f"rule: {rule}")
+        for what in said.get("patterns", []):
+            print(f"  denied: Bash `{what}`\n    it holds `*`, `?` or `[` -- `*` is a pattern in a "
+                  "rule for Claude Code, and the rule would grant other commands than this one; "
+                  "`?` and `[` are held alike --, and no rule is proposed for it: on the person's "
+                  "yes, resume with `--reply` asking the code session to write it again without "
+                  "them, each file or folder named in full, and the stop after proposes the "
+                  "command so written.")
         if said.get("continue") and said.get("rebase") is None \
                 and said.get("merge") is not None:
             self._say_merge(said["continue"], said["merge"])
@@ -3897,6 +4702,20 @@ class Code:
 
     def status(self) -> int:
         self.load()
+        if not self.decides:
+            return self.status_without_state()
+        # Before any git, the state's code repository checked from its files (4.16.0): not as it
+        # should be, said with the alarm, and git run nowhere in it.
+        repo, problem = self.main_checked()
+        if problem is not None:
+            runs = self.runs()
+            print(f"{self.ident}: {self.data.get('stato')}, on {self.state.get('ramo')} in "
+                  f"{repo}, session {self.session or 'not launched'}, {len(runs)} run(s).")
+            print(f"  git is not run in {repo} nor in the code session's worktree: {problem}. "
+                  + self.main_way_out(repo))
+            for line in self.alarm_lines():
+                print(line)
+            return 0
         tree_ok = self.check_tree(tolerate=True)
         self.recover()
         launch = self.launch
@@ -3934,9 +4753,80 @@ class Code:
             print(line)
         return 0
 
+    def status_without_state(self) -> int:
+        """`--status` of a launch with no state beside the copy of its brief (D4): what its
+        launch file says, read and never run on -- no git in the code repository it names, which
+        the code session can write, and no stop read from an output --, and the first call."""
+        lanci = self.data.get("lanci") or []
+        runs = (lanci[-1].get("tranche") or []) if lanci else []
+        print(f"{self.ident}: {self.data.get('stato')}, as its launch file says, on "
+              f"{self.data.get('ramo')}, launch {len(lanci)}, {len(runs)} run(s).")
+        if runs and not runs[-1].get("fine"):
+            alive = _alive(runs[-1].get("processo"), lanci[-1].get("sessione"),
+                           runs[-1].get("uscita"))
+            print("  its last run has not ended: " + (
+                "its process runs." if alive else "whether its process runs is not told."
+                if alive is None else
+                "its process is gone, and its stop is read by the first call."))
+        elif runs:
+            print(f"  last stop: `{runs[-1].get('fermata')}` at {runs[-1].get('fine')}.")
+        print(f"  no state of this launch is kept beside a copy of its brief -- prepared by a "
+              "plugin before 4.14.0, or its state folder removed since --: git is not run in the "
+              "code repository its launch file names, which the code session can write, and it is "
+              f"not launched nor resumed. The first call, `code {self.ident} --repo <code "
+              "repository>`, checks the repository given and prepares a new launch, which keeps "
+              "both.")
+        return 0
+
+
+def state_of(folder: Path) -> dict | None:
+    """The state beside the copy of the brief of the delivery folder `folder`, where it decides
+    the launch -- it has one --, read without refusing: `None` where none does; `ValueError`
+    where it does not read, or is not the element's."""
+    try:
+        data = json.loads((copies_folder() / copy_key(folder) / STATE).read_text(
+            encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, RecursionError) as e:
+        raise ValueError(str(e)) from e
+    if not isinstance(data, dict) or data.get("elemento") != folder.name:
+        raise ValueError("not the state of this element's launch")
+    return data if isinstance(data.get("lancio"), dict) else None
+
+
+def run_standing(state: dict | None, launched) -> tuple[str, dict]:
+    """How the last run of a launch stands, as `integrate` and the listing read it (4.16.0):
+    `none`, no run; `running`; `untold`, whether its process runs not told -- Windows outside
+    WSL --; `unread`, its process gone and its end not written by this command; `ended`. With
+    `state`, the one that decides the launch, its runs, whose end only this command writes,
+    once their process has gone; without, the launch file's last run, whose process alone
+    decides, since anyone can write a `fine` there. With the last run, `{}` where none."""
+    if state is not None:
+        runs, session = state["lancio"].get("tranche"), state["lancio"].get("sessione")
+    else:
+        lanci = launched.get("lanci") if isinstance(launched, dict) else None
+        launch = lanci[-1] if isinstance(lanci, list) and lanci \
+            and isinstance(lanci[-1], dict) else {}
+        runs, session = launch.get("tranche"), launch.get("sessione")
+    last = runs[-1] if isinstance(runs, list) and runs and isinstance(runs[-1], dict) else {}
+    if not last:
+        return "none", {}
+    alive = _alive(last.get("processo"), session if isinstance(session, str) else None,
+                   last.get("uscita"))
+    if alive is None:
+        return "untold", last
+    if alive:
+        return "running", last
+    if state is not None and not last.get("fine"):
+        return "unread", last
+    return "ended", last
+
 
 def launch_state(folder: Path, today: date) -> str | None:
-    """How the listing says an element's launch stands: running, or stopped on what since when."""
+    """How the listing says an element's launch stands: running, or stopped on what since when.
+    Read as `integrate` reads it (`run_standing`): from the state beside the copy of the brief
+    where there is one, from the process alone where there is none."""
     try:
         data = json.loads((folder / X.LAUNCH).read_text(encoding="utf-8"))
     except OSError:
@@ -3945,17 +4835,19 @@ def launch_state(folder: Path, today: date) -> str | None:
         data = None
     if _launch_shape(data) is not None:
         return "launch file not as `code` writes it: its first call writes a new one"
-    runs = data["lanci"][-1].get("tranche") or []
-    session = data["lanci"][-1].get("sessione")
-    if not runs:
+    try:
+        state = state_of(folder)
+    except ValueError:
+        return f"the state of its launch does not read: `code {folder.name} --status` says it"
+    standing, last = run_standing(state, data)
+    if standing == "none":
         return "launch prepared"
-    last = runs[-1]
+    if standing == "untold":
+        return "a run of the code session, whether it runs not told here"
+    if standing == "running":
+        return "code session running"
     if not last.get("fine"):
-        alive = _alive(last.get("processo"), session, last.get("uscita"))
-        if alive is None:
-            return "a run of the code session not ended, whether it runs not told here"
-        return "code session running" if alive \
-            else "code session ended, its stop not read yet (--status)"
+        return "code session ended, its stop not read yet (--status)"
     when = _when(last.get("fine"))
     return f"stopped on {last.get('fermata')}" + (f" {ago(when.date(), today)}" if when else "")
 
@@ -4063,6 +4955,111 @@ def sweep_copies(exchange: Path, root: Path) -> list[str]:
     return said
 
 
+# The exchange as `integrate` reads and writes it, never through a link (4.16.0): the code
+# session can write the exchange under the recommended sandbox, and a link there would carry a
+# write of `integrate`, which runs with the person's whole access, into the documentation --
+# the questions appended to its `CLAUDE.local.md`, the evidence moved into its `.claude/`, its
+# `framework.yaml` written. Path by path, with `lstat`, so that it holds on Windows too, where
+# `integrate` runs and `O_NOFOLLOW` is not.
+
+def _links_under(top: Path) -> list[Path]:
+    """Every link at `top` or under it, at any depth, none followed."""
+    try:
+        if stat.S_ISLNK(os.lstat(top).st_mode):
+            return [top]
+    except FileNotFoundError:
+        return []
+    found, folders = [], [top]
+    while folders:
+        at = folders.pop()
+        try:
+            with os.scandir(at) as listed:
+                entries = list(listed)
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError as e:
+            # A folder not read could hold a link: nothing is moved on what was not looked at.
+            v.refuse(f"{_shown(at)} does not read ({e.strerror or e}): `integrate` looks at every "
+                     "name in the exchange before it moves one. Nothing is moved.")
+        for e in entries:
+            if e.is_symlink():
+                found.append(Path(e.path))
+            elif e.is_dir(follow_symlinks=False):
+                folders.append(Path(e.path))
+    return sorted(found)
+
+
+def _link_said(path: Path) -> str:
+    try:
+        return f"{_shown(path)} is a link, to {_shown(os.readlink(path))}"
+    except OSError:
+        return f"{_shown(path)} is a link"
+
+
+def _links_said(links: list[Path]) -> str:
+    return ("; ".join(_link_said(p) for p in links) + ". `integrate` follows no link in the "
+            "exchange, which the code session can write: through one it would write or move a "
+            "file outside the exchange. Look at each, remove it -- the link alone, its target as "
+            "it was --, and integrate again. Nothing is moved.")
+
+
+def _unlinked(path: Path) -> int | None:
+    """The mode of `path` as it stands, `None` where nothing is there; `Unsafe` on a link."""
+    try:
+        mode = os.lstat(path).st_mode
+    except FileNotFoundError:
+        return None
+    if stat.S_ISLNK(mode):
+        raise Unsafe(_link_said(path))
+    return mode
+
+
+def _read_unfollowed(path: Path) -> str | None:
+    """A file of the exchange, opened without following a link and without blocking on a fifo:
+    its text, `None` where it is missing or no file; `Unsafe` on a link."""
+    mode = _unlinked(path)
+    if mode is None or not stat.S_ISREG(mode):
+        return None
+    try:
+        fd = os.open(path, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                     | getattr(os, "O_NONBLOCK", 0))
+    except OSError:
+        _unlinked(path)
+        return None
+    with open(fd, "rb") as f:
+        if not stat.S_ISREG(os.fstat(f.fileno()).st_mode):
+            return None
+        return f.read().decode("utf-8", errors="replace")
+
+
+def _write_unfollowed(path: Path, text: str) -> None:
+    """A file of the exchange written whole, never through a link: `Unsafe` on one, or on
+    anything else standing there that is no file."""
+    mode = _unlinked(path)
+    if mode is not None and not stat.S_ISREG(mode):
+        raise Unsafe(f"{path} is not a file")
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC
+                     | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0), 0o644)
+    except OSError:
+        _unlinked(path)                    # a link put there meanwhile
+        raise
+    with open(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+def _folders_to(top: Path, folder: Path) -> None:
+    """`folder`, under `top`, made one name at a time, none a link: `Unsafe` on one."""
+    at = top
+    for name in folder.relative_to(top).parts:
+        at = at / name
+        mode = _unlinked(at)
+        if mode is None:
+            at.mkdir()
+        elif not stat.S_ISDIR(mode):
+            raise Unsafe(f"{_shown(at)} is not a folder")
+
+
 def _join_into(folder: Path, target: Path, block: int) -> None:
     """A second integration into the folder of the first: a part delivered again takes the
     place of the one with its name -- the one before stays reachable from the commit of the
@@ -4070,35 +5067,49 @@ def _join_into(folder: Path, target: Path, block: int) -> None:
     whose name is taken getting the number of its block. What the sessions wrote about the work
     no commit keeps, so it adds up too: the rows of `risorse.md` the first launch listed, the
     entries of `domande.md`. The brief and the launch file of the new launch already carry what
-    came before them."""
-    for entry in sorted(folder.iterdir()):
-        dest = target / entry.name
-        if entry.name in (X.RESOURCES, X.QUESTIONS) and entry.is_file() and dest.is_file():
-            old = dest.read_text(encoding="utf-8", errors="replace")
-            new = entry.read_text(encoding="utf-8", errors="replace")
-            if entry.name == X.RESOURCES:
+    came before them. Every name is looked at as it stands before it is read, written or moved,
+    and a link -- one put there after `integrate` looked for them -- raises `Unsafe` (4.16.0)."""
+    for name in sorted(os.listdir(folder)):
+        entry, dest = folder / name, target / name
+        mode, there = _unlinked(entry), _unlinked(dest)
+        if mode is None:
+            continue
+        if name in (X.RESOURCES, X.QUESTIONS) and stat.S_ISREG(mode) \
+                and there is not None and stat.S_ISREG(there):
+            old, new = _read_unfollowed(dest) or "", _read_unfollowed(entry) or ""
+            if name == X.RESOURCES:
                 known = {line.strip() for line in old.splitlines()}
                 added = [line for line in new.splitlines() if line.strip().startswith("|")
                          and line.strip() not in known]
                 text = old.rstrip("\n") + ("\n" + "\n".join(added) if added else "") + "\n"
             else:
                 text = old.rstrip("\n") + "\n\n" + new.lstrip("\n")
-            dest.write_text(text, encoding="utf-8")
-            entry.unlink()
+            _write_unfollowed(dest, text)
+            os.unlink(entry)
             continue
-        if entry.is_dir() and dest.is_dir():
-            for f in sorted(p for p in entry.rglob("*") if p.is_file()):
+        if stat.S_ISDIR(mode) and there is not None and stat.S_ISDIR(there):
+            files = []
+            for at, dirs, names in os.walk(entry):
+                for d in dirs:
+                    _unlinked(Path(at) / d)
+                files += [Path(at) / n for n in names]
+            for f in sorted(files):
+                if not stat.S_ISREG(_unlinked(f) or 0):
+                    continue
                 to = dest / f.relative_to(entry)
-                if to.exists():
+                _folders_to(dest, to.parent)
+                if _unlinked(to) is not None:
                     to = to.with_name(f"{to.stem}.{block}{to.suffix}")
-                to.parent.mkdir(parents=True, exist_ok=True)
+                    _unlinked(to)
                 shutil.move(str(f), str(to))
             shutil.rmtree(entry)
             continue
-        if dest.is_dir():
-            shutil.rmtree(dest)
-        elif dest.exists():
-            dest.unlink()
+        if there is not None:
+            if stat.S_ISDIR(there):
+                shutil.rmtree(dest)
+            else:
+                os.unlink(dest)
+        _unlinked(entry)
         shutil.move(str(entry), str(dest))
     folder.rmdir()
 
@@ -4131,18 +5142,20 @@ def _blocks_text(blocks: list[dict]) -> str:
 
 
 def _close_launch(target: Path) -> None:
-    """The launch file goes with the folder, and says the launch closed (R-2)."""
+    """The launch file goes with the folder, and says the launch closed (R-2). Read and written
+    never through a link: `Unsafe` on one (4.16.0)."""
     path = target / X.LAUNCH
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(_read_unfollowed(path) or "null")
     except (OSError, ValueError, RecursionError):
         return
     if isinstance(data, dict):
         data.update(stato="chiuso", chiuso=_now())
-        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        _write_unfollowed(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
 def main() -> int:
+    _HELD.clear()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
@@ -4239,6 +5252,8 @@ def main() -> int:
                   "the copy of the launch. Nothing is prepared or launched.")
             return 0
         if args.repo:
+            # Held before any git, the reading of where the brief lies too (4.16.0).
+            code.first_call(args.repo)
             given = code.check_brief_file(args.brief) if args.brief is not None else None
             return code.prepare(args.repo, args.base, args.no_chg, args.join_base, given)
         if args.launch:

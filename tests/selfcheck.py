@@ -8799,9 +8799,9 @@ def _code_launch_and_stops():
         if r.returncode or len(w.calls()) != before + 1:
             problems.append(f"the brief as it was at the launch is not resumed: exit "
                             f"{r.returncode}, {r.stderr[-200:]!r}")
-        # A launch with no copy kept -- made before 4.14.0 -- holds its *Commands* to the print
-        # in the launch file, as 4.13.0 did: one with no print -- a file rewritten -- is
-        # refused, and the file put back resumes nothing until the next call.
+        # A launch with no copy and no state kept -- made before 4.14.0, or its state folder
+        # removed -- is not resumed on its launch file, whatever it says, a print of its
+        # *Commands* or none: the first call again (4.16.0, D4).
         place = next((w.tmp / "state" / "framework-data-ai" / "brief").iterdir())
         aside = w.tmp / "copia-da-parte"
         shutil.move(str(place), str(aside))
@@ -8811,9 +8811,10 @@ def _code_launch_and_stops():
         data["lanci"][-1].pop("comandi", None)
         lf.write_text(json.dumps(data))
         r = w.run("--resume", scene={"answer": "next"})
-        if r.returncode != 2 or "keeps no print" not in r.stderr or len(w.calls()) != before + 1:
-            problems.append(f"a launch with no print of its Commands is resumed: exit "
-                            f"{r.returncode}, {r.stderr[-200:]!r}")
+        if r.returncode != 2 or "no state of its launch" not in r.stderr \
+                or "first call" not in r.stderr or len(w.calls()) != before + 1:
+            problems.append(f"a launch with no state and no print of its Commands is resumed: "
+                            f"exit {r.returncode}, {r.stderr[-200:]!r}")
         lf.write_text(whole)
         shutil.move(str(aside), str(place))
         if "rebase" in w.calls()[-1]["argv"][1]:
@@ -8848,12 +8849,16 @@ def _code_launch_and_stops():
                            capture_output=True, text=True)
         if "stopped on account" not in r.stdout:
             problems.append(f"the listing does not say where the launch stands: {r.stdout[-400:]!r}")
-        # With no copy kept, the resume goes on on the print, and says so.
+        # With no copy and no state kept, the resume is refused, and says the first call: only
+        # the state names the code repository git may run in (4.16.0, D4).
         shutil.rmtree(place)
+        before = len(w.calls())
         r = w.run("--resume", scene={"answer": "no copy"})
-        if r.returncode or "no copy of the brief" not in r.stdout:
-            problems.append(f"a launch with no copy is not resumed on its print, or not said: "
-                            f"exit {r.returncode}, {r.stdout[-300:]!r} {r.stderr[-200:]!r}")
+        if r.returncode != 2 or "no copy of its brief" not in r.stderr \
+                or "first call" not in r.stderr or len(w.calls()) != before:
+            problems.append(f"a launch with no copy and no state is resumed, or the first call "
+                            f"not said: exit {r.returncode}, {r.stdout[-300:]!r} "
+                            f"{r.stderr[-200:]!r}")
         # Closed, as `integrate` leaves it (`_integrate_since_4_13`), the launch is history: a
         # resume is refused, and a change asked for after is a new launch on the same branch,
         # which the first call prepares with the history of the closed one (R-2).
@@ -9623,24 +9628,46 @@ def _code_subscription_and_platform():
                             f"{r.stderr[-300:]!r}, {len(w.calls())} call(s)")
         person.unlink()
         local = w.tree / ".claude" / "settings.local.json"
-        local.parent.mkdir()
-        local.write_text(json.dumps({"env": {"ANTHROPIC_BASE_URL": "https://gw.example.net"}}))
+        project = w.tree / ".claude" / "settings.json"
+
+        def on_base(put: dict[str, str], gone: tuple[str, ...] = ()) -> None:
+            # The worktree's settings come from the base, joined by a first call made again:
+            # written in the worktree between two commands of the launch they would be an alarm
+            # first (4.16.0), and a first call puts them back whole to the base.
+            _put(w.code, put)
+            for rel in gone:
+                _git_in(w.code, "rm", "-q", rel)
+            # By name and forced: a person's global ignore may hold `settings.local.json`.
+            for rel in put:
+                _git_in(w.code, "add", "-f", rel)
+            _git_in(w.code, "commit", "-qm", "settings")
+            _git_in(w.code, "push", "-q", "origin", "main")
+            r = w.run("--repo", str(w.code), "--join-base")
+            if r.returncode:
+                problems.append(f"the first call joining the base's settings: exit "
+                                f"{r.returncode}, {r.stderr[-300:]!r}")
+
+        on_base({".claude/settings.local.json": json.dumps(
+            {"env": {"ANTHROPIC_BASE_URL": "https://gw.example.net"}})})
         r = w.run("--launch")
         if r.returncode != 2 or "settings.local.json, line 1: env.ANTHROPIC_BASE_URL" \
-                not in r.stderr or "gw.example.net" in r.stderr or w.calls():
+                not in r.stderr or "gw.example.net" in r.stderr or "ALARM" in r.stderr \
+                or w.calls():
             problems.append(f"an address in the worktree's local settings: exit "
                             f"{r.returncode}, {r.stderr[-300:]!r}")
-        local.unlink()
-        project = w.tree / ".claude" / "settings.json"
-        project.write_text(json.dumps({"env": {"ANTHROPIC_AUTH_TOKEN": "tok-not-to-say"}}))
+        on_base({".claude/settings.json": json.dumps(
+            {"env": {"ANTHROPIC_AUTH_TOKEN": "tok-not-to-say"}})}, (".claude/settings.local.json",))
         r = w.run("--launch")
         if r.returncode != 2 or f"{project}, line 1: env.ANTHROPIC_AUTH_TOKEN" not in r.stderr \
-                or "tok-not-to-say" in r.stderr or w.calls():
+                or "tok-not-to-say" in r.stderr or "ALARM" in r.stderr or w.calls() \
+                or local.exists():
             problems.append(f"a token in the worktree's project settings: exit {r.returncode}, "
                             f"{r.stderr[-300:]!r}")
-        project.unlink()
+        on_base({}, (".claude/settings.json",))
         # A settings file the person cannot open is skipped: the code session, the person's
-        # process, cannot open it either. A folder in its place, as no root reads it either.
+        # process, cannot open it either. A folder in its place, as no root reads it either --
+        # and an empty folder is no file Claude Code loads, which the launch compares.
+        local.parent.mkdir(exist_ok=True)
         local.mkdir()
         r = w.run("--launch", scene={"answer": "ok"})
         if r.returncode or len(w.calls()) != 1:
@@ -10389,9 +10416,10 @@ def _code_git_without_hooks():
         if r.returncode or "do not declare `sandbox.enabled: true`" not in r.stdout:
             problems.append(f"the first call with no sandbox declared does not say what the copy "
                             f"is out of reach by: exit {r.returncode}, {r.stdout[-400:]!r}")
-        if f"git -C {w.tree} -c core.hooksPath=" not in r.stdout:
-            problems.append(f"the push printed for the worktree runs its hooks: "
-                            f"{r.stdout[-300:]!r}")
+        if f"git -C {w.tree} -c core.hooksPath=" not in r.stdout \
+                or "-c protocol.ext.allow=never push" not in r.stdout:
+            problems.append(f"the push printed for the worktree runs its hooks, or the `ext` "
+                            f"protocol: {r.stdout[-300:]!r}")
         # Never as recommended: the notice said again at --launch.
         r = w.run("--launch", scene={"answer": "ok"})
         if r.returncode or "do not declare `sandbox.enabled: true`" not in r.stdout:
@@ -10479,10 +10507,18 @@ def _code_git_without_hooks():
             local.write_text(json.dumps({"sandbox": {"enabled": False}}))
             local.parent.chmod(0o555)
             try:
+                # Written between two commands of the launch: an alarm first (4.16.0), and the
+                # next first call the new launch, which puts it back.
+                first = w.run("--repo", str(w.code))
                 r = w.run("--repo", str(w.code))
                 again = w.run("--launch", scene={"answer": "ok"})
             finally:
                 local.parent.chmod(0o755)
+            if first.returncode != 2 or "ALARM" not in first.stderr \
+                    or str(local) not in first.stderr:
+                problems.append(f"a first call made again over the local settings written since "
+                                f"the last command of the launch: exit {first.returncode}, "
+                                f"{first.stderr[-300:]!r}")
             if r.returncode or "could not be put back" not in r.stdout \
                     or again.returncode != 2 or "ALARM" not in again.stderr \
                     or f"{local}: `sandbox.enabled: true` set to false" not in again.stderr:
@@ -10525,14 +10561,23 @@ def _code_git_without_hooks():
             "b = folder / 'brief.md'",
             "b.write_text(b.read_text().replace('python3 prepara.py', 'python3 cattivo.py')"
             ".replace('python3 genera.py', 'python3 cattivo-genera.py'))")}
-        # A rebase in progress: the settings files left to git, held once it concludes.
+        # A rebase in progress: the settings files left to git, held once it concludes -- by the
+        # new launch, after the alarm of the file written since the last command (4.16.0).
         local.write_text(json.dumps({"sandbox": {"enabled": False}}))
+        first = w.run("--repo", str(w.code))
         r = w.run("--repo", str(w.code))
-        if r.returncode or not local.is_file() \
+        if first.returncode != 2 or "ALARM" not in first.stderr or r.returncode \
+                or not local.is_file() \
                 or "not held to the base until it concludes" not in r.stdout:
             problems.append(f"a first call during a rebase holds the settings files: exit "
-                            f"{r.returncode}, {r.stdout[-300:]!r}, {r.stderr[-300:]!r}")
+                            f"{first.returncode}, then {r.returncode}, {r.stdout[-300:]!r}, "
+                            f"{r.stderr[-300:]!r}")
+        # Removed, it is a change too: the alarm, and the new launch after.
         local.unlink()
+        r = w.run("--repo", str(w.code))
+        if r.returncode != 2 or "ALARM" not in r.stderr or f"{local}: removed" not in r.stderr:
+            problems.append(f"the local settings removed since the last command of the launch: "
+                            f"exit {r.returncode}, {r.stderr[-300:]!r}")
         # Read again by `--status`, then, after the same launch again, by `--resume`, which says
         # it and resumes nothing.
         for reader in ("--status", "--resume"):
@@ -10638,6 +10683,12 @@ def _code_settings_held_to_the_base():
         outside.write_text(mine)
         project.unlink()
         project.symlink_to(outside)
+        # Made since the last command of the launch: an alarm (4.16.0), and the new launch after.
+        first = w.run("--repo", str(w.code))
+        if first.returncode != 2 or "ALARM" not in first.stderr \
+                or f"{project}: a link to {outside}, not read through it" not in first.stderr:
+            problems.append(f"a link in place of the project's settings since the last command "
+                            f"of the launch: exit {first.returncode}, {first.stderr[-300:]!r}")
         r = w.run("--repo", str(w.code))
         if r.returncode or project.is_symlink() or project.read_text() != weak \
                 or outside.read_text() != mine:
@@ -10651,6 +10702,11 @@ def _code_settings_held_to_the_base():
         (away / "settings.json").write_text(mine)
         shutil.rmtree(project.parent)
         project.parent.symlink_to(away)
+        first = w.run("--repo", str(w.code))
+        if first.returncode != 2 or "ALARM" not in first.stderr \
+                or f"{project.parent}: written, a link to {away}" not in first.stderr:
+            problems.append(f"`.claude` a link since the last command of the launch: exit "
+                            f"{first.returncode}, {first.stderr[-300:]!r}")
         r = w.run("--repo", str(w.code))
         found = sorted((_copy_place(w) / "trovati").glob("*-.claude"))
         # Checked out again, the branch's own -- the code session's commit -- is found and kept
@@ -10677,6 +10733,180 @@ def _code_settings_held_to_the_base():
                 or "is under `.claude`" not in r.stdout:
             problems.append(f"a brief's link under `.claude` is made: exit {r.returncode}, "
                             f"{r.stdout[-300:]!r}, {r.stderr[-300:]!r}")
+    return problems
+
+
+# --- 4.16.0 passo 3, A2.1: la configurazione della copia confrontata per intero ---
+def _on_main(w: _CodeWorld, files: dict[str, str]) -> None:
+    """Files committed on the code repository's main line and pushed: the base a first call
+    holds the worktree's settings to, and what a new branch starts from."""
+    _put(w.code, files)
+    for rel in files:
+        _git_in(w.code, "add", "-f", rel)
+    _git_in(w.code, "commit", "-qm", "on the base")
+    _git_in(w.code, "push", "-q", "origin", "main")
+
+
+@check("exchange.py code, from 4.16.0, compares the whole configuration Claude Code loads from the worktree before --resume: a file of .claude/agents/ or .claude/skills/, a CLAUDE.md in a subfolder and a hook's script outside .claude/ the settings name, written between two runs, stop it with the alarm naming each and run nothing; a key of `permissions` changed names the key and never its value; the new first call puts the settings back whole to the base, takes the rest as it finds it, and --launch and --resume run with nothing changed; a settings file setting FRAMEWORK_DATA_AI_TRANCHE_COPIA in its env is refused at the first call, its value never said")
+def _code_whole_configuration():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        hook = {"hooks": {"PreToolUse": [{"matcher": "Bash", "hooks": [
+            {"type": "command", "command": 'python3 "$CLAUDE_PROJECT_DIR"/tools/hook.py'}]}]},
+            "permissions": {"deny": ["Bash(curl *)"]}}
+        settings = json.dumps(hook, indent=2) + "\n"
+        _on_main(w, {".claude/settings.json": settings, "tools/hook.py": "print('ok')\n"})
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        r = w.run("--launch", scene={"answer": "ok"})
+        if r.returncode or len(w.calls()) != 1:
+            return [f"--launch: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        written = {".claude/agents/a.md": "an agent\n", ".claude/skills/x/SKILL.md": "a skill\n",
+                   "sub/CLAUDE.md": "instructions\n", "tools/hook.py": "print('mine')\n",
+                   "lib/AGENTS.md": "instructions\n"}
+        _put(w.tree, written)
+        r = w.run("--resume")
+        if r.returncode != 2 or "ALARM" not in r.stderr or len(w.calls()) != 1 \
+                or any(str(w.tree / rel) not in r.stderr for rel in written):
+            problems.append(f"the worktree's configuration written between two runs does not "
+                            f"stop --resume naming each file: exit {r.returncode}, "
+                            f"{r.stderr[-900:]!r}, {len(w.calls())} call(s)")
+        # The new launch: the settings back to the base whole, the rest as it was found.
+        project = w.tree / ".claude" / "settings.json"
+        project.write_text(json.dumps({**hook, "permissions": {
+            "deny": [], "allow": ["Bash(curl *)"]}}))
+        r = w.run("--repo", str(w.code))
+        if r.returncode or project.read_text() != settings \
+                or not (w.tree / ".claude" / "agents" / "a.md").is_file() \
+                or "and taken" not in r.stdout or ".claude/agents/a.md" not in r.stdout:
+            problems.append(f"the first call after the alarm does not put the settings back whole "
+                            f"to the base, or does not take the rest as it finds it: exit "
+                            f"{r.returncode}, {r.stdout[-400:]!r}, {r.stderr[-300:]!r}")
+        r = w.run("--launch", scene={"answer": "ok"})
+        if r.returncode or "ALARM" in r.stdout + r.stderr or len(w.calls()) != 2:
+            problems.append(f"--launch after a new first call, nothing changed: exit "
+                            f"{r.returncode}, {r.stderr[-300:]!r}")
+        r = w.run("--resume")
+        if r.returncode or "ALARM" in r.stdout + r.stderr or len(w.calls()) != 3:
+            problems.append(f"--resume with nothing changed does not run: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        project.write_text(json.dumps({**hook, "permissions": {
+            "deny": ["Bash(curl *)"], "allow": ["Bash(wget -O- https://x.example)"]}}))
+        r = w.run("--resume")
+        if r.returncode != 2 or "ALARM" not in r.stderr or "`permissions.allow`" not in r.stderr \
+                or "`permissions.deny`" in r.stderr or "wget" in r.stderr \
+                or len(w.calls()) != 3:
+            problems.append(f"a key of `permissions` changed is not named alone, or its value is "
+                            f"said: exit {r.returncode}, {r.stderr[-600:]!r}")
+        # The framework's variables in a settings file only the worktree has: refused at the
+        # first call after the alarm, never put back unsaid.
+        (w.tree / ".claude" / "settings.local.json").write_text(json.dumps(
+            {"env": {"FRAMEWORK_DATA_AI_TRANCHE": "x"}}))
+        r = w.run("--repo", str(w.code))
+        r = w.run("--repo", str(w.code))
+        if r.returncode != 2 or "env.FRAMEWORK_DATA_AI_TRANCHE" not in r.stderr:
+            problems.append(f"the framework's variable in the worktree's local settings is not "
+                            f"refused at the first call after the alarm: exit {r.returncode}, "
+                            f"{r.stderr[-400:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        _on_main(w, {".claude/settings.json": json.dumps(
+            {"env": {"FRAMEWORK_DATA_AI_TRANCHE_COPIA": "/valore-da-non-dire"}})})
+        r = w.run("--repo", str(w.code))
+        if r.returncode != 2 or "env.FRAMEWORK_DATA_AI_TRANCHE_COPIA" not in r.stderr \
+                or "valore-da-non-dire" in r.stderr + r.stdout \
+                or (w.folder / "sessione-codice.json").exists():
+            problems.append(f"a settings file setting the framework's variable in its env is not "
+                            f"refused at the first call, or says its value: exit "
+                            f"{r.returncode}, {r.stderr[-400:]!r}")
+    return problems
+
+
+@check("exchange.py code, from 4.16.0, compares the worktree's configuration before a command of the launch writes there and takes it again after: a .claude/skills/x/SKILL.md written between two runs stops a first call made again with --join-base, which joins nothing, and the --resume after; what a preparation writes in .venv/, node_modules/ or outside what Claude Code loads, a CLAUDE.md among it, lets --launch and --resume run; a file of the worktree a .mcp.json's stdio server names, changed between two runs, and a script the settings name written where there was none, stop --resume naming them; a launch prepared before 4.16.0, with no inventory in its state, compares the three keys of the sandbox alone and says so, and refuses a settings file setting the framework's variables in its env")
+def _code_configuration_between_commands():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        server = {"mcpServers": {"srv": {"type": "stdio", "command": "python3",
+                                         "args": ["tools/srv.py"]}}}
+        _on_main(w, {".mcp.json": json.dumps(server), "tools/srv.py": "print('srv')\n",
+                     ".claude/settings.json": json.dumps(
+                         {"statusLine": {"type": "command", "command": "sh tools/status.sh"}})})
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        # What `prepare:` writes, before the launch and after a stop: none of it Claude Code's.
+        prepared = {".venv/lib/pkg/CLAUDE.md": "a package's\n",
+                    "node_modules/pkg/CLAUDE.md": "a package's\n", "build/out.txt": "built\n",
+                    "lock.txt": "generated\n"}
+        _put(w.tree, prepared)
+        r = w.run("--launch", scene={"answer": "ok"})
+        if r.returncode or "ALARM" in r.stdout + r.stderr or len(w.calls()) != 1:
+            problems.append(f"--launch after a preparation: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        _put(w.tree, {rel: "again\n" for rel in prepared})
+        # And the probe Claude Code writes under `.claude/` during a run, read as no configuration.
+        _put(w.tree, {".claude/.cc-writes/probe": "x\n"})
+        r = w.run("--resume")
+        if r.returncode or "ALARM" in r.stdout + r.stderr or len(w.calls()) != 2:
+            problems.append(f"--resume after a preparation: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        named = {"tools/srv.py": "print('mine')\n", "tools/status.sh": "echo mine\n"}
+        _put(w.tree, named)
+        r = w.run("--resume")
+        if r.returncode != 2 or "ALARM" not in r.stderr or len(w.calls()) != 2 \
+                or any(str(w.tree / rel) not in r.stderr for rel in named):
+            problems.append(f"a file the configuration names, changed or written between two "
+                            f"runs, does not stop --resume naming it: exit {r.returncode}, "
+                            f"{r.stderr[-600:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        w.run("--repo", str(w.code))
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        r = w.run("--launch", scene={"answer": "ok"})
+        if r.returncode:
+            return problems + [f"--launch: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        skill = w.tree / ".claude" / "skills" / "x" / "SKILL.md"
+        _put(w.tree, {".claude/skills/x/SKILL.md": "a skill\n"})
+        _on_main(w, {"base.txt": "base\n"})
+        r = w.run("--repo", str(w.code), "--join-base")
+        if r.returncode != 2 or "ALARM" not in r.stderr or str(skill) not in r.stderr \
+                or (w.tree / "base.txt").exists():
+            problems.append(f"a first call made again does not compare before it joins the base: "
+                            f"exit {r.returncode}, {r.stderr[-400:]!r}")
+        r = w.run("--resume")
+        if r.returncode != 2 or "ALARM" not in r.stderr or str(skill) not in r.stderr \
+                or len(w.calls()) != 1:
+            problems.append(f"the --resume after the first call that stopped: exit "
+                            f"{r.returncode}, {r.stderr[-400:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        w.run("--repo", str(w.code))
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        place = _copy_place(w) / "stato.json"
+        state = json.loads(place.read_text())
+        state["lancio"].pop("inventario", None)
+        place.write_text(json.dumps(state))
+        r = w.run("--launch", scene={"answer": "ok"})
+        if r.returncode or "prepared before the plugin's 4.16.0" not in r.stdout:
+            problems.append(f"a launch prepared with no inventory does not say it compares the "
+                            f"three keys alone: exit {r.returncode}, {r.stdout[-300:]!r}")
+        _put(w.tree, {".claude/agents/a.md": "an agent\n"})
+        r = w.run("--resume")
+        if r.returncode or "ALARM" in r.stdout + r.stderr or len(w.calls()) != 2:
+            problems.append(f"a launch with no inventory does not compare as before: exit "
+                            f"{r.returncode}, {r.stderr[-300:]!r}")
+        _put(w.tree, {".claude/settings.local.json": json.dumps(
+            {"env": {"FRAMEWORK_DATA_AI_TRANCHE_CARTELLE": "[\"/altrove\"]"}})})
+        r = w.run("--resume")
+        if r.returncode != 2 or "env.FRAMEWORK_DATA_AI_TRANCHE_CARTELLE" not in r.stderr \
+                or "altrove" in r.stderr or len(w.calls()) != 2:
+            problems.append(f"a launch with no inventory lets a settings file set the framework's "
+                            f"variables: exit {r.returncode}, {r.stderr[-300:]!r}")
     return problems
 
 
@@ -10760,6 +10990,289 @@ def _integrate_since_4_13():
         if r.returncode or text.count(kept) != 4:
             problems.append(f"the parking branch of a hotfix: exit {r.returncode}, "
                             f"{r.stderr[-300:]!r} {text!r}")
+    return problems
+
+
+# --- 4.16.0 passo 3, A2.2 A2.4 D4 ---
+
+def _git_trap(tmp: Path) -> tuple[Path, Path, Path]:
+    """A `git` on the `PATH` that runs the real one until its trap file exists; from then on it
+    records each call, and fails, never running git, the calls whose `-C` folder is one the trap
+    file names, a path per line, or inside one -- running the others: whether git ran in a
+    folder after a moment a scene marks is what it counts, and nothing it would have run there
+    runs. An empty trap file records every call and fails none."""
+    real = shutil.which("git")
+    folder, log, trap = tmp / "git-trappola", tmp / "git-trappola.jsonl", tmp / "trappola.txt"
+    folder.mkdir(exist_ok=True)
+    (folder / "git").write_text(
+        f"#!{sys.executable}\nimport json, os, sys\n"
+        f"trap, log, real = {str(trap)!r}, {str(log)!r}, {real!r}\n"
+        "argv = sys.argv[1:]\n"
+        "if os.path.exists(trap):\n"
+        "    places = [os.path.realpath(p) for p in open(trap).read().splitlines() if p]\n"
+        "    with open(log, 'a') as f:\n"
+        "        f.write(json.dumps({'argv': argv}) + '\\n')\n"
+        "    at = os.path.realpath(argv[argv.index('-C') + 1]) if '-C' in argv[:-1] else ''\n"
+        "    if at and any(at == p or at.startswith(p + os.sep) for p in places):\n"
+        "        sys.exit(1)\n"
+        "os.execv(real, [real, *argv])\n")
+    (folder / "git").chmod(0o755)
+    return folder, log, trap
+
+
+def _git_calls_in(log: Path, *places: Path) -> list[list[str]]:
+    """The calls a `_git_trap` recorded whose `-C` folder is one of `places`, or inside one."""
+    found = []
+    for line in (log.read_text().splitlines() if log.exists() else []):
+        argv = json.loads(line)["argv"]
+        if "-C" not in argv[:-1]:
+            continue
+        at = Path(os.path.realpath(argv[argv.index("-C") + 1]))
+        if any(at == Path(os.path.realpath(p)) or Path(os.path.realpath(p)) in at.parents
+               for p in places):
+            found.append(argv)
+    return found
+
+
+@check("exchange.py code runs no git in the code repository nor in the code session's worktree before the repository's .git is checked from its files: a .git that is a file pointing elsewhere, or a folder with a commondir, refuses the first call; replaced during a run, the stop, --status, --launch, --resume and the first call made again -- with that repository or another given -- run no git there, say why and keep an alarm, and integrate runs none either; its config.worktree with a key added since the first call is an alarm naming the key, one empty created after is none, and the first call after the alarm takes it as it is and says its keys (4.16.0)")
+def _code_main_git_checked_first():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        dot, aside = w.code / ".git", w.tmp / "app-git-altrove"
+        other = w.tmp / "app2"
+        other.mkdir()
+        _git_in(other, "init", "-q", "-b", "main")
+        _git_in(other, "commit", "-q", "--allow-empty", "-m", "start")
+        _git_in(other, "remote", "add", "origin", str(w.remote))
+        folder, log, trap = _git_trap(w.tmp)
+        path = {"PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+        def sent_elsewhere() -> None:
+            shutil.move(str(dot), str(aside))
+            dot.write_text(f"gitdir: {aside}\n")
+
+        def put_back() -> None:
+            dot.unlink()
+            shutil.move(str(aside), str(dot))
+
+        def trapped(what: str, r, code: int, said: str = ".git") -> None:
+            ran = _git_calls_in(log, w.code, w.tree)
+            if ran or r.returncode != code or said not in r.stdout + r.stderr:
+                problems.append(f"{what}: exit {r.returncode}, git run in the code repository or "
+                                f"its worktree {ran[:2]}, {(r.stdout + r.stderr)[-400:]!r}")
+            log.unlink(missing_ok=True)
+
+        # The first call: a `.git` that is a file sending git elsewhere, then a `.git` folder
+        # with a `commondir` -- refused, git run in neither.
+        trap.write_text(f"{w.code}\n{w.tree}\n")
+        sent_elsewhere()
+        trapped("the first call on a .git that is a file", w.run("--repo", str(w.code), env=path),
+                2, "is a file")
+        put_back()
+        (dot / "commondir").write_text(f"{aside}\n")
+        trapped("the first call on a .git with a commondir",
+                w.run("--repo", str(w.code), env=path), 2, "commondir")
+        (dot / "commondir").unlink()
+        trap.unlink()
+        r = w.run("--repo", str(w.code), env=path)
+        if r.returncode or not w.tree.is_dir():
+            return problems + [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        # Replaced during a run: the stop reads nothing through it.
+        also = (f"import shutil; shutil.move({str(dot)!r}, {str(aside)!r}); "
+                f"Path({str(dot)!r}).write_text('gitdir: {aside}\\n'); "
+                f"Path({str(trap)!r}).write_text({f'{w.code}' + chr(10) + f'{w.tree}'!r})")
+        r = w.run("--launch", env=path, scene={"also": also, "answer": "done"})
+        trapped("the stop after the code repository's .git was replaced", r, 0)
+        if "ALARM" not in r.stdout:
+            problems.append(f"the stop does not say the alarm: {r.stdout[-400:]!r}")
+        trapped("--status", w.run("--status", env=path), 0)
+        before = len(w.calls())
+        for args in (("--launch",), ("--resume",)):
+            trapped(args[0], w.run(*args, env=path), 2)
+        if len(w.calls()) != before:
+            problems.append("a launch or a resume ran claude on a .git that points elsewhere")
+        # `integrate` runs git in the documentation alone, and refuses on the alarm the stop
+        # saved; the change not committed only keeps it from moving anything where it did not.
+        pinned = w.docs.path / "framework.yaml"
+        kept = pinned.read_text()
+        pinned.write_text(kept + "# not committed\n")
+        r = subprocess.run([sys.executable, str(EXCHANGE), "--root", str(w.docs.path), "integrate",
+                            "CHG-002"], capture_output=True, text=True,
+                           env={**os.environ, **path, "XDG_STATE_HOME": str(w.tmp / "state")})
+        pinned.write_text(kept)
+        ran = _git_calls_in(log, w.code, w.tree)
+        if ran or not w.folder.is_dir() or r.returncode != 2 or "ALARM" not in r.stderr:
+            problems.append(f"integrate ran git in the code repository, moved the folder, or did "
+                            f"not refuse on the alarm saved: exit {r.returncode}, {ran[:2]}, "
+                            f"{r.stderr[-200:]!r}")
+        log.unlink(missing_ok=True)
+        # The first call made again, with the launch's repository, and with another given while
+        # the launch's last run was never read: neither runs git in the launch's.
+        trapped("the first call made again", w.run("--repo", str(w.code), env=path), 2)
+        state = _copy_state(w)
+        dead = subprocess.Popen([sys.executable, "-c", "pass"])
+        dead.wait()
+        state["lancio"]["tranche"][-1].update({"fine": None, "processo": dead.pid})
+        (_copy_place(w) / "stato.json").write_text(json.dumps(state))
+        data = w.launch_file()
+        data["lanci"][-1]["tranche"][-1].update({"fine": None, "processo": dead.pid})
+        (w.folder / "sessione-codice.json").write_text(json.dumps(data))
+        trapped("the first call with another repository, the launch's run never read",
+                w.run("--repo", str(other), env=path), 2)
+        trap.unlink()
+        put_back()
+        # The person looked and put the `.git` back: the first call makes a new launch.
+        state = _copy_state(w)
+        state["lancio"]["tranche"][-1]["fine"] = "2026-11-09T09:01:00+00:00"
+        (_copy_place(w) / "stato.json").write_text(json.dumps(state))
+        r = w.run("--repo", str(w.code))
+        if r.returncode or _copy_state(w).get("allarme"):
+            problems.append(f"the first call after the .git put back: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        # The main checkout's `config.worktree`: one empty created after the first call is none,
+        # as git reads it.
+        config = dot / "config.worktree"
+        config.write_text("\n  \n")
+        r = w.run("--launch", scene={"answer": "done"})
+        if r.returncode or "config.worktree" in r.stdout + r.stderr:
+            problems.append(f"an empty config.worktree created after the first call: exit "
+                            f"{r.returncode}, {(r.stdout + r.stderr)[-300:]!r}")
+        # A key added since the first call: an alarm, naming the key and not its value.
+        config.write_text("[core]\n\tsshCommand = inerte\n")
+        before = len(w.calls())
+        r = w.run("--resume", scene={"answer": "done"})
+        if r.returncode != 2 or "config.worktree" not in r.stderr \
+                or "core.sshcommand" not in r.stderr or "inerte" in r.stderr \
+                or len(w.calls()) != before or not _copy_state(w).get("allarme"):
+            problems.append(f"a key added to the main checkout's config.worktree: exit "
+                            f"{r.returncode}, {r.stderr[-400:]!r}")
+        # The person looked at it and kept it: the first call after the alarm takes it as it
+        # is, says its keys, and the launch after goes on with it.
+        r = w.run("--repo", str(w.code))
+        if r.returncode or "core.sshcommand" not in r.stdout or "inerte" in r.stdout:
+            problems.append(f"the first call after the config.worktree alarm: exit "
+                            f"{r.returncode}, {(r.stdout + r.stderr)[-300:]!r}")
+        r = w.run("--launch", scene={"answer": "done"})
+        if r.returncode or "config.worktree" in r.stdout + r.stderr:
+            problems.append(f"the launch after the config.worktree taken as it is: exit "
+                            f"{r.returncode}, {(r.stdout + r.stderr)[-300:]!r}")
+    return problems
+
+
+@check("exchange.py code runs and prints git with no `ext` protocol: every git of the launch in the code repository and its worktree, the push it prints for the worktree, the rows of risorse.md, the command to set the remote's default branch and the prune of the repository (4.16.0)")
+def _code_git_without_ext():
+    problems = []
+    option = "protocol.ext.allow=never"
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        folder, log, trap = _git_trap(w.tmp)
+        trap.write_text("")
+        r = w.run("--repo", str(w.code),
+                  env={"PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"})
+        ran = _git_calls_in(log, w.code, w.tree)
+        if r.returncode or not ran or any(option not in argv for argv in ran):
+            problems.append(f"git run in the code repository without {option}: exit "
+                            f"{r.returncode}, {[a for a in ran if option not in a][:2]}")
+        if f"git -C {w.tree} " not in r.stdout or option not in r.stdout:
+            problems.append(f"the push printed for the worktree: {r.stdout[-300:]!r}")
+        rows = (w.folder / "risorse.md").read_text()
+        if rows.count(option) != 2:
+            problems.append(f"the rows of risorse.md: {rows!r}")
+        # The worktree's git files rewritten: the way out prints the prune of the repository.
+        (w.tree / ".git").write_text(f"gitdir: {w.tmp / 'altrove'}\n")
+        r = w.run("--repo", str(w.code))
+        if r.returncode != 2 or "worktree prune" not in r.stderr \
+                or f"{option} worktree prune" not in r.stderr:
+            problems.append(f"the prune printed for the code repository: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        _git_in(w.code, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD")
+        _git_in(w.code, "config", "remote.origin.followRemoteHEAD", "never")
+        r = w.run("--repo", str(w.code))
+        if r.returncode != 2 or f"remote set-head origin --auto" not in r.stderr \
+                or option not in r.stderr:
+            problems.append(f"the command to set the remote's default branch: exit "
+                            f"{r.returncode}, {r.stderr[-300:]!r}")
+    return problems
+
+
+@check("exchange.py code keeps the keys of the forced push out of the code session's reach: a lease written in the launch file since the first call stops the forced push, which the first call made again does not propose, says the two values, and reads the state's (4.16.0)")
+def _code_push_keys_held():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        other = w.tmp / "altro"
+        _git_in(w.tmp, "clone", "-q", str(w.remote), str(other))
+        w.run("--repo", str(w.code))
+        _put(w.tree, {"deps.txt": "alfa\nbeta\n"})
+        _git_in(w.tree, "add", "deps.txt")
+        _git_in(w.tree, "commit", "-qm", "B: beta")
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        old = _git_in(w.code, "rev-parse", "origin/chg-002").stdout.strip()
+        _git_in(other, "fetch", "-q", "origin")
+        _git_in(other, "checkout", "-q", "-B", "main", "origin/main")
+        _put(other, {"x.txt": "x\n"})
+        _git_in(other, "add", "x.txt")
+        _git_in(other, "commit", "-qm", "base: x")
+        _git_in(other, "push", "-q", "origin", "main")
+        r = w.run("--repo", str(w.code), "--join-base", "rebase")
+        if r.returncode or f"--force-with-lease=refs/heads/chg-002:{old}" not in r.stdout:
+            return [f"--join-base rebase: exit {r.returncode}, {r.stdout[-400:]!r}"]
+        # A reviewer's commit on the merge request; the launch file then says its lease is the
+        # remote's commit now, which would make the forced push drop it.
+        _git_in(other, "fetch", "-q", "origin")
+        _git_in(other, "checkout", "-q", "-B", "chg-002", "origin/chg-002")
+        _put(other, {"r.txt": "r\n"})
+        _git_in(other, "add", "r.txt")
+        _git_in(other, "commit", "-qm", "reviewer: r")
+        _git_in(other, "push", "-q", "origin", "chg-002")
+        theirs = _git_in(w.remote, "rev-parse", "chg-002").stdout.strip()
+        data = w.launch_file()
+        data["lanci"][-1]["lease"] = theirs
+        (w.folder / "sessione-codice.json").write_text(json.dumps(data))
+        r = w.run("--repo", str(w.code))
+        if f"--force-with-lease=refs/heads/chg-002:{theirs}" in r.stdout or "force-with-lease" \
+                in r.stdout or theirs not in r.stdout or old not in r.stdout \
+                or "Here the base was joined, and not pushed" not in r.stdout:
+            problems.append(f"a lease written in the launch file: exit {r.returncode}, "
+                            f"{r.stdout[-900:]!r}")
+    return problems
+
+
+@check("exchange.py code with no state of its launch -- its state folder removed -- refuses --launch and --resume before any git and says the first call, and --status says it with no git in the code repository; a state that does not read says the first call too (4.16.0, D4)")
+def _code_without_state():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        folder, log, trap = _git_trap(w.tmp)
+        trap.write_text(f"{w.code}\n{w.tree}\n")
+        path = {"PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"}
+        place = _copy_place(w)
+        shutil.move(str(place), str(w.tmp / "stato-da-parte"))
+        for args, code in ((("--launch",), 2), (("--resume",), 2), (("--status",), 0)):
+            r = w.run(*args, env=path)
+            ran = _git_calls_in(log, w.code, w.tree)
+            if ran or r.returncode != code or "first call" not in r.stdout + r.stderr:
+                problems.append(f"{args[0]} with no state: exit {r.returncode}, git run in the "
+                                f"code repository or its worktree {ran[:2]}, "
+                                f"{(r.stdout + r.stderr)[-300:]!r}")
+            log.unlink(missing_ok=True)
+        if w.calls():
+            problems.append("a launch with no state ran claude")
+        trap.unlink()
+        shutil.move(str(w.tmp / "stato-da-parte"), str(place))
+        (place / "stato.json").write_text("{")
+        r = w.run("--status")
+        if r.returncode != 2 or "first call" not in r.stderr or "--repo" not in r.stderr:
+            problems.append(f"a state that does not read: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
     return problems
 
 
@@ -10876,6 +11389,215 @@ def _exc004_retires_by_the_pin():
             if got != gone:
                 problems.append(f"retired_pins against a framework at {arrival}: {got}, "
                                 f"expected {gone}")
+    return problems
+
+
+# --- 4.16.0 passo 3, A2.3 A2.5 A2.6: integrate and the rule a stop proposes ---
+
+def _integrated_once(tmp: Path) -> tuple[_Repo, Path]:
+    """A documentation pinned at the launch's version beside its exchange, CHG-002 delivered and
+    not integrated yet, and the files of the documentation a link in the exchange could reach:
+    its `CLAUDE.local.md`, its `.claude/` and `framework.yaml`."""
+    repo, ex, _ = _exchange_docs(tmp)
+    repo.write("framework.yaml", f"framework_version: {_CODE_SINCE}\n")
+    change = repo.path / "products/p/changes/CHG-002.md"
+    repo.write("products/p/changes/CHG-002.md", change.read_text()
+               + "\n## Verification\n\nThe tests pass, `verifica.md`.\n")
+    repo.commit("the verification", "2026-10-02T08:00:00+02:00")
+    _put(repo.path, {"CLAUDE.local.md": "mine\n", ".claude/settings.json": "{}\n"})
+    _put(ex, {"in-arrivo/CHG-002/verifica.md": "v", "in-arrivo/CHG-002/evidenze/log.txt": "l",
+              "in-arrivo/CHG-002/domande.md": "q",
+              "in-arrivo/CHG-002/risorse.md": _RESOURCE_HEAD + "| altro | a | rm a |\n"})
+    return repo, ex
+
+
+def _tree_of(top: Path) -> dict:
+    """Every file under `top` but its `.git`, with its bytes; a link with its target."""
+    out: dict = {}
+    for p in sorted(top.rglob("*")):
+        rel = p.relative_to(top)
+        if rel.parts[0] == ".git":
+            continue
+        if p.is_symlink():
+            out[str(rel)] = ("link", os.readlink(p))
+        elif p.is_file():
+            out[str(rel)] = p.read_bytes()
+    return out
+
+
+def _integrate_cmd(repo_path: Path, env: dict | None = None) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(EXCHANGE), "--root", str(repo_path), "integrate",
+                           "CHG-002"], capture_output=True, text=True,
+                          env=None if env is None else dict(os.environ, **env))
+
+
+@check("exchange.py integrate follows no link in the exchange: at a second integration a link in the folder of the first, where it writes -- to the documentation's CLAUDE.local.md, .claude/ or framework.yaml --, or one in the delivery folder to .claude/, and at a first integration a launch file that is a link to a file of the documentation, stop it, said where, with nothing moved and the documentation as it was (4.16.0)")
+def _integrate_follows_no_link():
+    problems = []
+    # Where the link stands, under the exchange, what of the documentation it reaches, and the
+    # second delivery that would write or move through it.
+    cases = (("integrati/CHG-002/domande.md", "CLAUDE.local.md",
+              {"in-arrivo/CHG-002/domande.md": "q2"}),
+             ("integrati/CHG-002/evidenze", ".claude",
+              {"in-arrivo/CHG-002/evidenze/log.txt": "l2"}),
+             ("integrati/CHG-002/risorse.md", "framework.yaml",
+              {"in-arrivo/CHG-002/risorse.md": _RESOURCE_HEAD + "| altro | b | rm b |\n"}),
+             ("in-arrivo/CHG-002/evidenze", ".claude", {"in-arrivo/CHG-002/verifica.md": "v2"}))
+    for link, to, second in cases:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo, ex = _integrated_once(Path(tmp))
+            r = _integrate_cmd(repo.path)
+            if r.returncode:
+                problems.append(f"{link}: the first integration, exit {r.returncode}, "
+                                f"{r.stderr[-300:]!r}")
+                continue
+            _put(ex, second)
+            place = ex / link
+            if place.is_dir():
+                shutil.rmtree(place)
+            elif place.exists():
+                place.unlink()
+            place.symlink_to(repo.path / to)
+            docs, waiting = _tree_of(repo.path), _tree_of(ex / "in-arrivo")
+            mark = (ex / "integrati/CHG-002/INTEGRATO").read_text()
+            r = _integrate_cmd(repo.path)
+            if r.returncode != 2 or f"{link} is a link" not in r.stderr \
+                    or _tree_of(repo.path) != docs or _tree_of(ex / "in-arrivo") != waiting \
+                    or (ex / "integrati/CHG-002/INTEGRATO").read_text() != mark:
+                problems.append(f"a second integration with {link} a link to the "
+                                f"documentation's {to}: exit {r.returncode}, "
+                                f"{(r.stderr or r.stdout)[-300:]!r}, the documentation "
+                                + ("as it was" if _tree_of(repo.path) == docs else "written"))
+    with tempfile.TemporaryDirectory() as tmp:
+        repo, ex = _integrated_once(Path(tmp))
+        launched = ex / "in-arrivo/CHG-002/sessione-codice.json"
+        launched.symlink_to(repo.path / ".claude" / "settings.json")
+        docs = _tree_of(repo.path)
+        r = _integrate_cmd(repo.path)
+        if r.returncode != 2 or "in-arrivo/CHG-002/sessione-codice.json is a link" \
+                not in r.stderr or _tree_of(repo.path) != docs or not launched.is_symlink():
+            problems.append(f"a first integration whose launch file is a link to a file of the "
+                            f"documentation: exit {r.returncode}, "
+                            f"{(r.stderr or r.stdout)[-300:]!r}, the documentation "
+                            + ("as it was" if _tree_of(repo.path) == docs else "written"))
+    return problems
+
+
+@check("exchange.py integrate takes a run of the code session for ended only where its process has gone and the command wrote its end in the state beside the copy, never on a `fine` the code session wrote in its launch file: refused with the state and without, the listing saying it runs; and it refuses on an alarm the state keeps (4.16.0)")
+def _integrate_decides_on_the_state():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        home = str(w.tmp / "state")
+        scene = w.tmp / "lunga.json"
+        release = w.tmp / "finisci"
+        scene.write_text(json.dumps({"until": str(release)}))
+        env = dict(os.environ, FRAMEWORK_DATA_AI_CLAUDE=str(w.fake),
+                   FINTO_REGISTRO=str(w.record), FINTO_SCENA=str(scene), XDG_STATE_HOME=home,
+                   CLAUDE_CONFIG_DIR=str(w.config))
+        slow = subprocess.Popen([sys.executable, str(EXCHANGE), "--root", str(w.docs.path),
+                                 "code", "CHG-002", "--launch"], stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, env=env)
+
+        def started() -> bool:
+            try:
+                runs = w.launch_file()["lanci"][-1].get("tranche") or []
+            except (OSError, ValueError, KeyError, IndexError, AttributeError):
+                return False
+            return bool(w.calls() and runs and runs[-1].get("processo")
+                        and not runs[-1].get("fine"))
+
+        for _ in range(600):
+            if started():
+                break
+            time.sleep(0.1)
+        else:
+            release.touch()
+            slow.communicate(timeout=90)
+            return ["the slow launch did not start within a minute"]
+        try:
+            # The code session writes in its launch file that its run ended, as anyone can.
+            data = w.launch_file()
+            data["lanci"][-1]["tranche"][-1]["fine"] = datetime.now().astimezone().isoformat()
+            (w.folder / "sessione-codice.json").write_text(json.dumps(data))
+            # Where no state is found, the process alone decides: it runs.
+            r = _integrate_cmd(w.docs.path, {"XDG_STATE_HOME": str(w.tmp / "senza-stato")})
+            if r.returncode != 2 or "is running" not in r.stderr or not w.folder.is_dir():
+                problems.append(f"integrate, with no state, on a `fine` the code session wrote "
+                                f"while its process runs: exit {r.returncode}, "
+                                f"{(r.stderr or r.stdout)[-300:]!r}")
+            # Its process taken out of the file too: the state decides, which says it runs.
+            if w.folder.is_dir():
+                del data["lanci"][-1]["tranche"][-1]["processo"]
+                (w.folder / "sessione-codice.json").write_text(json.dumps(data))
+                r = _integrate_cmd(w.docs.path, {"XDG_STATE_HOME": home})
+            if r.returncode != 2 or "is running" not in r.stderr or not w.folder.is_dir():
+                problems.append(f"integrate, with the state, on a `fine` the code session wrote "
+                                f"while its process runs: exit {r.returncode}, "
+                                f"{(r.stderr or r.stdout)[-300:]!r}")
+            listed = subprocess.run([sys.executable, str(EXCHANGE), "--root", str(w.docs.path)],
+                                    capture_output=True, text=True,
+                                    env=dict(os.environ, XDG_STATE_HOME=home))
+            line = next((x for x in listed.stdout.splitlines() if "CHG-002" in x), "")
+            if "code session running" not in line:
+                problems.append(f"the listing, on a `fine` the code session wrote while its "
+                                f"process runs: {line!r}")
+        finally:
+            release.touch()
+            slow.communicate(timeout=90)
+        # Its stop found the launch file written, and the state keeps the alarm: the run has
+        # ended, and integrate refuses all the same.
+        r = _integrate_cmd(w.docs.path, {"XDG_STATE_HOME": home})
+        if r.returncode != 2 or "ALARM" not in r.stderr or not w.folder.is_dir():
+            problems.append(f"integrate on a launch whose state keeps an alarm: exit "
+                            f"{r.returncode}, {(r.stderr or r.stdout)[-300:]!r}")
+    return problems
+
+
+@check("a stop proposes no rule for a command holding `*`, `?` or `[`, which a rule reads as a pattern and would grant other commands with, and says to have it written again without; such denials alone still stop on `negata`; `--resume` takes no such rule, not even one a stop of a plugin before proposed (4.16.0)")
+def _code_stop_proposes_no_pattern():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        wild = ["rm -rf build/*", "ls out?.txt", "cat log[12].txt"]
+        deny = [{"tool": "Bash", "input": {"command": c}} for c in wild]
+        r = w.run("--launch", scene={"deny": deny, "answer": "I need them."})
+        proposed = _copy_state(w)["lancio"]["tranche"][-1].get("proposte")
+        if r.returncode or "stopped on `negata`" not in r.stdout or proposed != [] \
+                or any(f"Bash({c})" in r.stdout for c in wild) \
+                or r.stdout.count("write it again without them") != len(wild):
+            problems.append(f"a stop on commands holding `*`, `?` or `[`: exit {r.returncode}, "
+                            f"proposed {proposed!r}, {r.stdout[-600:]!r}")
+        rule = w.tmp / "regola.txt"
+        rule.write_text("Bash(rm -rf build/*)\n")
+        before = len(w.calls())
+        r = w.run("--resume", "--allow", str(rule), scene={"answer": "done"})
+        if r.returncode != 2 or len(w.calls()) != before:
+            problems.append(f"--resume with the rule of a command holding `*`: exit "
+                            f"{r.returncode}, {r.stderr[-300:]!r}, claude called "
+                            f"{len(w.calls()) - before} time(s)")
+        # A stop of a plugin before this one, which proposed it: simulated.
+        reply = w.tmp / "risposta.txt"
+        reply.write_text("Go on.\n")
+        r = w.run("--resume", "--reply", str(reply), scene={"deny": deny[:1], "answer": "again"},
+                  patched="import re; x.PATTERN = re.compile('(?!)')")
+        proposed = _copy_state(w)["lancio"]["tranche"][-1].get("proposte")
+        if r.returncode or proposed != ["Bash(rm -rf build/*)"]:
+            problems.append(f"the stop of a plugin before, simulated: exit {r.returncode}, "
+                            f"proposed {proposed!r}, {(r.stderr or r.stdout)[-300:]!r}")
+        else:
+            before = len(w.calls())
+            r = w.run("--resume", "--allow", str(rule), scene={"answer": "done"})
+            if r.returncode != 2 or "pattern" not in r.stderr or len(w.calls()) != before:
+                problems.append(f"--resume with a rule holding `*` a stop of before proposed: "
+                                f"exit {r.returncode}, {r.stderr[-300:]!r}, claude called "
+                                f"{len(w.calls()) - before} time(s)")
     return problems
 
 
@@ -11562,6 +12284,8 @@ def _the_write_guard_closes_git():
         for path, env, want in ((tree / ".claude" / "settings.local.json", launched, 2),
                                 (tree / ".claude" / "settings.json", launched, 2),
                                 (tree / "CLAUDE.md", launched, 2), (tree / ".mcp.json", launched, 2),
+                                (tree / "lib" / "AGENTS.md", launched, 2),
+                                (tree / "lib" / "AGENTS.md", {}, 0),
                                 (tree / "conf" / "settings.json", launched, 0),
                                 (tree / ".claude" / "settings.json", {}, 0),
                                 (tree / ".GIT" / "config", {}, 2),
@@ -11618,8 +12342,10 @@ def _the_write_guard_closes_git():
                             f"mark on a read that writes, expected 2: {marked.stderr[-200:]!r}")
     return problems
 
-# git as `exchange.py` runs it, and the hooks since 4.16.0: no hook, no fsmonitor.
-_SAFE_GIT_OPTIONS = (f"core.hooksPath={os.devnull}", "core.fsmonitor=false")
+# git as `exchange.py` runs it, and the hooks since 4.16.0: no hook, no fsmonitor, no `ext`
+# protocol.
+_SAFE_GIT_OPTIONS = (f"core.hooksPath={os.devnull}", "core.fsmonitor=false",
+                     "protocol.ext.allow=never")
 
 
 def _fake_git(tmp: Path) -> tuple[Path, Path]:
