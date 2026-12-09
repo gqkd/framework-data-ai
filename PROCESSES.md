@@ -840,12 +840,13 @@ nothing else of that file: added when missing, brought to the new text while nob
 them.
 
 A finding that is never going to leave, because it is a defect of the validator or a state
-this project has examined and decided to keep, goes in `.framework/expected-findings.yaml`
-with its reason and the event that clears it. It then prints under *examined and left
-standing* and stops counting as outstanding, which is the honest path through that guard and
-the reason writing the version by hand is not one. `AN001` is what keeps that file true: an
-annotation matching no finding is an error, so the file cannot quietly become a list of
-exemptions.
+this project has examined and decided to keep, goes in `.framework/expected-findings.yaml` --
+or, from 4.16.0 pinned, or no version that reads, in `products/<p>/expected-findings.yaml`
+when it is on what is `p`'s alone -- with its reason and the event that clears it. It then
+prints under *examined and left standing* and stops counting as outstanding, which is the
+honest path through that guard and the reason writing the version by hand is not one.
+`AN001` is what keeps that file true: an annotation matching no finding is an error, so the
+file cannot quietly become a list of exemptions.
 
 ### What stays by hand
 

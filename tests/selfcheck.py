@@ -5872,7 +5872,11 @@ def _the_annotation_file_has_one_home():
                                 "scan:\n  skip_hidden: false\n"})
     if exposed is None:
         problems.append("the validator crashed with skip_hidden: false")
-    elif [f for f in exposed["findings"] if "expected-findings" in f["path"]]:
+    # Read as a document is any finding on the file but the family that speaks of its rows: an
+    # `AN001` or an `AN002` names the file that carries the row, the root's or, from 4.16.0, a
+    # product's.
+    elif [f for f in exposed["findings"]
+          if "expected-findings" in f["path"] and not f["code"].startswith("AN")]:
         problems.append("the annotation file was reported as a document once the project "
                         "stopped skipping hidden paths. The validator reads it by an "
                         "explicit path, and that alone does not stop `discover` finding it: "
@@ -14558,7 +14562,23 @@ def _ci_recognises_joins():
                  "a deputy's join that changes seven files under .github/, five of them named"),
                 ("0", ["Dep"], additive, ".github/workflows/\udcff.yml", "who does not hold "
                  "`administer`", "a deputy's join that changes a workflow whose name is not "
-                 "UTF-8")):
+                 "UTF-8"),
+                # 4.16.0 passo 9: a product's annotations, `products/<p>/expected-findings.yaml`,
+                # that name and no other, five named and how many more.
+                ("0", ["Dep"], additive, "products/alpha/expected-findings.yaml",
+                 "changes products/alpha/expected-findings.yaml in a join by Dep, who does not "
+                 "hold `administer`", "a deputy's join that changes a product's annotations"),
+                ("0", ["Admin"], additive, "products/alpha/expected-findings.yaml", "",
+                 "an admin's join that changes a product's annotations"),
+                ("0", ["Dep"], additive,
+                 "products/alpha/x/expected-findings.yaml\nproducts/expected-findings.yaml", "",
+                 "a deputy's join that changes files named like a product's annotations but "
+                 "not at its folder"),
+                ("0", ["Dep"], additive,
+                 "\n".join(f"products/p{i}/expected-findings.yaml" for i in range(7)),
+                 "products/p4/expected-findings.yaml, and 2 more "
+                 "`products/<p>/expected-findings.yaml` in a join by Dep",
+                 "a deputy's join that changes seven products' annotations, five of them named")):
             out = job(merged, by, work, changed)
             if (want and want not in out) or (not want and out.strip()):
                 problems.append(f"{why}: the job said {out.strip()!r}")
@@ -22051,6 +22071,397 @@ def _split_policy_written_alike():
                             f"with {since} in one paragraph")
     if (CHECKS["checks"].get("CHG006") or {}).get("level") != "warn":
         problems.append("checks.yaml has no CHG006 at warn")
+    return problems
+
+
+# --- 4.16.0 passo 9, S2: le annotazioni per prodotto e REG014, il codice ---
+
+
+def _p9_decision(ident: str, status: str = "proposed", products: str | None = "[alpha]",
+                 scope: str = "product", reason: str | None = None,
+                 leaves: str | None = "[unregistered]") -> str:
+    """A decision of the fixture of the annotations, `decisions/<ident>-x.md`."""
+    fields = dict(schema="framework/decision-record/v1", artifact_type="decision-record",
+                  id=ident, lifecycle="immutable", status=status, scope=scope, owners="[o]",
+                  created="2026-01-01")
+    if products is not None:
+        fields["products"] = products
+    if leaves is not None:
+        fields["leaves_open"] = leaves
+    if reason is not None:
+        fields["unregistered_reason"] = reason
+    return _fm(**fields) + f"# {ident}\n"
+
+
+def _p9_rows(*rows: tuple[str, str]) -> str:
+    """A file of annotations holding `expected` alone, one row for each `(code, path)`."""
+    return "expected:\n" + "".join(
+        f"  - code: {code}\n    path: {path}\n    reason: >\n      ruled on, for the case.\n"
+        f"    clears_when: >\n      the case ends.\n" for code, path in rows)
+
+
+def _p9_run(pin: str, files: dict[str, str], root_rows: str | None = None
+            ) -> tuple[dict | None, str]:
+    """The validator over the annotation fixture, pinned at `pin`, with `files` beside it."""
+    return _annotated_run(root_rows, also={"framework.yaml": f"framework_version: {pin}\n",
+                                           **files})
+
+
+def _p9_find(report: dict | None, code: str, path: str) -> list[dict]:
+    return [f for f in (report or {}).get("findings", [])
+            if f["code"] == code and f["path"] == path]
+
+
+@check("from 4.16.0 a decision that says why it leaves something unregistered carries no `REG014`, and an accepted one keeps its annotation")
+def _p9_unregistered_reason():
+    # D4 a: the decision writes the why of `[unregistered]` itself, and `REG014` speaks only
+    # where it is missing. Asserted on `(code, path, accepted)`, never on totals: a pin above
+    # the registry's version adds an `FW001`.
+    v = _load(VALIDATE, "validate_for_unregistered_reason")
+    since = getattr(v, "UNREGISTERED_REASON_SINCE", None)
+    if since is None or getattr(v, "UNREGISTERED_REASON", None) != "unregistered_reason":
+        return ["validate.py has no UNREGISTERED_REASON_SINCE, or no UNREGISTERED_REASON "
+                "naming `unregistered_reason`"]
+    problems = []
+    dec, below = "decisions/DEC-001-x.md", "4.15.0"
+    said = "il registro è stato ritirato e si reimporta"
+
+    def reg014(pin: str, text: str, root_rows: str | None = None):
+        got, err = _p9_run(pin, {dec: text}, root_rows)
+        if got is None:
+            problems.append(f"the validator stopped at {pin}: {err.strip()[-200:]!r}")
+        return got, _p9_find(got, "REG014", dec)
+
+    _, found = reg014(since, _p9_decision("DEC-001", reason=said))
+    if found:
+        problems.append("a proposed decision that says in `unregistered_reason` why it leaves "
+                        "something unregistered still carries REG014")
+    _, found = reg014(below, _p9_decision("DEC-001", reason=said))
+    if not found:
+        problems.append("below 4.16.0 pinned `unregistered_reason` silenced REG014: the field "
+                        "is read from that version only")
+    for value, what in (('""', "an empty string"), ("[a]", "a list"), ("7", "a number")):
+        _, found = reg014(since, _p9_decision("DEC-001", reason=value))
+        if not found:
+            problems.append(f"`unregistered_reason` written as {what} silenced REG014: it says "
+                            "no why, and counts as the field missing")
+    _, found = reg014(since, _p9_decision("DEC-001"))
+    if not found:
+        problems.append("a proposed decision leaving something unregistered without a reason "
+                        "carries no REG014")
+    elif "unregistered_reason" not in found[0]["message"] or "join" not in found[0]["message"]:
+        problems.append("REG014 on a proposed decision does not name `unregistered_reason`, the "
+                        "way out a decision still being written has, and that on one the main "
+                        "line holds it is a join's")
+    _, found = reg014(below, _p9_decision("DEC-001"))
+    if found and "unregistered_reason" in found[0]["message"]:
+        problems.append("below 4.16.0 pinned REG014 names `unregistered_reason`, which nothing "
+                        "reads there")
+
+    # Proposal 5: an accepted decision keeps its annotation. Without the field, `REG014` speaks
+    # and the root's annotation covers it; with the field added after, `REG014` is gone and
+    # the annotation left standing is an `AN001`, the sign S2 expects.
+    annotated = _p9_rows(("REG014", dec))
+    got, found = reg014(since, _p9_decision("DEC-001", status="accepted"), annotated)
+    if not found or not all(f.get("accepted") for f in found):
+        problems.append("an accepted decision without the field lost the annotation that "
+                        "covers its REG014")
+    elif "its reason is an annotation" not in found[0]["message"]:
+        problems.append("REG014 on an accepted decision does not say that its reason is an "
+                        "annotation: an accepted decision does not change")
+    if got is not None and [f for f in got["findings"] if f["code"] == "AN001"]:
+        problems.append("an accepted decision's annotation, still covering its REG014, is an "
+                        "AN001")
+    got, found = reg014(since, _p9_decision("DEC-001", status="accepted", reason=said),
+                        annotated)
+    if found:
+        problems.append("an accepted decision with `unregistered_reason` still carries REG014")
+    an001 = _p9_find(got, "AN001", ".framework/expected-findings.yaml")
+    if got is not None and not any("[REG014] decisions/DEC-001-x.md" in f["message"]
+                                   for f in an001):
+        problems.append("the annotation left on an accepted decision whose REG014 the field "
+                        "silenced is not an AN001 on .framework/expected-findings.yaml")
+    return problems
+
+
+@check("from 4.16.0 a product's annotations are read from its folder, for what is its own alone")
+def _p9_product_annotations():
+    # S2 with D-1 (a): `products/<p>/expected-findings.yaml` rules on what is under
+    # `products/<p>/` and on the decisions of `p` alone; a row on anything else is not read and
+    # is an `AN001` on that file. The root's covers everything still, and holds `require_all`.
+    v = _load(VALIDATE, "validate_for_product_annotations")
+    B = v._branches
+    since = getattr(v, "ANNOTATIONS_SPLIT_SINCE", None)
+    if since is None or not all(hasattr(B, n) for n in ("annotation_home", "disk_side")):
+        return ["validate.py has no ANNOTATIONS_SPLIT_SINCE, or branches.py no annotation_home "
+                "or disk_side"]
+    problems = []
+    mine, root = "products/alpha/expected-findings.yaml", ".framework/expected-findings.yaml"
+    brief = "products/alpha/PBR.md"
+    decisions = {"decisions/DEC-001-x.md": _p9_decision("DEC-001"),
+                 "decisions/DEC-002-x.md": _p9_decision("DEC-002", products="[all]")}
+
+    def run(pin: str, *rows, root_rows: str | None = None, extra: dict | None = None):
+        got, err = _p9_run(pin, {mine: _p9_rows(*rows), **decisions, **(extra or {})},
+                           root_rows)
+        if got is None:
+            problems.append(f"the validator stopped at {pin}: {err.strip()[-200:]!r}")
+        return got
+
+    def an(got, code: str = "AN") -> list[dict]:
+        return [f for f in (got or {}).get("findings", []) if f["code"].startswith(code)]
+
+    got = run(since, ("LC002", brief))
+    if got is not None and not all(f.get("accepted") for f in _p9_find(got, "LC002", brief)):
+        problems.append("a row of alpha's file on a path under products/alpha/ was not applied")
+    if an(got):
+        problems.append(f"a row of alpha's file in its place gave {[f['code'] for f in an(got)]}")
+    got = run("4.15.0", ("LC002", brief))
+    if any(f.get("accepted") for f in _p9_find(got, "LC002", brief)) or an(got):
+        problems.append("below 4.16.0 pinned a product's file was read")
+    for text, what in (("expected:\n  - code: [oops\n", "that does not parse"),
+                       ("require_all: true\n" + _p9_rows(("LC002", brief)),
+                        "with `require_all`")):
+        got, err = _p9_run("4.15.0", {mine: text})
+        if got is None:
+            problems.append(f"below 4.16.0 pinned a product's file {what} stopped the validator, "
+                            f"which does not read it there: {err.strip()[-200:]!r}")
+
+    got = run(since, ("REG014", "decisions/DEC-001-x.md"), ("REG014", "decisions/DEC-002-x.md"))
+    if not all(f.get("accepted") for f in _p9_find(got, "REG014", "decisions/DEC-001-x.md")):
+        problems.append("a row of alpha's file on a decision of alpha alone was not applied")
+    if any(f.get("accepted") for f in _p9_find(got, "REG014", "decisions/DEC-002-x.md")):
+        problems.append("a row of alpha's file on a decision of every product was applied")
+    out = [f for f in _p9_find(got, "AN001", mine) if f["message"].startswith(
+        "an annotation names [REG014] decisions/DEC-002-x.md, which")]
+    if not out or root not in out[0]["message"]:
+        problems.append("a row of alpha's file on a decision of every product is not an AN001 "
+                        "on alpha's file that names the root's, where it goes")
+
+    got = run(since, ("LC002", "OPEN.md"))
+    if any(f.get("accepted") for f in _p9_find(got, "LC002", "OPEN.md")):
+        problems.append("a row of alpha's file on the root's OPEN.md was applied")
+    if not [f for f in _p9_find(got, "AN001", mine) if "OPEN.md, which" in f["message"]]:
+        problems.append("a row of alpha's file on the root's OPEN.md is not an AN001 on "
+                        "alpha's file")
+
+    got = run(since, ("LC002", "products/alpha/gone.md"), ("FM001", "products/alpha/broken.md"),
+              extra={"products/alpha/broken.md": "---\nartifact_type: [oops\n---\n\n# x\n"})
+    if not [f for f in _p9_find(got, "AN001", mine) if "products/alpha/gone.md" in f["message"]]:
+        problems.append("a row of alpha's file that names nothing is not an AN001 on the file "
+                        "that carries it")
+    if not [f for f in _p9_find(got, "AN002", mine)
+            if "products/alpha/broken.md" in f["message"]]:
+        problems.append("a row of alpha's file on an error is not an AN002 on the file that "
+                        "carries it")
+
+    # A decision no longer on the disk: its place does not read, so the row is one that names
+    # nothing, not one in the wrong file; a path under another product's folder is the latter.
+    got = run(since, ("REG014", "decisions/DEC-009-gone.md"), ("LC002", "products/beta/gone.md"))
+    gone = [f for f in _p9_find(got, "AN001", mine) if "DEC-009-gone.md" in f["message"]]
+    if not gone or "nothing reports it" not in gone[0]["message"] or "which is not" in \
+            gone[0]["message"]:
+        problems.append("a row of alpha's file on a decision no longer on the disk is not the "
+                        "AN001 of a row that names nothing")
+    beta = [f for f in _p9_find(got, "AN001", mine) if "products/beta/gone.md" in f["message"]]
+    if not beta or "products/beta/expected-findings.yaml" not in beta[0]["message"]:
+        problems.append("a row of alpha's file under products/beta/ is not the AN001 of a row "
+                        "in the wrong file, naming beta's")
+
+    # Where it is read comes first: a row on the exchange, which is not looked for where no
+    # exchange is, is out of place in a product's file all the same.
+    got = run(since, ("EXC001", "../scambio/in-arrivo/x"))
+    if not [f for f in _p9_find(got, "AN001", mine) if "[EXC001]" in f["message"]]:
+        problems.append("a row of alpha's file on the exchange was skipped as not looked for, "
+                        "before its place was read")
+
+    got = run(since, root_rows=_p9_rows(("LC002", brief)))
+    if not all(f.get("accepted") for f in _p9_find(got, "LC002", brief)):
+        problems.append("from 4.16.0 the root's file no longer covers a product's path")
+    got = run(since, ("LC002", brief), root_rows="require_all: true\n" + ANNOTATES_A_WARNING)
+    if _p9_find(got, "AN003", brief):
+        problems.append("under the root's `require_all` a warning annotated in alpha's file "
+                        "alone is an AN003")
+    # A row out of place silences nothing: not the `AN003` the root's `require_all` asks for.
+    got = run(since, ("LC002", "OPEN.md"), root_rows="require_all: true\nexpected: []\n")
+    if got is not None and not _p9_find(got, "AN003", "OPEN.md"):
+        problems.append("under the root's `require_all` a warning named only by a row out of "
+                        "place in alpha's file is not an AN003")
+
+    # A pair written twice: in its place, the product's reason is the one printed; out of
+    # place, the root's applies and the row of alpha's file is an `AN001` all the same.
+    theirs = ("expected:\n  - code: LC002\n    path: products/alpha/PBR.md\n    reason: >\n"
+              "      ruled on at the root.\n    clears_when: >\n      the root's case ends.\n")
+    got = run(since, ("LC002", brief), root_rows=theirs)
+    twice = _p9_find(got, "LC002", brief)
+    if got is not None and (not twice or any((f.get("accepted") or {}).get("reason")
+                                             != "ruled on, for the case." for f in twice)):
+        problems.append("a pair written at the root and in its place in alpha's file does not "
+                        "print alpha's reason")
+    if an(got):
+        problems.append(f"a pair written at the root and in its place in alpha's file gave "
+                        f"{[f['code'] for f in an(got)]}")
+    got = run(since, ("LC002", "OPEN.md"), root_rows=ANNOTATES_A_WARNING)
+    twice = _p9_find(got, "LC002", "OPEN.md")
+    if got is not None and (not twice or any((f.get("accepted") or {}).get("reason")
+                                             in (None, "ruled on, for the case.")
+                                             for f in twice)):
+        problems.append("a pair written at the root and out of place in alpha's file does not "
+                        "print the root's reason")
+    if not [f for f in _p9_find(got, "AN001", mine) if "OPEN.md, which" in f["message"]]:
+        problems.append("a row out of place in alpha's file, its pair at the root, is not an "
+                        "AN001 on alpha's file")
+
+    # A decision on the disk that does not read as UTF-8 is not gone: its place is read -- it
+    # binds every product -- and a row of alpha's file on one of beta's is not applied.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp, odd = Path(tmp), "decisions/DEC-007-x.md"
+        _annotation_fixture(tmp, also={mine: _p9_rows(("REG014", odd)),
+                                       "framework.yaml": f"framework_version: {since}\n"})
+        (tmp / odd).parent.mkdir(parents=True, exist_ok=True)
+        (tmp / odd).write_bytes(_p9_decision("DEC-007", products="[beta]").encode("utf-8")
+                                + b"caf\xe9\n")
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(tmp), "--json",
+                            "--stale-days", "0"], capture_output=True, text=True)
+        got = json.loads(r.stdout) if r.returncode in (0, 1) and r.stdout.strip() else None
+        if got is None:
+            problems.append(f"the validator stopped on a decision that is not UTF-8: "
+                            f"{r.stderr.strip()[-200:]!r}")
+        elif any(f.get("accepted") for f in _p9_find(got, "REG014", odd)) or not [
+                f for f in _p9_find(got, "AN001", mine) if "DEC-007-x.md, which" in f["message"]]:
+            problems.append("a row of alpha's file on a decision of beta that does not read as "
+                            "UTF-8 was taken for one no longer on the disk, and applied")
+
+    got, err = _p9_run(since, {mine: "require_all: true\n" + _p9_rows(("LC002", brief))})
+    if got is not None or mine not in err or "require_all" not in err:
+        problems.append("`require_all` in alpha's file did not stop the validator naming the "
+                        "file and the key")
+    got, err = _p9_run(since, {mine: "expected:\n  - code: [oops\n"})
+    if got is not None or mine not in err:
+        problems.append("alpha's file that does not parse did not stop the validator naming "
+                        "the file")
+
+    got, _ = _p9_run(since, {mine: _p9_rows(("LC002", brief)),
+                             "framework.yaml": f"framework_version: {since}\n"
+                                               "scan:\n  skip_hidden: false\n"})
+    if got is None or [f for f in got["findings"]
+                       if f["path"] == mine and not f["code"].startswith("AN")]:
+        problems.append("alpha's file was read as a document with skip_hidden: false")
+
+    # The exchange reads the root's file alone, at every pin, with the call it makes today.
+    with tempfile.TemporaryDirectory() as tmp:
+        _annotation_fixture(Path(tmp), ANNOTATES_A_WARNING,
+                            also={mine: _p9_rows(("LC002", brief)),
+                                  "framework.yaml": f"framework_version: {since}\n"})
+        loaded = v.load_annotations(Path(tmp))
+        if len(loaded) != 3 or [r["path"] for r in loaded[0]] != ["OPEN.md"]:
+            problems.append("load_annotations(root), as exchange.py calls it, did not give the "
+                            "root's rows alone")
+        split = v.load_annotations(Path(tmp), split=True)
+        if [(r["path"], r.get("file")) for r in split[0]] != [("OPEN.md", root), (brief, mine)]:
+            problems.append(f"the rows read with the products' files: "
+                            f"{[(r['path'], r.get('file')) for r in split[0]]}")
+
+    # The rule of the place, read on the disk.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        man = lambda name: _fm(schema="framework/product-manifest/v1",
+                               artifact_type="product-manifest", lifecycle="living",
+                               status="active", products=f"[{name}]", name=name, owners="[o]",
+                               created="2026-01-01 09:00", last_review="2026-01-01 09:10")
+        init = _fm(schema="framework/problem-brief/v1", artifact_type="problem-brief",
+                   lifecycle="living", status="active", products="[alpha]", owners="[o]",
+                   created="2026-01-01 09:00", last_review="2026-01-01 09:10") + "# A problem\n"
+        for rel, text in {"products/alpha/product.yaml": man("alpha"),
+                          "products/p/product.yaml": man("gamma"),
+                          "products/beta/product.yaml": man("beta"),
+                          "decisions/DEC-001-x.md": _p9_decision("DEC-001"),
+                          "decisions/DEC-002-x.md": _p9_decision("DEC-002", products="[all]"),
+                          "decisions/DEC-003-x.md": _p9_decision("DEC-003", products="[none]"),
+                          "decisions/DEC-004-x.md": _p9_decision("DEC-004", scope="platform"),
+                          "decisions/DEC-005-x.md": _p9_decision("DEC-005", products="[gamma]"),
+                          "decisions/DEC-006-x.md": _p9_decision("DEC-006",
+                                                                 products="[alpha, beta]"),
+                          "initiatives/i/PRB-001-x.md": init,
+                          "_meta/corpus/alpha/a.md": "a\n", "OPEN.md": "# Open\n"}.items():
+            (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tmp / rel).write_text(text, encoding="utf-8")
+        arts = v.discover(tmp, v.load_scan(REGISTRY, {}), REGISTRY, v.Report({}))
+        side = B.disk_side(tmp, arts)
+        for path, want, what in (
+                ("products/alpha/x.md", mine, "a path under products/alpha/"),
+                ("products/alpha/", mine, "the folder itself, as XP003 names it"),
+                ("decisions/DEC-001-x.md", mine, "a decision of alpha alone"),
+                ("decisions/DEC-005-x.md", "products/p/expected-findings.yaml",
+                 "a decision of the product whose folder is p, by the name it declares"),
+                ("decisions/DEC-002-x.md", root, "a decision of every product"),
+                ("decisions/DEC-003-x.md", root, "a decision of none"),
+                ("decisions/DEC-004-x.md", root, "a decision of the platform"),
+                ("decisions/DEC-006-x.md", root, "a decision of two products"),
+                ("initiatives/i/PRB-001-x.md", root, "an initiative of alpha"),
+                ("_meta/corpus/alpha/a.md", root, "the corpus of alpha"),
+                ("OPEN.md", root, "the root's register")):
+            got = B.annotation_home(path, side)
+            if got != want:
+                problems.append(f"annotation_home of {what}, {path}: {got}, {want} expected")
+    return problems
+
+
+@check("from 4.16.0 migrate.py reads the products' annotations too, and says a product's file that does not parse by its name")
+def _p9_migrate_reads_product_annotations():
+    # The version of arrival reads `products/<p>/expected-findings.yaml`, so an annotation there
+    # on a code retired is work under NEW, an `AN001` on the file that carries the row.
+    problems = []
+    m = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_for_p9")
+    v = _load(VALIDATE, "validate_for_p9_migrate")
+    since = getattr(v, "ANNOTATIONS_SPLIT_SINCE", None)
+    if since is None:
+        return ["validate.py has no ANNOTATIONS_SPLIT_SINCE"]
+    mine = "products/alpha/expected-findings.yaml"
+    if getattr(m, "PRODUCT_ANNOTATIONS", None) != v._branches.PRODUCT_ANNOTATIONS:
+        problems.append("migrate.PRODUCT_ANNOTATIONS is not branches.PRODUCT_ANNOTATIONS")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _annotation_fixture(tmp, _p9_rows(("LC005", "OPEN.md")),
+                            also={mine: _p9_rows(("LC005", "products/alpha/PBR.md"))})
+        got = {(f["code"], f["path"]) for f in m.retired_annotations(tmp, ROOT)}
+        if ("AN001", mine) not in got:
+            problems.append("a row on a retired code in alpha's file is not an AN001 on alpha's "
+                            f"file: {sorted(got)}")
+        if ("AN001", ".framework/expected-findings.yaml") not in got:
+            problems.append("a row on a retired code in the root's file is no longer an AN001 on "
+                            "the root's file")
+        (tmp / mine).write_text("expected:\n  - code: [oops\n", encoding="utf-8")
+        (tmp / "framework.yaml").write_text(f"framework_version: {since}\n", encoding="utf-8")
+        try:
+            m.findings(VALIDATE, tmp)
+            problems.append("alpha's file that does not parse did not stop the comparison")
+        except RuntimeError as e:
+            if mine not in str(e):
+                problems.append(f"the problem migrate.py says of alpha's file that does not parse "
+                                f"does not name it: {str(e)!r}")
+    return problems
+
+
+@check("the product annotations and the reason of an unregistered debt are written alike")
+def _p9_product_annotations_written_alike():
+    # The words of the contract of §8: the texts name the field, the version and the file.
+    problems = []
+    catalog = yaml.safe_load((ROOT / "skills" / "audit" / "checks.yaml")
+                             .read_text(encoding="utf-8"))["checks"]
+    said = lambda code: json.dumps(catalog.get(code) or {}, ensure_ascii=False)
+    product = "products/<p>/expected-findings.yaml"
+    if "unregistered_reason" not in said("REG014") or "4.16.0" not in said("REG014"):
+        problems.append("checks.yaml: REG014 does not name `unregistered_reason` and 4.16.0")
+    if product not in said("AN001"):
+        problems.append(f"checks.yaml: AN001 does not name {product}")
+    for rel, words in (("skills/audit/SKILL.md", ("unregistered_reason", product)),
+                       ("templates/DEC-ADR.md", ("unregistered_reason",)),
+                       ("references/additive.md", (product,))):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for word in words:
+            if word not in text:
+                problems.append(f"{rel} does not name {word}")
     return problems
 
 

@@ -52,11 +52,15 @@ that is not additive. Never on those branches, and only on the branch of a join,
 if need be: `.framework/work.yaml`, the adoption of a framework version -- `migrate.py --adopt`
 run in the join's worktree --, `.framework/contribution-policy.json` and, from 4.16.0 pinned,
 or no version that reads, `products/<p>/contribution-policy.json`, the annotations in
-`.framework/expected-findings.yaml`, a `CHG` moving to `approved`, a `CHG` moving to
-`withdrawn` or a new `withdrawn_by` on one, and the `affects` of an approved `CHG` -- from 4.15.0
-pinned, or no version that reads, its `depends_on` too. The one exception is the
-commit that first writes `mode: additive`, which lands as any commit did before the mode; the
-section of `AGENTS.md` on threads and joins arrives with the next `--adopt`, on a join's branch.
+`.framework/expected-findings.yaml` and, from 4.16.0 pinned, or no version that reads, in
+`products/<p>/expected-findings.yaml`, from that pin an `unregistered_reason` written on a
+decision still `proposed` already on the main line -- an annotation it leaves with no finding
+is an `AN001` while it stays, and taking it away is still `administer`'s --, a `CHG` moving to
+`approved`, a `CHG` moving to `withdrawn` or a new `withdrawn_by` on one, and the `affects` of
+an approved `CHG` -- from 4.15.0 pinned, or no version that reads, its `depends_on` too. The
+one exception is the commit that first writes `mode: additive`, which lands as any commit did
+before the mode; the section of `AGENTS.md` on threads and joins arrives with the next
+`--adopt`, on a join's branch.
 
 A new entry, and a new `CHG` in its front matter, carries `affects`: the documents, or the
 sections, it is expected to touch -- `products/<p>/ARC.md#current`, `products/<p>/OPEN.md#OD-042`,
@@ -535,8 +539,8 @@ no roles by product.
 | `write` | bringing information in: a new `OD` or `KI`, a requirement, parking lines, a `CHG` or an `ICG` in draft, a `DEC` `proposed`; taking a thread of work -- a `KI` to repair, an entry to write -- and writing its effects; proposing to split an open decision or to change its question, dependencies or `affects`, as an effect, and the forecast of an approved `CHG` -- from 4.15.0 pinned, or no version that reads, what it waits for, too -- on a parking line (`requirement`, `start`, `contribute`) | `open --branch` of a parking branch and `open --thread` of a thread of work refuse whoever does not hold it |
 | `implement` | taking a mandate's thread: writing its brief, launching its code session, opening its merge request; opening the parking branch of an approved hotfix and launching its code (`cycle`, `contribute`) | `open --thread` of a mandate's thread and `open --branch hotfix-...` refuse |
 | `decide` | taking a thread with a decision and deciding it -- a `DEC` `accepted`, the entry closed --; accepting a `DEC`, one deriving from a `CHG` included; superseding a `DEC`; accepting a risk; closing a `KI` without repairing it; confirming the classification of an `ICG`; settling a substantive objection of the reviewer on a decision (`resolve`, `cycle`) | `open --thread` of a thread with a decision refuses; `BR004` on a `DEC` accepted |
-| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; releasing somebody else's claim, deleting an abandoned thread's branch, and from 4.16.0 pinned, or no version that reads, resuming an abandoned join, `join --from` (`contribute`, `release`) | `join` refuses -- from 4.16.0 pinned on the join's branch, or no version that reads, `sync` on it too, asking `--who` --, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it; `LC006` and `PR005` quiet only on a join signed by whoever holds it; the main-line job of `ci/branches.yml` |
-| `administer` | `.framework/work.yaml` and its roles; giving and revoking a delegation -- whoever holds one may give it up --; adopting a framework version; annotating an expected finding (`audit`); what is under `.github/`, the workflows among it | `delegate` and `revoke` refuse; the main-line job reports a join that changes `.framework/work.yaml`, `framework.yaml`, the annotations or -- in a copy of `ci/branches.yml` from 4.16.0 or later -- what is under `.github/` signed by whoever does not hold it |
+| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; from 4.16.0 pinned, or no version that reads, an `unregistered_reason` on a decision still `proposed` already on the main line; releasing somebody else's claim, deleting an abandoned thread's branch, and from 4.16.0 pinned, or no version that reads, resuming an abandoned join, `join --from` (`contribute`, `release`) | `join` refuses -- from 4.16.0 pinned on the join's branch, or no version that reads, `sync` on it too, asking `--who` --, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it; `LC006` and `PR005` quiet only on a join signed by whoever holds it; the main-line job of `ci/branches.yml` |
+| `administer` | `.framework/work.yaml` and its roles; giving and revoking a delegation -- whoever holds one may give it up --; adopting a framework version; annotating an expected finding (`audit`), in `.framework/expected-findings.yaml` and, from 4.16.0 pinned, or no version that reads, in `products/<p>/expected-findings.yaml`, and taking one away, the one an `unregistered_reason` leaves with no finding included; what is under `.github/`, the workflows among it | `delegate` and `revoke` refuse; the main-line job reports a join that changes `.framework/work.yaml`, `framework.yaml`, the annotations at the root or -- in a copy of `ci/branches.yml` from 4.16.0 or later -- a product's annotations, `products/<p>/expected-findings.yaml`, or what is under `.github/` signed by whoever does not hold it |
 
 `join` brings `decide` with it: whoever runs a join accepts there the decisions proposed and
 closes the known issues of the parking lot, and decides the directions of the product. The other
@@ -605,8 +609,10 @@ from 4.14.0 pinned, or no version that reads, first and apart, the decisions a t
 by a role that holds `decide` alone, they come in without a yes; whoever runs the join who does
 not agree, or a review that finds substance on one, keeps that thread out until it is talked
 over. `approvers` is declared, not proven, as `--who` is. Some acts are a convention nobody
-checks: deleting an abandoned thread's branch; `.framework/work.yaml`, an adoption or an
-annotation written on a thread's or a parking branch instead of a join's; below 4.14.0 pinned,
+checks: deleting an abandoned thread's branch; `.framework/work.yaml`, an adoption, an
+annotation, at the root or, from 4.16.0 pinned, or no version that reads, in a product's file,
+and from that pin an `unregistered_reason` on a decision still `proposed` already on the main
+line, written on a thread's or a parking branch instead of a join's; below 4.14.0 pinned,
 releasing somebody else's claim;
 and, from 4.11.0, a mandate written `implemented` or a `KI` it repairs closed, on whatever branch
 -- from 4.13.0 but a mandate written `implemented` with no line of its merge request on the

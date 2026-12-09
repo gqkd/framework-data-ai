@@ -289,11 +289,20 @@ jobs:
               print(outside)
           # The rules, and what is under `.github/` -- the workflows among it, which GitHub runs
           # from the commit pushed, so a join that changes them changes the check that reads it
-          # (4.16.0). A name git quotes -- one with `"`, `\` or a control character -- read
-          # without its quotes; a file moved, listed at both its names (`--no-renames`).
+          # (4.16.0). The expected findings are the root's and each product's,
+          # `products/<p>/expected-findings.yaml`, which the validator reads from 4.16.0 pinned:
+          # read whatever the pin, as this copy is made again at the adoption, and below that
+          # version a product's file changes nothing the validator says. A name git quotes --
+          # one with `"`, `\` or a control character -- read without its quotes; a file moved,
+          # listed at both its names (`--no-renames`). Five named of each list, and how many more.
           files = [n[1:-1] if len(n) > 1 and n[0] == n[-1] == '"' else n for n in lines(changed)]
           rules = sorted(set(files) & {".framework/work.yaml", "framework.yaml",
                                        ".framework/expected-findings.yaml"})
+          annotated = sorted(f for f in files
+                             if re.fullmatch(r"products/[^/]+/expected-findings\.yaml", f))
+          rules += annotated[:5] + (
+              [f"and {len(annotated) - 5} more `products/<p>/expected-findings.yaml`"]
+              if len(annotated) > 5 else [])
           flows = sorted(f for f in files if f.startswith(".github/"))
           rules += flows[:5] + ([f"and {len(flows) - 5} more under `.github/`"]
                                 if len(flows) > 5 else [])

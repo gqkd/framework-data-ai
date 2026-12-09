@@ -273,7 +273,8 @@ def key(f: dict, seen: Counter) -> tuple:
 
 
 # What an `AN001` or an `AN002` is about: the code and the path the annotation names, at the
-# head of its message. Every such finding has the annotations file as its path, so keyed on
+# head of its message. Every such finding has the file that carries the row as its path -- the
+# root's, or from 4.16.0 a product's `products/<p>/expected-findings.yaml` --, so keyed on
 # the pair and an ordinal, the first `AN001` of one validator met the first of the other
 # whatever each was about, and one annotation turning obsolete with the move could be filed as
 # ALREADY THERE against another that was obsolete before it.
@@ -1003,6 +1004,20 @@ def retired_pins(root: Path, framework: Path) -> list[dict]:
 
 
 ANNOTATIONS_REL = ".framework/expected-findings.yaml"
+# A product's annotations, `products/<p>/expected-findings.yaml`, read from 4.16.0 pinned by the
+# validator: as `branches.PRODUCT_ANNOTATIONS`, kept here as this tool keeps its own names.
+PRODUCT_ANNOTATIONS = "expected-findings.yaml"
+
+
+def annotation_files(root: Path) -> list[tuple[Path, str]]:
+    """The files of annotations of the project, the root's and the products', in the order the
+    validator reads them, each with its path relative to the root."""
+    files = [(root / ANNOTATIONS_REL, ANNOTATIONS_REL)]
+    products = root / "products"
+    if products.is_dir():
+        files += [(f, f"products/{f.parent.name}/{PRODUCT_ANNOTATIONS}")
+                  for f in sorted(products.glob(f"*/{PRODUCT_ANNOTATIONS}")) if f.is_file()]
+    return files
 
 
 def retired_annotations(root: Path, framework: Path) -> list[dict]:
@@ -1015,14 +1030,20 @@ def retired_annotations(root: Path, framework: Path) -> list[dict]:
     comparison of the additive mode runs in a temporary folder where none is. So `--adopt`
     reads the file itself, as `retired_pins` reads `framework.yaml`, and the annotation is
     work under NEW until it is removed -- whatever code it is, and whatever version retires
-    it next."""
-    path = root / ANNOTATIONS_REL
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except (OSError, UnicodeError, yaml.YAMLError):
-        return []                     # missing, or the validator says why it does not read
-    rows = data.get("expected") if isinstance(data, dict) else None
-    if not isinstance(rows, list):
+    it next.
+
+    Every file: the root's and, at every version pinned, each product's, because the version of
+    arrival, this one or a later one, reads them; each `AN001` with the file of its row."""
+    files = []
+    for path, rel in annotation_files(root):
+        try:
+            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        except (OSError, UnicodeError, yaml.YAMLError):
+            continue                  # missing, or the validator says why it does not read
+        rows = data.get("expected") if isinstance(data, dict) else None
+        if isinstance(rows, list):
+            files.append((rel, rows))
+    if not files:
         return []
     catalog = yaml.safe_load((framework / "skills/audit/checks.yaml")
                              .read_text(encoding="utf-8")).get("checks") or {}
@@ -1031,7 +1052,7 @@ def retired_annotations(root: Path, framework: Path) -> list[dict]:
     except OSError:
         arrival = None
     out = []
-    for row in rows:
+    for rel, row in ((rel, row) for rel, rows in files for row in rows):
         if not isinstance(row, dict):
             continue
         code, where = str(row.get("code") or ""), str(row.get("path") or "")
@@ -1040,7 +1061,7 @@ def retired_annotations(root: Path, framework: Path) -> list[dict]:
         if spec.get("level") != "retired" and not (semver(arrival) and gone
                                                    and semver(arrival) >= gone):
             continue
-        out.append({"code": "AN001", "path": ANNOTATIONS_REL, "level": "error",
+        out.append({"code": "AN001", "path": rel, "level": "error",
                     "message": (f"an annotation names [{code}] {where}, and {code} was retired "
                                 f"in {spec.get('retired_in', 'an earlier version')}: once the "
                                 f"project declares {arrival}, nothing reports it any more, and "
@@ -1397,7 +1418,9 @@ def main() -> int:
                 "migration is done; do it after the findings under NEW are gone. A finding "
                 "that is not going to go -- a defect of the validator, a state the project "
                 "has examined and decided to keep -- belongs in "
-                "`.framework/expected-findings.yaml` with the reason and the event that "
+                "`.framework/expected-findings.yaml` -- or, from 4.16.0 pinned, for what is "
+                "under `products/<p>/` and for the decisions of `p` alone, in "
+                "`products/<p>/expected-findings.yaml` -- with the reason and the event that "
                 "clears it, and it stops counting as outstanding. That file is the honest "
                 "path through this guard, and it exists so that writing the number by hand "
                 "is not.")

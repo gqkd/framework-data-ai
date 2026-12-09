@@ -51,6 +51,7 @@ from dataclasses import dataclass, field
 from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path, PurePosixPath
+from typing import Callable
 
 try:
     import yaml
@@ -144,6 +145,11 @@ NO_PRODUCTS = _branches.NO_PRODUCTS       # "none", defined in `branches.py` (4.
 # looked, found something, and has not written the entry -- which is a debt, and reads
 # nothing like the other two.
 UNREGISTERED = "unregistered"
+# Where a decision says why it leaves something unregistered, from 4.16.0 pinned
+# (`UNREGISTERED_REASON_SINCE`): a sentence in its front matter. Not typed in the schema, which
+# leaves a decision's front matter open: a wrong value would be an `FM002`, an error, on an
+# immutable that is not corrected after its acceptance, and `REG014` speaking on is the sign.
+UNREGISTERED_REASON = "unregistered_reason"
 
 # `commitment: none` on a risk. Same shape as the two above, and needed for the same reason:
 # a commercial risk is not always about a promise. An untested market hypothesis, a
@@ -270,6 +276,21 @@ PARTIAL_LANDING_SINCE = "4.16.0"
 # file does not hold, a product's file that does not read -- is refused by `join --finish` and
 # `--merge` and said by `CHG006`. Below, the root's file alone, and a product's is not read.
 POLICY_SPLIT_SINCE = "4.16.0"
+# FROM 4.16.0 A DECISION SAYS WHY IT LEAVES SOMETHING UNREGISTERED (`UNREGISTERED_REASON_SINCE`,
+# S2): a decision whose `leaves_open` holds `unregistered` and whose `unregistered_reason` is a
+# sentence carries no `REG014` -- the debt stays, `open_unregistered` still lists it, the field
+# says why. An empty string, a list or a number is the field missing. `REG014` says the field on
+# a `proposed` decision; on an `accepted` one, which does not change, it says that its reason is
+# an annotation, and those already annotated keep theirs. Below, the field is not read.
+UNREGISTERED_REASON_SINCE = "4.16.0"
+# FROM 4.16.0 A PRODUCT'S ANNOTATIONS MAY BE WRITTEN IN ITS FOLDER (`ANNOTATIONS_SPLIT_SINCE`, S2):
+# `products/<p>/expected-findings.yaml`, holding `expected` alone, is read beside the root's, for
+# the findings on a path under `products/<p>/` and on a decision of `p` alone
+# (`branches.annotation_home`); a row there on anything else is not applied and is an `AN001` on
+# that file, and one on a decision no longer on the disk is a row that names nothing, as
+# anywhere. The root's covers everything still, and keeps `require_all`, which a product's file
+# does not hold. `AN001` and `AN002` name the file that carries the row. Below, the root's alone.
+ANNOTATIONS_SPLIT_SINCE = "4.16.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -716,7 +737,14 @@ def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False
 # version so that repository is not broken by the framework catching up with it. When both
 # exist the new one wins and says so, because choosing in silence is how a project ends up
 # editing the file that is not being read.
-ANNOTATIONS = ".framework/expected-findings.yaml"
+#
+# From 4.16.0 pinned (`ANNOTATIONS_SPLIT_SINCE`) a product's findings may be ruled on in its
+# folder too, `products/<p>/expected-findings.yaml`: not hidden, and excluded from the scan by
+# its name at every depth (`skip_files`), as every validator since 3.1.0 has done. Its area is
+# `p`'s, so a join that holds `p` alone changes how the findings of `p` alone are judged. Both
+# names are `branches.py`'s, which says where a row is read (`annotation_home`).
+ANNOTATIONS = _branches.ANNOTATIONS                  # ".framework/expected-findings.yaml"
+PRODUCT_ANNOTATIONS = _branches.PRODUCT_ANNOTATIONS  # "expected-findings.yaml", under products/<p>/
 ANNOTATIONS_WAS = ".claude/expected-findings.yaml"
 
 # All four required, and the shape is adopted rather than designed: it is what a real
@@ -726,13 +754,20 @@ ANNOTATIONS_WAS = ".claude/expected-findings.yaml"
 ANNOTATION_FIELDS = ("code", "path", "reason", "clears_when")
 
 
-def load_annotations(root: Path) -> tuple[list[dict], bool, str | None]:
+def load_annotations(root: Path, split: bool = False) -> tuple[list[dict], bool, str | None]:
     """The findings this project has examined and left standing, and whether all of them.
 
     A malformed file stops the validator rather than being skipped, for the reason
     `load_project` stops on an unknown key: a file that reads as applied and is not leaves
     somebody believing they annotated a finding, and the first sign of it is a gate that
     stays red for a reason nobody can see in the report.
+
+    Each row carries `file`, the path of the file that holds it. With `split`
+    (`ANNOTATIONS_SPLIT_SINCE`) the products' files are read too, after the root's and in the
+    order of their names, with the same checks and `expected` alone: `require_all` is the
+    root's. Without it, the root's alone, as `exchange.py` reads it at every pin. The path
+    returned is the root's wherever a file is read -- `AN003` names it, beside `require_all` --
+    and None where none is.
     """
     here, was = root / ANNOTATIONS, root / ANNOTATIONS_WAS
     # THE GRACE PERIOD ENDED WHERE IT SAID IT WOULD. `3.1.0` read the old path and wrote down
@@ -744,20 +779,46 @@ def load_annotations(root: Path) -> tuple[list[dict], bool, str | None]:
         print(f"framework-data-ai: {ANNOTATIONS_WAS} is not read any more. It moved to "
               f"{ANNOTATIONS} in 3.1.0 and the old path was read for that one version. "
               "Nothing in that file is applying. Move it.", file=sys.stderr)
-    path, rel = (here, ANNOTATIONS) if here.exists() else (None, None)
-    if path is None:
+    files = [(here, ANNOTATIONS)] if here.exists() else []
+    products = root / "products"
+    if split and products.is_dir():
+        files += [(f, f"products/{f.parent.name}/{PRODUCT_ANNOTATIONS}")
+                  for f in sorted(products.glob(f"*/{PRODUCT_ANNOTATIONS}")) if f.is_file()]
+    if not files:
         return [], False, None
+    rows: list[dict] = []
+    strict = False
+    for path, rel in files:
+        read, said = _annotation_file(path, rel)
+        rows += read
+        strict = strict or said
+    return rows, strict, ANNOTATIONS
 
+
+def _annotation_file(path: Path, rel: str) -> tuple[list[dict], bool]:
+    """The rows of one file of annotations, each with `file`, and its `require_all`: the root's
+    holds `expected` and `require_all`, a product's `expected` alone."""
+    root_file = rel == ANNOTATIONS
+    holds = ("expected", "require_all") if root_file else ("expected",)
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as e:
-        sys.exit(f"{path}: does not parse as YAML.\n{str(e).strip()}")
+        # A product's file named on the last line too: `migrate.py` says the last line of a
+        # validator that stops as the problem of the adoption. The root's message is the one
+        # it was, at every pin and under `exchange.py`.
+        sys.exit(f"{path}: does not parse as YAML.\n{str(e).strip()}"
+                 + ("" if root_file else
+                    f"\nRepair {rel}: nothing is read until it parses."))
     if not isinstance(data, dict):
         sys.exit(f"{path}: the top level has to be a mapping, with `expected:` under it.")
-    unknown = sorted(set(data) - {"expected", "require_all"})
+    if not root_file and "require_all" in data:
+        sys.exit(f"{path}: `require_all` is the root's, in `{ANNOTATIONS}`: a product's file "
+                 "holds `expected` alone, and asks for nothing about the warnings of the "
+                 "others. Move it there, or take it off.")
+    unknown = sorted(set(data) - set(holds))
     if unknown:
         sys.exit(f"{path}: unknown key(s) {', '.join(map(repr, unknown))}. "
-                 "This file holds: expected, require_all.")
+                 f"This file holds: {', '.join(holds)}.")
     strict = data.get("require_all", False)
     if not isinstance(strict, bool):
         sys.exit(f"{path}: `require_all` is {strict!r}: it has to be true or false. "
@@ -779,8 +840,9 @@ def load_annotations(root: Path) -> tuple[list[dict], bool, str | None]:
                      "annotation: it is the warning it explains with one more line.")
         # Folded, because these are written as YAML block scalars and land here with the
         # line breaks of the file in them. What a reader needs is the sentence.
-        clean.append({f: " ".join(str(row[f]).split()) for f in ANNOTATION_FIELDS})
-    return clean, strict, rel
+        clean.append({**{f: " ".join(str(row[f]).split()) for f in ANNOTATION_FIELDS},
+                      "file": rel})
+    return clean, strict
 
 
 # The checks of the exchange that `require_all` does not count: its upkeep, the state and the
@@ -815,7 +877,8 @@ EXPOSURES = ("EXC005", "EXC006")
 def apply_annotations(report: Report, rows: list[dict], require_all: bool,
                       where: str, unread: tuple[str, ...] = (),
                       outside: tuple[str, ...] = (),
-                      only: tuple[str, ...] | None = None) -> None:
+                      only: tuple[str, ...] | None = None,
+                      misplaced: Callable[[dict], str | None] | None = None) -> None:
     """Join the annotations onto the findings, on `(code, path)` and nothing finer.
 
     THE KEY IS THE ONE `migrate.py` ALREADY USES, and that is the argument for it rather
@@ -831,6 +894,12 @@ def apply_annotations(report: Report, rows: list[dict], require_all: bool,
     number of lines, so `REG016` states the count in its message rather than emitting a
     finding for each: the join is what makes that the right shape, and the first repository
     to annotate a `REG016` was relying on the single-finding behaviour without knowing it.
+
+    WHERE A ROW IS READ IS LOOKED AT FIRST (`ANNOTATIONS_SPLIT_SINCE`): `misplaced` gives, for a
+    row a product's file holds about what is not that product's, the file it goes in, and the
+    row is not applied -- whatever it names, found or not, exchange or not --: an `AN001` on the
+    file that holds it. None, or no `misplaced`, and the row is read. `AN001` and `AN002` name
+    the file of the row; `AN003` names `where`, the root's, where `require_all` is.
     """
     # Snapshotted before anything is added, so an `AN00x` cannot be annotated and cannot be
     # counted as an unannotated warning. It is the report's own bookkeeping, not a finding
@@ -840,6 +909,18 @@ def apply_annotations(report: Report, rows: list[dict], require_all: bool,
         by_pair.setdefault((f.code, f.path), []).append(f)
 
     for row in rows:
+        here = row.get("file") or where
+        home = misplaced(row) if misplaced is not None else None
+        if home is not None:
+            # A product's file rules on its own findings alone, so that a join that holds one
+            # product changes how the findings of that product alone are judged (D-1).
+            folder = here.split("/")[1] if here.count("/") >= 2 else here
+            report.add("AN001", here,
+                       f"an annotation names [{row['code']}] {row['path']}, which is not "
+                       f"`{folder}`'s: `{here}` rules on what is under `products/{folder}/` "
+                       "and on the decisions of the product in that folder alone, and this "
+                       f"one is not read. It goes in `{home}`.")
+            continue
         matched = by_pair.get((row["code"], row["path"]))
         if not matched and str(row["code"]).startswith(unread):
             # NOT LOOKED FOR, WHICH IS NOT REPAIRED. The exchange is on the machines where
@@ -851,13 +932,13 @@ def apply_annotations(report: Report, rows: list[dict], require_all: bool,
             if report.level(row["code"]) == RETIRED:
                 since = (report.config.get(row["code"]) or {}).get("retired_in",
                                                                     "an earlier version")
-                report.add("AN001", where,
+                report.add("AN001", here,
                            f"an annotation names [{row['code']}] {row['path']}, and "
                            f"{row['code']} was retired in {since}: nothing reports it any "
                            "more and nothing will. The annotation goes; the reason it "
                            "carried belongs to the history of the file, not to its present.")
                 continue
-            report.add("AN001", where,
+            report.add("AN001", here,
                        f"an annotation names [{row['code']}] {row['path']}, and nothing "
                        "reports it. Either it was repaired, in which case the annotation "
                        "goes with it, or it moved and this paragraph now explains nothing. "
@@ -867,7 +948,7 @@ def apply_annotations(report: Report, rows: list[dict], require_all: bool,
             continue
         blocking = sorted({f.level for f in matched} & {"error"})
         if blocking:
-            report.add("AN002", where,
+            report.add("AN002", here,
                        f"an annotation names [{row['code']}] {row['path']}, which is "
                        "reported at `error`. An error is not annotatable: a level that can "
                        "be explained away inside one project is a level that has stopped "
@@ -901,6 +982,28 @@ def apply_annotations(report: Report, rows: list[dict], require_all: bool,
                    "the event that removes it, or repair it. The cost of an unexplained "
                    "warning is not paid on this one: it is paid on the first warning "
                    "that reports something true inside a list nobody reads any more.")
+
+
+def annotation_misplaced(root: Path, arts: list[Artifact]) -> Callable[[dict], str | None]:
+    """Where a row of a product's file goes when it is not that product's, as
+    `branches.annotation_home` reads the disk (`disk_side`), or None where it is read: a row of
+    the root's, which covers everything, and one about a decision no longer on the disk, whose
+    place cannot be read, and which is a row that names nothing, in whichever file, rather than
+    one in the wrong file. A decision on the disk that does not read -- not UTF-8, say -- is not
+    gone: it binds every product, and its row is the root's."""
+    side: list = []
+
+    def misplaced(row: dict) -> str | None:
+        if row.get("file", ANNOTATIONS) == ANNOTATIONS:
+            return None
+        if not side:
+            side.append(_branches.disk_side(root, arts))
+        path = str(row["path"]).replace("\\", "/")
+        if _branches.is_decision(path) and not (root / path).is_file():
+            return None
+        home = _branches.annotation_home(path, side[0])
+        return None if home == row["file"] else home
+    return misplaced
 
 
 load_scan = _artifacts.load_scan
@@ -2627,7 +2730,8 @@ def check_glossary_terms(arts: list[Artifact], report: Report) -> None:
                            "each document assumed.")
 
 
-def check_decisions_leave_open(arts: list[Artifact], report: Report) -> None:
+def check_decisions_leave_open(arts: list[Artifact], report: Report,
+                               project: dict | None = None) -> None:
     """What a decision did not settle, named where it can be counted.
 
     A `DEC` that says in its prose that something remains explicitly open leaves a question
@@ -2635,8 +2739,13 @@ def check_decisions_leave_open(arts: list[Artifact], report: Report) -> None:
     answer when there is nothing, and it is a different claim from the field being absent --
     the third time this repository has had to buy that distinction, after `entries: {}` and
     `products: [all]`.
+
+    From 4.16.0 pinned (`UNREGISTERED_REASON_SINCE`) a decision that says in
+    `unregistered_reason` why it leaves something unregistered carries no `REG014`: the debt
+    stays where `open_unregistered` counts it, and the reason is the decision's own.
     """
     known = declared_entries(arts)
+    reasons = rules_hold(project or {}, UNREGISTERED_REASON_SINCE)
     for a in arts:
         if a.type != "decision-record" or a.meta.get("status") == "superseded":
             continue
@@ -2650,15 +2759,29 @@ def check_decisions_leave_open(arts: list[Artifact], report: Report) -> None:
                        "question nobody is counting.")
             continue
         declared = as_list(a.meta.get("leaves_open"))
-        if UNREGISTERED in declared:
+        reason = a.meta.get(UNREGISTERED_REASON)
+        said = reasons and isinstance(reason, str) and bool(reason.strip())
+        if UNREGISTERED in declared and not said:
             others = [od for od in declared if od != UNREGISTERED]
             also = f" It also names {', '.join(others)}." if others else ""
+            status = a.meta.get("status")
+            # The way out the decision still has: a `proposed` one is written yet, and says why
+            # in its own field; an `accepted` one does not change, and its annotation says it.
+            out = ("Write the entry and name it here." if not reasons else
+                   "Write the entry and name it here, or, if it stays unregistered on purpose, "
+                   f"say why in `{UNREGISTERED_REASON}`. On a decision the main line holds "
+                   "already, in the additive mode, whoever holds `join` writes it at a join, "
+                   "and an annotation of this finding, an `AN001` from then on, stays "
+                   "`administer`'s to take away." if status == "proposed" else
+                   "Write the entry and name it here. An accepted decision does not change: "
+                   "its reason is an annotation." if status == "accepted" else
+                   "Write the entry and name it here.")
             report.add("REG014", a.rel,
                        "this decision leaves something open that no register holds, and "
                        f"says so.{also} The debt is declared and that is the whole "
                        "difference from the silence next door -- but it is still a question "
                        "nobody can find, nothing ranks by cost to reverse, and no count of "
-                       "what is open includes. Write the entry and name it here.")
+                       f"what is open includes. {out}")
         for od in declared:
             if od == UNREGISTERED:
                 continue
@@ -3192,9 +3315,10 @@ def check_placement(arts: list[Artifact], registry: dict, report: Report) -> int
     here, no artifact sits anywhere its type does not describe -- which is zero out of
     everything that can be observed, and not zero. There is one body of fixtures and it was
     written by the same hand as the patterns. A project that legitimately keeps its artifacts
-    elsewhere annotates the findings in `.framework/expected-findings.yaml` with the reason
-    and what would end it, which is a door that did not exist when this check was first
-    proposed and is what makes it affordable now.
+    elsewhere annotates the findings in `.framework/expected-findings.yaml` -- from 4.16.0
+    pinned, those under a product's folder in `products/<p>/expected-findings.yaml` too --
+    with the reason and what would end it, which is a door that did not exist when this check
+    was first proposed and is what makes it affordable now.
     """
     types = registry["types"]
     exempt = sum(1 for spec in types.values() if spec.get("path_not_enforced"))
@@ -3231,7 +3355,8 @@ def check_product_of_the_directory(arts: list[Artifact], registry: dict,
     about itself is wrong.
 
     IT IS A CODE OF ITS OWN AND NOT `REG008` WIDENED, WHICH IS A DECISION AND NOT TIDINESS. An
-    annotation in `.framework/expected-findings.yaml` joins on `(code, path)` and covers every
+    annotation in `.framework/expected-findings.yaml` -- or, from 4.16.0 pinned, in a product's
+    `products/<p>/expected-findings.yaml` -- joins on `(code, path)` and covers every
     finding sharing that pair, including ones that arrive later. Growing an existing code with
     a class nobody had in mind when they annotated it would make those new findings born
     explained by a reason written about something else, silently. Two codes that resemble each
@@ -6072,7 +6197,8 @@ def main() -> int:
     say_if_the_checkout_moved(root, project)
     config, stale_days = load_config(project)
     scan = load_scan(registry, project)
-    annotations, require_all, annotations_rel = load_annotations(root)
+    annotations, require_all, annotations_rel = load_annotations(
+        root, split=rules_hold(project, ANNOTATIONS_SPLIT_SINCE))
     exchange_declared = load_exchange(root)
     if args.stale_days is not None:
         stale_days = args.stale_days
@@ -6166,7 +6292,7 @@ def main() -> int:
     check_key_typos(arts, registry, report)
     check_review_scope(attestations, repo, report)
     check_glossary_terms(arts, report)
-    check_decisions_leave_open(arts, report)
+    check_decisions_leave_open(arts, report, project)
     check_commitments_and_risks(arts, report, project)
     check_triage(arts, report, references=references)
     check_stack(arts, report)
@@ -6185,7 +6311,7 @@ def main() -> int:
         check_branch(root, args.base, arts, registry, scan, repo, work, report, project)
     # Last, and it has to be: an annotation is a statement about the set of findings, so it
     # cannot be joined until every check has finished producing them.
-    if annotations_rel is not None:
+    if annotations or (root / ANNOTATIONS).exists():
         # On a thread's or a parking branch the warnings are the join's to count but the two
         # that can say an exposure on this machine (`EXPOSURES`), and an annotation on what
         # `rereading: optional` silences on this branch is not looked for -- nor on a join's
@@ -6197,7 +6323,8 @@ def main() -> int:
                           unread=(tuple(f"EXC00{n}" for n in range(1, 8))
                                   if exchange != "read" else ()) + silenced,
                           outside=OUTSIDE_REQUIRE_ALL,
-                          only=EXPOSURES if at_the_join and on_branch else None)
+                          only=EXPOSURES if at_the_join and on_branch else None,
+                          misplaced=annotation_misplaced(root, arts))
     if repo is not None:
         repo.close()
 

@@ -27,7 +27,8 @@ the order they are worth reading:
        created them, `EXC004` is retired, and this section is not listed;
     5. the closing declarations in `sessioni/` that no element holds, with their age;
     6. the findings `validate.py` reports on the same place, `EXC001`-`EXC007`, with the ones the
-       project has annotated in `.framework/expected-findings.yaml` apart, as it prints them.
+       project has annotated in `.framework/expected-findings.yaml` apart, as it prints them --
+       the root's file alone, at every pin, which covers every path.
 
 "For how long" is the oldest modification among the delivered files, read off the disk: a copy
 that does not preserve times resets it. The listing moves, deletes and writes nothing, and a row

@@ -3864,8 +3864,10 @@ scan:
   # only in `skip_dirs` because `load_scan` unions the project's list with this one and
   # never subtracts: a project can add to either key and can remove from neither, so the
   # exclusion holds whatever a project writes under `scan:`. That is the property the file
-  # needs, because the validator reads it by an explicit path rather than through the scan,
-  # and reading it somewhere else does not stop `discover` from finding it.
+  # needs, because the validator reads it by an explicit path rather than through the scan --
+  # `.framework/expected-findings.yaml` and, from 4.16.0 pinned, or no version that reads,
+  # each `products/<p>/expected-findings.yaml` --, and reading it somewhere else does not stop
+  # `discover` from finding it.
   skip_files: [README.md, FRAMEWORK.md, SKILLS.md, INDEX.md, TRACEABILITY.md,
                framework.yaml, product.index.yaml, expected-findings.yaml]
 
@@ -4423,6 +4425,17 @@ types:
     # the ids that do exist, `REG014` reports it, and `product.index.yaml` carries
     # `open_unregistered` because a question with no entry cannot appear in a view built
     # from registers, which is the complaint that produced the state in the first place.
+    #
+    # `unregistered_reason:` is why, in one sentence beside `[unregistered]`, and from 4.16.0
+    # pinned, or no version that reads, `REG014` is not reported on a decision that gives it.
+    # Not typed here, and that is a decision: the front matter of a type is open, so the field
+    # is admitted already, and a typed value written wrong would be an `FM002`, an error, on a
+    # document that cannot be corrected once it is accepted. Untyped, a value that is not a
+    # sentence leaves `REG014` speaking, which is the sign. The decisions already accepted keep
+    # their annotation: the field is written by a new decision or by one still `proposed` -- on
+    # one the main line holds already, in the additive mode, at a join, by whoever holds `join`,
+    # an annotation of its `REG014` left to whoever holds `administer` --, and
+    # `open_unregistered` lists the decision either way, since the debt has not been paid.
     id: DEC-ADR
     name: 'Decision record: product **or** architecture'
     axis: platform

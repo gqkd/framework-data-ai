@@ -1106,14 +1106,20 @@ def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]
         return {AREA_PRODUCT + parts[2]}
     if len(parts) >= 2 and parts[0] == "platform":
         return {AREA_PLATFORM}
-    if (len(parts) == 2 and parts[0] == "decisions" and parts[1].startswith("DEC-")
-            and parts[1].endswith(".md")) or (len(parts) >= 2 and parts[0] == "initiatives"):
+    if is_decision(rel) or (len(parts) >= 2 and parts[0] == "initiatives"):
         return _bound(side.art(rel), both)
     if rel == "framework.yaml" or (len(parts) >= 2 and parts[0] in (".framework", ".github")):
         return {AREA_ALL}
     if rel == "AGENTS.md" and framework_sections(side.read(rel) or ""):
         return {AREA_ROOT, AREA_ALL}
     return {AREA_ROOT}
+
+
+def is_decision(rel: str) -> bool:
+    """A decision's path in the table of §2: `decisions/DEC-*.md`, in the folder and not below."""
+    parts = rel.split("/")
+    return (len(parts) == 2 and parts[0] == "decisions" and parts[1].startswith("DEC-")
+            and parts[1].endswith(".md"))
 
 
 def path_areas(rel: str, side: Side) -> frozenset:
@@ -1215,3 +1221,50 @@ def areas_of(root: Path, base: str, tip: str, base_arts, tip_arts, requests=(),
     before, after = side_at(root, base, base_arts), side_at(root, tip, tip_arts)
     return areas(changed(root, base, tip) if paths is None else paths, before, after, requests,
                  where)
+
+
+# WHERE AN ANNOTATION IS READ (4.16.0, S2): the root's `.framework/expected-findings.yaml`, and,
+# from `ANNOTATIONS_SPLIT_SINCE` pinned, `products/<p>/expected-findings.yaml`, whose area is
+# `p`'s (§2): it rules on the findings of a path under `products/<p>/` and of a decision of `p`
+# alone, so that a join that holds `p` alone changes how the findings of `p` alone are judged.
+# The root's covers every path still, and holds `require_all`. Taken by `validate.py` by the
+# same names; `migrate.py`, which reads them in the project it adopts, keeps its own.
+ANNOTATIONS = ".framework/expected-findings.yaml"
+PRODUCT_ANNOTATIONS = "expected-findings.yaml"
+
+
+def annotation_home(path: str, side: Side) -> str:
+    """The file a product's annotation on `path`, relative to the documentation's folder, is
+    read from: the file of `p` for a path under `products/<p>/` -- the folder itself among them,
+    `products/<p>/`, as `XP003` names it -- and for a decision whose areas on `side` are `p`'s
+    alone (`path_areas`, its `products:` read as folders); the root's for the rest: an
+    initiative and `_meta/corpus/<p>/` among them, as S2 reads them, a decision of several
+    products, of every one, of none or of the platform, and one that does not read, which binds
+    every product. The same rule moves a row to its file."""
+    rel = str(path).replace("\\", "/")
+    parts = rel.split("/")
+    if len(parts) >= 3 and parts[0] == "products" and parts[1] not in ("", ".", ".."):
+        return f"products/{parts[1]}/{PRODUCT_ANNOTATIONS}"
+    found = path_areas(rel, side) if is_decision(rel) else frozenset()
+    if len(found) == 1:
+        (area,) = found
+        folder = area[len(AREA_PRODUCT):]
+        if area.startswith(AREA_PRODUCT) and folder not in ("", ".", "..") and "/" not in folder:
+            return f"products/{folder}/{PRODUCT_ANNOTATIONS}"
+    return ANNOTATIONS
+
+
+def disk_side(root: Path, arts) -> Side:
+    """The working tree as a `Side`, for `annotation_home` on the disk: `arts` as `discover`
+    gives them, and their paths as `files` -- enough, since a decision of every product binds
+    the platform too and is never one product's --; a file read when asked, None where it is
+    not a file under `root` or does not read."""
+    def text(rel: str) -> str | None:
+        parts = Path(rel).parts
+        if not parts or Path(rel).is_absolute() or ".." in parts:
+            return None
+        try:
+            return (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            return None
+    return Side(frozenset(str(a.rel).replace("\\", "/") for a in arts), tuple(arts), text)

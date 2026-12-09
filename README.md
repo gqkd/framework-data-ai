@@ -422,6 +422,9 @@ group of their own with both sentences printed under them. Nothing is silenced: 
 somebody has ruled on stops reading like one nobody has opened, and `migrate.py --adopt`
 stops treating it as work outstanding. An annotation that matches no finding is an error,
 which is what keeps the file from becoming a list of permanent exemptions with a better name.
+From 4.16.0 pinned, or no version that reads, a product may keep the annotations on what is
+its own alone in `products/<p>/expected-findings.yaml`, while the root's file still covers
+everything.
 
 The same file says which files are artifacts in the first place. The validator reads every
 `.md` and `.yaml` under the root but what git ignores, and a project that also holds code holds

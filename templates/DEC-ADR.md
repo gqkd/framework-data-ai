@@ -21,6 +21,15 @@ leaves_open: []                # the register entries this decision did NOT sett
                                # nobody has written yet. `REG012` reports the field missing
                                # and `REG014` the unregistered debt, and the three are three
                                # different statements: settled, owed, and never asked
+# unregistered_reason: why the entry is not written yet
+                               # from 4.16.0 pinned, or no version that reads, beside
+                               # `[unregistered]`: why, in one sentence, and `REG014` is
+                               # not reported on this decision.
+                               # Written while the decision is new or still `proposed` --
+                               # on one the main line holds already, in the additive mode,
+                               # at a join, by whoever holds `join`, and an annotation of
+                               # its `REG014` is `administer`'s to take away --; an accepted
+                               # one does not change, and keeps its annotation
 ---
 
 # DEC-NNN · Decision title, in the active voice

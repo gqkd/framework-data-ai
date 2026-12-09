@@ -786,6 +786,23 @@ checks:
       nobody asked -- and `product.index.yaml` carries `open_unregistered` for the same
       reason, since a question with no entry cannot appear in a view built from registers.
 
+      From 4.16.0 pinned, or no version that reads, the decision says why itself: beside
+      `[unregistered]`, `unregistered_reason`, a sentence, and this is not reported on it. The
+      reason is the decision's to give, in its own front matter, and not a
+      ruling in a file the whole repository shares, which in the additive mode only whoever
+      holds `administer` writes, at a join. A value that is not a string with text in it --
+      empty, a list, a number -- counts as none. Not typed in the schema, on purpose: a wrong
+      value would be an `FM002`, an error, on a document that cannot be corrected once
+      accepted, where untyped it leaves this warning speaking. The decisions already accepted
+      keep their annotation: their front matter does not change, so this goes on being
+      reported on them and the annotation goes on covering it, and the message on an accepted
+      one says so. The field is written by a new decision or by one still `proposed` -- on one
+      the main line holds already, in the additive mode, at a join, by whoever holds `join`, and
+      an annotation of this, an `AN001` from then on, stays `administer`'s to take away --; added
+      afterwards to an accepted one it silences this check and leaves the annotation an
+      `AN001`. `open_unregistered` lists the decision either way: the sentence says why the
+      debt stands, not that it was paid. Below 4.16.0 pinned the field is not read.
+
   REG015:
     level: warn
     title: a register's body and its map do not carry the same ids
@@ -1130,11 +1147,12 @@ checks:
 
   # ── Findings a project has examined and left standing ──────────────────────
   #
-  # These three run only in a repository that has written `.framework/expected-findings.yaml`.
-  # They are `error` in a catalog whose rule is that almost everything starts at `warn`, for
-  # the reason `PR001` to `PR003` are: a check that cannot fire until somebody wires it in on
-  # purpose cannot break a pipeline that exists today, and a gate that does not block is a
-  # comment.
+  # These three run only in a repository that has written annotations:
+  # `.framework/expected-findings.yaml` or, from 4.16.0 pinned, or no version that reads, a
+  # row in a `products/<p>/expected-findings.yaml`. They are `error` in a catalog whose rule
+  # is that almost everything starts at `warn`, for the reason `PR001` to `PR003` are: a
+  # check that cannot fire until somebody wires it in on purpose cannot break a pipeline that
+  # exists today, and a gate that does not block is a comment.
   #
   # A project can lower any of them, as it can lower anything here. Lowering `AN001` is the
   # one worth naming, because it is not a severity decision: it is the decision to keep
@@ -1143,7 +1161,7 @@ checks:
 
   AN001:
     level: error
-    title: an annotation matches no finding the validator reports
+    title: an annotation matches no finding the validator reports, or is in a product's file that does not rule on it
     prevents: >
       The file turning into a list of permanent exemptions with a better name. An annotation
       is a claim about a finding that is in front of somebody now: that it was read, that it
@@ -1155,6 +1173,20 @@ checks:
       load-bearing on every run and not only during a migration. A stale entry that reported
       at `warn` would sit in the same list as the findings it explains, and the list is the
       thing that has to stay true.
+
+      From 4.16.0 pinned, or no version that reads, a product may keep its own annotations in
+      `products/<p>/expected-findings.yaml`, which holds `expected:` alone, and a row there
+      rules on what is under `products/<p>/` and on the decisions whose `products:` names the
+      product whose folder is `p`, alone, outside `scope: platform`; the root's file still
+      covers everything, a product's paths included. A row of a product's file on anything
+      else -- the root's `OPEN.md`, another product's file, a decision of every product, an
+      initiative, the corpus -- is not applied, and is reported here on the file that carries
+      it, naming the file where it goes: a product's file rules on that product alone, so that
+      changing it changes nothing of how the root or another product is judged. A row on a
+      decision that is no longer on the disk is stale and not out of place, wherever it is
+      written, since where it belonged can no longer be read; one on the disk that does not
+      read, not UTF-8 say, binds every product, and is the root's. This and `AN002` are reported on the file that carries the row.
+      Below 4.16.0 pinned a file under `products/` is not read, and nothing is said of it.
 
   AN002:
     level: error
@@ -1180,7 +1212,10 @@ checks:
       not paid on those three: it is paid on the first warning that reports something true
       inside a list nobody reads any more.
 
-      It fires only where `require_all: true` sits beside `expected:`, and permissive is the
+      It fires only where `require_all: true` sits beside `expected:` in
+      `.framework/expected-findings.yaml` -- one switch for the whole repository has one
+      place, and from 4.16.0 pinned, or no version that reads, a product's file that says it
+      stops the validator, as an unknown key does --, and permissive is the
       default because a repository is allowed to hold warnings nobody has ruled on yet, and a
       check that reddened every repository on the day it arrived would be switched off in a
       week. The report states how many warnings carry an annotation whether or not this is on,
@@ -1250,7 +1285,7 @@ checks:
       its two statements about itself is wrong.
 
       It is a code of its own rather than `REG008` widened, and that is a decision. An
-      annotation in `.framework/expected-findings.yaml` joins on `(code, path)` and covers
+      annotation, at the root or, from 4.16.0 pinned, in a product's file, joins on `(code, path)` and covers
       every finding sharing that pair, including ones that arrive later, so growing an existing
       code with a class nobody had in mind when they annotated it would make those new findings
       born explained by a reason written about something else. Two codes that resemble each
