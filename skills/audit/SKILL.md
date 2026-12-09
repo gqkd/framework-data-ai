@@ -524,8 +524,10 @@ the main line has already closed: put the two decisions side by side for the per
 choose. `BR003` is a number written without a reservation: renumbered the same way. On a join's
 branch only the join's own numbers are renumbered: `join` leaves out, before merging, a thread
 whose new number is taken or not reserved for it, and a number a merged thread created is never
-renumbered there -- whoever runs the join abandons it (`join --abandon`) and opens it again
-without that thread, which `renumber` refusing it says. `BR006` is a mandate withdrawn, its
+renumbered there -- whoever runs the join takes that thread off, `join --drop <thread>`, from
+4.16.0 pinned on the join's branch, or no version that reads, and below abandons it
+(`join --abandon`) and opens it again without that thread, which `renumber` refusing it says.
+`BR006` is a mandate withdrawn, its
 forecast moved or, from 4.15.0 pinned, or no version that reads, what it waits for, its
 `depends_on`, when or where it may not be: say which of its cases it is, and leave the move to
 whoever runs a join, there; from 4.12.0 pinned, or no version that reads, also `hotfix: true`

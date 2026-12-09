@@ -21,6 +21,8 @@ what, release a claim, and bring a branch up to date with the main line.
     python3 work.py --root . join --corrections --who "Admin"         # from 4.16.0: local
     python3 work.py --root . join --drop-act DEC-012 --who "Admin"    # from 4.16.0: local
     python3 work.py --root . join --from 3 --who "Admin" [--drop-act DEC-012]  # from 4.16.0
+                  [--without THREAD]
+    python3 work.py --root . join --drop THREAD --who "Admin" [--drop-act DEC-012]  # from 4.16.0
     python3 work.py --root . meetings [--out <scratchpad>]            # at a join, offline
     python3 work.py --root . doctor [--who "Name"]                    # read only: this machine
 
@@ -815,6 +817,29 @@ AT_JOIN = ("A number a thread this join merged created is never renumbered at th
            "its branch.")
 
 
+def _at_join(p: "Project", ref: str, thread: str | None = None) -> str:
+    """`AT_JOIN` as the join's branch at `ref` reads it: from `v.PARTIAL_LANDING_SINCE` pinned
+    there, the thread is left out by `join --drop`, which resumes the join without it."""
+    if not v.rules_hold(B.project_at(p.root, ref), v.PARTIAL_LANDING_SINCE):
+        return AT_JOIN
+    short = thread[len(p.prefix):] if thread and thread.startswith(p.prefix) else thread
+    return ("A number a thread this join merged created is never renumbered at the join: whoever "
+            f"decides leaves that thread out, `join --drop {short or '<thread>'}`, which resumes "
+            "the join without it, and the thread waits for a later join while the skill of "
+            "whoever holds it renumbers it on its branch.")
+
+
+def _leave_out(p: "Project", ref: str, threads, who: str) -> str:
+    """The way to leave `threads` out of the open join, as its branch at `ref` reads it: from
+    `v.PARTIAL_LANDING_SINCE` pinned there, `join --drop`, which resumes it without them; before,
+    the join abandoned and opened again without them."""
+    if not v.rules_hold(B.project_at(p.root, ref), v.PARTIAL_LANDING_SINCE):
+        return "`join --abandon` and a join without it"
+    names = sorted({t[len(p.prefix):] if t.startswith(p.prefix) else t for t in threads})
+    return ("`join " + " ".join(f"--drop {t}" for t in names or ["<thread>"])
+            + f" --who \"{who}\"`, which resumes the join without it")
+
+
 def cmd_renumber(p: Project, args) -> int:
     """`renumber <ID>`, SINCE 4.12.0: an identifier this branch created, given the next number
     reserved for it. Run by the skill of whoever holds the branch, as soon as the validator
@@ -884,7 +909,8 @@ def cmd_renumber(p: Project, args) -> int:
     if branch[len(p.prefix):].startswith(B.JOIN):
         for name, sha in _joined(p, "HEAD"):
             if key in p.view(sha).ids():
-                v.refuse(f"{args.ident} comes from {name}, which this join merged. {AT_JOIN}")
+                v.refuse(f"{args.ident} comes from {name}, which this join merged. "
+                         f"{_at_join(p, 'HEAD', name)}")
     own = f"refs/remotes/{p.remote}/{branch}"
     on_own = False
     if git(p.root, "rev-parse", "--verify", "-q", own, check=False).returncode == 0 and \
@@ -1267,7 +1293,7 @@ def cmd_check(p: Project, args) -> int:
         at_join = working and branch[len(p.prefix):].startswith(B.JOIN)
         say("A `BR001` or `BR003` is a number this branch created, taken or not reserved for it: "
             "`work.py renumber <ID>` gives it the next one, reserved"
-            + (f", when the join itself wrote it. {AT_JOIN}" if at_join else "."))
+            + (f", when the join itself wrote it. {_at_join(p, 'HEAD')}" if at_join else "."))
     if row is not None:
         _say_row(p, row)
     return failed
@@ -1613,18 +1639,23 @@ def _merge_requests(p: Project, ref: str, signed: bool = False) -> list[tuple[st
     return B.join_line(p.root, ref, p.base).merge_requests()
 
 
-def _not_implemented(p: Project, ref: str, signed: bool = False) -> list[str]:
+def _not_implemented(p: Project, ref: str, signed: bool = False,
+                     threads: bool = False) -> list[str]:
     """The changes a join brings in with their code, as its `merge-request:` lines name them,
     that `ref` does not hold `implemented` (V-2): their code would be merged, or would have been,
-    under a mandate main would still offer, or one withdrawn."""
+    under a mandate main would still offer, or one withdrawn. With `threads`, the threads that
+    bring them."""
     states = {a.id: a.meta.get("status") for a in p.view(ref).arts
               if a.type == "change-contract" and isinstance(a.id, str)}
+    if threads:
+        return sorted({line[0] for line in _merge_requests(p, ref, signed)
+                       if states.get(line[1]) not in ("implemented", "verified")})
     return sorted({f"{line[1]} ({states.get(line[1]) or 'not written'}), of {line[0]}"
                    for line in _merge_requests(p, ref, signed)
                    if states.get(line[1]) not in ("implemented", "verified")})
 
 
-def _untied(p: Project, ref: str) -> list[str]:
+def _untied(p: Project, ref: str, threads: bool = False) -> list[str]:
     """From `v.DECISIONS_SINCE`: the decisions the threads `ref` merged say their code rests on
     (`_filoni/<slug>/decisioni.md`, at the commit each was merged) that `ref` does not hold
     accepted -- a correction after the review left one `proposed`, or its thread is not in the
@@ -1634,6 +1665,11 @@ def _untied(p: Project, ref: str) -> list[str]:
         return []
     states = {a.id: a.meta.get("status") for a in p.view(ref).arts
               if a.type == "decision-record" and isinstance(a.id, str)}
+    if threads:
+        return sorted({name for name, sha in _joined(p, ref)
+                       if not name[len(p.prefix):].startswith(B.PARKING)
+                       for dec, _ in T.decisions_on(p.root, sha, names_on(p))
+                       if states.get(dec) != "accepted"})
     return sorted({f"{dec} ({states.get(dec) or 'not written'}), which the code of {name} rests "
                    f"on" for name, sha in _joined(p, ref)
                    if not name[len(p.prefix):].startswith(B.PARKING)
@@ -2053,7 +2089,9 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
     `rebase`, merged by `--merge`; `merged` or `merged-elsewhere`, on the forge already --,
     `{"wait": why}` where it waits for a later join, `{"ask": question}` where whoever runs the
     join says; `"said"`, what to tell in either case, and `"merges"`, where `--merge` merges it, what
-    it will do. `out` holds the folder the diffs go to, made when the first is written."""
+    it will do; `"moved_to"`, with a wait, the head of a request open at another head than the
+    delivery's commit, which a resume reads (4.16.0, D-3 a). `out` holds the folder the diffs go
+    to, made when the first is written."""
     hotfix = _is_hotfix(p, name)
     short = name[len(p.prefix):]
     m = GITHUB_PR.fullmatch(link)
@@ -2122,7 +2160,7 @@ def _code_check(p: Project, roles: dict, args, name: str, link: str, sha: str,
     if head != sha:
         return {"wait": f"{link} is at {head[:12]}, not at the delivery's commit {sha[:12]}: the "
                         "thread waits for its new delivery, a new launch whose verification "
-                        "names the new commit"}
+                        "names the new commit", "moved_to": head}
     status, mergeable = pr.get("mergeStateStatus"), pr.get("mergeable")
     if status == "DRAFT":
         return {"wait": f"{link} is a draft: the forge does not merge it"}
@@ -2334,6 +2372,24 @@ def _tied(p: Project, r: dict, who: str, args, wanted: list[str], merged: set[st
     only landed: the decision has to be reviewed before code that rests on it is merged. Says
     why, and the command without what waits, where one does not; nothing is opened or merged
     then. `--finish` and `--merge` read the ties again (`_untied`)."""
+    waits = _tie_waits(p, r, args, wanted, merged)
+    if not waits:
+        return True
+    for name, why in waits.items():
+        say(f"{name} waits for a later join:")
+        for line in why:
+            say(f"  - {line}")
+    rest = " ".join(n[len(p.prefix):] for n in wanted if n not in waits)
+    say(f"Nothing was {'merged' if opened else 'opened or merged'}. To go on without what "
+        f"waits: `join --who \"{who}\" {rest or '--no-threads'}{_answers(p, args)}`.")
+    return False
+
+
+def _tie_waits(p: Project, r: dict, args, wanted: list[str],
+               merged: set[str], resume: bool = False) -> dict[str, list[str]]:
+    """Why each thread of `wanted` not in `merged` waits for the decisions its code rests on, as
+    `_tied` reads them; a resume reads them for a thread it merges at its head of now (`resume`),
+    and brings no thread its join did not merge."""
     joining = set(wanted) | merged
     waits: dict[str, list[str]] = {}
     for name in [n for n in wanted if n not in merged]:
@@ -2355,8 +2411,10 @@ def _tied(p: Project, r: dict, who: str, args, wanted: list[str], merged: set[st
                     f"its code rests on {dec}, which {there} holds and this join does not "
                     "bring: " + ("its code is merged before this join's review, so it waits "
                                  f"for the join after the one that lands {there}" if early else
-                                 "name both, or it waits for the join that brings that thread, "
-                                 "or a later one"))
+                                 "a resume brings no thread its join did not merge, so it waits "
+                                 "for the join that brings that thread, or a later one" if resume
+                                 else "name both, or it waits for the join that brings that "
+                                 "thread, or a later one"))
             elif held != "accepted":
                 waits.setdefault(name, []).append(
                     f"its code rests on {dec}, which {there} does not hold accepted "
@@ -2367,16 +2425,7 @@ def _tied(p: Project, r: dict, who: str, args, wanted: list[str], merged: set[st
                     "before this join's review -- on a forge `join` does not call, or as "
                     "`--merged` or `--merged-elsewhere` says --: it waits for the join after "
                     f"the one that lands {there}")
-    if not waits:
-        return True
-    for name, why in waits.items():
-        say(f"{name} waits for a later join:")
-        for line in why:
-            say(f"  - {line}")
-    rest = " ".join(n[len(p.prefix):] for n in wanted if n not in waits)
-    say(f"Nothing was {'merged' if opened else 'opened or merged'}. To go on without what "
-        f"waits: `join --who \"{who}\" {rest or '--no-threads'}{_answers(p, args)}`.")
-    return False
+    return waits
 
 
 def _next_join(p: Project) -> tuple[str, str]:
@@ -2398,16 +2447,19 @@ def _next_join(p: Project) -> tuple[str, str]:
     return f"{B.JOIN}{n}", branch
 
 
-def _open_join(p: Project, who: str, branch: str, number: str, at: str) -> tuple[str, str]:
+def _open_join(p: Project, who: str, branch: str, number: str, at: str,
+               heads: str = "") -> tuple[str, str]:
     """The atomic push that opens a join, `join` and `join --from` alike: the branch as this clone
     holds it, with a lease that wants it absent on the remote, the claim, `claim/ricongiungimento`,
     and the reservation of its number, `id/<number>`, both annotated at `at` -- the main line, or
     the commit the join resumed started from, where a resume of it finds them on its first-parent
     line. The tags made here are removed where the push did not go through; the branch is the
-    caller's. The outcome and git's words, as `Project.push` gives them."""
+    caller's. The outcome and git's words, as `Project.push` gives them. `heads`, the `head:`
+    lines `join` adds to the reservation's message where it opens a join (`_fixed_heads`)."""
     git(p.root, "tag", "-a", f"claim/{JOIN_CLAIM}", "-m",
         message(who, branch, f"claim {JOIN_CLAIM}"), at)
-    git(p.root, "tag", "-a", f"id/{number}", "-m", message(who, branch, f"reserve {number}"), at)
+    git(p.root, "tag", "-a", f"id/{number}", "-m",
+        message(who, branch, f"reserve {number}") + heads, at)
     tag = git(p.root, "rev-parse", f"{B.CLAIM_REF}{JOIN_CLAIM}").stdout.strip()
     mark = git(p.root, "rev-parse", f"{B.RESERVED_REF}{number}").stdout.strip()
     head = git(p.root, "rev-parse", branch).stdout.strip()
@@ -2443,6 +2495,9 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
         mine = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{own}",
                    check=False).stdout.strip()
         in_join = {n for n, _ in _joined(p, own if mine else f"refs/remotes/{p.remote}/{own}")}
+        if not _join_takes(p, who, args, own, own if mine else f"refs/remotes/{p.remote}/{own}",
+                           wanted if named else [], in_join):
+            return 1
     if not _tied(p, r, who, args, wanted, in_join, bool(held)):
         return 1
     if not wanted and not args.no_threads and not held:
@@ -2487,7 +2542,7 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
             return 1
         number, branch = _next_join(p)
         git(p.root, "branch", "--no-track", branch, p.base)
-        outcome, said = _open_join(p, who, branch, number, p.base)
+        outcome, said = _open_join(p, who, branch, number, p.base, _fixed_heads(p, wanted))
         if outcome != "ok":
             git(p.root, "branch", "-D", branch, check=False)
             v.refuse(f"the join could not be opened ({said}): another may have been opened a "
@@ -2516,6 +2571,17 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
         for change, by in hot:
             say(f"  - {change}, approved by {by}")
     _before_merging(p, r, todo_now, sorted(done | set(todo_now)), roles)
+    if v.rules_hold(B.project_at(p.root, branch), v.PARTIAL_LANDING_SINCE):
+        brought = done | set(wanted)
+        reserved = {tag.rsplit("/", 1)[-1]: c.get("branch", "")
+                    for tag, c in p.held(B.RESERVED_REF).items()}
+        for name, ident, other in _named_elsewhere(
+                p, {n: git(p.root, "rev-parse", f"refs/remotes/{p.remote}/{n}").stdout.strip()
+                    for n in todo_now},
+                {i: o for i, o in reserved.items()
+                 if o in r.get("open", {}) and o not in brought}):
+            say(f"{name} names {ident}, reserved for {other}, which this join does not bring: "
+                "merged without it, the join's branch names an element it does not hold.")
     again = (f"--who \"{who}\" " + (" ".join(n[len(p.prefix):] for n in sorted(set(wanted)))
                                      or "--no-threads") + _answers(p, args))
     for name in todo_now:
@@ -2552,13 +2618,124 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
     return 0
 
 
+# From `v.PARTIAL_LANDING_SINCE` pinned on the main line when `join` opens a join: the head of each
+# thread it opens with, read after its fetch, one line for each in the message of the join's
+# reservation, `id/ricongiungimento-<n>`, which the opening pushes atomically with the claim and
+# nobody moves. A thread whose head moved since waits for the next join: what `join` shows and
+# checks before it merges is read at the head of now. A resume writes none (`join --from`, `join
+# --drop`): it merges every thread in its construction.
+HEAD_LINE = "head: "
+
+
+def _fixed_heads(p: Project, wanted: list[str]) -> str:
+    """The `head:` lines of the threads a join opens with, as the remote has them after the
+    fetch; none where the main line pins less than `v.PARTIAL_LANDING_SINCE`."""
+    if not v.rules_hold(B.project_at(p.root, p.base), v.PARTIAL_LANDING_SINCE):
+        return ""
+    return "".join(f"{HEAD_LINE}{name} "
+                   f"{git(p.root, 'rev-parse', f'refs/remotes/{p.remote}/{name}').stdout.strip()}\n"
+                   for name in sorted(set(wanted)))
+
+
+def _passes_spent(p: Project, branch: str, ref: str) -> tuple[int, str]:
+    """The passes the review of the open join has spent, the `read:` lines of its log: as the
+    join's copy holds it -- the reviser writes the log before `join --corrections` commits it --
+    and at `ref`, the tip of its branch; the most of the two. With the log's path."""
+    rel = f"{B.prefix(p.root)}{E_THREADS}/{branch[len(p.prefix):]}/{REVIEW_LOG}"
+    texts = []
+    tree = p.worktree_for(branch[len(p.prefix):])
+    if tree.is_dir() and git(tree, "rev-parse", "--abbrev-ref", "HEAD",
+                             check=False).stdout.strip() == branch and (tree / rel).is_file():
+        texts.append((tree / rel).read_bytes().decode("utf-8", "replace"))
+    shown = git(p.root, "show", f"{ref}:{rel}", check=False)
+    if shown.returncode == 0:
+        texts.append(shown.stdout)
+    count = max((sum(1 for line in text.splitlines() if line.strip().startswith(READ_LINE))
+                 for text in texts), default=0)
+    return count, rel
+
+
+def _join_takes(p: Project, who: str, args, branch: str, ref: str, wanted: list[str],
+                in_join: set[str]) -> bool:
+    """From `v.PARTIAL_LANDING_SINCE` pinned on the open join's branch at `ref`, what a run on it
+    takes of the threads named and not merged yet, before anything else reads them. Once its
+    review has spent a pass, none: refused, each waits for the next join -- or the join is
+    abandoned and resumed, and the thread joined before the resume's first pass. Before, a thread
+    whose head moved since the join fixed it at its opening (`HEAD_LINE`) waits for the next join,
+    and nothing is merged in this run: False, after saying why and the command without it."""
+    if not v.rules_hold(B.project_at(p.root, ref), v.PARTIAL_LANDING_SINCE):
+        return True
+    late = sorted(n for n in set(wanted) if n not in in_join)
+    if not late:
+        return True
+    short = lambda n: n[len(p.prefix):]
+    passes, rel = _passes_spent(p, branch, ref)
+    if passes:
+        number = branch[len(p.prefix):]
+        spent = f"{passes} pass{'es' if passes > 1 else ''}"
+        v.refuse(f"not merged: {', '.join(late)}. The review of {branch} has spent {spent} -- "
+                 f"the `{READ_LINE.strip()}` lines of {rel} --, "
+                 "and once it has begun a join merges no more threads: what one brings would be "
+                 f"read by a pass more alone. {'They wait' if len(late) > 1 else 'It waits'} for "
+                 "the next join. To bring it into this one, with a review from the start, the join "
+                 "is abandoned and resumed, and the thread merged before the resume's first pass "
+                 "(`join --corrections` first, so that the texts are kept):\n"
+                 f"  join --abandon --who \"{who}\"\n"
+                 f"  join --from {number[len(B.JOIN):]} --who \"{who}\"\n"
+                 f"  join --who \"{who}\" "
+                 + " ".join(short(n) for n in sorted(in_join | set(wanted))) + _answers(p, args))
+    body = git(p.root, "for-each-ref", "--format=%(contents)",
+               f"{B.RESERVED_REF}{branch[len(p.prefix):]}", check=False).stdout
+    fixed = {n: s for n, s in B.marked_lines(body, HEAD_LINE, (2,))}
+    moved = []
+    for name in late:
+        now = git(p.root, "rev-parse", "--verify", "-q", f"refs/remotes/{p.remote}/{name}",
+                  check=False).stdout.strip()
+        if name in fixed and now != fixed[name]:
+            moved.append(name)
+            say(f"{name} waits for the next join: {branch} fixed its head at {fixed[name][:12]} "
+                f"when it opened, and its branch is at {now[:12] or 'nothing'} now -- what `join` "
+                "shows and checks before it merges a thread is read at its head of now.")
+    if not moved:
+        return True
+    rest = " ".join(short(n) for n in sorted(set(wanted)) if n not in moved)
+    say(f"Nothing was merged. To go on without it: `join --who \"{who}\" "
+        f"{rest or '--no-threads'}{_answers(p, args)}`.")
+    return False
+
+
+def _named_elsewhere(p: Project, heads: dict[str, str],
+                     held: dict[str, str]) -> list[tuple[str, str, str]]:
+    """Each thread of `heads`, at its head, that names an element of another thread: an
+    identifier of `held` -- reserved for, or taken by, the thread it maps to -- that a line it
+    adds since it parted from the main line holds as a whole word, with that thread. One the main
+    line declares is nobody's to bring."""
+    declared = {ident for _, ident in p.view(p.base).ids()}
+    held = {i: o for i, o in held.items() if i not in declared}
+    out: list[tuple[str, str, str]] = []
+    if not held:
+        return out
+    for name, sha in sorted(heads.items()):
+        base = git(p.root, "merge-base", p.base, sha, check=False).stdout.strip()
+        if not base:
+            continue
+        diff = _raw(p.root, "diff", "-U0", *DIFF_PLAIN, base, sha).stdout.decode("utf-8", "replace")
+        added = "\n".join(line[1:] for line in diff.splitlines()
+                          if line.startswith("+") and not line.startswith("+++"))
+        for ident, other in sorted(held.items()):
+            if other != name and re.search(rf"(?<![\w-]){re.escape(ident)}(?!\w)", added):
+                out.append((name, ident, other))
+    return out
+
+
 def _what_is_left(branch: str, tree: Path, project: dict) -> str:
     """What `join` says is left once the threads are merged, in the order the project's pin
     reads: from `REVIEW_BEFORE_DECIDING_SINCE` the review before anybody decides and the acts
     of decision after it; before, the approvals among the texts and the review after them. From
     `v.PARTIAL_LANDING_SINCE` the review's corrections are committed by `join --corrections` and
-    an act is left by `join --drop-act`, and the meeting cards and the rehearsal's outcome are
-    texts of the join, in its folder on the branch (`JOIN_TEXTS`)."""
+    an act is left by `join --drop-act` and a thread by `join --drop`, the acts of decision are
+    committed as `ACTS_COMMIT`, and the meeting cards and the rehearsal's outcome are texts of the
+    join, in its folder on the branch (`JOIN_TEXTS`)."""
     code = v.rules_hold(project, T.LINK_SINCE)
     partial = v.rules_hold(project, v.PARTIAL_LANDING_SINCE)
     folder = f"{E_THREADS}/{branch[max(branch.rfind(B.JOIN), 0):]}"     # after the prefix
@@ -2590,7 +2767,8 @@ def _what_is_left(branch: str, tree: Path, project: dict) -> str:
                "the review's log with the join's texts last, and an act left taken off by `join "
                "--drop-act <ID>`, its "
                "cascade and its corrections in one commit, which settles no conflict, with a "
-               "whole pass after it" if partial else
+               "whole pass after it; a thread left by `join --drop <thread>`, which resumes the "
+               "join without it, with a new review" if partial else
                ", its corrections committed with its log, and an act left taken back by `git "
                "revert` of its cascade's commit")
             + ". The acts of decision -- the changes approved, "
@@ -2598,7 +2776,9 @@ def _what_is_left(branch: str, tree: Path, project: dict) -> str:
             + (", each change a thread or a hotfix's parking branch brought in with its code "
                "(`merge-request:` in its merge) written `implemented`, with the known issues it "
                "repairs closed" if code else "")
-            + " -- committed with the views. `check`, then `join --finish`, and `join --merge` "
+            + (f" -- committed with the views in one commit, `{ACTS_COMMIT}`, which a resume "
+               "does not take again" if partial else " -- committed with the views")
+            + ". `check`, then `join --finish`, and `join --merge` "
             "on the yes of whoever runs the join"
             + (", which merges the code on the forge before the documentation lands." if code
                else "."))
@@ -2624,16 +2804,21 @@ def _join_finish(p: Project, who: str, review: str | None = None) -> int:
     if left:
         v.refuse(f"not `implemented` on {branch}, and brought in with their code: "
                  f"{'; '.join(left)}. Write each `implemented` at the acts of decision, with the "
-                 "known issues it repairs, and commit -- or, to leave its thread out, `join "
-                 "--abandon` and a join without it. Nothing was signed.")
+                 "known issues it repairs, and commit -- or, to leave its thread out, "
+                 f"{_leave_out(p, branch, _not_implemented(p, branch, threads=True), who)}. "
+                 "Nothing was signed.")
     # The decisions a mandate's code rests on, read again (§3.1): one a correction left
     # `proposed` keeps that code out.
     loose = _untied(p, branch)
     if loose:
         v.refuse(f"not accepted on {branch}: {'; '.join(loose)}. A mandate's code comes in only "
                  "with the decisions it rests on: accepted on the join's branch, and committed -- "
-                 "or, the decision left out, `join --abandon` and a join without the mandate's "
-                 "thread, which waits for that decision -- taken again, and different, it wants "
+                 "or, the decision left out, "
+                 + (f"{_leave_out(p, branch, _untied(p, branch, threads=True), who)}, and the "
+                    "mandate's thread waits"
+                    if v.rules_hold(B.project_at(p.root, branch), v.PARTIAL_LANDING_SINCE) else
+                    "`join --abandon` and a join without the mandate's thread, which waits")
+                 + " for that decision -- taken again, and different, it wants "
                  "a new launch on a brief that cites it. Nothing was signed.")
     # Signed again too where the review given is not the one the last signature says: what lands
     # carries the review it had; and where the last signature lacks a `merge-request:` line the
@@ -2679,7 +2864,7 @@ def _join_finish(p: Project, who: str, review: str | None = None) -> int:
             "a correction is committed and `join --finish` run again.")
     if any(f.get("code") in ("BR001", "BR003") for f in own):
         say("A `BR001` or `BR003` on a number the join itself wrote is renumbered here, "
-            f"`work.py renumber <ID>`. {AT_JOIN}")
+            f"`work.py renumber <ID>`. {_at_join(p, branch)}")
     # Signed again only when something came after the last signature -- a `sync` because the
     # main line moved, a correction --, so that what lands is signed whole; finished already and
     # not pushed, pushed again.
@@ -2793,14 +2978,19 @@ def _join_merge(p: Project, who: str) -> int:
     if left:
         v.refuse(f"not `implemented` on {branch}, and brought in with their code: "
                  f"{'; '.join(left)}. Write each `implemented`, commit, `join --finish`, and "
-                 "`--merge` again -- or, to leave its thread out, `join --abandon` and a join "
-                 "without it. Nothing was merged.")
+                 "`--merge` again -- or, to leave its thread out, "
+                 + _leave_out(p, remote_branch,
+                              _not_implemented(p, remote_branch, signed=True, threads=True), who)
+                 + ". Nothing was merged.")
     loose = _untied(p, remote_branch)
     if loose:
         v.refuse(f"not accepted on {branch}: {'; '.join(loose)}. A mandate's code comes in only "
                  "with the decisions it rests on: accept each, commit, `join --finish`, and "
-                 "`--merge` again -- or, the decision left out, `join --abandon` and a join "
-                 "without the mandate's thread. Nothing was merged.")
+                 "`--merge` again -- or, the decision left out, "
+                 + (_leave_out(p, remote_branch, _untied(p, remote_branch, threads=True), who)
+                    if v.rules_hold(B.project_at(p.root, remote_branch), v.PARTIAL_LANDING_SINCE)
+                    else "`join --abandon` and a join without the mandate's thread")
+                 + ". Nothing was merged.")
     _merge_code(p, who, remote_branch)
     git(main, "merge", "--no-ff", "-q", "-m", f"Merge {branch} into {p.main}", tip)
     head = git(main, "rev-parse", "HEAD").stdout.strip()
@@ -2831,6 +3021,11 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
     after the call, nothing of the documentation lands, and what was merged stays merged and is
     said."""
     merged: list[str] = []
+    # From `v.PARTIAL_LANDING_SINCE` pinned on the join's branch, a stop on one thread leaves that
+    # thread out, `join --drop`, and keeps the rest of the join.
+    drops = v.rules_hold(B.project_at(p.root, ref), v.PARTIAL_LANDING_SINCE)
+    one = lambda name, then: (f"{_leave_out(p, ref, [name], who)}, {then}" if drops else
+                              f"`join --abandon`, {then}")
 
     def stop(why: str, way_out: str = "") -> None:
         v.refuse(f"{why}. The documentation did not land"
@@ -2860,7 +3055,7 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
         if pr.get("headRefName") != name:
             stop(f"{link} is the merge request of {pr.get('headRefName')!r}, not of {name}: the "
                  "code's branch has the name of the documentation's",
-                 "`join --abandon`: at the next join the thread waits at step 1, which says why.")
+                 one(name, "and at the next join the thread waits at step 1, which says why."))
         place = GITHUB_PR.fullmatch(link)
         at_delivery = pr.get("state") == "MERGED" and head == sha
         why, note = (_code_refusal(p, element, link, pr, place.groups()[:3], at_delivery)
@@ -2876,13 +3071,13 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
         if pr.get("state") == "MERGED":
             stop(f"{link} was merged on the forge at {head[:12]} since the join checked it, not "
                  f"at the delivery's commit {sha[:12]}: commits nobody read would land with it",
-                 "`join --abandon`, and the next join reads them.")
+                 one(name, "and the next join reads them."))
         if pr.get("state") != "OPEN":
             stop(f"{link}, the code of {name}, was closed since the join checked it",
-                 "`join --abandon`: the thread waits for its new delivery.")
+                 one(name, "and the thread waits for its new delivery."))
         if why:
-            stop(why, "`join --abandon`: at the next join the thread waits at step 1, which "
-                      "says why.")
+            stop(why, one(name, "and at the next join the thread waits at step 1, which says "
+                                "why."))
         rows.append((name, link, sha, how, False))
     for name, link, sha, how, already in rows:
         if already:
@@ -3102,6 +3297,7 @@ SKIPS = "skips: "
 ACTS_COMMIT = "join: the acts of decision"
 CORRECTS, REVERTS, CORRECTED = "corrects: ", "reverts: ", "corrections: "
 REVIEW_LOG = "revisione.md"           # `_filoni/ricongiungimento-<n>/revisione.md`, the review's log
+READ_LINE = "read: "                  # a pass of the review, in its log (from 4.16.0, Q8)
 # From `v.PARTIAL_LANDING_SINCE`, the texts of a join on its branch, in `_filoni/ricongiungimento-
 # <n>/`: the review's log, the rehearsal's outcome, the questions of the review with the person's
 # answers, and the meeting cards `meetings` writes there with no `--out`. `join --corrections`
@@ -3886,7 +4082,7 @@ def _join_drop(p: Project, who: str, ids: list[str]) -> int:
     if threads_named:
         v.refuse(f"{', '.join(threads_named)}: a thread, not an act. `--drop-act` takes off an act "
                  "of the join, its cascade and its corrections; a thread already merged is left "
-                 "by abandoning the join, `join --abandon`, and a join without it.")
+                 f"out with {_leave_out(p, branch, threads_named, who)}.")
     if git(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         v.refuse(f"{tree} has changes not committed: `join --corrections --who \"{who}\"` "
                  "commits them first, by owner, and the act is then taken off with its own.")
@@ -4015,16 +4211,25 @@ def _join_drop(p: Project, who: str, ids: list[str]) -> int:
 # to the same text. A signature, the acts of decision and an act taken off are left, and what
 # comes after them is done again, which can stop. The main line comes in last, by the merge
 # `sync` makes. Nothing is pushed before it all went through; a stop goes back to before.
+#
+# A THREAD LEFT OUT (4.16.0, Q6) is the same resume without what is the thread's: its merge, the
+# cascades of its acts, the corrections of its text and of its acts, the removals of those alone.
+# `join --from <n> --without` asks it of a join abandoned; `join --drop`, of the open one, which it
+# builds from the open tip first and abandons only once that went through. A thread merged again
+# whose merge request is open at the head its new delivery names comes in at its head of now.
 
 
 class _Stopped(Exception):
     """A resume that cannot go on by itself: the commit of the saved line it stopped at (None for
     the merge of the main line), what stopped it, and the files left, as the documentation's
-    root names them."""
+    root names them, and the threads it stopped on -- one merged at its head of now whose head
+    does not come in --, which it would resume without."""
 
-    def __init__(self, sha: str | None, subject: str, why: str, paths: list[str]):
+    def __init__(self, sha: str | None, subject: str, why: str, paths: list[str],
+                 threads: list[str] = ()):
         super().__init__(why)
         self.sha, self.subject, self.why, self.paths = sha, subject, why, paths
+        self.threads = list(threads)
 
 
 def _saved_fields(p: Project, ref: str) -> dict[str, str]:
@@ -4150,7 +4355,10 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
     left and the parking line of `join --drop-act`, naming `<n>`; the main line, merged as `sync`
     merges it where it moved. A stop -- a conflict a person would settle, a refusal of what it
     calls -- puts back what this run made, pushes nothing and exits 1. Last the push that opens a
-    join (`_open_join`), with its tags where the join resumed started."""
+    join (`_open_join`), with its tags where the join resumed started. From 4.16.0, with
+    `--without`, the threads named left out, and a thread whose new delivery names the head of its
+    merge request merged at its head of now, once what `join` reads before a merge passes at that
+    head -- of the numbers the join's line created, those before its merge -- (`_resume_built`)."""
     n = args.resume
     number = f"{B.JOIN}{n}"
     old = f"{p.prefix}{number}"
@@ -4196,12 +4404,34 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
     if wrong:
         v.refuse(f"{wrong}. `join --from` takes only the tip its tag names, of the join it names; "
                  "say it to whoever keeps the framework. Nothing was made.")
+    return _resume_built(p, who, args, roles, n, tip, mark,
+                         {x if x.startswith(p.prefix) else p.prefix + x
+                          for x in getattr(args, "without", None) or ()}, False)
+
+
+def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mark: str,
+                  leave: set[str], dropping: bool) -> int:
+    """The resume of `ricongiungimento-<n>` from `tip`, from `mark`, the commit of its reservation,
+    where it started: the checks from the root on, the line taken again, and the opening
+    (`_join_resume`, above). From 4.16.0 the threads of `leave` are left out with what is theirs
+    (`_left_with`): `join --from <n> --without`, and `join --drop`, which builds from the open
+    join's tip and, `dropping`, abandons it -- kept in `salvataggio/` -- once the line went through,
+    before the resume is opened. A thread merged at its head of now (D-3 a) is taken as `join`
+    takes one, at that head (`_renewed_taken`), and the ties and mentions of the threads that stay
+    are read at the heads they are merged at (`_left_ties`)."""
+    number = f"{B.JOIN}{n}"
+    old = f"{p.prefix}{number}"
+    shown = f"{B.SAVED_REF}{number}"[len("refs/tags/"):]
+    nothing = "changed" if dropping else "made"
+    # The way out of a refusal on the line: a new join, or, leaving the open join out of it, the
+    # join as it is (`join --drop`).
+    instead = ("the join stays open as it was" if dropping else "open a new join")
     root = mark
     if git(p.root, "merge-base", "--is-ancestor", root, p.base, check=False).returncode or \
             root not in git(p.root, "rev-list", "--first-parent", tip).stdout.split():
         v.refuse(f"{old} started at {root[:12]}, as `id/{number}` says, and that commit is not on "
                  f"{p.base}, or not on the first-parent line of the tip kept: it did not start "
-                 "from the main line, as a join does. Nothing was made.")
+                 f"from the main line, as a join does. Nothing was {nothing}.")
     if git(p.root, "merge-base", "--is-ancestor", tip, p.base, check=False).returncode == 0:
         v.refuse(f"the tip kept, {tip[:12]}, is on {p.base} already: {old} landed, with no "
                  "signature -- a merge by hand -- since `join --abandon` let it go. Nothing to "
@@ -4210,7 +4440,7 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
                  p.base, check=False).stdout.strip()
     if landed:
         v.refuse(f"{old} landed already, resumed by another join: {landed[:12]}{landed[40:]} on "
-                 f"{p.base} says `{B.RESUMES}{number}`. Nothing was made.")
+                 f"{p.base} says `{B.RESUMES}{number}`. Nothing was {nothing}.")
     graph = B.read_graph(p.root, tip, root)
     line = git(p.root, "rev-list", "--first-parent", "--reverse", f"{root}..{tip}").stdout.split()
     joins: dict[str, tuple[str, str, list[tuple[str, ...]]]] = {}
@@ -4230,11 +4460,14 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
             v.refuse(f"{c[:12]} `{body.partition(chr(10))[0]}`, on the line of {old}, is a merge a "
                      f"join does not make: its second parent, {parents[1][:12]}, is neither a "
                      f"thread a `joined:` line names nor on {p.base} -- a merge by hand, or a "
-                     "`sync` that merged a copy of the branch pushed from another clone. `join "
-                     "--from` takes the merges `join` and `sync` make, and no other: open a new "
-                     "join. Nothing was made.")
+                     "`sync` that merged a copy of the branch pushed from another clone. A "
+                     "resume takes the merges `join` and `sync` make, and no other: "
+                     f"{instead}. Nothing was {nothing}.")
+    left_with = _left_with(p, old, graph, line, joins, leave, dropping)
     moved = []
     for c, (name, sha, _) in joins.items():
+        if name in leave:
+            continue                     # gone, rewritten or closed: what sends it out
         there = git(p.root, "rev-parse", "--verify", "-q", f"refs/remotes/{p.remote}/{name}",
                     check=False).stdout.strip()
         why = (f"it is on {p.base} since, at {sha[:12]}" if git(
@@ -4244,8 +4477,11 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
                if git(p.root, "merge-base", "--is-ancestor", sha, there, check=False).returncode
                else "")
         if why:
+            way = _resume_way(p, n, leave | {name},
+                              [i.strip() for i in args.drop_act or () if i.strip()], dropping, who)
             v.refuse(f"{old} merged {name} at {sha[:12]}, and {why}. A resume merges each thread "
-                     "at the commit it merged then: open a new join. Nothing was made.")
+                     f"at the commit it merged then; to resume it without that thread, `{way}`, "
+                     f"or {instead}. Nothing was {nothing}.")
         if there != sha:
             moved.append(name)
     # The acts to leave (`--drop-act`), read on the saved line as `join --drop-act` reads them.
@@ -4261,17 +4497,24 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
         missing = [i for i in wanted if i not in gone and not any(i in o for o in mine.values())]
         if named or gone or missing:
             v.refuse((f"{', '.join(named)}: a thread, not an act -- a resume merges every thread "
-                      "the join merged; to leave one out, open a new join without it"
+                      "the join merged but those it leaves out, "
+                      + ("`--drop <thread>`" if dropping else "`--without <thread>`")
                       if named else
                       f"{', '.join(gone)}: taken off already on the line of {old}, by a "
                       f"`{REMOVAL}...` commit, which the resume takes again" if gone else
                       f"no commit of {', '.join(missing)} on the line of {old}: no cascade, "
                       f"`{CASCADE}<ID>`, and no commit of corrections naming it")
-                     + ". Nothing was made.")
+                     + f". Nothing was {nothing}.")
+        # The acts of a thread left out go with it (`_left_with`), with no removal and no
+        # parking line of their own, and so do the commits it leaves: neither is an act's to
+        # leave, nor asks for another act.
+        left_acts = set(_left_acts(p, set(leave)))
+        wanted = [i for i in wanted if i not in left_acts]
+        mine = {c: o_ for c, o_ in mine.items() if c not in left_with}
         acts = set(wanted)
         while True:
             more = {o for o_ in mine.values() if o_ & acts for o in o_
-                    if not o.startswith(p.prefix)} - acts
+                    if not o.startswith(p.prefix)} - acts - left_acts
             if not more:
                 break
             acts |= more
@@ -4282,8 +4525,8 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
             for c, o_ in mine.items():
                 if o_ & acts and {o for o in o_ if not o.startswith(p.prefix)} - set(wanted):
                     say(f"  - {c[:12]} {graph[c][2].partition(chr(10))[0]}: {', '.join(sorted(o_))}")
-            say(f"Nothing was made. To leave them all: `join --from {n} "
-                + " ".join(f"--drop-act {a}" for a in sorted(acts)) + f" --who \"{who}\"`.")
+            say(f"Nothing was {nothing}. To leave them all: "
+                f"`{_resume_way(p, n, leave, acts, dropping, who)}`.")
             return 1
         for c, o_ in mine.items():
             if o_ & acts:
@@ -4293,21 +4536,29 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
     lines: dict[str, list[str]] = {}
     waits: list[str] = []
     told: list[str] = []
-    new_head = False                     # a merge request open at the head of a new delivery
+    newer: dict[str, list[tuple[str, str, str, str]]] = {}
     for c, (name, sha, requests) in joins.items():
+        if name in leave:
+            continue
         for request in requests:
             thread, element, link, at = request[:4]
             got = _code_check(p, roles, args, thread, link, at, out, element)
             told += [f"{thread}: {x}" for x in got.get("said", [])]
-            if "wait" in got:
+            if got.get("moved_to"):
+                newer.setdefault(c, []).append((element, link, got["moved_to"], got["wait"]))
+            elif "wait" in got:
                 waits.append(f"{thread}, {element}: {got['wait']}")
-                new_head = new_head or "not at the delivery's commit" in got["wait"]
             elif "ask" in got:
                 waits.append(f"for whoever runs the join -- {got['ask']}")
             else:
                 lines.setdefault(c, []).append(
                     f"{B.MERGE_REQUEST}{thread} {element} {link} {at} {got['how']}"
                     + (f" {got['head']}" if got.get("head") else ""))
+    todo = T.compute(p.root, p.remote, p.main) if newer else {}
+    renewed = _new_deliveries(p, todo, roles, args, out, joins, newer, lines, waits, told)
+    # A merge request open at another head than its delivery's commit, among what waits
+    # (`_code_check`'s words, which `_new_deliveries` keeps in the wait it says).
+    new_head = any("not at the delivery's commit" in why for why in waits)
     for line_said in told:
         say(f"  - {line_said}")
     if waits:
@@ -4316,18 +4567,29 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
         for why in waits:
             say(f"  - {why}")
         if new_head:
-            say("A merge request open at another head than its delivery's commit -- the thread "
-                "brought a new delivery since -- is not taken by a resume, which merges each "
-                "thread at the commit it merged then: that new head comes in at a new join.")
-        say(f"Where what waits is answered or comes in, `join --from {n}` again; otherwise a new "
-            "join. Nothing was made.")
+            say("A merge request open at another head than its delivery's commit comes in at "
+                "that head where the thread's delivery, read at its head of now, names it -- a "
+                "new launch whose verification names the new commit --: the thread is merged "
+                "there, and the new review reads it whole; otherwise it waits for that delivery.")
+        say("Where what waits is answered or comes in, "
+            f"`{_resume_way(p, n, leave, sorted(acts), dropping, who)}` again; or leave the "
+            "thread out, `"
+            + _resume_way(p, n, leave | {c.split(',')[0] for c in waits if c.startswith(p.prefix)},
+                          sorted(acts), dropping, who)
+            + "`. Nothing was " + ("changed" if dropping else "made") + ".")
+        return 1
+    heads = {name: sha for name, sha, _ in joins.values() if name not in leave}
+    if not _left_ties(p, who, n, heads, leave, dropping, sorted(acts)):
+        return 1
+    if renewed and not _renewed_taken(p, who, args, roles, todo, n, old, heads, renewed, leave,
+                                      sorted(acts), dropping):
         return 1
 
     m, branch = _next_join(p)
     path = p.worktree_for(branch[len(p.prefix):])
     if path.exists():
         v.refuse(f"{path} exists, where the copy of {branch} goes: remove or move it first. "
-                 "Nothing was made.")
+                 f"Nothing was {nothing}.")
     where = B.prefix(p.root)
     tree = path
     top = tree / where if where else tree
@@ -4343,6 +4605,9 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
         for c in line:
             parents, signer, body = graph[c]
             subject = body.partition("\n")[0]
+            if c in left_with:
+                left_out.append(f"{c[:12]} {subject}: {left_with[c]}")
+                continue
             same = git(tree, "rev-parse", "HEAD^{tree}").stdout == \
                 git(p.root, "rev-parse", f"{parents[0]}^{{tree}}").stdout
             if c in joins or c in mains:
@@ -4355,7 +4620,7 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
                     sha = parents[1]
                     msg = f"Merge {p.base} ({sha[:12]}) into {branch}"
                     what = f"merged {p.base} again at {sha[:12]}"
-                if same:
+                if same and sha == parents[1]:
                     new = git(tree, "commit-tree", f"{c}^{{tree}}", "-p", "HEAD", "-p", sha,
                               "-m", msg).stdout.strip()
                     git(tree, "merge", "--ff-only", "-q", new)
@@ -4366,6 +4631,16 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
                     if both:
                         raise _Stopped(c, subject, f"this join and {p.base} both created "
                                        f"{', '.join(both)}", [])
+                elif joins[c][0] in renewed:
+                    # Taken at its head of now: what this join's branch and that head both
+                    # created stops it, as before `join` merges a thread (`_renewed_taken`).
+                    both = _collisions(p, branch, sha)
+                    if both:
+                        raise _Stopped(c, subject, f"{joins[c][0]}, at its head of now "
+                                       f"{sha[:12]}, and this join both created "
+                                       f"{', '.join(both)} -- the skill of whoever holds it "
+                                       "renumbers it on its branch (`work.py renumber`)",
+                                       [], [joins[c][0]])
                 r = git(tree, "-c", "merge.conflictStyle=diff3", "-c", "rerere.enabled=false",
                         "merge", "--no-ff", "--no-commit", "-m", msg, sha, check=False)
                 if r.returncode and not git(tree, "ls-files", "-u").stdout.strip():
@@ -4470,17 +4745,36 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
             merge = git(tree, "rev-parse", "HEAD").stdout.strip()
     except BaseException as e:           # an interruption too: what this run made goes back
         _resume_back(p, tree, branch, made)
-        _resume_stopped(p, who, n, old, root, tip, e, sorted(acts))
+        _resume_stopped(p, who, n, old, root, tip, e, sorted(acts), leave, dropping)
+        return 1
+    if dropping and not _drop_abandons(p, who, tree, branch, made, old,
+                                       _resume_way(p, n, leave, sorted(acts), False, who)):
         return 1
     try:
         outcome, said = _open_join(p, who, branch, m, root)
-    except BaseException:
+    except BaseException as e:
         # A refusal of git inside it, or an interruption: its tags, the copy and the branch go
-        # back, as where the push did not go through. A claim held here refused at the start.
+        # back, as where the push did not go through. A claim held here refused at the start --
+        # with `--drop`, the open join's, which `_drop_abandons` released.
         git(p.root, "tag", "-d", f"claim/{JOIN_CLAIM}", check=False)
         git(p.root, "tag", "-d", f"id/{m}", check=False)
         _resume_back(p, tree, branch, made)
+        if dropping:
+            say(f"{old} is abandoned, its tip kept in `{shown}`, and {branch} could not be opened ("
+                + ("a refusal, said above" if isinstance(e, SystemExit) else
+                   (str(e) or type(e).__name__)[-300:])
+                + f"). `{_resume_way(p, n, leave, sorted(acts), False, who)}` resumes it without "
+                "what this run left. What this run made here is removed.")
         raise
+    if outcome != "ok" and dropping:
+        _resume_back(p, tree, branch, made)
+        say(f"{old} is abandoned, its tip kept in `{shown}`, and {branch} could not be opened "
+            f"({said}): another join may have been opened a moment ago, or, where the remote did "
+            f"not answer, {branch} itself -- `list` says; {branch} open goes on from the remote, "
+            "in a copy `join` makes again. When no "
+            f"join is open, `{_resume_way(p, n, leave, sorted(acts), False, who)}` resumes it "
+            "without what this run left. What this run made here is removed.")
+        return 1
     if outcome != "ok":
         _resume_back(p, tree, branch, made)
         v.refuse(f"{branch} could not be opened ({said}): another join may have been opened a "
@@ -4491,9 +4785,11 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
         say(f"  taken: {row}")
     for row in left_out:
         say(f"  left: {row}")
+    moved = [x for x in moved if x not in renewed]
     if moved:
         say(f"Moved on since the join merged them, merged again at the commit of then: "
             f"{', '.join(moved)}. What came after waits for a later join.")
+    _left_said(p, old, branch, joins, leave, renewed)
     shared = sorted({o for owners_ in skip.values() for o in owners_.split(", ")
                      if o.startswith(p.prefix)})
     if shared:
@@ -4519,6 +4815,370 @@ def _join_resume(p: Project, who: str, args, roles: dict) -> int:
     return 0
 
 
+def _join_leave(p: Project, who: str, args, roles: dict) -> int:
+    """`join --drop <thread>`, from `v.PARTIAL_LANDING_SINCE` pinned on the open join's branch: a
+    thread the join merged left out of it. The join is resumed without it, from where it started
+    (`_resume_built`): its line read from the tip of its branch, this clone's -- the cascades and
+    the corrections are not pushed before `--finish` --, built here with the thread's merge, the
+    cascades of its acts, the corrections of its text and of its acts and the acts of decision
+    left; then the join abandoned, its tip kept in `salvataggio/`, and the resume opened with the
+    same reservations and a new review. A commit that does not apply as it was stops it before
+    anything is abandoned: the join stays open as it was. Refused before anything: no join open,
+    one landed, the branch here behind or apart from the remote's, a thread the join did not
+    merge, changes not committed in the join's copy, a merge, a revert or a cherry-pick in
+    progress there, and below the pin."""
+    held = p.held(B.CLAIM_REF).get(JOIN_CLAIM)
+    if not held:
+        v.refuse("no join is open: `join --drop` leaves a thread out of the join that is open. A "
+                 "join abandoned is resumed without it by `join --from <n> --without <thread>`.")
+    branch = held.get("branch", "")
+    number = branch[len(p.prefix):]
+    local = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                check=False).stdout.strip()
+    ref = branch if local else f"refs/remotes/{p.remote}/{branch}"
+    since = v.PARTIAL_LANDING_SINCE
+    if not v.rules_hold(B.project_at(p.root, ref), since):
+        v.refuse(f"`join --drop` is of {since} pinned on the join's branch, which pins "
+                 f"{B.project_at(p.root, ref).get('framework_version')}: adopt {since} first, at a "
+                 "join. Below it a thread merged is left out by abandoning the join, `join "
+                 "--abandon`, and a join without it. Nothing was changed.")
+    branch, tree = _join_local(p, "--drop")
+    if git(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        v.refuse(f"{tree} has changes not committed: `join --corrections --who \"{who}\"` commits "
+                 "them first, by owner, and `--drop` leaves out what is the thread's. Nothing was "
+                 "changed.")
+    mark = git(p.root, "rev-parse", "--verify", "-q", f"{B.RESERVED_REF}{number}^{{commit}}",
+               check=False).stdout.strip()
+    if not mark or mark != _join_root(p):
+        v.refuse(f"`id/{number}` is {'not here' if not mark else f'at {mark[:12]}'}, and the claim "
+                 f"of {branch} at {_join_root(p)[:12]}: the claim of a join and the reservation "
+                 "of its number are made at one commit, where it started, which the resume starts "
+                 "from. Say it to whoever keeps the framework. Nothing was changed.")
+    leave = {x if x.startswith(p.prefix) else p.prefix + x for x in args.drop}
+    merged = {name for name, _ in _joined(p, branch)}
+    stray = sorted(leave - merged)
+    if stray:
+        v.refuse(f"{', '.join(stray)}: not a thread {branch} merged -- it merged "
+                 f"{', '.join(sorted(merged)) or 'none'} --: a thread not merged is left out by "
+                 "not naming it at the next run of `join`. Nothing was changed.")
+    tip = git(p.root, "rev-parse", branch).stdout.strip()
+    return _resume_built(p, who, args, roles, int(number[len(B.JOIN):]), tip, mark, leave, True)
+
+
+def _resume_way(p: Project, n: int, leave, acts, dropping: bool, who: str) -> str:
+    """The command that resumes `ricongiungimento-<n>` without the threads `leave` and the acts
+    `acts`: `join --drop`, on the open join, `dropping`; `join --from <n> --without` otherwise."""
+    short = lambda t: t[len(p.prefix):] if t.startswith(p.prefix) else t
+    head = ("join " + " ".join(f"--drop {short(t)}" for t in sorted(leave)) if dropping else
+            f"join --from {n}" + "".join(f" --without {short(t)}" for t in sorted(leave)))
+    return head + "".join(f" --drop-act {a}" for a in sorted(acts)) + f" --who \"{who}\""
+
+
+def _left_acts(p: Project, leave: set[str]) -> dict[str, str]:
+    """The acts of the threads `leave`, each with its thread: every identifier reserved for its
+    branch, and every one it took -- each number it created has a reservation of its own, and
+    what it took stays its own until `--close`."""
+    out: dict[str, str] = {}
+    for ref in (B.RESERVED_REF, B.CLAIM_REF):
+        for tag, c in p.held(ref).items():
+            if c.get("branch") in leave:
+                out[tag.rsplit("/", 1)[-1]] = c["branch"]
+    return out
+
+
+def _left_with(p: Project, old: str, graph: dict, line: list[str], joins: dict,
+               leave: set[str], dropping: bool) -> dict[str, str]:
+    """What a resume leaves out with the threads `leave` (4.16.0, Q6), each commit of the line
+    with why: the merge whose `joined:` line names one; the cascade of one of its acts; a commit
+    of corrections whose `corrects:` lines name one or an act of one -- shared, whole, the other
+    owners said --; a removal whose `reverts:` lines all name commits left. Refused, a thread the
+    join did not merge. What the threads that stay rest on or name of theirs is read at the heads
+    the resume merges them at (`_left_ties`)."""
+    if not leave:
+        return {}
+    merged = {name for name, _, _ in joins.values()}
+    stray = sorted(leave - merged)
+    if stray:
+        v.refuse(f"{', '.join(stray)}: not a thread {old} merged -- it merged "
+                 f"{', '.join(sorted(merged)) or 'none'} --: a thread not merged is left out by "
+                 "not naming it. Nothing was " + ("changed" if dropping else "made") + ".")
+    acts = _left_acts(p, leave)
+    gone: dict[str, str] = {}
+    for c in line:
+        parents, _, body = graph[c]
+        subject, _, rest = body.partition("\n")
+        if c in joins and joins[c][0] in leave:
+            gone[c] = f"the merge of {joins[c][0]}, left out"
+        elif len(parents) == 1 and subject.startswith(CASCADE) \
+                and subject[len(CASCADE):].strip() in acts:
+            gone[c] = (f"the cascade of an act of {acts[subject[len(CASCADE):].strip()]}, left "
+                       "out with it")
+        elif len(parents) == 1 and subject.startswith(CORRECTIONS):
+            named = {x[len(CORRECTS):].strip() for x in rest.splitlines() if x.startswith(CORRECTS)}
+            theirs = {x for x in named if x in leave or x in acts}
+            if theirs:
+                others = sorted(named - theirs)
+                gone[c] = (f"a correction of {', '.join(sorted(theirs))}, left out with it"
+                           + (f"; shared with {', '.join(others)}, whose lines go back to the "
+                              "text before it, which the new review reads again" if others else ""))
+    for c in line:
+        parents, _, body = graph[c]
+        subject, _, rest = body.partition("\n")
+        reverted = [x[len(REVERTS):].strip() for x in rest.splitlines() if x.startswith(REVERTS)]
+        if len(parents) == 1 and subject.startswith(REMOVAL) and reverted \
+                and all(x in gone for x in reverted):
+            gone[c] = "a removal of commits left out"
+    return gone
+
+
+def _left_ties(p: Project, who: str, n: int, heads: dict[str, str], leave: set[str],
+               dropping: bool, named_acts: list[str]) -> bool:
+    """The threads a resume keeps, each at the head it merges it at -- the head of now for one
+    whose new delivery it takes (`_new_deliveries`) --, against the threads `leave` it leaves out
+    (4.16.0, Q6): one whose code rests on a decision one of them holds stops it (False), with the
+    command that leaves both; one that names an element of theirs is said."""
+    if not leave:
+        return True
+    acts = _left_acts(p, leave)
+    ties = sorted({(name, dec, f"{p.prefix}{other}" if f"{p.prefix}{other}" in leave
+                    else acts[dec])
+                   for name, sha in heads.items()
+                   if not name[len(p.prefix):].startswith(B.PARKING)
+                   for dec, other in T.decisions_on(p.root, sha, names_on(p))
+                   if f"{p.prefix}{other}" in leave or dec in acts})
+    if ties:
+        for name, dec, holder in ties:
+            say(f"{name}: its code rests on {dec}, which {holder} holds -- resumed without "
+                f"{holder}, the join would bring that code without the decision.")
+        say("Nothing was " + ("changed" if dropping else "made") + ". To leave them all out: `"
+            + _resume_way(p, n, leave | {t[0] for t in ties}, named_acts, dropping, who) + "`.")
+        return False
+    for name, ident, other in _named_elsewhere(p, heads, acts):
+        say(f"{name} names {ident}, of {other}, which this resume leaves out: resumed without it, "
+            "the join's branch names an element it does not hold.")
+    return True
+
+
+def _new_deliveries(p: Project, r: dict, roles: dict, args, out: list, joins: dict,
+                    newer: dict, lines: dict, waits: list[str], told: list[str]) -> list[str]:
+    """A resume's thread whose merge request is open at another head than the delivery's commit
+    it merged (4.16.0, D-3 a): where the thread's delivery, read at its head of now, names that
+    head for each such request, the thread is merged at its head of now, each request asked of the
+    forge again at the delivery that head names -- the `joined:` line says the new head, and the
+    new review reads it whole --; otherwise the request waits, said. What that delivery brings
+    beyond the requests of then waits too, as step 1 reads it: a merge request no
+    `merge-request:` line of then names, and a change written closed with no line but under
+    `--merged`. `r`, the to-do, which reads each delivery at its thread's head of now. The
+    threads merged anew; the merges' lines and `joins` rewritten for them."""
+    renewed: list[str] = []
+    if not newer:
+        return renewed
+    links = {name: t.get("links", {}) for name, t in r.get("open", {}).items()}
+    for c, pending in newer.items():
+        name, sha, requests = joins[c]
+        there = git(p.root, "rev-parse", "--verify", "-q", f"refs/remotes/{p.remote}/{name}",
+                    check=False).stdout.strip()
+        now = links.get(name, {})
+        late = [(element, wait, now.get(element)) for element, link, head, wait in pending
+                if tuple(now.get(element) or ()) != (link, head)]
+        # What its delivery at the head of now brings beyond the requests of then, as step 1
+        # reads it before `join` merges a thread (`_code_gate`): a merge request no
+        # `merge-request:` line of the join resumed names -- delivered after then, the forge was
+        # not asked of it -- waits; a change written closed with no line comes in as `--merged`
+        # says.
+        then = {request[1] for request in requests}
+        closed = {e: s for e, s in r.get("open", {}).get(name, {}).get("implemented", {}).items()
+                  if e not in then}
+        more = [f"{name}, {element}: its delivery at its head of now, {there[:12] or 'none'}, "
+                f"brings its merge request, {now[element][0]} @ {now[element][1][:12]}, which no "
+                "`merge-request:` line of the join resumed names: delivered after then, its code "
+                "was not asked of the forge, as `join` asks it before a merge"
+                for element in sorted(set(now) - then)]
+        # A request of then whose element names another merge request at the head of now is
+        # read as a new one: the rule of one request per repository is `_code_gate`'s, not
+        # `_code_check`'s.
+        was = {request[1]: request[2] for request in requests}
+        more += [f"{name}, {element}: its delivery at its head of now names another merge "
+                 f"request, {now[element][0]}, than the `merge-request:` line of the join resumed, "
+                 f"{was[element]}: its code was not asked of the forge, as `join` asks it before "
+                 "a merge"
+                 for element in sorted(e for e in then if now.get(e) and now[e][0] != was[e])]
+        if name in args.merged:
+            told += [f"{name}: {element} is written `{state}` at its head of now with no line of "
+                     "its merge request, its code merged or none, as whoever runs the join says"
+                     for element, state in sorted(closed.items())]
+        else:
+            more += [f"{name}, {element}: written `{state}` at its head of now with no line of its "
+                     "merge request, which no `merge-request:` line of the join resumed names, "
+                     "and nothing tells the resume its code is merged -- merged, or no code to "
+                     f"merge, `--merged {name[len(p.prefix):]}`, as `join` asks it"
+                     for element, state in sorted(closed.items())]
+        if late or not there or more:
+            waits += [f"{name}, {element}: {wait} -- its delivery at its head of now, "
+                      f"{there[:12] or 'none'}, names "
+                      + (f"{got[1][:12]}" if got else "no merge request of it")
+                      for element, wait, got in late] + more
+            continue
+        fresh: list[str] = []
+        for request in requests:
+            thread, element, link, at = request[:4]
+            link, at = tuple(now.get(element) or (link, at))
+            got = _code_check(p, roles, args, thread, link, at, out, element)
+            told += [f"{thread}: {x}" for x in got.get("said", [])]
+            if "wait" in got or "ask" in got:
+                waits.append(f"{thread}, {element}: {got.get('wait') or got.get('ask')}")
+                break
+            fresh.append(f"{B.MERGE_REQUEST}{thread} {element} {link} {at} {got['how']}"
+                         + (f" {got['head']}" if got.get("head") else ""))
+        else:
+            lines[c] = fresh
+            joins[c] = (name, there, requests)
+            renewed.append(name)
+            told.append(f"{name}: its new delivery names the head of its merge request, so it is "
+                        f"merged at its head of now, {there[:12]}, not at {sha[:12]}: the new "
+                        "review reads it whole")
+    return renewed
+
+
+def _renewed_taken(p: Project, who: str, args, roles: dict, r: dict, n: int, old: str,
+                   heads: dict[str, str], renewed: list[str], leave: set[str], acts: list[str],
+                   dropping: bool) -> bool:
+    """The threads a resume merges at their head of now (`_new_deliveries`), taken as `join` takes
+    a thread, with what it reads before a merge read at that head: that it is ready, as the to-do
+    reads it (`r["ready"]`); the decisions its code rests on (`_tie_waits`), the rest of the
+    threads of `heads` brought with it -- each decision as its holder's head of now holds it, as
+    `join` reads a thread an open join merged before; `--finish` reads the ties again
+    (`_untied`) --; those a thread of `heads` that stays rests on and it holds, as it holds them
+    there, and a thread resting on one that waits, waiting too; what it brings, shown
+    (`_before_merging`), and the elements of an open thread the resume does not bring that it
+    names, said; the numbers it created with no reservation of its own (`_unreserved`) -- those
+    the join's branch created too, before its merge, are read where that merge is made again
+    (`_collisions`). Its code, beyond the requests of then, is read by `_new_deliveries`. One that
+    does not pass stops the resume before anything is made (False), with the command that leaves
+    it out too: it waits for a later join."""
+    stays = set(heads)
+    why: dict[str, list[str]] = {name: ["it is not ready there, as the to-do reads it: a join "
+                                        "merges the threads that are ready"]
+                                 for name in renewed if name not in r.get("ready", [])}
+    for name, rows in _tie_waits(p, r, args, renewed, stays - set(renewed), resume=True).items():
+        why.setdefault(name, []).extend(rows)
+    # A thread that stays, at the head it is merged at, whose code rests on a decision a thread
+    # merged at its head of now holds: read at that head, as `join` reads a holder; and one
+    # resting on a thread that waits for what is read up to here waits too, so that the line said
+    # leaves out both, as `_left_ties` would ask the run after -- not for a number read below.
+    main = r.get("tree")
+    while True:
+        more: dict[str, list[str]] = {}
+        for name in sorted(stays - set(why)):
+            if name[len(p.prefix):].startswith(B.PARKING):
+                continue
+            for dec, other in T.decisions_on(p.root, heads[name], names_on(p)):
+                holder = f"{p.prefix}{other}"
+                if main is not None and main.decisions.get(dec) == "accepted":
+                    continue
+                tree = r.get("trees", {}).get(holder)
+                held = tree.decisions.get(dec) if tree is not None else None
+                if holder in why:
+                    more.setdefault(name, []).append(
+                        f"its code rests on {dec}, which {holder} holds, and {holder} waits too")
+                elif holder in renewed and held != "accepted":
+                    more.setdefault(name, []).append(
+                        f"its code rests on {dec}, which {holder}, at its head of now "
+                        f"{heads[holder][:12]}, does not hold accepted ({held or 'not there'}): "
+                        "it waits until the decision is taken there")
+        if not more:
+            break
+        why.update(more)
+    if not why:
+        _before_merging(p, r, renewed, sorted(stays), roles)
+        reserved = {tag.rsplit("/", 1)[-1]: c.get("branch", "")
+                    for tag, c in p.held(B.RESERVED_REF).items()}
+        for name, ident, other in _named_elsewhere(
+                p, {x: heads[x] for x in renewed},
+                {i: o for i, o in reserved.items()
+                 if o in r.get("open", {}) and o not in stays and o not in leave}):
+            say(f"{name} names {ident}, reserved for {other}, which this join does not bring: "
+                "merged without it, the join's branch names an element it does not hold.")
+        for name in renewed:
+            unheld = _unreserved(p, name, heads[name])
+            if unheld:
+                why[name] = [f"it created {', '.join(unheld)} with no reservation of its own -- "
+                             "written with none, or reserved for another branch --, which "
+                             "`BR003` asks: the skill of whoever holds it renumbers it on its "
+                             "branch (`work.py renumber`)"]
+    if not why:
+        return True
+    say(f"{old} is not resumed: a thread merged at its head of now comes in as `join` takes a "
+        "thread, with what `join` reads before a merge read at that head, and a thread that "
+        "stays, at the head it is merged at, rests on the decisions it holds there.")
+    for name, rows in why.items():
+        for row in rows:
+            say(f"  - {name}, at {heads[name][:12]}: {row}")
+    say(f"To resume it without {'them' if len(why) > 1 else 'that thread'}, which "
+        f"{'wait' if len(why) > 1 else 'waits'} for a later join: "
+        f"`{_resume_way(p, n, set(leave) | set(why), acts, dropping, who)}`. Nothing was "
+        + ("changed" if dropping else "made") + ".")
+    return False
+
+
+def _left_said(p: Project, old: str, branch: str, joins: dict, leave: set[str],
+               renewed: list[str]) -> None:
+    """What a resume says of the threads it left out, and of those it merged at a new head."""
+    if renewed:
+        say(f"Merged at their head of now, their new delivery: {', '.join(renewed)} -- the "
+            "`joined:` line says the new head, and the new review reads the thread whole.")
+    if not leave:
+        return
+    say(f"Left out of {branch}: {', '.join(sorted(leave))}. Each keeps its branch and its claims, "
+        "as after `join --abandon`, and waits for a later join; no merge of it is on the new "
+        "branch, so `--close` does not touch it.")
+    for name, sha, requests in joins.values():
+        if name not in leave:
+            continue
+        for request in requests:
+            thread, element, link, at, how = request[:5]
+            merged = how in ("merged", "merged-elsewhere")
+            if not merged and how in B.MERGE_METHODS and GITHUB_PR.fullmatch(link):
+                pr = _gh_json(_gh("pr", "view", link, "--json", "state"))
+                merged = bool(pr) and pr.get("state") == "MERGED"
+            if merged:
+                say(f"{name}: its code, {link} ({element}), is merged on the forge and stays "
+                    "merged there: the join after counts it merged, as after `join --abandon`.")
+
+
+def _drop_abandons(p: Project, who: str, tree: Path, branch: str, made: list[str],
+                   old: str, way: str) -> bool:
+    """`join --drop`, its line built: the open join abandoned and its tip kept
+    (`_join_abandon`), what it says but the line that resumes it -- this run resumes it. Refused,
+    what this run made is removed and the join is open as it was. Stopped otherwise -- an
+    interruption, an error it does not refuse --, what this run made is removed all the same,
+    and the stop goes on: whether the abandonment reached the remote, `list` says, and `way`
+    resumes the join where it did."""
+    said = io.StringIO()
+    shown = lambda: sys.stdout.write("".join(
+        x if not x.startswith("To resume it") else x[x.find("Here: "):] if "Here: " in x else ""
+        for x in said.getvalue().splitlines(True)))
+    try:
+        with contextlib.redirect_stdout(said):
+            _join_abandon(p, who)
+    except BaseException as e:           # an interruption too: what this run made goes back
+        shown()
+        _resume_back(p, tree, branch, made)
+        if isinstance(e, SystemExit):
+            say(f"{old} could not be abandoned, so it is not resumed: what this run made here is "
+                "removed, and the join is open as it was -- but where the remote did not answer "
+                "the push, the abandonment may have landed: `list` says, and then "
+                f"`{way}` resumes it without what this run left.")
+        else:
+            say(f"The abandonment of {old} stopped ({(str(e) or type(e).__name__)[-300:]}), so "
+                f"it is not resumed: what this run made here is removed. Whether {old} is still "
+                "open, `list` says: open, it is as it was; abandoned, its tip is kept in "
+                f"`salvataggio/`, and `{way}` resumes it without what this run left.")
+        raise
+    shown()
+    return True
+
+
 def _resume_back(p: Project, tree: Path, branch: str, made: list[str]) -> None:
     """What a resume made here removed: the operation in progress in its copy, the copy and the
     branch, those this run created and no other."""
@@ -4532,18 +5192,30 @@ def _resume_back(p: Project, tree: Path, branch: str, made: list[str]) -> None:
 
 
 def _resume_stopped(p: Project, who: str, n: int, old: str, root: str, tip: str,
-                    stop: BaseException, acts: list[str]) -> None:
+                    stop: BaseException, acts: list[str], leave: set[str] = frozenset(),
+                    dropping: bool = False) -> None:
     """What a stopped resume says: where, what, the commits of the saved line that wrote the files
-    left, and the way on -- an act among their writers left too, `--drop-act`, or a new join."""
+    left, and the way on -- an act among their writers left too, `--drop-act`, or a new join. From
+    4.16.0 a thread among them -- its merge, or a correction of it -- left too, `--without`, or
+    `--drop` where the resume leaves a thread out of the open join (`dropping`), which a stop
+    leaves open as it was; and the threads the stop names, those left too."""
     if not isinstance(stop, _Stopped):
         say(f"The resume of {old} stopped" + (" on a refusal, said above" if isinstance(
             stop, SystemExit) else f": {(str(stop) or type(stop).__name__)[-300:]}")
-            + ". Nothing was opened: the branch "
-            "and the copy this run made are removed, nothing was pushed.")
+            + ". Nothing was opened: the branch and the copy this run made are removed, nothing "
+            "was pushed" + (f"; {old} is open as it was." if dropping else "."))
         return
     at = f"{stop.sha[:12]} `{stop.subject}`" if stop.sha else stop.subject
     say(f"The resume of {old} stopped at {at}: {stop.why}"
         + (f", in {', '.join(stop.paths)}" if stop.paths else "") + ".")
+    if stop.threads:
+        say(f"Without {', '.join(stop.threads)}, which "
+            + ("wait" if len(stop.threads) > 1 else "waits") + " for a later join: "
+            f"`{_resume_way(p, n, set(leave) | set(stop.threads), acts, dropping, who)}`"
+            + ("." if dropping else "; or a new join.")
+            + " Nothing was opened: the branch and the copy this run made are removed, nothing "
+            "was pushed" + (f"; {old} is open as it was." if dropping else "."))
+        return
     saved_line = B.join_line(p.root, tip, p.base)
     owners, _, _ = _join_owners(p, saved_line)
     on = set(saved_line.commits)
@@ -4552,22 +5224,32 @@ def _resume_stopped(p: Project, who: str, n: int, old: str, root: str, tip: str,
         rows = git(p.root, "--literal-pathspecs", "log", "--full-history", "--no-merges",
                    "--format=%H%x00%s", f"{root}..{tip}", "--", path.split(" (", 1)[0],
                    check=False).stdout.splitlines()
-        named = [(c, s) for c, _, s in (r.partition("\x00") for r in rows) if c in on]
+        named = [(c, s) for c, _, s in (r.partition("\x00") for r in rows)
+                 if c in on or c in owners]
         for c, s in named:
             writers[c] = s
         say(f"  {path}, written on the line of {old} by: "
             + ("; ".join(f"{c[:12]} {s}" for c, s in named) or "no commit of the line"))
     more = sorted({o for c in writers for o in owners.get(c, ()) if not o.startswith(p.prefix)}
-                  - set(acts))
+                  - set(acts) - set(_left_acts(p, set(leave))))
+    threads = sorted({o for c in writers for o in owners.get(c, ()) if o.startswith(p.prefix)}
+                     - set(leave))
     if more:
-        say(f"To resume it without what an act wrote there: `join --from {n} "
-            + " ".join(f"--drop-act {a}" for a in sorted(set(acts) | set(more)))
-            + f" --who \"{who}\"`. Or a new join.")
-    else:
+        say(f"To resume it without what an act wrote there: "
+            f"`{_resume_way(p, n, leave, set(acts) | set(more), dropping, who)}`.")
+    if threads:
+        say(f"Without what a thread wrote there -- its merge, or a correction of it: "
+            f"`{_resume_way(p, n, set(leave) | set(threads), acts, dropping, who)}`.")
+    if not more and not threads and dropping:
+        say(f"No other act or thread of {old} wrote it: {old} stays open as it was, and what is "
+            f"left out of it is left with `join --abandon` and a new join.")
+    elif not more and not threads:
         say(f"No act of {old} wrote it: open a new join, `join --who \"{who}\"` with the threads "
             "to merge.")
+    elif not dropping:
+        say("Or a new join.")
     say("Nothing was opened: the branch and the copy this run made are removed, nothing was "
-        "pushed.")
+        "pushed" + (f"; {old} is open as it was." if dropping else "."))
 
 
 def _owed(root: Path, merge: str) -> None:
@@ -4593,14 +5275,20 @@ def _owed(root: Path, merge: str) -> None:
 def cmd_join(p: Project, args) -> int:
     # A join abandoned resumed (`v.PARTIAL_LANDING_SINCE`): it fetches and pushes, `--drop-act`
     # with it included, so that the saved tips and the reservations are the remote's.
+    if getattr(args, "without", None) and getattr(args, "resume", None) is None:
+        v.refuse("`--without` goes with `--from`: it resumes a join abandoned without that "
+                 "thread. On the join that is open, `--drop <thread>` leaves it out.")
     if getattr(args, "resume", None) is not None:
+        if getattr(args, "drop", None):
+            v.refuse("`--drop` leaves a thread out of the join that is open, `--from` resumes one "
+                     "abandoned: with `--from`, `--without <thread>` leaves it out.")
         if args.threads or args.no_threads or args.finish or args.merge or args.close \
                 or args.abandon or getattr(args, "corrections", False) \
                 or getattr(args, "review", None):
             v.refuse("`--from` resumes a join abandoned with the threads it merged: no thread is "
                      "named with it, nor `--no-threads`, `--finish`, `--merge`, `--close`, "
                      "`--abandon`, `--corrections` or `--review`, which are of the other steps. "
-                     "`--drop-act`, `--out` and the answers of step 1 go with it.")
+                     "`--without`, `--drop-act`, `--out` and the answers of step 1 go with it.")
         if args.resume < 1:
             v.refuse(f"`--from {args.resume}`: the number of a join, as its branch "
                      f"`{p.prefix}{B.JOIN}<n>` carries it.")
@@ -4611,6 +5299,23 @@ def cmd_join(p: Project, args) -> int:
             setattr(args, flag, {x if x.startswith(p.prefix) else p.prefix + x
                                  for x in getattr(args, flag) or []})
         return _join_resume(p, who, args, roles)
+    # A thread left out of the open join (4.16.0, Q6): the resume built, the join abandoned and
+    # the resume opened, so it fetches and pushes, `--drop-act` with it included.
+    if getattr(args, "drop", None):
+        if args.threads or args.no_threads or args.finish or args.merge or args.close \
+                or args.abandon or getattr(args, "corrections", False) \
+                or getattr(args, "review", None):
+            v.refuse("`--drop` leaves a thread the open join merged out of it: no thread is named "
+                     "with it, nor `--no-threads`, `--finish`, `--merge`, `--close`, `--abandon`, "
+                     "`--corrections` or `--review`, which are of the other steps. `--drop-act`, "
+                     "`--out` and the answers of step 1 go with it.")
+        if getattr(args, "out", None):
+            args.out = _outside(p, args.out, "the diffs of the commits after a delivery are")
+        roles, who = _joiner(p, args)
+        for flag in ("merged", "merged_elsewhere"):
+            setattr(args, flag, {x if x.startswith(p.prefix) else p.prefix + x
+                                 for x in getattr(args, flag) or []})
+        return _join_leave(p, who, args, roles)
     # The two steps of the review that work on the join's copy alone: no fetch, no push, so that
     # under the sandbox they are the session's (`v.PARTIAL_LANDING_SINCE`).
     local = getattr(args, "corrections", False) or getattr(args, "drop_act", None)
@@ -5087,7 +5792,8 @@ def cmd_sync(p: Project, args) -> int:
                 "are in one tree, two rows of `entries:` become one without a word and two files "
                 "carry one name. Renumber the ones this branch created -- `work.py renumber <ID>` "
                 "for each, which reserves the new number and commits -- and run `sync` again."
-                + (f" {AT_JOIN}" if branch[len(p.prefix):].startswith(B.JOIN) else ""))
+                + (f" {_at_join(p, 'HEAD')}" if branch[len(p.prefix):].startswith(B.JOIN)
+                   else ""))
             return 1
         # What this merge brings in, recorded where only this worktree reads it: `--continue`
         # finishes this merge and no other, and another session's fetch moving `origin/main`
@@ -5116,7 +5822,8 @@ def cmd_sync(p: Project, args) -> int:
         if both:
             v.refuse(f"this branch and {into} both created {', '.join(both)}: abort the merge "
                      "(`git merge --abort`), renumber (`work.py renumber <ID>`), and run `sync` "
-                     "again." + (f" {AT_JOIN}" if branch[len(p.prefix):].startswith(B.JOIN)
+                     "again." + (f" {_at_join(p, 'HEAD')}"
+                                 if branch[len(p.prefix):].startswith(B.JOIN)
                                  else ""))
         unmerged = git(top, "ls-files", "-u").stdout.strip()
         if unmerged:
@@ -5666,6 +6373,17 @@ def main() -> int:
                         "salvataggio/ricongiungimento-<N> keeps, as a join of its own, from where "
                         "it started, its signatures left; with --drop-act, without that act; a "
                         "commit that does not apply as it was stops it, and nothing is opened")
+    j.add_argument("--drop", action="append", metavar="THREAD",
+                   help="from 4.16.0 pinned on the join's branch: leave out a thread the open join "
+                        "merged -- the join built again without it from where it started, its "
+                        "merge, the cascades of its acts, the corrections of it and the acts of "
+                        "decision left, then abandoned, kept in salvataggio/, and opened again as "
+                        "a resume with a new review; repeated for threads tied together; with "
+                        "--drop-act, without that act too; a commit that does not apply as it was "
+                        "stops it, and nothing changes")
+    j.add_argument("--without", action="append", metavar="THREAD",
+                   help="with --from: the join abandoned resumed without that thread, as --drop "
+                        "leaves it out of the join that is open")
     j.add_argument("--review", choices=tuple(REVIEWS),
                    help="with --finish: the review the join had, `full`, or `one-pass` in a "
                         "lightning join for a hotfix; written as `Revisione:` beside its signature")

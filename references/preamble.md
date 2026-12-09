@@ -288,8 +288,9 @@ cascade and its corrections in one commit, with a line in the parking lot where 
 hand that conflicts is still a correction, and a removal no command reads, whose act the meeting
 cards still count --; every
 removal is followed by a whole pass, then at most three on the corrections alone;
-and once the passes are spent, substance is only taken off -- an act, a thread by abandoning the
-join, or the whole join -- (`agents/reviser.md`). A join abandoned and resumed by `join --from`,
+and once the passes are spent, substance is only taken off -- an act, a thread by `join --drop`,
+which builds the join again without it, or the whole join -- (`agents/reviser.md`). A join
+abandoned and resumed by `join --from`, or built again without a thread by `join --drop`,
 from 4.16.0 pinned on the join's branch, or no version that reads, starts the whole review again,
 from a whole pass, the passes of the one abandoned counting for nothing.
 A brief keeps up to three passes wherever it is written: it reaches no join, and a code session

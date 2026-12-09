@@ -39,10 +39,11 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   at most after it, each on what the one before changed, and at a join every removal a whole
   pass again, with three at most after it (step 3); a plan, a brief included, keeps three in all.
   From 4.16.0 pinned, or no version that reads, a join resumed by `join --from <n>` from one
-  abandoned has a review of its own, from a whole pass: the passes of the abandoned join count
-  for nothing, neither among the three nor for whether they are spent -- its log stays in its
-  saved tip, the tag `salvataggio/ricongiungimento-<n>`, and the resumed join's log begins with
-  a `resumes:` line that names that tag, and no `read:` line --;
+  abandoned, or built again without a thread by `join --drop <thread>` or
+  `join --from <n> --without <thread>`, has a review of its own, from a whole pass: the passes
+  of the abandoned join count for nothing, neither among the three nor for whether they are
+  spent -- its log stays in its saved tip, the tag `salvataggio/ricongiungimento-<n>`, and the
+  resumed join's log begins with a `resumes:` line that names that tag, and no `read:` line --;
 - **the logs of the threads**, at a join where the project pins 4.12.0 or later, or no version
   that reads: the path of `_filoni/<slug>/revisione.md` of each thread and parking branch it
   lands, which you pass the critic with the diff;
@@ -165,10 +166,11 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    person's corrections; spent before a removal, they stay spent after it, the passes after its
    whole pass being on your fixes alone. From then on substance is not corrected, only taken
    off, and each substance objection you hand back says what would go: the act, by `join --drop-act`, with any
-   act it shares a commit with; a thread, by abandoning the join and opening it again without
-   it; the whole join, abandoned and opened again, where the substance lies in what is no act's
-   nor thread's: the rest committed with the views, the corrections of the rest, the commit of
-   the acts of decision. With a pass left, an act may be left too, and `join --drop-act` is
+   act it shares a commit with; a thread, by `join --drop <thread>`, which builds the join again
+   without it and opens it with a review of its own, from a whole pass; the whole join,
+   abandoned and opened again, where the substance lies in what is no act's nor thread's: the
+   rest committed with the views, the corrections of the rest, the commit of the acts of
+   decision. With a pass left, an act may be left too, and `join --drop-act` is
    the way, which resolves no conflict; a revert that conflicts there, resolved by hand, is a
    correction, with the lines it resolved, and a removal no command reads: the meeting cards
    still count the act, no parking line is written but by hand, and the act is not named to
@@ -221,9 +223,10 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    the line `read: <commit> <whole|changed|fixes>`, with the commit read the caller gave you:
    `whole` for a whole pass, the first and each after a removal; `changed` for a pass on the
    diff the caller made from the commit the log last read; `fixes` for a pass on your fixes,
-   not committed, above that commit. The log of a join `join --from` resumed begins with its
-   `resumes:` line and has no `read:` line: your first block there is `whole`, and the log of
-   the abandoned join, in `salvataggio/`, is not read as passes of this one. Each fix names the
+   not committed, above that commit. The log of a join `join --from` resumed, or `join --drop`
+   built again without a thread, begins with its `resumes:` line and has no `read:` line: your
+   first block there is `whole`, and the log of the abandoned join, in `salvataggio/`, is not
+   read as passes of this one. Each fix names the
    act or the thread whose text it corrects,
    where the diff shows it: the split that counts is the one `join --corrections` makes, by
    blame, which appends a `corrections:` line for each commit it made.

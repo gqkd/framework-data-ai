@@ -392,7 +392,10 @@ the trial of 7/12 found, under `.git/worktrees/` the worktree's own folder alone
 `git config --local` closed --: by that, a commit in a thread's worktree succeeds, where the plan of this version had assumed it would not. What it does not let through,
 with this configuration and no network allowed: `work.py open` and `join`, which create a worktree
 beside the repository, in the parent folder; a push and a fetch -- `work.py list`, `sync`,
-`release`, `delegate`, `revoke` and the steps of `join` that reach the remote --, which need the
+`release`, `delegate`, `revoke` and the steps of `join` that reach the remote, from 4.16.0 pinned
+on the join's branch, or no version that reads, `join --drop` among them, which builds the join
+again in a worktree beside the repository, then abandons the one open and opens the one built
+--, which need the
 network or, for a remote on disk, a folder outside the repository. Those are the person's to run,
 and the `contribute` skill says so rather than retrying them; `reserve` and `renumber` are let out,
 above. `work.py check` reaches no remote: it writes in the worktree, in `$TMPDIR` and in the shared

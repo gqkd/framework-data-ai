@@ -486,14 +486,16 @@ project does not say -- and gives the yes that lands it. Without the sandbox you
 command below, `--merge` only after that yes. With it, the commands that reach the remote or
 write beside the repository -- `join` and its `--finish`, `--merge`, `--close` and
 `--abandon`, `sync` and, from 4.16.0 pinned, or no version that reads, `join --from <n>`, the
-resumption of a join abandoned (*When it goes wrong*, below), and on the join's branch
-`sync --who "<name>"` -- are the person's: give each as a line ready to paste and wait for them
-to say it ran
+resumption of a join abandoned, `join --from <n> --without <thread>` with it, and on the
+join's branch `join --drop <thread>`, which takes a thread off the join open (*When it goes
+wrong*, below), and `sync --who "<name>"` -- are the person's: give each as a line ready to
+paste and wait for them to say it ran
 (`references/workstation.md`); `reserve` and `renumber` stay yours, each run alone with the
 absolute path, where the settings let them out of the sandbox, and a line to paste where it
 stops one anyway; from 4.16.0 pinned on the join's branch, or no version that reads,
-`join --corrections` and `join --drop-act` are yours too, run inside the sandbox in the join's
-worktree, since neither fetches nor pushes: `--finish` pushes what they commit -- and so is
+`join --corrections` and `join --drop-act` alone are yours too, run inside the sandbox in the
+join's worktree, since neither fetches nor pushes -- `--drop-act` beside `--drop` or `--from` is
+of those commands, the person's --: `--finish` pushes what they commit -- and so is
 `meetings` with no `--out`, which writes its cards in the join's worktree --; once the join
 is open, have the work go on in a session started in its worktree, as for a thread, since the
 views and an adoption are written there. Where the
@@ -512,11 +514,13 @@ step 3 is skipped, and the review reads them committed.
    pinned, or no version that reads, it shows first and apart the decisions a thread brings to
    `accepted` whose `approvers` names nobody who holds `join`: taken by a role that holds
    `decide` alone, they come in without a yes -- where the person does not agree, or the review
-   finds substance on one, that thread stays out, `join --abandon` and a join without it, until
-   it is talked over --; and a mandate's thread whose `decisioni.md` names a decision another
-   thread holds comes in only with that thread, or after it landed -- only after, where its code
-   lands before the review, below --: named alone, `join` refuses it and says why. Where the main
-   line pins 4.13.0 or later, or no version that reads, before it merges it asks the forge, with
+   finds substance on one, that thread stays out until it is talked over, taken off by
+   `join --drop <thread>` from 4.16.0 pinned on the join's branch, or no version that reads,
+   and below by `join --abandon` and a join without it --; and a mandate's thread whose
+   `decisioni.md` names a decision another thread holds comes in only with that thread, or
+   after it landed -- only after, where its code lands before the review, below --: named
+   alone, `join` refuses it and says why. Where the main line pins 4.13.0 or later, or no version
+   that reads, before it merges it asks the forge, with
    `gh` on GitHub, about the code of each thread with a change and of each hotfix's parking
    branch: a merge request of the branch with the thread's name, at the delivery's commit, that
    the forge lets merge now -- from the plugin of 4.16.0 not from a fork, and from a repository
@@ -552,7 +556,29 @@ step 3 is skipped, and the review reads them committed.
    thread brings the code up to date (*The code behind its base*, above): tell that person. Read
    what it showed to the person before anything else: it is to be judged, not filtered. A thread
    that should not land is dropped by `join --abandon` and a new `join` naming the threads to
-   keep. A thread that creates a number the join already created, or one with no reservation of
+   keep -- from 4.16.0 pinned on the join's branch, or no version that reads, by
+   `join --drop <thread>`, which keeps the rest of the join (*When it goes wrong*, below) --.
+   From 4.16.0 pinned on the join's branch, or no version that reads, `join` merges each thread
+   at the head it read when it opened the join, which it writes in the join's reservation,
+   `id/ricongiungimento-<n>`, a `head: <branch> <sha>` line for each thread it names then: at a
+   later run, a thread whose branch moved since -- a commit pushed, or the branch rewritten -- is
+   not merged: `join` says the head fixed and the head of now, and that the thread waits for the
+   next join, gives the line without it and merges nothing in that run. A thread with no
+   `head:` line -- named after the opening, or of a join opened below the pin or resumed, which
+   writes none -- is merged at the head read at that run. Before it merges, from the same pin,
+   `join` says when a thread to merge names an element only another open thread creates, one
+   this join does not bring -- a number reserved for that thread's branch, in a line the thread
+   adds, that the main line does not declare --, and goes on: the mention is corrected in the
+   texts of step 2 or by the review, and the decision a mandate's code rests on, above, stays the
+   one tie that stops it. And once the review has spent a pass -- a `read:` line in
+   `_filoni/ricongiungimento-<n>/revisione.md`, committed or not (step 4) --, `join` merges no
+   more threads: each named and not merged yet is refused before any merge, and waits for the
+   next join. To bring it into this one, with a review starting again from a whole pass, the
+   refusal gives three lines, the person's: `join --abandon`, `join --from <n>`, and on the join
+   resumed, before its first pass, `join --who "<name>"` with its threads and the late one,
+   merged at the head read then; before them, `join --corrections`, as before every abandon
+   (*When it goes wrong*). Ask the person which: the late thread waiting, or the join resumed
+   with it. A thread that creates a number the join already created, or one with no reservation of
    its own -- written with none, or reserved for another branch --, stops `join` before it is
    merged: run `join` again, naming the threads still to merge without it, and say that it waits
    for a later join. The skill of whoever holds it renumbers it at their next session, where
@@ -563,8 +589,10 @@ step 3 is skipped, and the review reads them committed.
    refuses a worktree with files nobody tracks, and the join's texts are so until that command
    commits them (step 4) --. A number a merged
    thread created is never renumbered at the join: one found wrong after the merge -- `BR001` or
-   `BR003` at `--finish`, `sync` refusing it -- is for whoever runs the join, who abandons it
-   (`join --abandon`) and opens it again without that thread. A conflict it leaves is two texts of
+   `BR003` at `--finish`, `sync` refusing it -- is for whoever runs the join, who takes that
+   thread off, `join --drop <thread>`, from 4.16.0 pinned on the join's branch, or no version
+   that reads, and below abandons it (`join --abandon`) and opens it again without that thread.
+   A conflict it leaves is two texts of
    which one holds: show both, and ask whoever runs the join which. `--no-threads` opens a join
    with no thread, for what is written only on a join's branch: `.framework/work.yaml`, an
    adoption, the contribution policy, annotations, and what only whoever runs a join writes -- a
@@ -715,9 +743,9 @@ step 3 is skipped, and the review reads them committed.
      your corrections with the diff from the commit the log's last `read:` line names to HEAD,
      the join's texts left out, `git diff <commit> HEAD -- .` with the four exclusions above. At
      every launch, the first included, give it HEAD as the commit read: each block of its log
-     begins `read: <commit> <whole|changed|fixes>`. The log of a join `join --from <n>` resumed
-     begins instead with its `resumes:` line and has no `read:` line yet: its first pass is
-     whole (*When it goes wrong*, below).
+     begins `read: <commit> <whole|changed|fixes>`. The log of a join `join --from <n>` resumed,
+     or built again without a thread by `join --drop`, begins instead with its `resumes:`
+     line and has no `read:` line yet: its first pass is whole (*When it goes wrong*, below).
    - **an act left** is
      `python3 "$F/work.py" --root <join worktree> join --drop-act <ID> --who "<name>"`: one
      commit, `join: the removal of <ID>`, that reverts its cascade and the corrections
@@ -742,12 +770,21 @@ step 3 is skipped, and the review reads them committed.
      the whole join and every input of the first pass, those made again included; at most three
      passes on the corrections follow it, on the reviser's fixes alone where the passes were
      spent before it.
+   - **a thread left** is `join --drop <thread>` (*When it goes wrong*, below), the person's
+     under the sandbox, after `join --corrections`: it builds the join again without that
+     thread, abandons the one open and opens the one built, whose review begins again -- the
+     rehearsal, the meeting cards, a whole pass and the passes on the text changed after it, as
+     for a join `join --from` resumed, the passes of the join abandoned counting for nothing.
+     Where a commit does not apply it stops with nothing changed, names the commits of the
+     join's line that wrote the files in conflict, and gives the line that takes off too the
+     acts or threads among their owners, `join --drop <A> --drop <B> --who "<name>"` for a
+     thread, `join --drop <A> --drop-act <ID> --who "<name>"` for an act: ask the person.
    - **the passes are spent** when none is left to read a correction made now: the three after
      the last whole pass and the one more on your corrections; spent before a removal, they stay
      spent after it, the passes after its whole pass being on the reviser's fixes alone. From
      then on you correct nothing, and the substance, the whole pass's after a removal included,
      is only taken off: an act by `join --drop-act`, with any act it
-     shares a commit with; a thread by `join --abandon` and a join without it; the whole join,
+     shares a commit with; a thread by `join --drop <thread>`, above; the whole join,
      abandoned and opened again, where the substance lies in what is no act's nor thread's: the
      rest committed with the views, the corrections of the rest, the acts of step 5.
 
@@ -761,7 +798,11 @@ step 3 is skipped, and the review reads them committed.
    out before that pass is back -- neither the acts of step 5 nor `--finish`. A sentence proposed for a
    text is neutral -- "the join accepts it or leaves it" --, so that no text outside the
    cascade gives the act as done.
-5. **The acts of decision**, committed with the views `check` regenerates: the changes in draft
+5. **The acts of decision**, committed with the views `check` regenerates -- from 4.16.0 pinned
+   on the join's branch, or no version that reads, in one commit titled
+   `join: the acts of decision`, which no resumption takes again, `join --from`, `join --drop`
+   and `join --from <n> --without` alike: the join resumed takes its acts at its own step 5,
+   after its review --: the changes in draft
    the person chooses approved, with their name in `approvers` -- those of the threads and those
    the to-do lists to approve --; the decisions proposed accepted, which `join` showed and the
    to-do lists, or left; a classification accepted; a change `verified`, or
@@ -773,8 +814,9 @@ step 3 is skipped, and the review reads them committed.
    version that reads, the change of each thread and of each hotfix's parking branch brought in
    with its code -- a `merge-request:` line in its merge, which `join` showed -- written
    `implemented`, with each `KI` the to-do lists it alone for closed: `--finish` and `--merge`
-   refuse while one is not, and to leave its thread out is `join --abandon` and a join without
-   it. States and names only: the
+   refuse while one is not, and to leave its thread out is `join --drop <thread>` from 4.16.0
+   pinned on the join's branch, or no version that reads, and below `join --abandon` and a join
+   without it. States and names only: the
    texts they oblige were written at step 2 and the review read them, so this commit is not
    reviewed again. An act the
    person no longer takes here has its cascade taken back as at step 4, by the revert of its
@@ -824,13 +866,15 @@ When it goes wrong:
   again, which counts it merged; or `join --abandon`, and at the next join what was merged
   counts as merged, and one left behind its base, or in conflict with it, waits there for its
   code brought up to date (*The code behind its base*). One merged on the forge at another head
-  since step 1, or closed: `join --abandon`, and the next join reads its commits, or the thread
-  waits for its new delivery;
+  since step 1, or closed: `join --drop <thread>`, from 4.16.0 pinned on the join's branch, or no
+  version that reads (*a thread to take off the join open*, below), and below `join --abandon`;
+  the next join reads its commits, or the thread waits for its new delivery;
 - **a merge request `join` does not merge**, from the plugin of 4.16.0, found at `--merge`
   before any merge -- of another branch, from a fork, from a repository the change's block does
   not name or, from 4.16.0 pinned, or no version that reads, one the policy says nothing of, a
-  join taken before the plugin or a policy or a pin changed since --: `join --abandon`, and at
-  the next join the thread waits at step 1, which says why. Of one found merged on the forge at
+  join taken before the plugin or a policy or a pin changed since --: `join --drop <thread>`,
+  from 4.16.0 pinned on the join's branch, or no version that reads, and below `join --abandon`;
+  at the next join the thread waits at step 1, which says why. Of one found merged on the forge at
   the delivery's commit since step 1 `join` merges nothing: from a fork or such a repository it
   is said, and counted merged; of another branch it stops `--merge` as any;
 - **the main checkout has changes**, or files nobody tracks that the join would bring:
@@ -862,7 +906,8 @@ When it goes wrong:
   wait or a question stopping it as at step 1, answered with the same `--merged`,
   `--merged-elsewhere` and `--merge-method`. Then it takes again, commit by commit, the merges of
   the threads at the commits of then -- a thread whose branch went on since is said, and merged
-  at that commit --, the cascades, the corrections, the removals and the texts, and skips the
+  at that commit, but for one whose merge request waits at the head of a new delivery, below
+  --, the cascades, the corrections, the removals and the texts, and skips the
   signatures and the commit titled `join: the acts of decision`, whose acts the resumed join
   takes at its step 5; then its commit `join: resumes ricongiungimento-<n>`, with the line
   `resumes: ricongiungimento-<n> <tip>`, moves the texts to `_filoni/ricongiungimento-<m>/`,
@@ -878,14 +923,76 @@ When it goes wrong:
   `join --from <n> --drop-act <ID> --who "<name>"`, which resumes it without that act -- its
   commits skipped, a commit `join: the removal of <ID>` after that of `resumes`, with a `skips:`
   line for each and the parking line, which names `<n>`; an act that shares a commit with another goes only with it,
-  as with `join --drop-act` -- else a new join; ask the person which. A thread whose merge
-  request now waits at the head of a new delivery stops it too, and the way out is a new join.
+  as with `join --drop-act` --, and where they hold a thread's merge or a correction of its
+  text, `join --from <n> --without <thread> --who "<name>"`, which resumes it without that
+  thread, as `join --drop` builds a join without one (below), the two in one line where both
+  go; else a new join; ask the person which. A thread whose merge request now waits at another
+  head, that of a new delivery -- its delivery, read at the head of its branch now, names that
+  head of the code --, is merged at the head of its branch now, not at the commit of then: its
+  `joined:` line says the new head, which the new review reads whole, and the commits after it
+  are made again, a conflict stopping it as above, with the line of
+  `join --from <n> --without <thread>`. It is merged there only once what `join` reads before
+  a merge passes at that head -- that it is ready; the code of what it delivered, a merge
+  request no `merge-request:` line of then names waiting, and a change written closed with no
+  line coming in as `--merged` says; the decisions its code rests on, and those a thread that
+  stays rests on and it holds; its numbers each reserved for it and none this join's line
+  created before its merge; what it brings and what it names of a thread not brought shown
+  first --; one that does not stops the resume with nothing opened -- what it built, where a
+  number stops it at its merge, removed --, with the same line; a thread that stays resting on
+  a decision it does not hold accepted there stops it the same way, with the line without that
+  one.
   The numbers do not change between attempts: on the resumed join's branch a number reserved for
   the join it resumes counts as its own, for `BR003` and `renumber`, once the saved tips are
   fetched, which `list` does. Resumed, it has a review of its own: `meetings` and the rehearsal
   again (steps 2 and 3), then the review from a whole pass (step 4), the passes of the abandoned
   join counting for nothing, then as every join; have the work go on in a session started in
-  its new worktree. Below 4.16.0 pinned `join --from` refuses, saying to pin it.
+  its new worktree. Below 4.16.0 pinned `join --from` refuses, saying to pin it;
+- **a thread to take off the join open**, from 4.16.0 pinned on the join's branch, or no version
+  that reads -- one that should not land, one whose number is found wrong after its merge, one
+  whose change is not `implemented` or whose code rests on a decision the join leaves, one whose
+  merge request `--merge` stopped on before any merge, the substance of a review with the passes
+  spent --: first, as before an abandon, `git add` the files you created and
+  `join --corrections`, then give the person the line
+  `python3 "$F/work.py" --root <documentation> join --drop <thread> --who "<name>"`, the option
+  repeated for each thread to take off, with `--merged`, `--merged-elsewhere` and
+  `--merge-method` as for `join --from`. It refuses, touching nothing -- but the join's branch
+  and copy here, made from the remote's where this clone has none --, with no join open or one
+  landed, a thread the join has not merged -- one not merged is left out by not naming it --,
+  threads named beside it or `--no-threads`, `join --from` beside it, changes not committed, a
+  merge, a revert or a cherry-pick in progress, the branch here behind or apart from the
+  remote's, and on its tip what `join --from` refuses, for the threads that stay alone. It
+  builds the join again before it abandons anything, as `join --from` does: a new branch
+  `work/ricongiungimento-<m>` from the commit the join started from, in a worktree beside the
+  one open, the merges of the threads that stay made again at the commits of their `joined:`
+  lines -- but for one whose merge request now waits at the head of a new delivery, merged at
+  the head of its branch now, as `join --from` merges it --, their merge requests asked of the
+  forge again, and the rest taken again commit by commit. It leaves out the thread's merge, the
+  cascade of each of its acts -- the numbers reserved for its branch or claimed by it --, the
+  corrections of its text or of its acts, a
+  removal whose `reverts:` lines name only commits left out, and the commit
+  `join: the acts of decision`; a correction shared with another owner is left whole, its lines
+  back to the text before it, and that owner named. It resolves no conflict: the views in
+  conflict are made again, and a commit that does not apply stops it, the join open as it was,
+  naming the commit, its title and the commits of the join's line that wrote the files in
+  conflict, with the line that takes off too the acts or threads among their owners,
+  `join --drop <A> --drop <B> --who "<name>"` for a thread,
+  `join --drop <A> --drop-act <ID> --who "<name>"` for an act. A thread that stays whose code
+  rests on a decision a thread taken off holds stops it the same way, with the line that takes
+  off both; one that names an element of a thread taken off is said, and it goes on. Only once
+  everything applied does it abandon the join, saved in `salvataggio/ricongiungimento-<n>` as
+  `--abandon` saves it, and open the one built, with the same reservations; where another join
+  was opened in between, it says the join is abandoned and saved and that
+  `join --from <n> --without <thread> --who "<name>"` resumes it once it can. It says the
+  threads taken off, which keep their branches and claims and wait for a later join -- one whose
+  code the forge holds merged stays merged there, and the next join counts it merged --, the
+  commits left with their titles, the acts of decision among them, to take again after the new
+  review, the shared ones with their other owners, and the ties. The join built has a review of
+  its own, as one `join --from` resumed, and `--close` leaves the threads taken off, which its
+  merges do not name; have the work go on in a session started in its new worktree.
+  `join --from <n> --without <thread> --who "<name>"` does the same for a join already
+  abandoned, with `--drop-act` in the same line where an act goes too. Below 4.16.0 pinned -- on
+  the join's branch, on the saved tip for `join --from <n> --without` -- both refuse, saying to
+  pin it.
 
 `--merge` is the one time anything writes the main line -- and, from 4.13.0, merges the code of
 the threads on the forge --, and the person's yes is its gesture. A

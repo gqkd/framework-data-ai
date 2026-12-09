@@ -5004,9 +5004,15 @@ def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, sc
     on_join = (work is not None and branch.startswith(prefix)
                and branch[len(prefix):].startswith(_branches.JOIN))
     # On a join's branch, what `work.py renumber` refuses there, and what is done instead.
-    at_join = (" On a join's branch only a number the join itself wrote is renumbered: one a "
-               "thread it merged created is for whoever runs the join, who abandons it "
-               "(`work.py join --abandon`) and opens it again without that thread."
+    # From 4.16.0 pinned, whoever runs the join leaves the thread out with `work.py join --drop`,
+    # which resumes the join without it.
+    at_join = ((" On a join's branch only a number the join itself wrote is renumbered: one a "
+                "thread it merged created is for whoever runs the join, who leaves that thread "
+                "out (`work.py join --drop <thread>`), which resumes the join without it."
+                if rules_hold(project or {}, PARTIAL_LANDING_SINCE) else
+                " On a join's branch only a number the join itself wrote is renumbered: one a "
+                "thread it merged created is for whoever runs the join, who abandons it "
+                "(`work.py join --abandon`) and opens it again without that thread.")
                if on_join else "")
 
     mine = {k for k in head.ids() - start if id_form.fullmatch(k[1])}

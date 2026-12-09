@@ -20264,6 +20264,1283 @@ def _only_git(where: Path) -> Path:
     return where
 
 
+# --- 4.16.0 passo 7, Q4 Q6 Q7 ---
+
+def _q_ways_world(tmp: Path, pin: str | None) -> tuple[Path, Path]:
+    """A join opened with `--no-threads`, the thread `work/t` merged in it by hand as `join` merges
+    one, with the line of a merge request of `CHG-001`, which nothing writes `implemented`: the
+    thread creates `DEC-050` with no reservation and says its code rests on `DEC-051`, held by a
+    thread `u` the join does not bring. No `framework.yaml` where `pin` is None, so that the rules
+    of the version hold. The clone and the join's copy."""
+    env = {**os.environ, **_WORK_ENV}
+    origin = tmp / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    seed = _Repo(tmp / "seed")
+    if pin:
+        seed.write("framework.yaml", f"framework_version: {pin}\n")
+    else:
+        (seed.path / "framework.yaml").unlink()
+    seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+    seed.write("OPEN.md", _open_register({"OD-001": "open"}))
+    seed.commit("base", "2026-06-01T09:00:00+02:00")
+    seed.git("remote", "add", "origin", str(origin))
+    seed.git("push", "-q", "origin", "main")
+    a = tmp / "projects" / "docs"
+    a.parent.mkdir()
+    subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+    _g(a, "checkout", "-q", "-b", "work/t")
+    (a / "decisions").mkdir()
+    (a / "decisions" / "DEC-050.md").write_text(_decision("DEC-050", "OD-001"), encoding="utf-8")
+    _partial_put(a / "_filoni" / "t" / "decisioni.md", ["- DEC-051: u"])
+    _commit_all(a, "the thread")
+    sha = _g(a, "rev-parse", "HEAD").stdout.strip()
+    _g(a, "checkout", "-q", "main")
+    rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+    tree = tmp / "projects" / "docs--ricongiungimento-1"
+    if rc or not tree.is_dir():
+        raise RuntimeError(f"join --no-threads (exit {rc}): {out[-300:]}")
+    _g(tree, "merge", "--no-ff", "-q", "-m",
+       f"Join work/ricongiungimento-1: merge work/t\n\njoined: work/t {sha}\n"
+       f"merge-request: work/t CHG-001 https://github.com/acme/app/pull/1 {'b' * 40} squash\n", sha)
+    return a, tree
+
+
+def _q_world(tmp: Path, pin: str | None, decisions: bool = False) -> Path:
+    """A remote and a clone in the additive mode, the main line with `KI-002` to `KI-008` open in
+    `products/a/OPEN.md`, each a thread of its own, and with `decisions` `DEC-001` too. No
+    `framework.yaml` where `pin` is None, so that the rules of the version hold. The clone."""
+    env = {**os.environ, **_WORK_ENV}
+    origin = tmp / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    seed = _Repo(tmp / "seed")
+    if pin:
+        seed.write("framework.yaml", f"framework_version: {pin}\n")
+    else:
+        (seed.path / "framework.yaml").unlink()
+    seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+    seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+    seed.write("products/a/OPEN.md", _register({
+        f"KI-00{i}": {"status": "open", "affects": f"[products/a/OPEN.md#KI-00{i}]"}
+        for i in range(2, 9)}))
+    if decisions:
+        seed.write("decisions/DEC-001.md", _decision("DEC-001", "KI-008"))
+    seed.commit("base", "2026-06-01T09:00:00+02:00")
+    seed.git("remote", "add", "origin", str(origin))
+    seed.git("push", "-q", "origin", "main")
+    a = tmp / "projects" / "docs"
+    a.parent.mkdir()
+    subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+    return a
+
+
+def _q_thread(a: Path, ki: str, more=None) -> tuple[str, str]:
+    """The thread of `ki` taken by Junior, its entry decided -- ready --, `more(tree)` written too
+    where given, committed and pushed: its branch and its head."""
+    slug = f"a-{ki.lower()}"
+    rc, out = _work(a, "open", "--who", "Junior", "--thread", slug)
+    tree = a.parent / f"docs--{slug}"
+    if rc or not tree.is_dir():
+        raise RuntimeError(f"{slug} not opened (exit {rc}): {out[-300:]}")
+    reg = tree / "products" / "a" / "OPEN.md"
+    reg.write_text(reg.read_text().replace(f"  {ki}:\n    status: open",
+                                           f"  {ki}:\n    status: decided"))
+    if more:
+        more(tree)
+    _commit_all(tree, f"{ki} decided")
+    _g(tree, "push", "-q", "origin", f"work/{slug}")
+    return f"work/{slug}", _g(tree, "rev-parse", "HEAD").stdout.strip()
+
+
+def _q_unreserved(tree: Path) -> None:
+    """A thread's new entry, `KI-019`, written with no reservation: `join` leaves the thread out
+    before merging it, and the run that opens the join stops there."""
+    reg = tree / "products" / "a" / "OPEN.md"
+    reg.write_text(reg.read_text().replace(
+        "---\n\n# Open", "  KI-019:\n    status: open\n    affects: [products/a/OPEN.md#KI-019]\n"
+        "---\n\n# Open", 1) + "### KI-019 · new\n\n")
+
+
+def _q_merged(a: Path, number: int = 1) -> list[str]:
+    """The `joined:` lines of the join's local branch past the main line."""
+    return [x for x in _g(a, "log", "--merges", "--format=%B",
+                          f"origin/main..work/ricongiungimento-{number}", ok=False).stdout.splitlines()
+            if x.startswith("joined: ")]
+
+
+@check("from 4.16.0 pinned on the main line, join fixes each thread's head at the opening, in the join's reservation, and a thread that moved since waits for the next join with nothing merged in that run; a thread named after the opening is merged at its head of now; with no head fixed -- the main line below the pin, or a branch that adopts it -- as before")
+def _join_fixes_heads():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join fixes the heads ({since}), or none before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        a = _q_world(Path(tmp), None)
+        heads = dict([_q_thread(a, "KI-002", _q_unreserved), _q_thread(a, "KI-003"),
+                      _q_thread(a, "KI-004")])
+        rc, out = _work(a, "join", "--who", "Owner")
+        said = _g(a, "for-each-ref", "--format=%(contents)",
+                  "refs/tags/id/ricongiungimento-1").stdout
+        if rc != 1 or "Not merged: work/a-ki-002 created KI-019" not in out or _q_merged(a):
+            return [f"the run that opens the join did not stop before any merge (exit {rc}): "
+                    f"{out[-400:]!r}"]
+        for name, sha in heads.items():
+            if f"head: {name} {sha}" not in said:
+                problems.append(f"the reservation of the join has no `head: {name} {sha[:12]}`: "
+                                f"{said!r}")
+        b = a.parent / "docs--a-ki-003"
+        _partial_put(b / "notes.md", ["after the opening"])
+        _commit_all(b, "a commit after the opening")
+        _g(b, "push", "-q", "origin", "work/a-ki-003")
+        moved = _g(b, "rev-parse", "HEAD").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-003", "a-ki-004")
+        if rc != 1 or _q_merged(a) or "work/a-ki-003 waits for the next join" not in out \
+                or heads["work/a-ki-003"][:12] not in out or moved[:12] not in out \
+                or '`join --who "Owner" a-ki-004`' not in out:
+            problems.append(f"a thread moved since the opening (exit {rc}, merged "
+                            f"{_q_merged(a)}): {out[-500:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-004")
+        if rc or _q_merged(a) != [f"joined: work/a-ki-004 {heads['work/a-ki-004']}"]:
+            problems.append(f"the thread that did not move is not merged at its fixed head "
+                            f"(exit {rc}, {_q_merged(a)}): {out[-400:]!r}")
+        name, sha = _q_thread(a, "KI-005")
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-004", "a-ki-005")
+        if rc or f"joined: {name} {sha}" not in _q_merged(a):
+            problems.append(f"a thread named after the opening, before any pass, is not merged at "
+                            f"its head of now (exit {rc}): {out[-400:]!r}")
+    # Below the pin no head is fixed, and a thread that moved is merged at its head of now; a
+    # join's branch that adopts the version has no head fixed either, and the passes spent stop
+    # a thread from its pin (Q4).
+    with tempfile.TemporaryDirectory() as tmp:
+        a = _q_world(Path(tmp), below)
+        _q_thread(a, "KI-002", _q_unreserved)
+        _q_thread(a, "KI-003")
+        _q_thread(a, "KI-005")
+        rc, out = _work(a, "join", "--who", "Owner")
+        said = _g(a, "for-each-ref", "--format=%(contents)",
+                  "refs/tags/id/ricongiungimento-1").stdout
+        if rc != 1 or "head: " in said:
+            problems.append(f"pinned {below}: the join opened (exit {rc}) with heads fixed: "
+                            f"{said!r}")
+        b = a.parent / "docs--a-ki-003"
+        _partial_put(b / "notes.md", ["after the opening"])
+        _commit_all(b, "a commit after the opening")
+        _g(b, "push", "-q", "origin", "work/a-ki-003")
+        moved = _g(b, "rev-parse", "HEAD").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-003")
+        if rc or _q_merged(a) != [f"joined: work/a-ki-003 {moved}"]:
+            problems.append(f"pinned {below}: the thread that moved is not merged at its head of "
+                            f"now (exit {rc}, {_q_merged(a)}): {out[-400:]!r}")
+        tree = a.parent / "docs--ricongiungimento-1"
+        (tree / "framework.yaml").write_text(f"framework_version: {since}\n", encoding="utf-8")
+        _commit_all(tree, "the adoption")
+        # The pins apart: the branch adopts the version, the main line opened the join below it,
+        # with no head fixed. A thread named at the opening that moves after the adoption, before
+        # any pass, is merged at its head of now.
+        c = a.parent / "docs--a-ki-005"
+        _partial_put(c / "notes-5.md", ["after the adoption"])
+        _commit_all(c, "a commit after the adoption")
+        _g(c, "push", "-q", "origin", "work/a-ki-005")
+        moved = _g(c, "rev-parse", "HEAD").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-003", "a-ki-005")
+        if rc or f"joined: work/a-ki-005 {moved}" not in _q_merged(a):
+            problems.append(f"the main line at {below}, the join's branch at {since}: a thread "
+                            f"named at the opening and moved since is not merged at its head of "
+                            f"now (exit {rc}, {_q_merged(a)}): {out[-400:]!r}")
+        _partial_put(tree / "_filoni" / "ricongiungimento-1" / "revisione.md",
+                     ["read: 0123456789ab whole", "- a finding"])
+        _q_thread(a, "KI-004")
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-003", "a-ki-004")
+        if rc != 2 or "not merged: work/a-ki-004" not in out \
+                or "work/a-ki-004" in "\n".join(_q_merged(a)):
+            problems.append(f"the join's branch adopting {since}, its review with a pass spent: a "
+                            f"thread is merged (exit {rc}): {out[-400:]!r}")
+    return problems
+
+
+@check("from 4.16.0 pinned on the join's branch, once its review has spent a pass -- a read: line in its log, in the join's copy or committed -- join merges no more threads: each refused before any merge, moved or not, with the three lines that abandon the join, resume it and merge the thread in the resume; before the first pass a thread is merged; below the pin as before")
+def _join_late_threads():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a join refuses a late thread ({since}), or none before it "
+                f"({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        a = _q_world(Path(tmp), None)
+        _q_thread(a, "KI-002")
+        _q_thread(a, "KI-005", _q_unreserved)
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-005")
+        tree = a.parent / "docs--ricongiungimento-1"
+        if rc != 1 or not tree.is_dir() or "Not merged: work/a-ki-005" not in out:
+            return [f"join a-ki-002 a-ki-005, the second left with a number of no reservation "
+                    f"(exit {rc}): {out[-400:]!r}"]
+        log = tree / "_filoni" / "ricongiungimento-1" / "revisione.md"
+        _partial_put(log, ["resumes: ricongiungimento-0 0123456789ab -- no pass yet"])
+        name, sha = _q_thread(a, "KI-003")
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-003")
+        if rc or f"joined: {name} {sha}" not in _q_merged(a):
+            problems.append(f"a log with no `read:` line: the thread is not merged (exit {rc}): "
+                            f"{out[-400:]!r}")
+        _partial_put(log, ["read: 0123456789ab whole", "- a finding"])
+        _q_thread(a, "KI-004")
+        lines = ['join --abandon --who "Owner"', 'join --from 1 --who "Owner"',
+                 'join --who "Owner" a-ki-002 a-ki-003 a-ki-004']
+        for how in ("in the join's copy, not committed", "committed",
+                    "committed, read at the tip alone, the join's copy removed"):
+            if how == "committed":
+                _commit_all(tree, "join: the review's log")
+            if how.endswith("removed"):
+                _g(a, "worktree", "remove", "--force", str(tree))
+            head = _g(a, "rev-parse", "work/ricongiungimento-1").stdout.strip()
+            rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-004")
+            if rc != 2 or "not merged: work/a-ki-004" not in out \
+                    or "_filoni/ricongiungimento-1/revisione.md" not in out \
+                    or "next join" not in out or any(x not in out for x in lines) \
+                    or _g(a, "rev-parse", "work/ricongiungimento-1").stdout.strip() != head:
+                problems.append(f"a pass spent, its log {how}: the late thread not refused before "
+                                f"any merge, with the three lines (exit {rc}): {out[-600:]!r}")
+        # A thread the opening fixed, moved since, once a pass is spent: refused as any late
+        # thread, before the wait for a moved one is said.
+        c = a.parent / "docs--a-ki-005"
+        _partial_put(c / "notes.md", ["after the opening"])
+        _commit_all(c, "a commit after the opening")
+        _g(c, "push", "-q", "origin", "work/a-ki-005")
+        fixed = _g(a, "for-each-ref", "--format=%(contents)",
+                   "refs/tags/id/ricongiungimento-1").stdout
+        head = _g(a, "rev-parse", "work/ricongiungimento-1").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-005")
+        if "head: work/a-ki-005 " not in fixed or rc != 2 \
+                or "not merged: work/a-ki-005" not in out or "fixed its head" in out \
+                or 'join --who "Owner" a-ki-002 a-ki-003 a-ki-005' not in out \
+                or _g(a, "rev-parse", "work/ricongiungimento-1").stdout.strip() != head:
+            problems.append(f"a thread fixed at the opening and moved, a pass spent: not refused "
+                            f"as a late thread, with the three lines (exit {rc}): {out[-600:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        a = _q_world(Path(tmp), below)
+        _q_thread(a, "KI-002")
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002")
+        tree = a.parent / "docs--ricongiungimento-1"
+        _partial_put(tree / "_filoni" / "ricongiungimento-1" / "revisione.md",
+                     ["read: 0123456789ab whole"])
+        name, sha = _q_thread(a, "KI-003")
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-003")
+        if rc or f"joined: {name} {sha}" not in _q_merged(a):
+            problems.append(f"pinned {below}: a thread after a pass is not merged as before (exit "
+                            f"{rc}): {out[-400:]!r}")
+    return problems
+
+
+@check("from 4.16.0 join says, before it merges, which thread names an element only another open thread creates -- an identifier reserved for that thread's branch, which the main line does not declare -- and merges it all the same; both brought, or an identifier of the main line, nothing is said")
+def _join_says_names_elsewhere():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        a = _q_world(Path(tmp), None, decisions=True)
+        made = {}
+
+        def reserving(slug):
+            def more(tree):
+                rc, out = _work(tree, "reserve", "DEC", "--who", "Junior")
+                m = re.search(r"Reserved: (DEC-\d+)", out)
+                if not m:
+                    raise RuntimeError(f"no DEC reserved on {slug}: {out[-300:]}")
+                made[slug] = m.group(1)
+                (tree / "decisions" / f"{m.group(1)}.md").write_text(
+                    _decision(m.group(1), "KI-008", status="proposed"), encoding="utf-8")
+            return more
+
+        def naming(*which):
+            def more(tree):
+                reg = tree / "products" / "a" / "OPEN.md"
+                reg.write_text(reg.read_text() + "".join(
+                    f"See {made.get(w, w)}, on which this rests.\n" for w in which))
+            return more
+
+        _q_thread(a, "KI-002", reserving("a-ki-002"))
+        _q_thread(a, "KI-003", naming("a-ki-002"))
+        _q_thread(a, "KI-005", reserving("a-ki-005"))
+        _resume_reserve(a, "DEC-001", "work/a-ki-005")
+        _q_thread(a, "KI-004", naming("a-ki-005", "DEC-001"))
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-003")
+        if rc or " names DEC-" in out:
+            problems.append(f"two threads brought together, one naming the other's decision: "
+                            f"exit {rc}, or said: {out[-400:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "a-ki-002", "a-ki-003", "a-ki-004")
+        want = (f"work/a-ki-004 names {made.get('a-ki-005')}, reserved for work/a-ki-005, which "
+                "this join does not bring: merged without it, the join's branch names an element "
+                "it does not hold")
+        if rc or want not in out or "names DEC-001" in out \
+                or not any(x.startswith("joined: work/a-ki-004 ") for x in _q_merged(a)):
+            problems.append(f"a thread naming an element only another open thread creates, merged "
+                            f"(exit {rc}), not said, or one of the main line said: {out[-600:]!r}")
+    return problems
+
+
+def _drop_world(tmp: Path, tie: bool = False, mention: bool = False,
+                hand_rest: bool = False) -> tuple[Path, Path, Path, dict]:
+    """A join with two threads merged in it by hand, as `join` merges them: `work/a-g`, which
+    creates `DEC-960` and writes `notes/d.md`, and `work/a-h`, which creates `DEC-961`, writes
+    line 3 of `notes/a.md` and takes `OD-001`; each number reserved for its thread. On the join's
+    line: the views, the cascade of each decision, a correction of `DEC-961`, one of the thread
+    `work/a-h`, one shared by `DEC-960` and `work/a-h`, a rest that writes `DEC-962` with the
+    views -- which list `DEC-961` --, a correction of the rest, the review's log with a pass, and
+    the acts of decision. `tie`, `work/a-g` says its code rests on `DEC-961`; `mention`, it names
+    `DEC-961` in a line; `hand_rest`, a commit of the rest rewrites the line `work/a-h` brought, and
+    a correction is shared by `DEC-960` and `DEC-962`.
+    No `framework.yaml`, so that the rules of the version hold. The clone, the join's copy, the
+    remote, and the commits by name."""
+    env = {**os.environ, **_WORK_ENV}
+    origin = tmp / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    seed = _Repo(tmp / "seed")
+    (seed.path / "framework.yaml").unlink()
+    seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+    seed.write("OPEN.md", _partial_register())
+    for name, n in (("a", 24), ("b", 14), ("c", 10), ("d", 14), ("e", 3)):
+        seed.write(f"notes/{name}.md", "".join(f"{name}{i}\n" for i in range(1, n + 1)))
+    seed.validate("--emit-index")
+    seed.commit("base", "2026-06-01T09:00:00+02:00")
+    seed.git("remote", "add", "origin", str(origin))
+    seed.git("push", "-q", "origin", "main")
+    a = tmp / "projects" / "docs"
+    a.parent.mkdir()
+    subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+    sha = {}
+    for thread, dec, edit in (
+            ("a-g", "DEC-960", ("notes/d.md", {2: "d2 by a-g"}
+                                | ({5: "d5 cites DEC-961, of a-h"} if mention else {}))),
+            ("a-h", "DEC-961", ("notes/a.md", {3: "a3 by a-h"}))):
+        _g(a, "checkout", "-q", "-b", f"work/{thread}", "main")
+        (a / "decisions").mkdir(exist_ok=True)
+        (a / "decisions" / f"{dec}.md").write_text(_decision(dec, "OD-001", status="proposed"),
+                                                   encoding="utf-8")
+        _partial_put(a / edit[0], _partial_set(edit[1])(_partial_lines(a / edit[0])))
+        if tie and thread == "a-g":
+            _partial_put(a / "_filoni" / "a-g" / "decisioni.md", ["- DEC-961: a-h"])
+        _commit_all(a, f"{thread}: its work")
+        _g(a, "push", "-q", "origin", f"work/{thread}")
+        sha[thread] = _g(a, "rev-parse", "HEAD").stdout.strip()
+        _resume_reserve(a, dec, f"work/{thread}")
+    _g(a, "checkout", "-q", "main")
+    _g(a, "tag", "-a", "claim/OD-001", "-m", "claim OD-001\n\nwho: Junior\nbranch: work/a-h\n"
+       "when: 2026-06-02 09:00 +02:00\n", "origin/main")
+    _g(a, "push", "-q", "origin", "refs/tags/claim/OD-001")
+    rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+    tree = tmp / "projects" / "docs--ricongiungimento-1"
+    if rc or not tree.is_dir():
+        raise RuntimeError(f"join --no-threads (exit {rc}): {out[-300:]}")
+    for thread in ("a-g", "a-h"):
+        _g(tree, "merge", "--no-ff", "-q", "-m", f"Join work/ricongiungimento-1: merge "
+           f"work/{thread}\n\njoined: work/{thread} {sha[thread]}\n", sha[thread])
+        sha[f"merge {thread}"] = _g(tree, "rev-parse", "HEAD").stdout.strip()
+    _resume_views(tree)
+    if _g(tree, "status", "--porcelain").stdout.strip():
+        _commit_all(tree, "the views")
+    sha["cascade 960"] = _partial_commit(tree, "join: the cascade of DEC-960", {
+        "notes/a.md": _partial_set({10: "a10 by DEC-960", 11: "a11 by DEC-960"})})
+    sha["cascade 961"] = _partial_commit(tree, "join: the cascade of DEC-961", {
+        "notes/b.md": _partial_set({5: "b5 by DEC-961", 6: "b6 by DEC-961"})})
+    sha["of 961"] = _partial_commit(tree, "join: the corrections of DEC-961", {
+        "notes/b.md": _partial_set({6: "b6 corrected"})}, "corrects: DEC-961\n")
+    sha["of a-h"] = _partial_commit(tree, "join: the corrections of thread work/a-h", {
+        "notes/a.md": _partial_set({3: "a3 by a-h, corrected"})}, "corrects: work/a-h\n")
+    sha["shared"] = _partial_commit(tree, "join: the corrections shared by DEC-960, work/a-h", {
+        "notes/a.md": _partial_set({4: "a4 corrected", 11: "a11 corrected"})},
+        "corrects: DEC-960\ncorrects: work/a-h\n")
+    (tree / "decisions" / "DEC-962.md").write_text(_decision("DEC-962", "OD-001"),
+                                                   encoding="utf-8")
+    _resume_views(tree)
+    _commit_all(tree, "the texts rewritten")
+    sha["rest"] = _g(tree, "rev-parse", "HEAD").stdout.strip()
+    if hand_rest:
+        sha["on a-h"] = _partial_commit(tree, "the rest on the line of a-h", {
+            "notes/a.md": _partial_set({3: "a3 by a-h, rewritten by the rest"})})
+    sha["of the rest"] = _partial_commit(tree, "join: the corrections of the rest", {
+        "notes/c.md": _partial_set({2: "c2 corrected"})})
+    if hand_rest:
+        sha["960 962"] = _partial_commit(tree, "join: the corrections shared by DEC-960, DEC-962", {
+            "notes/c.md": _partial_set({5: "c5 corrected"})}, "corrects: DEC-960\ncorrects: DEC-962\n")
+    _partial_put(tree / "_filoni" / "ricongiungimento-1" / "revisione.md",
+                 [f"read: {sha['rest'][:12]} whole", "- a finding"])
+    _commit_all(tree, "join: the review's log")
+    for dec in ("DEC-960", "DEC-961"):
+        path = tree / "decisions" / f"{dec}.md"
+        path.write_text(path.read_text().replace("status: proposed", "status: accepted"))
+    _resume_views(tree)
+    _commit_all(tree, "join: the acts of decision")
+    sha["acts"] = _g(tree, "rev-parse", "HEAD").stdout.strip()
+    return a, tree, origin, sha
+
+
+def _drop_line(a: Path, number: int = 2) -> tuple[list[str], list[tuple[str, list[str], str]]]:
+    """The first-parent line of `work/ricongiungimento-<number>` on the remote, from the commit of
+    `id/ricongiungimento-1`: its subjects, and each commit with its parents and message."""
+    _g(a, "fetch", "-q", "origin", "+refs/heads/*:refs/remotes/origin/*",
+       "+refs/tags/*:refs/tags/*")
+    root = _g(a, "rev-parse", "refs/tags/id/ricongiungimento-1^{commit}").stdout.strip()
+    rows = _g(a, "log", "--first-parent", "--reverse", "--format=%H%x00%P%x00%B%x1e",
+              f"{root}..origin/work/ricongiungimento-{number}", ok=False).stdout.split("\x1e")
+    line = [(c, ps.split(), body.strip()) for c, ps, body in
+            (r.strip("\n").split("\x00") for r in rows if r.strip())]
+    return [body.partition("\n")[0] for _, _, body in line], line
+
+
+def _drop_same(a: Path, origin: Path, sha: dict, out: str, rc: int, how: str,
+               act: bool = False, branch: bool = True) -> list[str]:
+    """What `join --drop a-h`, or the resume without it, leaves, as the plan wants it; `act`, with
+    `DEC-960` left too, by its removal."""
+    problems = []
+    subjects, line = _drop_line(a)
+    if rc or not subjects:
+        return [f"{how} (exit {rc}): {out[-800:]!r}"]
+    first = line[0]
+    if first[1][1:] != [sha["a-g"]] or f"joined: work/a-g {sha['a-g']}" not in first[2] \
+            or not subjects[0].startswith("Join work/ricongiungimento-2: merge work/a-g"):
+        problems.append(f"{how}: work/a-g is not merged again at the commit of then, with the "
+                        f"message of the new join: {first[1]}, {first[2]!r}")
+    if any("joined: work/a-h" in body for _, _, body in line):
+        problems.append(f"{how}: the merge of work/a-h is on the new line")
+    for want in ("join: the corrections of the rest",) + (() if act else
+                                                           ("join: the cascade of DEC-960",)):
+        if want not in subjects:
+            problems.append(f"{how}: {want!r} not taken again: {subjects}")
+    removal = next((body for _, _, body in line if body.startswith("join: the removal of")), "")
+    if act and (not removal.startswith("join: the removal of DEC-960")
+                or f"skips: {sha['cascade 960']}" not in removal
+                or "join: the cascade of DEC-960" in subjects):
+        problems.append(f"{how}: DEC-960 is not left by its removal with its `skips:` line: "
+                        f"{subjects}, {removal!r}")
+    if not act and removal:
+        problems.append(f"{how}: a removal on the line: {removal!r}")
+    for not_wanted in ("join: the cascade of DEC-961", "join: the corrections of DEC-961",
+                       "join: the corrections of thread work/a-h",
+                       "join: the corrections shared by DEC-960, work/a-h",
+                       "join: the acts of decision"):
+        if not_wanted in subjects:
+            problems.append(f"{how}: {not_wanted!r} taken again: {subjects}")
+    after = subjects[subjects.index("join: resumes ricongiungimento-1") + 1:] \
+        if "join: resumes ricongiungimento-1" in subjects else None
+    if after is None or any(not x.startswith(("join: the removal of", "Merge origin/main"))
+                            for x in after):
+        problems.append(f"{how}: the line does not end with the resume's commit, its removal and "
+                        f"the main line: {subjects}")
+    resumed = next((body for _, _, body in line if body.startswith("join: resumes")), "")
+    if "resumes: ricongiungimento-1 " not in resumed:
+        problems.append(f"{how}: no `resumes:` line: {resumed!r}")
+    tree = _g(a, "show", "origin/work/ricongiungimento-2:decisions/INDEX.md", ok=False).stdout
+    if "DEC-961" in tree or "DEC-960" not in tree or "DEC-962" not in tree:
+        problems.append(f"{how}: the views are not those of the join without work/a-h: {tree!r}")
+    log = _g(a, "show", "origin/work/ricongiungimento-2:_filoni/ricongiungimento-2/revisione.md",
+             ok=False).stdout
+    if "read:" in log or "resumes: ricongiungimento-1" not in log:
+        problems.append(f"{how}: the review's log of the resume is not one of no pass: {log!r}")
+    said = _g(a, "for-each-ref", "--format=%(contents)", "refs/tags/id/ricongiungimento-2").stdout
+    if "head: " in said or "branch: work/ricongiungimento-2" not in said:
+        problems.append(f"{how}: the resume's reservation: {said!r}")
+    refs = _resume_refs(origin)
+    if ("refs/heads/work/a-h " not in refs and branch) or "refs/tags/claim/OD-001 " not in refs:
+        problems.append(f"{how}: work/a-h or its claim is gone from the remote: {refs}")
+    if "Left out of work/ricongiungimento-2: work/a-h" not in out \
+            or "shared with DEC-960" not in out or f"{sha['acts'][:12]} join: the acts of decision" \
+            not in out or "a new review from a whole pass" not in out:
+        problems.append(f"{how}: it does not say the thread left, the owner of the shared "
+                        f"correction, the acts left or the new review: {out[-1500:]!r}")
+    return problems
+
+
+def _drop_in_process(a: Path, name: str, args: tuple,
+                     pushes: list) -> tuple[object, str, object]:
+    """`work.py join` run in this process on the clone `a`, `Project.push` answering call by call
+    as `pushes` says -- None, git's own push; an exception, raised; else the outcome returned,
+    nothing pushed --, git with the identity and the configuration of `_work`. The exit code,
+    what it said, and what it raised that is not an exit."""
+    saved = {k: os.environ.get(k) for k in _WORK_ENV}
+    os.environ.update(_WORK_ENV)
+    argv = sys.argv
+    try:
+        work = _load(WORK, name)
+        work.ENV.update(_WORK_ENV)
+        real, calls = work.Project.push, iter(pushes)
+
+        def push(self, *xs, **kw):
+            how = next(calls, None)
+            if how is None:
+                return real(self, *xs, **kw)
+            if isinstance(how, BaseException):
+                raise how
+            return how
+        work.Project.push = push
+        sys.argv = [str(WORK), "--root", str(a), "--retries", "1", "--pause", "0", "join",
+                    "--who", "Owner", *args]
+        said, code, caught = io.StringIO(), None, None
+        with contextlib.redirect_stdout(said), contextlib.redirect_stderr(said):
+            try:
+                code = work.main()
+            except SystemExit as e:
+                code = e.code
+            except BaseException as e:   # an interruption raised on purpose
+                caught = e
+        return code, said.getvalue(), caught
+    finally:
+        sys.argv = argv
+        for k, was in saved.items():
+            if was is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = was
+
+
+@check("from 4.16.0 pinned on the join's branch, join --drop leaves a thread out of the open join by resuming it without the thread: built from where it started, the thread's merge, the cascades of its acts, the corrections of it and of its acts -- a shared one whole -- and the acts of decision left, the views regenerated, never a conflict settled; then the join abandoned, kept in salvataggio/, and the resume opened with no head fixed; a thread whose code rests on a decision of the one left stops it with the line that leaves both, one that names its element is said; a commit that does not apply stops it with nothing changed; join --from --without does the same for a join abandoned, and the stop of join --from names --without; --drop-act goes with both; an abandonment refused -- its push with no answer, which may have landed --, or stopped by an interruption or an error, removes what was built, says how to tell where the join stands and the line that resumes it, and the stop goes on; the opening after the abandonment, refused or stopped, removes what was built, its tags too, and says the line that resumes the join kept, which resumes it")
+def _join_drop_thread():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a thread is dropped ({since}), or none before it ({below})"]
+
+    def unchanged(a: Path, origin: Path, why: str, args: tuple, token: str, code: int) -> str:
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", *args)
+        if rc != code or token not in out or _resume_refs(origin) != before \
+                or _g(a, "rev-parse", "--verify", "-q", "refs/heads/work/ricongiungimento-2",
+                      ok=False).returncode == 0 \
+                or (a.parent / "docs--ricongiungimento-2").exists():
+            problems.append(f"{why}: exit {rc} (not {code}), a ref or a copy made, or {token!r} "
+                            f"not said: {out[-600:]!r}")
+        return out
+
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp))
+        tip = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        # Refused, with nothing changed.
+        unchanged(a, origin, "a thread the join did not merge", ("--drop", "a-x"),
+                  "work/a-x: not a thread work/ricongiungimento-1 merged", 2)
+        unchanged(a, origin, "a thread named with --drop", ("a-g", "--drop", "a-h"),
+                  "no thread is named with it", 2)
+        unchanged(a, origin, "--without with no --from", ("--without", "a-h"),
+                  "`--without` goes with `--from`", 2)
+        unchanged(a, origin, "--drop with --from", ("--from", "1", "--drop", "a-h"),
+                  "`--drop` leaves a thread out of the join that is open", 2)
+        (tree / "notes" / "e.md").write_text("e1 changed\n", encoding="utf-8")
+        unchanged(a, origin, "changes not committed", ("--drop", "a-h"),
+                  "has changes not committed: `join --corrections", 2)
+        _g(tree, "checkout", "-q", "--", ".")
+        (tree / "framework.yaml").write_text(f"framework_version: {below}\n", encoding="utf-8")
+        _commit_all(tree, "below the pin")
+        unchanged(a, origin, "below the pin", ("--drop", "a-h"), f"`join --drop` is of {since}", 2)
+        _g(tree, "reset", "-q", "--hard", tip)
+        _g(tree, "checkout", "-q", "-b", "side", sha["a-g"])
+        _partial_put(tree / "side.md", ["a side"])
+        _commit_all(tree, "a side branch")
+        _g(tree, "checkout", "-q", "work/ricongiungimento-1")
+        _g(tree, "merge", "-q", "--no-ff", "-m", "Merge branch 'side'", "side")
+        merged = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        unchanged(a, origin, "a merge by hand on the join's line", ("--drop", "a-h"), merged[:12], 2)
+        _g(tree, "reset", "-q", "--hard", tip)
+        # Left out, the join resumed without it.
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-h")
+        saved = _g(origin, "rev-parse", "--verify", "-q",
+                   "refs/tags/salvataggio/ricongiungimento-1^{commit}", ok=False).stdout.strip()
+        claim = _g(origin, "for-each-ref", "--format=%(contents)",
+                   "refs/tags/claim/ricongiungimento").stdout
+        if saved != tip or "branch: work/ricongiungimento-2" not in claim \
+                or "refs/heads/work/ricongiungimento-1 " in _resume_refs(origin):
+            problems.append(f"join --drop a-h (exit {rc}): the tip {tip[:12]} not kept ({saved}), "
+                            f"or the claim {claim!r}: {out[-600:]!r}")
+        problems += _drop_same(a, origin, sha, out, rc, "join --drop a-h")
+
+    # The thread left gone from the remote, and a thread that names its decision: said, and on;
+    # with an act of a thread that stays left in the same command (D-2).
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp), mention=True)
+        _g(a, "push", "-q", "origin", ":refs/heads/work/a-h")
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-h", "--drop-act", "DEC-960")
+        problems += _drop_same(a, origin, sha, out, rc, "join --drop a-h --drop-act DEC-960", True,
+                               False)
+        register = _g(a, "show", "origin/work/ricongiungimento-2:OPEN.md", ok=False).stdout
+        if "- DEC-960: taken off ricongiungimento-1 after its review, to take up again." \
+                not in register:
+            problems.append(f"no parking line for DEC-960, left with the thread: {register!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp), mention=True)
+        _g(a, "push", "-q", "origin", ":refs/heads/work/a-h")
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-h")
+        if "work/a-g names DEC-961, of work/a-h, which this resume leaves out" not in out:
+            problems.append(f"the thread that names an element of the one left is not said: "
+                            f"{out[-600:]!r}")
+        problems += _drop_same(a, origin, sha, out, rc, "join --drop a-h, its branch gone",
+                               branch=False)
+        register = _g(a, "show", "origin/work/ricongiungimento-2:OPEN.md", ok=False).stdout
+        if "- DEC-960: taken off ricongiungimento-1 after its review" in register:
+            problems.append("an act was taken off where none was named")
+
+    # A thread whose code rests on a decision of the one left: both, or nothing.
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp), tie=True)
+        unchanged(a, origin, "a thread whose code rests on the decision of the one left",
+                  ("--drop", "a-h"), '`join --drop a-g --drop a-h --who "Owner"`', 1)
+        if "refs/tags/salvataggio/" in _resume_refs(origin):
+            problems.append("a stop on a tie kept a tip")
+        # Built, and `--abandon` refuses: a tip kept already, pushed by hand. What was built goes.
+        _g(a, "tag", "-a", "salvataggio/ricongiungimento-1", "-m", "by hand", "origin/main")
+        _g(a, "push", "-q", "origin", "refs/tags/salvataggio/ricongiungimento-1")
+        unchanged(a, origin, "--abandon refusing once the line is built",
+                  ("--drop", "a-h", "--drop", "a-g"), "could not be abandoned, so it is not resumed",
+                  2)
+        if "refs/heads/work/ricongiungimento-1 " not in _resume_refs(origin):
+            problems.append("the join is not open as it was after --abandon refused")
+
+    # A commit that does not apply without the thread: it stops, the join open as it was.
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp), hand_rest=True)
+        tip = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        out = unchanged(a, origin, "a commit written on the lines of the thread left",
+                        ("--drop", "a-h"), sha["on a-h"][:12], 1)
+        if "the rest on the line of a-h" not in out \
+                or "work/ricongiungimento-1 is open as it was" not in out \
+                or _g(tree, "rev-parse", "HEAD").stdout.strip() != tip \
+                or "refs/tags/salvataggio/" in _resume_refs(origin):
+            problems.append(f"the stop does not name the commit and the join open as it was, or "
+                            f"changed something: {out[-600:]!r}")
+        # An act left with it (D-2): one sharing a commit with another, only with it, the line
+        # that leaves them all given as `--drop` takes it; then both, and the commit still stops.
+        unchanged(a, origin, "an act left with it that shares a correction with another",
+                  ("--drop", "a-h", "--drop-act", "DEC-960"),
+                  '`join --drop a-h --drop-act DEC-960 --drop-act DEC-962 --who "Owner"`', 1)
+        out = unchanged(a, origin, "the same, with the acts left too",
+                        ("--drop", "a-h", "--drop-act", "DEC-960", "--drop-act", "DEC-962"),
+                        sha["on a-h"][:12], 1)
+        if "work/ricongiungimento-1 stays open as it was" not in out:
+            problems.append(f"a stop with nothing else to leave does not say the join stays open: "
+                            f"{out[-600:]!r}")
+
+    # A join abandoned: the stop of --from names --without, which resumes it without the thread,
+    # with an act left too (D-2).
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp))
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        unchanged(a, origin, "no join open", ("--drop", "a-h"), "no join is open: `join --drop`", 2)
+        _g(a, "push", "-q", "origin", ":refs/heads/work/a-g")
+        unchanged(a, origin, "--from --without, a thread that stays gone from the remote",
+                  ("--from", "1", "--without", "a-h"),
+                  '`join --from 1 --without a-g --without a-h --who "Owner"`', 2)
+        _g(a, "push", "-q", "origin", f"{sha['a-g']}:refs/heads/work/a-g")
+        b = Path(tmp) / "other" / "docs"
+        b.parent.mkdir()
+        _g(Path(tmp), "clone", "-q", str(origin), str(b))
+        _partial_put(b / "notes" / "a.md", _partial_set({3: "a3 by the main line"})(
+            _partial_lines(b / "notes" / "a.md")))
+        _commit_all(b, "the main line rewrites the line of a-h")
+        _g(b, "push", "-q", "origin", "main")
+        out = unchanged(a, origin, "--from 1, the main line on the line of a thread",
+                        ("--from", "1"), '`join --from 1 --without a-h --who "Owner"`', 1)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--without", "a-h",
+                        "--drop-act", "DEC-960")
+        subjects, line = _drop_line(a)
+        problems += _drop_same(a, origin, sha, out, rc,
+                               "join --from 1 --without a-h --drop-act DEC-960", True)
+        if not subjects or not subjects[-1].startswith("Merge origin/main"):
+            problems.append(f"join --from 1 --without a-h --drop-act DEC-960 does not end with "
+                            f"the main line: {subjects}")
+        if _g(a, "show", "origin/work/ricongiungimento-2:notes/a.md", ok=False).stdout \
+                .splitlines()[2:3] != ["a3 by the main line"]:
+            problems.append("the main line's change is not in the join resumed without the thread")
+
+    # In this process, the remote's answers given by `Project.push`, call by call: the push of
+    # the abandonment with no answer -- refused, and it may have landed --; the push of the
+    # opening interrupted once the join is abandoned, and, in another world, with no answer.
+    # Whatever stops it after the line is built, what this run made here goes.
+    way = '`join --from 1 --without a-h --who "Owner"`'
+
+    def kept(a: Path, origin: Path, tip: str) -> list[str]:
+        """What is left of this run here, and what the remote does not hold as an abandonment
+        leaves it: the tip kept, the branch and the claim gone."""
+        left = _g(a, "for-each-ref", "--format=%(refname)", "refs/heads/work/ricongiungimento-2",
+                  "refs/tags/claim/ricongiungimento",
+                  "refs/tags/id/ricongiungimento-2").stdout.split()
+        refs = _resume_refs(origin)
+        saved = _g(origin, "rev-parse", "--verify", "-q",
+                   "refs/tags/salvataggio/ricongiungimento-1^{commit}", ok=False).stdout.strip()
+        return left + [x for x in ("docs--ricongiungimento-2",) if (a.parent / x).exists()] \
+            + ([] if saved == tip else [f"the tip kept: {saved or 'none'}"]) \
+            + [x for x in ("refs/heads/work/ricongiungimento-1 ",
+                           "refs/tags/claim/ricongiungimento ",
+                           "refs/heads/work/ricongiungimento-2 ") if x in refs]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp))
+        tip = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        before = _resume_refs(origin)
+        code, out, caught = _drop_in_process(a, "work_for_drop_unanswered", ("--drop", "a-h"),
+                                             [("unknown", "the remote did not answer")])
+        here = _g(a, "for-each-ref", "--format=%(refname)", "refs/heads/work/ricongiungimento-2",
+                  "refs/tags/salvataggio/").stdout.split()
+        if code != 2 or caught is not None or _resume_refs(origin) != before or here \
+                or (a.parent / "docs--ricongiungimento-2").exists() \
+                or "could not be abandoned, so it is not resumed" not in out \
+                or "the abandonment may have landed: `list` says" not in out or way not in out:
+            problems.append(f"the abandonment's push with no answer: exit {code} ({caught!r}), the "
+                            f"remote changed, {here} left here, or where the join stands and the "
+                            f"line that resumes it not said: {out[-600:]!r}")
+        code, out, caught = _drop_in_process(a, "work_for_drop_interrupted", ("--drop", "a-h"),
+                                             [None, KeyboardInterrupt()])
+        left = kept(a, origin, tip)
+        if not isinstance(caught, KeyboardInterrupt) or left \
+                or "is abandoned, its tip kept in `salvataggio/ricongiungimento-1`" not in out \
+                or "could not be opened (KeyboardInterrupt)" not in out or way not in out:
+            problems.append(f"the opening interrupted after the abandonment: {caught!r} passed on, "
+                            f"left {left}, or the line that resumes the join kept not said: "
+                            f"{out[-600:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree, origin, sha = _drop_world(Path(tmp))
+        tip = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        code, out, caught = _drop_in_process(a, "work_for_drop_unopened", ("--drop", "a-h"),
+                                             [None, ("unknown", "the remote did not answer")])
+        left = kept(a, origin, tip)
+        if code != 1 or caught is not None or left \
+                or "is abandoned, its tip kept in `salvataggio/ricongiungimento-1`" not in out \
+                or "could not be opened (the remote did not answer)" not in out \
+                or "`list` says" not in out or way not in out:
+            problems.append(f"the opening with no answer after the abandonment: exit {code} "
+                            f"({caught!r}), left {left}, or the line that resumes the join kept "
+                            f"not said: {out[-600:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--without", "a-h")
+        problems += _drop_same(a, origin, sha, out, rc,
+                               "join --from 1 --without a-h, after an opening with no answer")
+
+    # Built, and the abandonment stopped by what `_join_abandon` does not refuse -- an
+    # interruption, an error --, in this process: what was built goes all the same, the stop goes
+    # on, and the message says how to tell where the join stands and how to resume it.
+    work = _load(WORK, "work_for_drop_abandons")
+    with tempfile.TemporaryDirectory() as tmp:
+        docs = _Repo(Path(tmp) / "docs")
+        docs.commit("base", "2026-06-01T09:00:00+02:00")
+        p = types.SimpleNamespace(root=docs.path)
+        way = 'join --from 1 --without a-h --who "Owner"'
+        for k, stop in enumerate((KeyboardInterrupt(), RuntimeError("the push broke")), 2):
+            branch = f"work/ricongiungimento-{k}"
+            built = Path(tmp) / f"docs--ricongiungimento-{k}"
+            docs.git("worktree", "add", "-b", branch, str(built))
+
+            def stopped(*_, stop=stop):
+                raise stop
+            work._join_abandon = stopped
+            said, caught = io.StringIO(), None
+            with contextlib.redirect_stdout(said):
+                try:
+                    work._drop_abandons(p, "Owner", built, branch, ["branch", "copy"],
+                                        "work/ricongiungimento-1", way)
+                except BaseException as e:
+                    caught = e
+            out = said.getvalue()
+            left = _g(docs.path, "rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                      ok=False).returncode == 0
+            if caught is not stop or built.exists() or left \
+                    or "what this run made here is removed" not in out \
+                    or "`list` says" not in out or f"`{way}`" not in out:
+                problems.append(f"the abandonment stopped by {type(stop).__name__}: the stop "
+                                f"passed on as {caught!r}, the copy left {built.exists()}, the "
+                                f"branch left {left}, or the way out not said: {out[-400:]!r}")
+    return problems
+
+
+@check("from 4.16.0 a resume merges at its head of now a thread whose merge request is open at another head than the delivery it merged, where its delivery at that head names the request's head -- join --from alone, join --from --without and join --drop alike --: the joined: line says the new head, the merge-request: line the new delivery, and what came after is taken again on it; where its delivery does not name that head it waits, and the stop says --without; and only once what join reads before a merge passes at that head: not ready there, a merge request its delivery there brings that no merge-request: line of then names, a change written implemented there with no line, a decision its code rests on there that no open thread holds, or a number it created with no reservation of its own stops it before anything is built, and so does a thread that stays resting on a decision it does not hold accepted there, the line leaving that one out; one the join's line created before its merge stops it where that merge is made again, what was built removed; each with nothing made or changed -- no branch, copy, reservation or claim, under join --drop the open join as it was -- and the line without the thread, and a decision it brings accepted by whoever does not hold join is shown")
+def _join_resume_new_delivery():
+    problems = []
+    link, chg = "https://github.com/acme/app/pull/7", "CHG-007"
+    first, second, other = "a" * 40, "b" * 40, "c" * 40
+    env = {**os.environ, **_WORK_ENV}
+
+    def change(delivered: str | None, ident: str = chg, url: str = link,
+               status: str = "approved") -> str:
+        return (_fm(schema="framework/change-contract/v1", artifact_type="change-contract",
+                    lifecycle="immutable", status=status, id=ident, products="[all]",
+                    owners="[o]", created="2026-06-01", approvers="[Owner]")
+                + f"# {ident}\n\n## Verification\n\n"
+                + (f"- Merge request: {url} @ {delivered}\n" if delivered else "x\n"))
+
+    def world(tmp: Path, brings: dict | None = None, rest: str | None = None, left: bool = False,
+              abandon: bool = True, tie: str | None = None):
+        """The join of `work/a-c`, merged at its delivery's commit, its merge request at `first`,
+        with the cascade of its change after it; with `rest`, a commit of the join's line before
+        that merge that writes the decision `rest`; with `left`, `work/a-d` merged after it, which
+        writes `notes/d.md` and, with `tie`, says its code rests on the decision `tie` of
+        `work/a-c`. Abandoned where `abandon` says. Then the new delivery of `work/a-c`,
+        its verification naming `second`, with each decision of `brings` written with its status,
+        approved by Junior, reserved for nobody. The clone, the remote, the environment of the
+        fake `gh` and the function that sets the head it gives the request."""
+        tmp.mkdir()
+        fake = _fake_gh(tmp / "bin")
+        scene = tmp / "scena-gh.json"
+        gh = {"FRAMEWORK_DATA_AI_GH": str(fake), "FINTO_GH": str(scene)}
+
+        def play(head: str) -> None:
+            scene.write_text(json.dumps({
+                "prs": {link: {"state": "OPEN", "mergeable": "MERGEABLE",
+                               "mergeStateStatus": "CLEAN", "headRefName": "work/a-c",
+                               "headRefOid": head, "isCrossRepository": False}},
+                "repos": {"github.com/acme/app": {"mergeCommitAllowed": False,
+                                                  "squashMergeAllowed": True,
+                                                  "rebaseMergeAllowed": False}}}))
+
+        origin = tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                       env=env)
+        seed = _Repo(tmp / "seed")
+        (seed.path / "framework.yaml").unlink()
+        seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\n"
+                   "admins: [Owner]\nmerge_method: squash\n")
+        seed.write(".framework/contribution-policy.json", json.dumps({
+            "repositories": {"repository:product:q:app": "https://github.com/acme/app"},
+            "mandates": {f"changes/{chg}-x.md": {"repositories": ["repository:product:q:app"],
+                                                 "paths": {}}}}))
+        seed.write("OPEN.md", _partial_register())
+        seed.write(f"changes/{chg}-x.md", change(None))
+        seed.write("notes/a.md", "".join(f"a{i}\n" for i in range(1, 15)))
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        a = tmp / "projects" / "docs"
+        a.parent.mkdir()
+        subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+        _g(a, "checkout", "-q", "-b", "work/a-c")
+        (a / "changes" / f"{chg}-x.md").write_text(change(first), encoding="utf-8")
+        _partial_put(a / "notes" / "a.md", _partial_set({3: "a3 by a-c"})(
+            _partial_lines(a / "notes" / "a.md")))
+        _commit_all(a, "the delivery")
+        _g(a, "push", "-q", "origin", "work/a-c")
+        then = _g(a, "rev-parse", "HEAD").stdout.strip()
+        _g(a, "tag", "-a", f"claim/{chg}", "-m", f"claim {chg}\n\nwho: Junior\nbranch: work/a-c\n"
+           "when: 2026-06-02 09:00 +02:00\n", "origin/main")
+        _g(a, "push", "-q", "origin", f"refs/tags/claim/{chg}")
+        if left:
+            _g(a, "checkout", "-q", "-b", "work/a-d", "main")
+            _partial_put(a / "notes" / "d.md", ["d1 by a-d"])
+            if tie:
+                _partial_put(a / "_filoni" / "a-d" / "decisioni.md", [f"- {tie}: a-c"])
+            _commit_all(a, "a-d: its work")
+            _g(a, "push", "-q", "origin", "work/a-d")
+            d = _g(a, "rev-parse", "HEAD").stdout.strip()
+        _g(a, "checkout", "-q", "main")
+        rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+        tree = a.parent / "docs--ricongiungimento-1"
+        if rc or not tree.is_dir():
+            raise RuntimeError(f"join --no-threads (exit {rc}): {out[-300:]!r}")
+        if rest:
+            (tree / "decisions").mkdir(exist_ok=True)
+            (tree / "decisions" / f"{rest}.md").write_text(
+                _decision(rest, "OD-001", status="proposed"), encoding="utf-8")
+            _commit_all(tree, "the rest, before the merge of a-c")
+        _g(tree, "merge", "--no-ff", "-q", "-m", f"Join work/ricongiungimento-1: merge work/a-c\n\n"
+           f"joined: work/a-c {then}\nmerge-request: work/a-c {chg} {link} {first} squash\n", then)
+        if left:
+            _g(tree, "merge", "--no-ff", "-q", "-m", f"Join work/ricongiungimento-1: merge "
+               f"work/a-d\n\njoined: work/a-d {d}\n", d)
+        _partial_commit(tree, f"join: the cascade of {chg}",
+                        {"notes/a.md": _partial_set({10: "a10 by the cascade"})})
+        if abandon:
+            rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+            if rc:
+                raise RuntimeError(f"join --abandon (exit {rc}): {out[-300:]!r}")
+        # The new delivery: a new launch, its verification naming the new head.
+        _g(a, "checkout", "-q", "work/a-c")
+        (a / "changes" / f"{chg}-x.md").write_text(change(second), encoding="utf-8")
+        _partial_put(a / "notes" / "a.md", _partial_set({4: "a4 by the new delivery"})(
+            _partial_lines(a / "notes" / "a.md")))
+        for dec, status in (brings or {}).items():
+            (a / "decisions").mkdir(exist_ok=True)
+            (a / "decisions" / f"{dec}.md").write_text(
+                _decision(dec, "OD-001", status=status, approvers="[Junior]"), encoding="utf-8")
+        _commit_all(a, "the new delivery")
+        _g(a, "push", "-q", "origin", "work/a-c")
+        _g(a, "checkout", "-q", "main")
+        return a, origin, gh, play
+
+    def unmade(a: Path, origin: Path, before: str) -> bool:
+        return _resume_refs(origin) == before and not (a.parent / "docs--ricongiungimento-2") \
+            .exists() and _g(a, "rev-parse", "--verify", "-q",
+                             "refs/heads/work/ricongiungimento-2", ok=False).returncode != 0
+
+    def tags(a: Path) -> str:
+        """The reservations and the claims this clone holds, each with its object."""
+        return _g(a, "for-each-ref", "--format=%(refname) %(objectname)", "refs/tags/id",
+                  "refs/tags/claim").stdout
+
+    def claim(a: Path, ident: str, gone: bool = False) -> None:
+        """A claim of `ident` by `work/a-c`, pushed, or, `gone`, deleted here and on the remote."""
+        if gone:
+            _g(a, "tag", "-d", f"claim/{ident}")
+            _g(a, "push", "-q", "origin", f":refs/tags/claim/{ident}")
+            return
+        _g(a, "tag", "-a", f"claim/{ident}", "-m", f"claim {ident}\n\nwho: Junior\nbranch: "
+           "work/a-c\nwhen: 2026-06-03 09:00 +02:00\n", "origin/main")
+        _g(a, "push", "-q", "origin", f"refs/tags/claim/{ident}")
+
+    def on_a_c(a: Path, msg: str, write=None, remove: str | None = None) -> None:
+        """A commit of `work/a-c`, pushed: `write`, `{path: text}`; `remove`, a path."""
+        _g(a, "checkout", "-q", "work/a-c")
+        for path, text in (write or {}).items():
+            _partial_put(a / path, text.rstrip("\n").split("\n"))
+        if remove:
+            _g(a, "rm", "-q", "-r", remove)
+        _commit_all(a, msg)
+        _g(a, "push", "-q", "origin", "work/a-c")
+        _g(a, "checkout", "-q", "main")
+
+    def renewed(a: Path, out: str, rc: int, how: str, left: bool = False) -> list[str]:
+        """What a resume that merged `work/a-c` at its head of now leaves on the remote."""
+        now = _g(a, "rev-parse", "origin/work/a-c").stdout.strip()
+        subjects, line = _drop_line(a)
+        merge = next((body for _, ps, body in line if "joined: work/a-c" in body), "")
+        parents = next((ps for _, ps, body in line if "joined: work/a-c" in body), [])
+        found = []
+        if rc or f"joined: work/a-c {now}" not in merge or parents[1:] != [now] \
+                or f"merge-request: work/a-c {chg} {link} {second} squash" not in merge \
+                or f"join: the cascade of {chg}" not in subjects or "head of now" not in out:
+            found.append(f"{how}: the thread of a new delivery is not merged at its head of now, "
+                         f"with its new delivery (exit {rc}): {merge!r}, {subjects}, "
+                         f"{out[-800:]!r}")
+        body = _g(a, "show", "origin/work/ricongiungimento-2:notes/a.md",
+                  ok=False).stdout.splitlines()
+        if body[3:4] != ["a4 by the new delivery"] or body[9:10] != ["a10 by the cascade"]:
+            found.append(f"{how}: the join resumed lacks the new delivery or the cascade after "
+                         f"it: {body}")
+        if left and (any("joined: work/a-d" in b for _, _, b in line)
+                     or "Left out of work/ricongiungimento-2: work/a-d" not in out):
+            found.append(f"{how}: work/a-d is not left out: {subjects}, {out[-600:]!r}")
+        return found
+
+    with tempfile.TemporaryDirectory() as tmp:
+        a, origin, gh, play = world(Path(tmp) / "from", {"DEC-070": "accepted",
+                                                         "DEC-073": "proposed"}, rest="DEC-073")
+        # The request at a head the delivery does not name: it waits, and the way out says
+        # --without.
+        play(other)
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", env=gh)
+        if rc != 1 or _resume_refs(origin) != before or "join --from 1 --without a-c" not in out \
+                or f"names {second[:12]}" not in out:
+            problems.append(f"a request at a head no delivery names: exit {rc}, something made, or "
+                            f"the delivery and --without not said: {out[-800:]!r}")
+        # At the head the new delivery names, which created two numbers with no reservation: as
+        # before `join` merges a thread, it stops, with the line without it.
+        play(second)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", env=gh)
+        if rc != 1 or not unmade(a, origin, before) \
+                or "created DEC-070, DEC-073 with no reservation of its own" not in out \
+                or '`join --from 1 --without a-c --who "Owner"`' not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"the new delivery creates numbers with no reservation: exit {rc}, "
+                            f"something made, stopped in the build, or the stop and its line not "
+                            f"said: {out[-800:]!r}")
+        # Reserved for the thread, one of them is a number the join's line created before the
+        # thread's merge: where its merge is made again, it stops.
+        _resume_reserve(a, "DEC-070", "work/a-c")
+        _resume_reserve(a, "DEC-073", "work/a-c")
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", env=gh)
+        if rc != 1 or not unmade(a, origin, before) \
+                or "and this join both created DEC-073" not in out \
+                or '`join --from 1 --without a-c --who "Owner"`' not in out:
+            problems.append(f"the new delivery creates a number the join's line created: exit "
+                            f"{rc}, something made, or the stop and its line not said: "
+                            f"{out[-800:]!r}")
+        # That number taken off the thread: merged at its head of now, the decision it brings
+        # accepted by whoever does not hold `join` shown before.
+        _g(a, "checkout", "-q", "work/a-c")
+        _g(a, "rm", "-q", "decisions/DEC-073.md")
+        _g(a, "commit", "-q", "-m", "DEC-073 is the join's")
+        _g(a, "push", "-q", "origin", "work/a-c")
+        _g(a, "checkout", "-q", "main")
+        # Not ready at its head of now -- a change it took since, not delivered --: as `join`
+        # refuses a thread not ready, it stops before anything is made, with the line without it.
+        claim(a, "CHG-008")
+        before, held = _resume_refs(origin), tags(a)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", env=gh)
+        if rc != 1 or not unmade(a, origin, before) or tags(a) != held \
+                or "- work/a-c, at " not in out or "it is not ready there" not in out \
+                or '`join --from 1 --without a-c --who "Owner"`' not in out \
+                or "Nothing was made" not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"the thread not ready at its head of now: exit {rc}, something made, "
+                            f"stopped in the build, or the stop and its line not said: "
+                            f"{out[-800:]!r}")
+        claim(a, "CHG-008", gone=True)
+        # At its head of now its code rests on a decision no open thread holds, which the commit
+        # of then did not say: read at that head, as `join` reads it, it stops the same way.
+        on_a_c(a, "a-c: its code rests on DEC-099",
+               {"_filoni/a-c/decisioni.md": "- DEC-099: a-z\n"})
+        before, held = _resume_refs(origin), tags(a)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", env=gh)
+        if rc != 1 or not unmade(a, origin, before) or tags(a) != held \
+                or "its code rests on DEC-099, which neither the main line holds accepted nor an " \
+                   "open thread work/a-z holds" not in out \
+                or '`join --from 1 --without a-c --who "Owner"`' not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"a tie written after then, read at the head of now: exit {rc}, "
+                            f"something made, stopped in the build, or the stop and its line not "
+                            f"said: {out[-800:]!r}")
+        on_a_c(a, "a-c: DEC-099 is no longer its", remove="_filoni/a-c")
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", env=gh)
+        problems += renewed(a, out, rc, "join --from 1")
+        if "DEC-070 accepted by Junior, who does not hold `join`: it comes in without a yes" \
+                not in out:
+            problems.append(f"the decision the new delivery brings accepted is not shown: "
+                            f"{out[-1200:]!r}")
+
+    # The same where the resume leaves a thread out: `join --drop` on the join open, the stop
+    # giving the line that leaves the thread too; `join --from --without` on the join abandoned.
+    with tempfile.TemporaryDirectory() as tmp:
+        a, origin, gh, play = world(Path(tmp) / "drop", {"DEC-071": "accepted",
+                                                         "DEC-074": "proposed"},
+                                    rest="DEC-074", left=True, abandon=False)
+        play(second)
+        open_tip = _g(a, "rev-parse", "work/ricongiungimento-1").stdout.strip()
+
+        def as_it_was() -> bool:
+            """The open join here as it was: its branch at its tip, its copy there."""
+            return _g(a, "rev-parse", "work/ricongiungimento-1").stdout.strip() == open_tip \
+                and (a.parent / "docs--ricongiungimento-1").is_dir()
+
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-d", env=gh)
+        if rc != 1 or not unmade(a, origin, before) or not as_it_was() \
+                or "created DEC-071, DEC-074 with no reservation of its own" not in out \
+                or '`join --drop a-c --drop a-d --who "Owner"`' not in out \
+                or "Nothing was changed" not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"join --drop, the new delivery with a number of no reservation: exit "
+                            f"{rc}, something changed, stopped in the build, or the line not said: "
+                            f"{out[-800:]!r}")
+        # Reserved for the thread, one of them is a number the join's line created before the
+        # thread's merge: the stop where that merge is made again leaves the join open as it was.
+        _resume_reserve(a, "DEC-071", "work/a-c")
+        _resume_reserve(a, "DEC-074", "work/a-c")
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-d", env=gh)
+        if rc != 1 or not unmade(a, origin, before) or not as_it_was() \
+                or "and this join both created DEC-074" not in out \
+                or '`join --drop a-c --drop a-d --who "Owner"`' not in out \
+                or "work/ricongiungimento-1 is open as it was" not in out:
+            problems.append(f"join --drop, the new delivery creates a number the join's line "
+                            f"created: exit {rc}, something changed, or the stop and its line not "
+                            f"said: {out[-800:]!r}")
+        _g(a, "checkout", "-q", "work/a-c")
+        _g(a, "rm", "-q", "decisions/DEC-074.md")
+        _g(a, "commit", "-q", "-m", "DEC-074 is the join's")
+        _g(a, "push", "-q", "origin", "work/a-c")
+        _g(a, "checkout", "-q", "main")
+        # Its delivery at the head of now brings a merge request no `merge-request:` line of then
+        # names -- a change it took since --: the forge was not asked of it, so it waits, the open
+        # join as it was and the line without the thread said.
+        link8 = "https://github.com/acme/app/pull/8"
+        claim(a, "CHG-008")
+        _resume_reserve(a, "CHG-008", "work/a-c")
+        on_a_c(a, "a-c: CHG-008 delivered",
+               {"changes/CHG-008-y.md": change(other, "CHG-008", link8)})
+        before, held = _resume_refs(origin), tags(a)
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-d", env=gh)
+        if rc != 1 or not unmade(a, origin, before) or not as_it_was() or tags(a) != held \
+                or f"work/a-c, CHG-008: its delivery at its head of now" not in out \
+                or f"brings its merge request, {link8} @ {other[:12]}, which no `merge-request:` " \
+                   "line of the join resumed names" not in out \
+                or '`join --drop a-c --drop a-d --who "Owner"`' not in out \
+                or "Nothing was changed" not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"join --drop, a merge request delivered after then: exit {rc}, "
+                            f"something changed, stopped in the build, or the line not said: "
+                            f"{out[-800:]!r}")
+        # Written implemented with no line instead: nothing tells the resume its code is merged.
+        on_a_c(a, "a-c: CHG-008 implemented, no line",
+               {"changes/CHG-008-y.md": change(None, "CHG-008", link8, "implemented")})
+        before, held = _resume_refs(origin), tags(a)
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-d", env=gh)
+        if rc != 1 or not unmade(a, origin, before) or not as_it_was() or tags(a) != held \
+                or "work/a-c, CHG-008: written `implemented` at its head of now with no line" \
+                not in out or "`--merged a-c`" not in out \
+                or '`join --drop a-c --drop a-d --who "Owner"`' not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"join --drop, a change written implemented with no line after then: "
+                            f"exit {rc}, something changed, stopped in the build, or the line not "
+                            f"said: {out[-800:]!r}")
+        on_a_c(a, "a-c: CHG-008 is not its", remove="changes/CHG-008-y.md")
+        claim(a, "CHG-008", gone=True)
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-d", env=gh)
+        problems += renewed(a, out, rc, "join --drop a-d", left=True)
+        if "refs/tags/salvataggio/ricongiungimento-1 " not in _resume_refs(origin):
+            problems.append("join --drop a-d with a thread at its head of now: no tip kept")
+        if "DEC-071 accepted by Junior, who does not hold `join`: it comes in without a yes" \
+                not in out:
+            problems.append(f"join --drop a-d: the decision the new delivery brings accepted is "
+                            f"not shown: {out[-1200:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        a, origin, gh, play = world(Path(tmp) / "without", {"DEC-072": "accepted"}, left=True)
+        play(second)
+        before = _resume_refs(origin)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--without", "a-d", env=gh)
+        if rc != 1 or not unmade(a, origin, before) \
+                or "created DEC-072 with no reservation of its own" not in out \
+                or '`join --from 1 --without a-c --without a-d --who "Owner"`' not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"join --from 1 --without a-d, the new delivery with a number of no "
+                            f"reservation: exit {rc}, something made, stopped in the build, or the "
+                            f"line that leaves both not said: {out[-800:]!r}")
+        _resume_reserve(a, "DEC-072", "work/a-c")
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--without", "a-d", env=gh)
+        problems += renewed(a, out, rc, "join --from 1 --without a-d", left=True)
+        if "DEC-072 accepted by Junior, who does not hold `join`: it comes in without a yes" \
+                not in out:
+            problems.append(f"join --from 1 --without a-d: the decision the new delivery brings "
+                            f"accepted is not shown: {out[-1200:]!r}")
+    # A thread that stays, merged at the commit of then, rests on a decision the thread merged at
+    # its head of now holds there only proposed: it stops, with the line without the thread that
+    # stays, which resumes it.
+    with tempfile.TemporaryDirectory() as tmp:
+        a, origin, gh, play = world(Path(tmp) / "tie", {"DEC-075": "proposed"}, left=True,
+                                    tie="DEC-075")
+        _resume_reserve(a, "DEC-075", "work/a-c")
+        play(second)
+        before, held = _resume_refs(origin), tags(a)
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", env=gh)
+        if rc != 1 or not unmade(a, origin, before) or tags(a) != held \
+                or "- work/a-d, at " not in out \
+                or "its code rests on DEC-075, which work/a-c, at its head of now" not in out \
+                or "does not hold accepted (proposed)" not in out \
+                or '`join --from 1 --without a-d --who "Owner"`' not in out \
+                or "The resume of work/ricongiungimento-1 stopped" in out:
+            problems.append(f"a thread that stays resting on a decision the renewed thread does not "
+                            f"hold accepted at its head of now: exit {rc}, something made, stopped "
+                            f"in the build, or the line without it not said: {out[-800:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--without", "a-d", env=gh)
+        problems += renewed(a, out, rc, "join --from 1 --without a-d, a-d resting on a-c",
+                            left=True)
+    return problems
+
+
+@check("the ways out that left a thread out by abandoning say join --drop from 4.16.0 pinned on the join's branch: --finish on a change not implemented or a decision not accepted, renumber of a number a merged thread created, the BR001 and BR003 of the join's branch, --drop-act given a thread, and --merge stopped by the forge on one thread; below the pin, the abandonment as before")
+def _join_ways_out_say_drop():
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which a thread is dropped ({since}), or none before it ({below})"]
+    work = _load(WORK, "work_for_ways_out")
+    for pin in (None, below):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            a, tree = _q_ways_world(tmp, pin)
+            drop = pin is None
+            want = '`join --drop t --who "Owner"`' if drop else "`join --abandon` and a join"
+            rc, out = _work(a, "join", "--who", "Owner", "--finish")
+            if rc != 2 or "CHG-001 (not written), of work/t" not in out or want not in out:
+                problems.append(f"pinned {pin or 'nothing'}: --finish on a change not implemented "
+                                f"(exit {rc}) does not say {want}: {out[-400:]!r}")
+            (tree / "changes").mkdir(exist_ok=True)
+            (tree / "changes" / "CHG-001-x.md").write_text(_fm(
+                schema="framework/change-contract/v1", artifact_type="change-contract",
+                lifecycle="immutable", status="implemented", id="CHG-001", products="[all]",
+                owners="[o]", created="2026-06-01", approvers="[Owner]") + "# CHG-001\n",
+                encoding="utf-8")
+            _commit_all(tree, "CHG-001 implemented")
+            rc, out = _work(a, "join", "--who", "Owner", "--finish")
+            if rc != 2 or "DEC-051 (not written), which the code of work/t rests on" not in out \
+                    or (want if drop else "`join --abandon` and a join without the mandate's "
+                        "thread") not in out:
+                problems.append(f"pinned {pin or 'nothing'}: --finish on a decision not accepted "
+                                f"(exit {rc}): {out[-400:]!r}")
+            rc, out = _work(tree, "renumber", "DEC-050", "--who", "Owner")
+            said = "`join --drop t`, which resumes the join without it" if drop \
+                else "(`join --abandon`)"
+            if rc != 2 or "DEC-050 comes from work/t, which this join merged" not in out \
+                    or said not in out:
+                problems.append(f"pinned {pin or 'nothing'}: renumber of a number a merged thread "
+                                f"created (exit {rc}): {out[-400:]!r}")
+            r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(tree), "--base",
+                                "origin/main", "--json", "--stale-days", "36500"],
+                               capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+            try:
+                br = [f["message"] for f in json.loads(r.stdout)["findings"]
+                      if f["code"] == "BR003" and "DEC-050" in f["message"]]
+            except (ValueError, KeyError):
+                br = []
+            said = "(`work.py join --drop <thread>`), which resumes the join without it" if drop \
+                else "(`work.py join --abandon`) and opens it again without that thread"
+            if not br or said not in br[0]:
+                problems.append(f"pinned {pin or 'nothing'}: the BR003 of the join's branch on a "
+                                f"number a merged thread created: {br or r.stderr[-300:]!r}")
+            rc, out = _work(tree, "check")
+            said = "`join --drop <thread>`, which resumes the join" if drop else "(`join --abandon`)"
+            if "BR003" not in out or said not in out:
+                problems.append(f"pinned {pin or 'nothing'}: check on the join's branch, the way "
+                                f"out of a BR003 (exit {rc}): {out[-400:]!r}")
+            if drop:
+                rc, out = _work(a, "join", "--who", "Owner", "--drop-act", "work/t")
+                if rc != 2 or "a thread already merged is left out with `join --drop t" not in out:
+                    problems.append(f"--drop-act given a thread (exit {rc}): {out[-300:]!r}")
+    # `--merge` stopped by the forge on one thread, in this process on a fake `gh`.
+    link, name, sha = "https://github.com/acme/app/pull/7", "work/q-chg-007", "a" * 40
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        bin_ = tmp / "bin"
+        _fake_gh(bin_)
+        scene = tmp / "scena-gh.json"
+        docs = _Repo(tmp / "docs")
+        p = types.SimpleNamespace(prefix="work/", remote="origin", root=docs.path, base="HEAD")
+        work._merge_requests = lambda *_, **__: [(name, "CHG-007", link, sha, "squash")]
+        saved = {k: os.environ.get(k) for k in ("PATH", "FINTO_GH")}
+        os.environ["PATH"] = f"{bin_}{os.pathsep}{saved['PATH'] or ''}"
+        os.environ["FINTO_GH"] = str(scene)
+        try:
+            for pin in (None, below):
+                if pin:
+                    docs.write("framework.yaml", f"framework_version: {pin}\n")
+                else:
+                    (docs.path / "framework.yaml").unlink(missing_ok=True)
+                docs.commit(f"pinned {pin}", "2026-06-01T09:00:00+02:00", allow_empty=True)
+                for state, extra in (("CLOSED", {}), ("MERGED", {"headRefOid": "f" * 40}),
+                                     ("OPEN", {"headRefName": "work/other"})):
+                    scene.write_text(json.dumps({"prs": {link: {
+                        "state": state, "mergeable": "MERGEABLE", "mergeStateStatus": "CLEAN",
+                        "headRefName": name, "headRefOid": sha, "isCrossRepository": False,
+                        **extra}}}))
+                    err, said = io.StringIO(), io.StringIO()
+                    with contextlib.redirect_stderr(err), contextlib.redirect_stdout(said):
+                        try:
+                            work._merge_code(p, "Owner", "HEAD")
+                            rc = 0
+                        except SystemExit as e:
+                            rc = e.code
+                    text = err.getvalue() + said.getvalue()
+                    want = ('`join --drop q-chg-007 --who "Owner"`' if pin is None
+                            else "`join --abandon`")
+                    if rc != 2 or want not in text or (pin is None and "--abandon" in text):
+                        problems.append(f"--merge stopped on one thread, {state} {extra}, pinned "
+                                        f"{pin or 'nothing'}: exit {rc}, {want} not said: "
+                                        f"{text[-400:]!r}")
+        finally:
+            for k, val in saved.items():
+                if val is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = val
+    return problems
+
+
+@check("a thread left out is written alike: the contribute skill, the reviser, the preamble, additive.md, the audit skill and workstation.md name join --drop, the skill and additive.md join --from --without, and the skill the title of the acts of decision")
+def _drop_written_alike():
+    # The contract of the two builders of the step: the words of a thread left out in the texts.
+    problems = []
+    texts = {"skills/contribute/SKILL.md": ("join --drop", "--without", "join: the acts of decision"),
+             "agents/reviser.md": ("join --drop",),
+             "references/preamble.md": ("join --drop",),
+             "references/additive.md": ("join --drop", "--without"),
+             "skills/audit/SKILL.md": ("join --drop",),
+             "references/workstation.md": ("join --drop",)}
+    for rel, words in texts.items():
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for word in words:
+            # `join --drop` is not `join --drop-act`, which the texts named before.
+            if not re.search(re.escape(word) + r"(?![\w-])", text):
+                problems.append(f"{rel} does not name `{word}`")
+    return problems
+
+
 @check("work.py calls the gh FRAMEWORK_DATA_AI_GH names, over the one on the PATH, at a join and in doctor: the behaviour runner's fake reaches it whatever PATH the shell of a run takes from the person's profile")
 def _work_gh_by_its_variable():
     # The `PATH` of a run's shell is the person's profile's, where the real `gh` may come first:
@@ -21102,7 +22379,9 @@ def _join_code_on_github():
             err, said = io.StringIO(), io.StringIO()
             with contextlib.redirect_stderr(err), contextlib.redirect_stdout(said):
                 try:
-                    work._merge_code(p, "Owner", "unused")
+                    # The join's branch is read for its pin (4.16.0): HEAD here, which pins
+                    # `below` -- the way out a stop gives, `join --abandon`, as before.
+                    work._merge_code(p, "Owner", "HEAD")
                 except SystemExit as e:
                     return e.code, err.getvalue() + said.getvalue()
             return 0, err.getvalue() + said.getvalue()
