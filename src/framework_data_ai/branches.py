@@ -52,9 +52,11 @@ WORK_KEYS = {"branch_prefix", "people", "mode", "admins", "deputies", "rereading
 # for; `decide`, closing a question -- a `DEC` accepted, an `OD` closed, a `KI` closed without a
 # repair --; `join`, running a join and what is written there, approvals and withdrawals of a
 # `CHG`, a release, a claim of somebody else released; `administer`, `work.yaml` itself, the
-# delegations, an adoption, the annotations. Whoever runs a join decides the directions of the
-# product, so `join` brings `decide` with it; the others are apart. A role is a free name, the
-# people who hold it and the actions it can take, and a person holding several has their union.
+# delegations, an adoption, the annotations, what is under `.github/` -- a join changing it is
+# reported by a copy of `ci/branches.yml` from 4.16.0 or later. Whoever runs a join decides
+# the directions of the product, so `join` brings `decide` with it; the others are apart. A
+# role is a free name, the people who hold it and the actions it can take, and a person holding
+# several has their union.
 # Every person of `people`, whatever role, rereads and attests, leaves their own thread and
 # deletes their own parking branch: nothing a command refuses.
 #

@@ -14464,7 +14464,7 @@ def _ci_sees_tags_and_branches_changed_by_hand():
     return problems
 
 
-@check("the main-line job tells a join from a commit outside a pull request, by the trailer and the roles before it")
+@check("the main-line job tells a join from a commit outside a pull request, by the trailer and the roles before it, and reports a join that changes the rules or what is under .github/ signed by whoever does not hold administer")
 def _ci_recognises_joins():
     # A join lands on the main line by a local merge, which no pull request holds, and says so
     # in a trailer of the commit `work.py join --finish` makes. The main-line job reads it from
@@ -14487,7 +14487,8 @@ def _ci_recognises_joins():
                 subject: str = "join", tip: list[str] | None = None, same: bool = True) -> str:
             (t / "join.txt").write_text("\n".join(["", *by, ""]))
             (t / "work.yaml").write_text(work)
-            (t / "changed.txt").write_text(changed + "\n")
+            (t / "changed.txt").write_text(changed + "\n", encoding="utf-8",
+                                           errors="surrogateescape")
             (t / "subject.txt").write_text(subject + "\n")
             (t / "tip.txt").write_text("\n".join(["", *(by if tip is None else tip), ""]))
             (t / "branch.txt").write_text("")
@@ -14517,7 +14518,23 @@ def _ci_recognises_joins():
                 ("0", ["Dep"], additive, ".framework/work.yaml", "does not hold `administer`",
                  "a deputy's join that changes the roles"),
                 ("0", ["Admin"], additive, ".framework/work.yaml", "", "an admin's join that "
-                 "changes the roles")):
+                 "changes the roles"),
+                # The workflows, which GitHub runs from the commit pushed (4.16.0).
+                ("0", ["Dep"], additive, ".github/workflows/x.yml",
+                 "changes .github/workflows/x.yml in a join by Dep, who does not hold `administer`",
+                 "a deputy's join that changes a workflow"),
+                ("0", ["Admin"], additive, ".github/workflows/x.yml", "",
+                 "an admin's join that changes a workflow"),
+                ("0", ["Dep"], additive, "github/x.yml\n.githubx", "", "a deputy's join that "
+                 "changes files named like .github/ but outside it"),
+                ("0", ["Dep"], additive, '".github/workflows/a\\"b.yml"', "who does not hold "
+                 "`administer`", "a deputy's join that changes a workflow whose name git quotes"),
+                ("0", ["Dep"], additive, "\n".join(f".github/w{i}.yml" for i in range(7)),
+                 ".github/w4.yml, and 2 more under `.github/` in a join by Dep",
+                 "a deputy's join that changes seven files under .github/, five of them named"),
+                ("0", ["Dep"], additive, ".github/workflows/\udcff.yml", "who does not hold "
+                 "`administer`", "a deputy's join that changes a workflow whose name is not "
+                 "UTF-8")):
             out = job(merged, by, work, changed)
             if (want and want not in out) or (not want and out.strip()):
                 problems.append(f"{why}: the job said {out.strip()!r}")
@@ -14572,7 +14589,8 @@ def _ci_recognises_joins():
         sha = _g(repo, "rev-parse", "HEAD").stdout.strip()
         start = run.index('git -C docs show "$parent:.framework/work.yaml"')
         roles = run[start:run.index('> "/tmp/work-$sha.yaml"', start)]
-        start = run.index('git -C docs -c core.quotePath=false diff --name-only "$parent" "$sha"')
+        start = run.index('git -C docs -c core.quotePath=false diff --name-only --no-renames "$parent" '
+                          '"$sha"')
         diff = run[start:run.index('> "/tmp/changed-$sha.txt"', start)]
         start = run.index("git -C docs log -1 --format='%(trailers:key=Ricongiungimento-di")
         signed_tip = run[start:run.index('> "/tmp/tip-$sha.txt"', start)]
@@ -14658,6 +14676,27 @@ def _ci_recognises_joins():
                 problems.append(f"the main-line job read a merge that dropped a commit of the main "
                                 f"line as the one join --merge leaves (exit {r.returncode}): "
                                 f"{r.stderr[-200:]!r}")
+            # A workflow moved out of `.github/` in a join: git lists a move at its new name
+            # alone, and with `--no-renames` at both, so the name under `.github/` is read.
+            (repo / ".github" / "workflows").mkdir(parents=True)
+            (repo / ".github" / "workflows" / "w.yml").write_text("on: push\n")
+            _commit_all(repo, "a workflow")
+            _g(repo, "checkout", "-q", "-b", "moving", "main")
+            (repo / "ci").mkdir()
+            _g(repo, "mv", ".github/workflows/w.yml", "ci/w.yml")
+            _commit_all(repo, "the workflow moved")
+            _g(repo, "checkout", "-q", "main")
+            _g(repo, "merge", "-q", "--no-ff", "-m", "join", "moving")
+            moved = _g(repo, "rev-parse", "HEAD").stdout.strip()
+            changed.write_text("")
+            r = subprocess.run(["bash", "-c", diff + f' > "{changed}"'], cwd=t,
+                               capture_output=True, text=True,
+                               env={**env, "sha": moved, "parent": f"{moved}^1"})
+            listed = changed.read_text().split("\n")
+            if r.returncode or not {".github/workflows/w.yml", "ci/w.yml"} <= set(listed):
+                problems.append(f"the main-line job listed a workflow moved out of .github/ in a "
+                                f"join as {listed!r}, not at both its names (exit "
+                                f"{r.returncode}): {r.stderr[-200:]!r}")
     return problems
 
 
@@ -22056,7 +22095,8 @@ def _additive_end_to_end():
         trailers = run[start:run.index('"$sha^1..$sha^2"', start) + len('"$sha^1..$sha^2"')]
         start = run.index('git -C docs show "$parent:.framework/work.yaml"')
         roles = run[start:run.index('> "/tmp/work-$sha.yaml"', start)]
-        start = run.index('git -C docs -c core.quotePath=false diff --name-only "$parent" "$sha"')
+        start = run.index('git -C docs -c core.quotePath=false diff --name-only --no-renames "$parent" '
+                          '"$sha"')
         diff = run[start:run.index('> "/tmp/changed-$sha.txt"', start)]
         start = run.index("git -C docs log -1 --format='%(trailers:key=Ricongiungimento-di")
         signed_tip = run[start:run.index('> "/tmp/tip-$sha.txt"', start)]

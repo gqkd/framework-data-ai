@@ -17,9 +17,9 @@
 # is to see it within minutes: the pull request carries a red check, and a commit that reached
 # the main line outside a pull request, or a merge that produced text neither side had, opens
 # an issue. In the additive mode so does whatever reached the main line other than by the join
-# of somebody who holds `join` -- a pull request included -- and rules changed by somebody who
-# does not hold `administer`: the roles of `.framework/work.yaml` before the commit, `roles`
-# where that commit pins 4.14.0 or later, or no version that reads, and `admins` and `deputies`
+# of somebody who holds `join` -- a pull request included -- and rules, or what is under
+# `.github/`, changed by somebody who does not hold `administer`: the roles of `.framework/work.yaml`
+# before the commit, `roles` where that commit pins 4.14.0 or later, or no version that reads, and `admins` and `deputies`
 # read as the built-in roles otherwise, as `skills/audit/scripts/work.py` reads them. Where the plan has branch protection, make the `pull-request` job a required
 # check as well; this file stays the same. In the additive mode a join reaches the main line by
 # a local merge, with no pull request, and a protection that requires a pull request, a check
@@ -194,7 +194,7 @@ jobs:
             if [ -n "$parent" ]; then
               git -C docs show "$parent:.framework/work.yaml" > "/tmp/work-$sha.yaml" 2> /dev/null || true
               git -C docs show "$parent:framework.yaml" > "/tmp/pin-$sha.yaml" 2> /dev/null || true
-              git -C docs -c core.quotePath=false diff --name-only "$parent" "$sha" > "/tmp/changed-$sha.txt" || true
+              git -C docs -c core.quotePath=false diff --name-only --no-renames "$parent" "$sha" > "/tmp/changed-$sha.txt" || true
             fi
             python3 - "$sha" "$merged" "/tmp/join-$sha.txt" "/tmp/work-$sha.yaml" \
               /tmp/delegations.txt "/tmp/changed-$sha.txt" "/tmp/subject-$sha.txt" \
@@ -203,6 +203,9 @@ jobs:
           import re
           import sys
           import yaml
+          # A file's name that is not UTF-8, printed below, comes out escaped: not an error that
+          # stops the step and every commit after it.
+          sys.stdout.reconfigure(errors="backslashreplace")
           sha, merged, joins, work, delegations, changed, subject, tip, branch, same = \
               sys.argv[1:11]
           pin = sys.argv[11] if len(sys.argv) > 11 else ""
@@ -284,12 +287,21 @@ jobs:
                     "reads what each thread brings.")
           elif merged == "0":
               print(outside)
-          rules = sorted(set(lines(changed)) & {".framework/work.yaml", "framework.yaml",
-                                                ".framework/expected-findings.yaml"})
+          # The rules, and what is under `.github/` -- the workflows among it, which GitHub runs
+          # from the commit pushed, so a join that changes them changes the check that reads it
+          # (4.16.0). A name git quotes -- one with `"`, `\` or a control character -- read
+          # without its quotes; a file moved, listed at both its names (`--no-renames`).
+          files = [n[1:-1] if len(n) > 1 and n[0] == n[-1] == '"' else n for n in lines(changed)]
+          rules = sorted(set(files) & {".framework/work.yaml", "framework.yaml",
+                                       ".framework/expected-findings.yaml"})
+          flows = sorted(f for f in files if f.startswith(".github/"))
+          rules += flows[:5] + ([f"and {len(flows) - 5} more under `.github/`"]
+                                if len(flows) > 5 else [])
           if additive and by and rules and not set(by) & admins:
               print(f"- `{sha}` changes {', '.join(rules)} in a join by {', '.join(by)}, who does "
-                    "not hold `administer`: the people and their roles, the framework's version "
-                    "and the expected findings are changed by whoever holds it only.")
+                    "not hold `administer`: the people and their roles, the framework's version, "
+                    "the expected findings and what is under `.github/`, the workflows among it, "
+                    "are changed by whoever holds it only.")
           JOIN
             # The tree after this commit, validated whole and against the main line before it,
             # and the tree before it, so that only what this commit brought is said: a new error
@@ -352,7 +364,7 @@ jobs:
             echo
             cat /tmp/alerts.md
             echo
-            echo "Nothing was reverted. A commit outside a pull request is reviewed now; a merge that produced text is reread, and its living documents attested, in a new piece of work; two decisions on one entry are put side by side by whoever decides that matter. In the additive mode, what reached the main line other than by a join of somebody who holds \`join\` -- or rules changed by somebody who does not hold \`administer\` -- is read by whoever holds \`administer\`, who keeps it, saying why, or brings it back through a join."
+            echo "Nothing was reverted. A commit outside a pull request is reviewed now; a merge that produced text is reread, and its living documents attested, in a new piece of work; two decisions on one entry are put side by side by whoever decides that matter. In the additive mode, what reached the main line other than by a join of somebody who holds \`join\` -- or rules or what is under \`.github/\` changed by somebody who does not hold \`administer\` -- is read by whoever holds \`administer\`, who keeps it, saying why, or brings it back through a join."
           } > /tmp/issue.md
           title="Main line: reached without being seen"
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" \

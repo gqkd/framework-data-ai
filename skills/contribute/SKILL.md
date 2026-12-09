@@ -744,9 +744,12 @@ When it goes wrong:
 the threads on the forge --, and the person's yes is its gesture. A
 join takes longer the more threads it lands: for each it reads the branch and runs the
 validator. Changing `.framework/work.yaml` and its roles, giving or taking back a delegation,
-adopting a framework version and annotating an expected finding want `administer`; all but a
-delegation are written on the branch of a join, which wants `join` as well: the main-line job
-reports a join that changes them signed by whoever does not hold `administer`.
+adopting a framework version, annotating an expected finding and changing what is under
+`.github/`, the workflows among it, want `administer`; all but a delegation and `.github/` are
+written on the branch of a join, which wants `join` as well, and what is under `.github/` is held
+to no branch. The main-line job reports a join that changes any of them but a delegation, signed
+by whoever does not hold `administer` -- what is under `.github/` in a copy of `ci/branches.yml`
+from 4.16.0 or later.
 
 **Delegation.** Whoever holds `administer` and will be away gives a delegation, to somebody who
 does not hold `join`: `work.py delegate --to "<name>" --who "<name>"`, which gives `write`,

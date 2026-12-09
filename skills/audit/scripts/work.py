@@ -4103,7 +4103,8 @@ def cmd_doctor(p: Project, args) -> int:
                 same = _filled_copy(shown.stdout, copy)
                 line(same, f"branches.yml is the one of {own}, its placeholders filled" if same else
                      f"branches.yml differs from the one of {own}: copy ci/branches.yml again and "
-                     "fill its placeholders")
+                     "fill its placeholders -- in the additive mode by whoever holds "
+                     "`administer`, as all under .github/")
         # The workflow of the tags and the work branches, beside it, where this checkout shows that
         # the pinned version has one -- from 4.12.0 --, compared the same way. Where it has none, or
         # the pin's commit cannot be read here -- which the line above says, when branches.yml is
@@ -4120,7 +4121,8 @@ def cmd_doctor(p: Project, args) -> int:
                 same = _filled_copy(shipped.stdout, refs.read_text(encoding="utf-8"))
                 line(same, f"refs.yml is the one of {own}, its placeholders filled" if same else
                      f"refs.yml differs from the one of {own}: copy ci/refs.yml again and fill its "
-                     "placeholders")
+                     "placeholders -- in the additive mode by whoever holds `administer`, as all "
+                     "under .github/")
     return 1 if todo else 0
 
 
