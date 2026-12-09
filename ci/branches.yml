@@ -17,10 +17,13 @@
 # is to see it within minutes: the pull request carries a red check, and a commit that reached
 # the main line outside a pull request, or a merge that produced text neither side had, opens
 # an issue. In the additive mode so does whatever reached the main line other than by the join
-# of somebody who holds `join` -- a pull request included -- and rules, or what is under
-# `.github/`, changed by somebody who does not hold `administer`: the roles of `.framework/work.yaml`
-# before the commit, `roles` where that commit pins 4.14.0 or later, or no version that reads, and `admins` and `deputies`
-# read as the built-in roles otherwise, as `skills/audit/scripts/work.py` reads them. Where the plan has branch protection, make the `pull-request` job a required
+# of somebody who holds `join` on the areas it writes -- a pull request included -- and rules, or
+# what is under `.github/`, changed by somebody who does not hold `administer`: the roles of
+# `.framework/work.yaml` before the commit, `roles` where that commit pins 4.14.0 or later, or no
+# version that reads, and `admins` and `deputies` read as the built-in roles otherwise, as
+# `skills/audit/scripts/work.py` reads them; and, where it pins 4.16.0 or later, or no version
+# that reads, a role of `product_roles` too, on the areas the framework reads of what the merge
+# lands (`validate.py --landing`). Where the plan has branch protection, make the `pull-request` job a required
 # check as well; this file stays the same. In the additive mode a join reaches the main line by
 # a local merge, with no pull request, and a protection that requires a pull request, a check
 # or a linear history refuses its push: on a main line protected that way either the requirement
@@ -35,7 +38,13 @@
 #
 # WHAT IT COSTS. On every push to the main line, two checkouts and two runs of the validator
 # per commit of the push -- the tree after it and the tree before it -- so that only what the
-# commit brought is reported. A push of many commits at once is that many times as long.
+# commit brought is reported. A push of many commits at once is that many times as long. For
+# each merge, whatever it pins, a third run, `validate.py --landing`, which reads the version
+# and the roles of its first parent -- pinning 4.16.0, or no version that reads, in the additive
+# mode, the folders of `products/` too, and where somebody holds `join` by product the join's
+# line --; and where that first parent pins 4.16.0 or later, or no version that reads, gives
+# somebody `join` by product, and the last signature on the join's line names nobody who holds
+# `join` for the repository, two reads of the trees more, for its areas.
 
 name: branches
 
@@ -174,7 +183,7 @@ jobs:
             # changes the roles, or the version that reads them, would authorize itself.
             : > "/tmp/join-$sha.txt"; : > "/tmp/work-$sha.yaml"; : > "/tmp/changed-$sha.txt"
             : > "/tmp/subject-$sha.txt"; : > "/tmp/tip-$sha.txt"; : > "/tmp/branch-$sha.txt"
-            : > "/tmp/same-$sha.txt"; : > "/tmp/pin-$sha.yaml"
+            : > "/tmp/same-$sha.txt"; : > "/tmp/pin-$sha.yaml"; : > "/tmp/areas-$sha.json"
             if git -C docs rev-parse -q --verify "$sha^2" > /dev/null; then
               git -C docs log --format='%(trailers:key=Ricongiungimento-di,valueonly)' \
                 "$sha^1..$sha^2" > "/tmp/join-$sha.txt" || true
@@ -189,6 +198,12 @@ jobs:
                  git -C docs diff --quiet "$sha^2" "$sha"; then
                 echo same > "/tmp/same-$sha.txt"
               fi
+              # From 4.16.0 pinned at the first parent, or no version that reads: what the merge
+              # lands, from its first parent, by area, and who holds `join` on those areas by
+              # product, read by the framework. `{}` where nothing more is needed; an error, or the
+              # framework checked out above at a version before 4.16.0, leaves the file empty, and
+              # the areas unread, as does whatever it holds that does not read as a mapping.
+              python3 "$V" --root docs --landing "$sha" > "/tmp/areas-$sha.json" 2> /dev/null || true
             fi
             git -C docs log -1 --format=%s "$sha" > "/tmp/subject-$sha.txt" || true
             if [ -n "$parent" ]; then
@@ -199,7 +214,7 @@ jobs:
             python3 - "$sha" "$merged" "/tmp/join-$sha.txt" "/tmp/work-$sha.yaml" \
               /tmp/delegations.txt "/tmp/changed-$sha.txt" "/tmp/subject-$sha.txt" \
               "/tmp/tip-$sha.txt" "/tmp/branch-$sha.txt" "/tmp/same-$sha.txt" \
-              "/tmp/pin-$sha.yaml" >> /tmp/alerts.md <<'JOIN'
+              "/tmp/pin-$sha.yaml" "/tmp/areas-$sha.json" >> /tmp/alerts.md <<'JOIN'
           import re
           import sys
           import yaml
@@ -209,6 +224,7 @@ jobs:
           sha, merged, joins, work, delegations, changed, subject, tip, branch, same = \
               sys.argv[1:11]
           pin = sys.argv[11] if len(sys.argv) > 11 else ""
+          areas = sys.argv[12] if len(sys.argv) > 12 else ""
           def lines(path):
               try:
                   return [l.strip() for l in open(path, encoding="utf-8", errors="surrogateescape")
@@ -227,15 +243,19 @@ jobs:
           additive = declared.get("mode") == "additive"
           # `roles` is read where the first parent pins 4.14.0 or later, or no version that reads
           # as three numbers, as `validate.rules_hold` reads it; below, `admins` and `deputies`.
+          # `product_roles` from 4.16.0, where it is a mapping: who holds `join` by product on what
+          # the merge lands comes from the framework (`validate.py --landing`), with the areas.
           said_pin = read(pin).get("framework_version") if pin else None
           number = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", said_pin.strip())
                     if isinstance(said_pin, str) else None)
           roles_on = number is None or tuple(map(int, number.groups())) >= (4, 14, 0)
+          product_on = (number is None or tuple(map(int, number.groups())) >= (4, 16, 0)) \
+              and isinstance(declared.get("product_roles"), dict)
           delegates = {l[3:].strip() for l in lines(delegations) if l.startswith("to:")}
           def holders(action):
-              """Who may take `action` -- `join` or `administer`, the two read here -- as
-              `branches.holders` gives it: by a role, or by a delegation, which gives all but
-              `administer`."""
+              """Who may take `action` -- `join` or `administer`, the two read here -- for the
+              repository, as `branches.holders` gives it: by a role, or by a delegation, which
+              gives all but `administer`. By product, from the framework, below."""
               roles = declared.get("roles")
               if roles_on and isinstance(roles, dict):
                   out = set()
@@ -250,7 +270,15 @@ jobs:
                   out = names(declared.get("admins")) | (
                       set() if action == "administer" else names(declared.get("deputies")))
               return out | (set() if action == "administer" else delegates)
-          deciders = holders("join")
+          # What `validate.py --landing` printed: a mapping, `{}` included, is its answer; an
+          # empty file, or whatever does not read as a mapping, is none, and the areas unread.
+          try:
+              landing = yaml.safe_load(open(areas, encoding="utf-8")) if areas else None
+          except (OSError, ValueError, yaml.YAMLError):
+              landing = None
+          answered = isinstance(landing, dict)
+          landing = landing if answered else {}
+          deciders = holders("join") | names(landing.get("join"))
           admins = holders("administer")
           by = lines(joins)
           joined = additive and bool(set(by) & deciders)
@@ -275,10 +303,26 @@ jobs:
                   out.write(said.group(1))
           if joined:
               pass
+          elif additive and by and product_on and isinstance(landing.get("areas"), list) \
+                  and landing["areas"]:
+              why = landing.get("why") if isinstance(landing.get("why"), dict) else {}
+              written = []
+              for area in landing["areas"]:
+                  paths = [str(p) for p in why.get(area) or []][:3]
+                  written.append(f"`{area}`" + (f" ({', '.join(paths)})" if paths else ""))
+              print(f"- `{sha}` reached the main line as a join by {', '.join(by)}, who does "
+                    "not hold `join` -- by a role, a role by product or a delegation -- on what "
+                    f"it writes, {', '.join(written)}, in the `.framework/work.yaml` of the main "
+                    "line before it.")
           elif additive and by:
+              # `{}` is the framework's answer that nobody may hold `join` here by product, or
+              # that the signer holds it for the repository; an empty file, or one that does not
+              # read as a mapping, no answer.
               print(f"- `{sha}` reached the main line as a join by {', '.join(by)}, who does "
                     "not hold `join` -- by a role or a delegation -- in the "
-                    "`.framework/work.yaml` of the main line before it.")
+                    "`.framework/work.yaml` of the main line before it"
+                    + ("; the areas it writes were not read (`validate.py --landing`)."
+                       if product_on and not answered else "."))
           elif merged == "?":
               print(f"- `{sha}`: GitHub did not say which pull request it came from; look at it by hand.")
           elif additive and merged != "0":
@@ -373,7 +417,7 @@ jobs:
             echo
             cat /tmp/alerts.md
             echo
-            echo "Nothing was reverted. A commit outside a pull request is reviewed now; a merge that produced text is reread, and its living documents attested, in a new piece of work; two decisions on one entry are put side by side by whoever decides that matter. In the additive mode, what reached the main line other than by a join of somebody who holds \`join\` -- or rules or what is under \`.github/\` changed by somebody who does not hold \`administer\` -- is read by whoever holds \`administer\`, who keeps it, saying why, or brings it back through a join."
+            echo "Nothing was reverted. A commit outside a pull request is reviewed now; a merge that produced text is reread, and its living documents attested, in a new piece of work; two decisions on one entry are put side by side by whoever decides that matter. In the additive mode, what reached the main line other than by a join of somebody who holds \`join\` on what it writes -- or rules or what is under \`.github/\` changed by somebody who does not hold \`administer\` -- is read by whoever holds \`administer\`, who keeps it, saying why, or brings it back through a join."
           } > /tmp/issue.md
           title="Main line: reached without being seen"
           open=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "in:title \"$title\"" \

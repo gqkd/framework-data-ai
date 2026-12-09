@@ -8165,9 +8165,13 @@ def _ci_assets_keep_the_framework_beside():
                                 f"{framework!r}: they go side by side, neither inside the other "
                                 "nor in a hidden folder of the project's")
             # Every call names its root: without one the validator reads `.`, the workspace that
-            # holds both checkouts, which is the failure this check is for.
+            # holds both checkouts, which is the failure this check is for. The shell's lines: a
+            # Python script a step hands `python3 -` in a here-document calls nothing, and may
+            # name the validator in what it prints.
             lines = [line for step in spec.get("steps") or []
-                     for line in str(step.get("run", "")).replace("\\\n", " ").splitlines()]
+                     for line in re.sub(r"python3 -\s[^\n]*<<'(\w+)'\n.*?\n\1(?:\n|$)", "\n",
+                                        str(step.get("run", "")).replace("\\\n", " "),
+                                        flags=re.S).splitlines()]
             names = {m.group(1) for line in lines
                      for m in [re.match(r"\s*([A-Za-z_]\w*)=\S*validate\.py\s*$", line)] if m}
             calls = [line for line in lines
@@ -14761,7 +14765,7 @@ def _ci_reads_roles():
                if str(st.get("name", "")).startswith("how each commit"))
     script = run[run.index("<<'JOIN'\n") + 9:run.index("\nJOIN\n")]
     if 'git -C docs show "$parent:framework.yaml" > "/tmp/pin-$sha.yaml"' not in run \
-            or '"/tmp/pin-$sha.yaml" >> /tmp/alerts.md' not in run:
+            or '"/tmp/pin-$sha.yaml" "/tmp/areas-$sha.json" >> /tmp/alerts.md' not in run:
         problems.append("the job does not hand its Python the version the first parent pins")
     with tempfile.TemporaryDirectory() as tmp:
         t = Path(tmp)
@@ -21667,7 +21671,11 @@ def _areas_of_both_trees():
                                 (["platform/x.md"], {PL}), (["_meta/corpus/p/a.md"], {P}),
                                 (["STACK.md"], {R}), (["framework.yaml"], {ALL}),
                                 ([".framework/sessions.yaml"], {ALL}),
-                                ([".github/workflows/b.yml"], {ALL})):
+                                ([".github/workflows/b.yml"], {ALL}),
+                                # What Claude Code loads, at any depth (passo 12).
+                                (["products/p/.mcp.json"], {ALL}), ([".mcp.json"], {ALL}),
+                                (["products/p/.claude/settings.json"], {ALL}),
+                                (["platform/x/.claude/agents/a.md"], {ALL})):
             want(f"the path {paths}", areas(head, paths=paths), expected)
         got = areas(tip({}, moves=[("products/q/b.md", "products/p/b.md")]))
         want("a file moved from q to p", got, {P, Q})
@@ -23418,18 +23426,20 @@ def _p11_product_roles_validated():
     return problems
 
 
-def _p11_world(tmp: Path, pinned: str, extra: dict[str, str] | None = None) -> tuple[_Repo, Path]:
+def _p11_world(tmp: Path, pinned: str, extra: dict[str, str] | None = None,
+                rereading: bool = False) -> tuple[_Repo, Path]:
     """A remote and a clone of it in the additive mode, pinned at `pinned`: anna admin, sara
     product owner of p, ugo developer of p, vera product owner of q, by product; three entries
     of p and one of q, each its own thread, a hotfix of p approved, a root `STACK.md`, and the
-    files of `extra` on the main line with them."""
+    files of `extra` on the main line with them; with `rereading`, `rereading: optional`."""
     origin = tmp / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
                    env={**os.environ, **_WORK_ENV})
     seed = _Repo(tmp / "seed")
     seed.write("framework.yaml", f"framework_version: {pinned}\n")
     seed.write(".framework/work.yaml",
-               "mode: additive\npeople: [anna, sara, ugo, vera]\nroles:\n"
+               "mode: additive\npeople: [anna, sara, ugo, vera]\n"
+               + ("rereading: optional\n" if rereading else "") + "roles:\n"
                "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
                "product_roles:\n  p: {product-owner: [sara], developer: [ugo]}\n"
                "  q: {product-owner: [vera]}\n")
@@ -23841,6 +23851,546 @@ def _p11_roles_by_product_written_alike():
         text = (checks.get(code) or {}).get("prevents", "")
         if word not in text:
             problems.append(f"{code} in checks.yaml does not say {word}")
+    return problems
+
+
+# --- 4.16.0 passo 12, R3-R4: le aree dell'atterraggio, read_joins e il job della linea principale ---
+
+
+def _p12_job_step() -> tuple[str, str]:
+    """The step of the main-line job that says how each commit reached the main line, and its
+    Python."""
+    wf = yaml.safe_load((ROOT / "ci" / "branches.yml").read_text(encoding="utf-8"))
+    run = next(st["run"] for st in wf["jobs"]["main"]["steps"]
+               if str(st.get("name", "")).startswith("how each commit"))
+    return run, run[run.index("<<'JOIN'\n") + 9:run.index("\nJOIN\n")]
+
+
+@check("from 4.16.0 the main-line job reads the roles by product on what the join writes")
+def _p12_job_reads_roles_by_product():
+    # The job's own Python, as `_ci_reads_roles` runs it, with the file `validate.py --landing`
+    # writes: whoever it names holds `join` by product on what the merge lands, and the join's
+    # branch is named for the validator; whoever does not is said with the areas and what gives
+    # them; an empty file says that the areas were not read; below the pin, the sentence of
+    # before. A join that changes the rules is said for `administer` whoever joins.
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_p12_job"), "PRODUCT_ROLES_SINCE", None)
+    if not since:
+        return ["validate.py has no PRODUCT_ROLES_SINCE"]
+    below = _previous_version(since)
+    run, script = _p12_job_step()
+    literal = "(" + ", ".join(since.split(".")) + ")"
+    if literal not in script:
+        problems.append(f"the job's Python does not read the pin against {literal}, "
+                        f"PRODUCT_ROLES_SINCE")
+    start = run.index('if git -C docs rev-parse -q --verify "$sha^2"')
+    second = run[start:run.index('git -C docs log -1 --format=%s "$sha"', start)]
+    if 'python3 "$V" --root docs --landing "$sha" > "/tmp/areas-$sha.json" 2> /dev/null ' \
+            '|| true' not in second:
+        problems.append("the job does not ask `validate.py --landing` in the block of the "
+                        "merge's second parent, with `|| true`")
+    if '"/tmp/pin-$sha.yaml" "/tmp/areas-$sha.json" >> /tmp/alerts.md' not in run:
+        problems.append("the job does not hand its Python the file of the areas")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        (t / "s.py").write_text(script)
+        (t / "delegations.txt").write_text("")
+        (t / "work.yaml").write_text(
+            "mode: additive\npeople: [anna, sara, vera]\nroles:\n"
+            "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+            "product_roles:\n  p: {product-owner: [sara]}\n  q: {product-owner: [vera]}\n")
+
+        def job(by: str, pinned: str, landing, changed: str) -> tuple[str, str]:
+            (t / "join.txt").write_text(f"\n{by}\n")
+            (t / "pin.yaml").write_text(f"framework_version: {pinned}\n")
+            (t / "changed.txt").write_text(changed + "\n")
+            (t / "subject.txt").write_text("Merge work/ricongiungimento-3 into main\n")
+            (t / "tip.txt").write_text(f"{by}\n")
+            (t / "branch.txt").write_text("")
+            (t / "same.txt").write_text("same\n")
+            # A string is the file as it stands, one `--landing` would never print.
+            (t / "areas.json").write_text("" if landing is None else landing
+                                          if isinstance(landing, str) else json.dumps(landing))
+            out = subprocess.run([sys.executable, str(t / "s.py"), "abc123", "0",
+                                  *(str(t / f) for f in ("join.txt", "work.yaml",
+                                                         "delegations.txt", "changed.txt",
+                                                         "subject.txt", "tip.txt", "branch.txt",
+                                                         "same.txt", "pin.yaml", "areas.json"))],
+                                 capture_output=True, text=True)
+            return out.stdout + out.stderr, (t / "branch.txt").read_text()
+        of_p = {"areas": ["prodotto:p"], "why": {"prodotto:p": ["products/p/a.md"]},
+                "join": ["sara"]}
+        named = "work/ricongiungimento-3"
+        for by, pinned, landing, changed, says, absent, name, why in (
+                ("sara", since, of_p, "a.md", None, (), named,
+                 "a join by p's product owner, of p alone"),
+                ("sara", since, {"areas": ["prodotto:p", "radice"], "why": {"radice": ["STACK.md"]},
+                                 "join": []}, "a.md",
+                 ["as a join by sara, who does not hold `join` -- by a role, a role by product "
+                  "or a delegation -- on what it writes, `prodotto:p`, `radice` (STACK.md), in "
+                  "the `.framework/work.yaml`"], (), "",
+                 "a join by p's product owner that writes the root"),
+                ("sara", since, {"areas": ["radice"], "why": {"radice": [
+                    "STACK.md", "a.md", "b.md", "c.md"]}, "join": []}, "a.md",
+                 ["`radice` (STACK.md, a.md, b.md)"], ["c.md"], "",
+                 "an area given by four paths, three said"),
+                ("vera", since, of_p, "a.md",
+                 ["as a join by vera", "a role by product", "`prodotto:p` (products/p/a.md)"],
+                 (), "", "a join of p by q's product owner"),
+                ("sara", since, None, "a.md",
+                 ["as a join by sara", "; the areas it writes were not read "
+                  "(`validate.py --landing`)."], ["a role by product"], "",
+                 "a join whose areas were not read"),
+                ("sara", since, '{"areas": ["prodotto:p"], "join": ["sa', "a.md",
+                 ["as a join by sara", "; the areas it writes were not read "
+                  "(`validate.py --landing`)."], ["a role by product"], "",
+                 "a join whose file of the areas is cut short"),
+                ("sara", since, '["prodotto:p"]', "a.md",
+                 ["as a join by sara", "; the areas it writes were not read "
+                  "(`validate.py --landing`)."], ["a role by product"], "",
+                 "a join whose file of the areas is not a mapping"),
+                ("sara", since, {}, "a.md",
+                 ["as a join by sara, who does not hold `join` -- by a role or a delegation -- "
+                  "in the `.framework/work.yaml` of the main line before it."],
+                 ["were not read", "a role by product"], "",
+                 "a join the framework answered `{}` for: nothing more to read"),
+                ("sara", below, {}, "a.md",
+                 ["as a join by sara, who does not hold `join` -- by a role or a delegation -- "
+                  "in the `.framework/work.yaml` of the main line before it."],
+                 ["were not read", "a role by product"], "",
+                 "a join by p's product owner below the pin"),
+                ("sara", since, of_p, "products/p/expected-findings.yaml",
+                 ["changes products/p/expected-findings.yaml in a join by sara, who does not "
+                  "hold `administer`"], ["as a join by"], named,
+                 "a join of p by p's product owner that changes p's annotations"),
+                ("sara", since, {"areas": ["prodotto:p", "tutto"],
+                                 "why": {"prodotto:p": ["products/p/a.md"],
+                                         "tutto": [".github/workflows/x.yml"]}, "join": []},
+                 ".github/workflows/x.yml",
+                 ["as a join by sara", "`tutto` (.github/workflows/x.yml)",
+                  "changes .github/workflows/x.yml in a join by sara, who does not hold "
+                  "`administer`"], (), "",
+                 "a join by p's product owner that changes a workflow"),
+                ("anna", since, {}, "a.md", None, (), named, "a join by the admin")):
+            out, branch = job(by, pinned, landing, changed)
+            wrong = (out.strip() if says is None else
+                     not all(w in out for w in says) or any(w in out for w in absent))
+            if wrong or branch != name:
+                problems.append(f"{why}: the job said {out.strip()!r} and named {branch!r} for "
+                                f"the validator, {name!r} expected")
+    return problems
+
+
+def _p12_job_on(a: Path, sha: str, where: Path) -> tuple[str, str, str]:
+    """The step of the main-line job on the merge `sha` of the clone `a`, from the line that
+    empties its files to the end of its Python, as it stands, with its `/tmp/` moved to
+    `where`: what it says, the branch it names for the validator, and what `validate.py
+    --landing` wrote for it."""
+    run, _ = _p12_job_step()
+    start = run.index(': > "/tmp/join-$sha.txt"')
+    step = run[start:run.index("\nJOIN\n", start) + len("\nJOIN\n")].replace("/tmp/", f"{where}/")
+    where.mkdir(parents=True, exist_ok=True)
+    (where / "delegations.txt").write_text(_g(a, "for-each-ref", "refs/tags/delega/",
+                                              "--format=%(contents)").stdout)
+    (where / "alerts.md").write_text("")
+    parent = _g(a, "rev-parse", f"{sha}^1").stdout.strip()
+    r = subprocess.run(["bash", "-c", step], cwd=a.parent, capture_output=True, text=True,
+                       env={**os.environ, **_WORK_ENV, "sha": sha, "parent": parent,
+                            "merged": "0", "V": str(VALIDATE),
+                            "PATH": os.pathsep.join([str(Path(sys.executable).parent),
+                                                     os.environ.get("PATH", "")])})
+    read = lambda name: (where / name).read_text() if (where / name).exists() else ""
+    return (read("alerts.md") + r.stderr, read(f"branch-{sha}.txt"),
+            read(f"areas-{sha}.json"))
+
+
+def _p12_landing(a: Path, sha: str) -> dict | None:
+    """What `validate.py --landing` says of `sha` in the clone `a`; None where it says no
+    JSON."""
+    r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(a), "--landing", sha],
+                       capture_output=True, text=True)
+    try:
+        return json.loads(r.stdout)
+    except ValueError:
+        return None
+
+
+def _p12_lc006(a: Path) -> set[str] | None:
+    """The paths `LC006` names on the clone `a` as it stands; None where there is no report."""
+    r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(a), "--json",
+                        "--stale-days", "36500"], capture_output=True, text=True)
+    try:
+        return {f["path"] for f in json.loads(r.stdout)["findings"] if f["code"] == "LC006"}
+    except (ValueError, KeyError):
+        return None
+
+
+def _p12_area_lines(a: Path, sha: str) -> list[str]:
+    return [line for line in _g(a, "log", "-1", "--format=%B", sha).stdout.splitlines()
+            if line.startswith("area:")]
+
+
+def _p12_by_hand(a: Path, branch: str, files: dict[str, str], *message: str,
+                 signer: str = "sara") -> str:
+    """A join landed by hand on the main line of the clone `a`: a commit signed by `signer` on
+    `branch` that writes `files`, appended to what each holds, merged with `--no-ff` under the
+    subject `join --merge` writes and the paragraphs of `message`. The merge."""
+    _g(a, "checkout", "-q", "-b", branch, "main")
+    for rel, text in files.items():
+        path = a / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text((path.read_text() if path.exists() else "") + text)
+    _commit_all(a, f"a join by hand\n\nRicongiungimento-di: {signer}")
+    _g(a, "checkout", "-q", "main")
+    _g(a, "merge", "-q", "--no-ff", "-m", f"Merge {branch} into main",
+       *[x for m in message for x in ("-m", m)], branch)
+    return _g(a, "rev-parse", "HEAD").stdout.strip()
+
+
+@check("from 4.16.0 `join --merge` writes the areas of the landing, and a join by a role by product is a join's for the job and for the validator")
+def _p12_landing_areas():
+    # On a remote and a clone (`_p11_world`, with `rereading: optional`): the merge that lands a
+    # join says its areas; `validate.py --landing` reads them again on the true diff, with who
+    # holds `join` on them by product; the main-line job, as it stands, names the join of
+    # whoever does and says that of whoever does not, with the areas; and the validator reads
+    # the text such a join brought as a join's, where a merge with no `area:` line, or one below
+    # the pin, is read as before. A false line quiets the validator, never the job's line on who
+    # joined: the limit of §6, proved.
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_p12_landing"), "PRODUCT_ROLES_SINCE", None)
+    if not since:
+        return ["validate.py has no PRODUCT_ROLES_SINCE"]
+    below = _previous_version(since)
+    reg_rel = "products/p/OPEN.md"
+
+    def step(a: Path, args: tuple, why: str) -> bool:
+        rc, out = _work(a, *args)
+        if rc:
+            problems.append(f"{why}: exit {rc}: {out[-500:]!r}")
+        return not rc
+
+    def thread(a: Path, who: str, name: str, entry: str, folder: str) -> bool:
+        if not step(a, ("open", "--who", who, "--thread", name), f"{name} taken by {who}"):
+            return False
+        tree = a.parent / f"docs--{name}"
+        reg = tree / "products" / folder / "OPEN.md"
+        reg.write_text(reg.read_text().replace(f"  {entry}:\n    status: open",
+                                               f"  {entry}:\n    status: decided"))
+        _commit_all(tree, f"{entry} closed")
+        _g(tree, "push", "-q", "origin", f"work/{name}")
+        return True
+
+    def landed(a: Path) -> str:
+        return _g(a, "ls-remote", "origin", "refs/heads/main").stdout.split()[0]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        seed, a = _p11_world(tmp, since, rereading=True)
+        if not all(thread(a, who, name, entry, folder) for who, name, entry, folder in (
+                ("sara", "p-ki-001", "KI-001", "p"), ("sara", "p-ki-005", "KI-005", "p"),
+                ("anna", "q-ki-003", "KI-003", "q"))):
+            return problems
+        # Sara's join of p, which rewrites the register as the effect of KI-001 says.
+        if not step(a, ("join", "--who", "sara", "p-ki-001"), "a join of p by p's product owner"):
+            return problems
+        jt = a.parent / "docs--ricongiungimento-1"
+        reg = jt / reg_rel
+        reg.write_text(reg.read_text().replace("### KI-001 · ki-001 title",
+                                               "### KI-001 · fixed by the join", 1))
+        _commit_all(jt, "the effect of p-ki-001")
+        if not (step(a, ("join", "--who", "sara", "--finish", "--review", "full"),
+                     "the join of p signed by p's product owner")
+                and step(a, ("join", "--who", "sara", "--merge"),
+                         "the join of p landed by p's product owner")):
+            return problems
+        first = landed(a)
+        if _p12_area_lines(a, first) != ["area: prodotto:p"]:
+            problems.append(f"the landing of a join of p says {_p12_area_lines(a, first)}, "
+                            "`area: prodotto:p` alone expected")
+        got = _p12_landing(a, first)
+        if not got or got.get("areas") != ["prodotto:p"] or got.get("join") != ["sara"]:
+            problems.append(f"--landing on the join of p by its product owner: {got}")
+        said, named, _ = _p12_job_on(a, first, tmp / "job-1")
+        if said.strip() or named != "work/ricongiungimento-1":
+            problems.append(f"the main-line job on the join of p by its product owner said "
+                            f"{said.strip()!r} and named {named!r}")
+        owed = _p12_lc006(a)
+        if owed is None or reg_rel in owed:
+            problems.append(f"the register a join of p by its product owner rewrote owes a "
+                            f"reading (LC006 on {owed})")
+
+        # Two signatures: anna's, then a correction of p, then sara's again; what lands is
+        # sara's, and the job names the join's branch from the tip.
+        if not step(a, ("join", "--who", "sara", "p-ki-005"), "a second join of p"):
+            return problems
+        jt = a.parent / "docs--ricongiungimento-2"
+        if not step(a, ("join", "--who", "anna", "--finish", "--review", "full"),
+                    "the second join of p signed by the admin"):
+            return problems
+        reg = jt / reg_rel
+        reg.write_text(reg.read_text().replace("### KI-005 · ki-005 title",
+                                               "### KI-005 · fixed by the join", 1))
+        _commit_all(jt, "a correction of p")
+        if not (step(a, ("join", "--who", "sara", "--finish", "--review", "full"),
+                     "the second join of p signed again by p's product owner")
+                and step(a, ("join", "--who", "sara", "--merge"),
+                         "the second join of p landed by p's product owner")):
+            return problems
+        second = landed(a)
+        got = _p12_landing(a, second)
+        if not got or got.get("join") != ["sara"]:
+            problems.append(f"--landing on a join signed by the admin and then by p's product "
+                            f"owner: {got}")
+        said, named, _ = _p12_job_on(a, second, tmp / "job-2")
+        if said.strip() or named != "work/ricongiungimento-2":
+            problems.append(f"the main-line job on a join signed last by p's product owner said "
+                            f"{said.strip()!r} and named {named!r}")
+
+        # The admin's landing: the lines, from the pin, and nothing to read again.
+        if not (step(a, ("join", "--who", "anna", "q-ki-003"), "a join of q by the admin")
+                and step(a, ("join", "--who", "anna", "--finish", "--review", "full"),
+                         "the join of q signed by the admin")
+                and step(a, ("join", "--who", "anna", "--merge"),
+                         "the join of q landed by the admin")):
+            return problems
+        third = landed(a)
+        if _p12_area_lines(a, third) != ["area: prodotto:q"] or _p12_landing(a, third) != {}:
+            problems.append(f"the admin's landing of q says {_p12_area_lines(a, third)} and "
+                            f"--landing {_p12_landing(a, third)}: `area: prodotto:q` and {{}} "
+                            "expected")
+
+        # By hand, with no `area:` line: p and the root, which sara does not join.
+        _g(a, "fetch", "-q", "origin")
+        _g(a, "merge", "-q", "--ff-only", "origin/main")
+        files = {reg_rel: "\nA line by hand.\n", "STACK.md": "\nA note by hand.\n"}
+        hand = _p12_by_hand(a, "work/ricongiungimento-9", files)
+        got = _p12_landing(a, hand)
+        if not got or "radice" not in got.get("areas", []) or got.get("join") != [] \
+                or "STACK.md" not in got.get("why", {}).get("radice", []):
+            problems.append(f"--landing on a join by hand of p and the root by p's product "
+                            f"owner: {got}")
+        said, named, _ = _p12_job_on(a, hand, tmp / "job-hand")
+        if "as a join by sara" not in said or "`radice` (STACK.md)" not in said or named:
+            problems.append(f"the main-line job on a join by hand of p and the root by p's "
+                            f"product owner said {said.strip()!r} and named {named!r}")
+        owed = _p12_lc006(a)
+        if owed is None or reg_rel not in owed:
+            problems.append(f"the register a join by hand rewrote, with no `area:` line, owes "
+                            f"no reading (LC006 on {owed})")
+        # The same, with a false line: the validator believes it, the job's line does not.
+        _g(a, "reset", "-q", "--hard", "HEAD^1")
+        false = _p12_by_hand(a, "work/ricongiungimento-10", files, "area: prodotto:p")
+        owed = _p12_lc006(a)
+        if owed is None or reg_rel in owed:
+            problems.append(f"a landing whose `area:` line says p alone, signed by p's product "
+                            f"owner, is not read as a join's (LC006 on {owed})")
+        said, named, _ = _p12_job_on(a, false, tmp / "job-false")
+        if "as a join by sara" not in said or "`radice` (STACK.md)" not in said or named:
+            problems.append(f"the main-line job on a landing whose `area:` line is false said "
+                            f"{said.strip()!r} and named {named!r}")
+        # A trailer with two names, one of them the admin's: each value of the trailer is one
+        # name for the job, as for `--landing`, which reads the areas then -- not "not read" --,
+        # and says it, as the job says such a trailer; the validator takes one name.
+        _g(a, "reset", "-q", "--hard", "HEAD^1")
+        both = _p12_by_hand(a, "work/ricongiungimento-12", {reg_rel: "\nA line by hand.\n"},
+                            signer="anna, sara")
+        got = _p12_landing(a, both)
+        if not got or got.get("areas") != ["prodotto:p"] or got.get("join") != ["sara"]:
+            problems.append(f"--landing on a join of p signed `anna, sara`: {got}")
+        said, named, _ = _p12_job_on(a, both, tmp / "job-both")
+        if "as a join by anna, sara, who does not hold `join` -- by a role, a role by product " \
+                "or a delegation -- on what it writes, `prodotto:p`" not in said or named:
+            problems.append(f"the main-line job on a join of p signed `anna, sara` said "
+                            f"{said.strip()!r} and named {named!r}")
+        owed = _p12_lc006(a)
+        if owed is None or reg_rel in owed:
+            problems.append(f"a landing signed `anna, sara` is not read as a join's by the "
+                            f"validator, which takes one name (LC006 on {owed})")
+        # What is under `.github/` is everything: said, for `join` and for `administer`, and
+        # the join's branch not named.
+        _g(a, "reset", "-q", "--hard", "HEAD^1")
+        flows = _p12_by_hand(a, "work/ricongiungimento-11",
+                             {reg_rel: "\nA line by hand.\n",
+                              ".github/workflows/x.yml": "on: push\n"})
+        got = _p12_landing(a, flows)
+        if not got or "tutto" not in got.get("areas", []) or got.get("join") != [] \
+                or got.get("why", {}).get("tutto") != [".github/workflows/x.yml"]:
+            problems.append(f"--landing on a join of p by its product owner that changes a "
+                            f"workflow: {got}")
+        said, named, _ = _p12_job_on(a, flows, tmp / "job-flows")
+        if not all(w in said for w in (
+                "as a join by sara", "`tutto` (.github/workflows/x.yml)",
+                "changes .github/workflows/x.yml in a join by sara, who does not hold "
+                "`administer`")) or named:
+            problems.append(f"the main-line job on a join of p by its product owner that "
+                            f"changes a workflow said {said.strip()!r} and named {named!r}")
+
+    # Below the pin: no line, nothing read again, and a line by hand believed by nobody.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        seed, a = _p11_world(tmp, below, rereading=True)
+        if not (thread(a, "anna", "p-ki-001", "KI-001", "p")
+                and step(a, ("join", "--who", "anna", "p-ki-001"), f"a join at {below}")
+                and step(a, ("join", "--who", "anna", "--finish", "--review", "full"),
+                         f"a join signed at {below}")
+                and step(a, ("join", "--who", "anna", "--merge"), f"a join landed at {below}")):
+            return problems
+        merged = landed(a)
+        if _p12_area_lines(a, merged) or _p12_landing(a, merged) != {}:
+            problems.append(f"pinned at {below}, the admin's landing says "
+                            f"{_p12_area_lines(a, merged)} and --landing "
+                            f"{_p12_landing(a, merged)}: no line and {{}} expected")
+        _g(a, "fetch", "-q", "origin")
+        _g(a, "merge", "-q", "--ff-only", "origin/main")
+        _p12_by_hand(a, "work/ricongiungimento-9", {reg_rel: "\nA line by hand.\n"},
+                     "area: prodotto:p")
+        owed = _p12_lc006(a)
+        if owed is None or reg_rel not in owed:
+            problems.append(f"pinned at {below}, a join by hand of p by its product owner, with "
+                            f"an `area:` line, is read as a join's (LC006 on {owed})")
+    return problems
+
+
+@check("`read_joins` reads a landing by a role by product with no git process and no tree read per join")
+def _p12_read_joins_by_product():
+    # A history built with git alone: joins signed by sara, product owner of p, each landed
+    # with `area: prodotto:p`. What they brought is a join's, read with the two `git log`s of
+    # always and the folders asked of the `cat-file` process open: as many calls to git for one
+    # landing as for six, and no tree read. A line that does not give sara `join` brings
+    # nothing: p not a folder at the first parent, a key below the first level, the root, a
+    # pin below the version.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p12_read")
+    B = v._branches
+    since = getattr(v, "PRODUCT_ROLES_SINCE", None)
+    if not since:
+        return ["validate.py has no PRODUCT_ROLES_SINCE"]
+    below = _previous_version(since)
+    work = ("mode: additive\npeople: [anna, sara, ugo]\nrereading: optional\nroles:\n"
+            "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+            "product_roles:\n  p: {product-owner: [sara]}\n")
+
+    def world(where: Path, n: int, line: str = "area: prodotto:p", pinned: str = since,
+              trailer: str = "sara", folder: str = "products/p/a.md",
+              roles: str = work) -> tuple[_Repo, list[str]]:
+        repo = _Repo(where)
+        repo.write("framework.yaml", f"framework_version: {pinned}\n")
+        repo.write(".framework/work.yaml", roles)
+        repo.write(folder, "a\n")
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        signed = []
+        for i in range(1, n + 1):
+            repo.git("checkout", "-q", "-b", f"work/ricongiungimento-{i}", "main")
+            repo.write(f"notes/{i}.md", f"{i}\n")
+            signed.append(repo.commit(f"join {i}\n\nRicongiungimento-di: {trailer}",
+                                      f"2026-06-0{i + 1}T09:00:00+02:00"))
+            repo.git("checkout", "-q", "main")
+            repo.git("merge", "-q", "--no-ff", "-m",
+                     f"Merge work/ricongiungimento-{i} into main", "-m", line,
+                     f"work/ricongiungimento-{i}")
+        return repo, signed
+
+    def read(repo: _Repo) -> tuple[dict | None, tuple[int, int]]:
+        # The calls to `_git`, and every process started, `cat-file` ones included.
+        calls, started = [0], [0]
+        real = (v._git, B.git, B.snapshot, subprocess.Popen)
+
+        def counted(*args, **kwargs):
+            calls[0] += 1
+            return real[0](*args, **kwargs)
+
+        def popen(*args, **kwargs):
+            started[0] += 1
+            return real[3](*args, **kwargs)
+
+        def forbidden(*args, **kwargs):
+            raise RuntimeError("read a tree, or ran git through branches.py")
+        v._git, B.git, B.snapshot, subprocess.Popen = counted, forbidden, forbidden, popen
+        try:
+            r = v.Repository.open(repo.path)
+            try:
+                return v.read_joins(r), (calls[0], started[0])
+            finally:
+                r.close()
+        except RuntimeError as e:
+            problems.append(f"read_joins: {e}")
+            return None, (calls[0], started[0])
+        finally:
+            v._git, B.git, B.snapshot, subprocess.Popen = real
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        counts = []
+        for n in (1, 6):
+            repo, signed = world(tmp / f"n{n}", n)
+            brought, count = read(repo)
+            counts.append(count)
+            if brought is not None and not all(s in brought for s in signed):
+                problems.append(f"{n} joins landed by p's product owner with `area: "
+                                f"prodotto:p`: {sum(s in brought for s in signed)} brought")
+        if counts[0] != counts[1]:
+            problems.append(f"read_joins called git, and started processes, {counts[0]} times "
+                            f"for one landing and {counts[1]} for six")
+        for why, kwargs in (
+                ("products/p absent at the first parent", {"folder": "products/z/a.md"}),
+                ("a key below the first level", {
+                    "line": "area: prodotto:p/x", "folder": "products/p/x/a.md",
+                    "roles": work.replace("  p: {product-owner: [sara]}",
+                                          "  p/x: {product-owner: [sara]}")}),
+                ("the root", {"line": "area: radice"}),
+                (f"a pin of {below}", {"pinned": below})):
+            repo, signed = world(tmp / why.replace(" ", "-").replace("/", "-"), 1, **kwargs)
+            brought, _ = read(repo)
+            if brought is not None and signed[0] in brought:
+                problems.append(f"a landing by p's product owner, {why}: read as a join's")
+        repo, signed = world(tmp / "two-names", 1, trailer="sara, ugo")
+        brought, _ = read(repo)
+        if brought is not None and signed[0] not in brought:
+            problems.append("a landing of p signed `sara, ugo`, where sara holds `join` on p, "
+                            "is not a join's: one name of the trailer is enough")
+        # The folders, asked of the process `oid` has open, each kept apart from the other.
+        if not hasattr(v.Repository, "folder"):
+            problems.append("validate.py has no Repository.folder")
+        else:
+            r = v.Repository.open(repo.path)
+            try:
+                got = (r.oid("HEAD", "products/p"), r.folder("HEAD", "products/p"),
+                       r.folder("HEAD", "products/p/a.md"), r.oid("HEAD", "products/p/a.md"),
+                       r.folder("HEAD", "products/none"))
+            finally:
+                r.close()
+            if got[0] is not None or got[1] is not True or got[2] is not False \
+                    or not got[3] or got[4] is not False:
+                problems.append(f"Repository.oid and folder on a folder, on a file asked "
+                                f"first as a folder, and on a path that is not there: {got}")
+    return problems
+
+
+@check("the roles by product are written alike, in the CI and in the texts")
+def _p12_roles_by_product_written_alike():
+    # The contract of §8 with the texts: they say what the job and the validator read, from the
+    # version, and no more.
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_p12_texts"), "PRODUCT_ROLES_SINCE", None)
+    if not since:
+        return ["validate.py has no PRODUCT_ROLES_SINCE"]
+    flat = lambda rel: " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    additive = flat("references/additive.md")
+    if not all(w in additive for w in ("`product_roles`", "`area:", since)) \
+            or "there are no roles by product" in additive.lower():
+        problems.append(f"references/additive.md does not name `product_roles`, the `area:` "
+                        f"lines and {since}, or still says there are no roles by product")
+    skill = (ROOT / "skills" / "contribute" / "SKILL.md").read_text(encoding="utf-8")
+    if not any("`product_roles`" in block and "CI" in block for block in skill.split("\n\n")):
+        problems.append("skills/contribute/SKILL.md does not say, where it names "
+                        "`product_roles`, that the copies of the CI come first")
+    for rel in ("templates/AGENTS.md", "README.md"):
+        if "by product" not in flat(rel):
+            problems.append(f"{rel} does not say that `join` is held by product too")
+    lc006 = " ".join(str((CHECKS["checks"].get("LC006") or {}).get("prevents", "")).split())
+    if "`product_roles`" not in lc006 or "`area:" not in lc006:
+        problems.append("LC006 in checks.yaml does not name `product_roles` and the `area:` "
+                        "lines")
     return problems
 
 

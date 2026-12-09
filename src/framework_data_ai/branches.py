@@ -93,7 +93,9 @@ WORK_KEYS = {"branch_prefix", "people", "mode", "admins", "deputies", "rereading
 # otherwise), a role neither `roles` nor the framework knows, people that are not a list. A
 # delegation stays of the repository. The commands check the areas -- the forecast at the
 # opening of a join, its true diff at `--finish` and `--merge`, a thread's elements, a hotfix's
-# change -- and the validator says what does not read (`WK003`).
+# change -- and the validator says what does not read (`WK003`); a landing says its areas in its
+# merge (`AREA_LINE`), which the validator reads of who landed it, and the main-line job reads
+# them again on the true diff.
 ACTIONS = ("write", "implement", "decide", "join", "administer")
 # The four roles the framework brings, in the order of the matrix. Where `roles` is not read --
 # not written, or a pin below the version that reads it -- the keys of before are read as three
@@ -143,6 +145,13 @@ JOIN_TRAILER = "Ricongiungimento-di"
 # `join --merge` before the documentation lands; `merged`, merged on the forge at that commit
 # already; `merged-elsewhere`, merged there at another head, which follows where `gh` read it.
 MERGE_REQUEST = "merge-request: "
+# From 4.16.0 pinned on the main line, or no version that reads, the line `join --merge` writes in
+# the merge that lands a join, one for each area of its true diff as the roles read them
+# (`role_areas`), `area: tutto` where it writes none; `validate.read_joins` reads them, so that a
+# landing signed by whoever holds `join` by product on every one of them is a join's. Text, as the
+# trailer is: a line written by hand is believed by every reader of `read_joins`, and only the
+# main-line job, which reads the areas of the true diff (`validate.py --landing`), says otherwise.
+AREA_LINE = "area: "
 # From 4.16.0, the line of the commit `join: resumes ricongiungimento-<n>` that `work.py join
 # --from <n>` makes on the branch of the join that resumes another: the join resumed and the tip
 # its tag saved. `BR003` and `work.py renumber` read the reservations of that join as this one's.
@@ -233,6 +242,15 @@ def walk_line(tip: str, parents, body) -> tuple[list[str], list[str]]:
 def marked_lines(body: str, mark: str, sizes: tuple[int, ...]) -> list[tuple[str, ...]]:
     return [tuple(parts) for parts in (line[len(mark):].split() for line in body.splitlines()
                                        if line.startswith(mark)) if len(parts) in sizes]
+
+
+def landed_areas(body: str) -> frozenset | None:
+    """The areas the `area:` lines of a landing's message say, each the rest of its line -- not
+    split as `marked_lines` splits, since a folder's name may hold a space --; None where the
+    message has none: a landing before 4.16.0, by hand, or by an older plugin, read as
+    everything."""
+    found = [line[len(AREA_LINE):] for line in body.splitlines() if line.startswith(AREA_LINE)]
+    return frozenset(found) if found else None
 
 
 @dataclass(frozen=True)
@@ -595,6 +613,21 @@ def role_areas(values, *trees) -> frozenset:
         folders = found.get(name) if name else None
         out |= {AREA_PRODUCT + f for f in folders} if folders else {str(value)}
     return frozenset(out)
+
+
+def roles_why(found: "Areas", *trees) -> "Areas":
+    """`found` as the roles read it (`role_areas`), each area with what gave it: the merge
+    requests of a `codice:` turned into a product's under that `prodotto:`, one no manifest
+    declares under its own `codice:`. What `work.py` refuses on and `validate.py --landing`
+    says, read alike. The callers hand the tree the join or the thread left the main line at
+    alone, never the tip's: a manifest renamed on the branch to a product's name no folder
+    declares there does not make that product's repository its own folder's, which would let
+    `join` on the folder land its code."""
+    why: dict[str, set] = {}
+    for area, reasons in found.why.items():
+        for new in role_areas({area}, *trees):
+            why.setdefault(new, set()).update(reasons)
+    return Areas(frozenset(why), {a: tuple(sorted(r)) for a, r in sorted(why.items())})
 
 
 def work_at(root: Path, ref: str) -> dict:

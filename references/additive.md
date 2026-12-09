@@ -515,8 +515,9 @@ the branch of a join read without `--base`, silenced there as on a thread. With
 `rereading: required` `LC006` still speaks on a thread, as a warning, and `sync` draws from it
 the readings a merge makes due. `LC009` reminds of a join's text nobody has read once it has waited
 longer than `thresholds.unread_days`, and the to-do lists it. Text that reached the main line
-outside a join -- a direct commit, a join signed by somebody who does not hold `join`, one landed
-by a fast-forward -- is read as before. From the plugin of 4.16.0, whatever the pin, a join's
+outside a join -- a direct commit, a join signed by somebody who does not hold `join` on what it
+writes (*Roles by product*), one landed by a fast-forward -- is read as before. From the plugin of
+4.16.0, whatever the pin, a join's
 lines and signature count only on its own line -- from its tip along the first parent, down a
 merge with no `joined:` line, never into the thread a merge of `join` brought --: a `joined:` or
 `merge-request:` line written in a merge inside a thread does not make `join` take a thread for
@@ -533,16 +534,17 @@ and releases only the threads the merges of `join` brought and names the lines i
 What a person may do on the framework is one of five actions, by the moment it is done at. A role
 is a name, the people who hold it and the actions it can take, and a person who holds several has
 their union. These are permissions in the documentation repository, not the responsibilities of
-`PROCESSES.md`, and they are read only in the additive mode, for the whole repository: there are
-no roles by product.
+`PROCESSES.md`, and they are read only in the additive mode: for the repository and, from
+4.16.0 pinned, or no version that reads, by product too, with `product_roles`, a role held on
+one product alone (*Roles by product*, below).
 
 | Action | What it allows | How it is seen |
 |---|---|---|
-| `write` | bringing information in: a new `OD` or `KI`, a requirement, parking lines, a `CHG` or an `ICG` in draft, a `DEC` `proposed`; taking a thread of work -- a `KI` to repair, an entry to write -- and writing its effects; proposing to split an open decision or to change its question, dependencies or `affects`, as an effect, and the forecast of an approved `CHG` -- from 4.15.0 pinned, or no version that reads, what it waits for, too -- on a parking line (`requirement`, `start`, `contribute`) | `open --branch` of a parking branch and `open --thread` of a thread of work refuse whoever does not hold it |
-| `implement` | taking a mandate's thread: writing its brief, launching its code session, opening its merge request; opening the parking branch of an approved hotfix and launching its code (`cycle`, `contribute`) | `open --thread` of a mandate's thread and `open --branch hotfix-...` refuse |
-| `decide` | taking a thread with a decision and deciding it -- a `DEC` `accepted`, the entry closed --; accepting a `DEC`, one deriving from a `CHG` included; superseding a `DEC`; accepting a risk; closing a `KI` without repairing it; confirming the classification of an `ICG`; settling a substantive objection of the reviewer on a decision (`resolve`, `cycle`) | `open --thread` of a thread with a decision refuses; `BR004` on a `DEC` accepted |
-| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; from 4.16.0 pinned, or no version that reads, an `unregistered_reason` on a decision still `proposed` already on the main line; releasing somebody else's claim, deleting an abandoned thread's branch, and from 4.16.0 pinned, or no version that reads, resuming an abandoned join, `join --from` (`contribute`, `release`) | `join` refuses -- from 4.16.0 pinned on the join's branch, or no version that reads, `sync` on it too, asking `--who` --, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it; `LC006` and `PR005` quiet only on a join signed by whoever holds it; the main-line job of `ci/branches.yml` |
-| `administer` | `.framework/work.yaml` and its roles; giving and revoking a delegation -- whoever holds one may give it up --; adopting a framework version; annotating an expected finding (`audit`), in `.framework/expected-findings.yaml` and, from 4.16.0 pinned, or no version that reads, in `products/<p>/expected-findings.yaml`, and taking one away, the one an `unregistered_reason` leaves with no finding included; from that pin, splitting the shared files by product with `migrate.py --split --apply`, on the branch of a join they run; what is under `.github/`, the workflows among it | `delegate` and `revoke` refuse; the main-line job reports a join that changes `.framework/work.yaml`, `framework.yaml`, the annotations at the root or -- in a copy of `ci/branches.yml` from 4.16.0 or later -- a product's annotations, `products/<p>/expected-findings.yaml`, or what is under `.github/` signed by whoever does not hold it |
+| `write` | bringing information in: a new `OD` or `KI`, a requirement, parking lines, a `CHG` or an `ICG` in draft, a `DEC` `proposed`; taking a thread of work -- a `KI` to repair, an entry to write -- and writing its effects; proposing to split an open decision or to change its question, dependencies or `affects`, as an effect, and the forecast of an approved `CHG` -- from 4.15.0 pinned, or no version that reads, what it waits for, too -- on a parking line (`requirement`, `start`, `contribute`) | `open --branch` of a parking branch and `open --thread` of a thread of work refuse whoever does not hold it; from 4.16.0 pinned, or no version that reads, a thread's for the repository or by product on the products of its elements, a parking branch's for the repository |
+| `implement` | taking a mandate's thread: writing its brief, launching its code session, opening its merge request; opening the parking branch of an approved hotfix and launching its code (`cycle`, `contribute`) | `open --thread` of a mandate's thread and `open --branch hotfix-...` refuse whoever does not hold it, from 4.16.0 pinned, or no version that reads, for the repository or by product on the products of the thread's elements or, for an approved hotfix, on the areas of its `CHG` |
+| `decide` | taking a thread with a decision and deciding it -- a `DEC` `accepted`, the entry closed --; accepting a `DEC`, one deriving from a `CHG` included; superseding a `DEC`; accepting a risk; closing a `KI` without repairing it; confirming the classification of an `ICG`; settling a substantive objection of the reviewer on a decision (`resolve`, `cycle`) | `open --thread` of a thread with a decision refuses -- from 4.16.0 pinned, or no version that reads, whoever holds it neither for the repository nor by product on the products of the thread's elements --; `BR004` on a `DEC` accepted, from that pin by product on the products it binds |
+| `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; from 4.16.0 pinned, or no version that reads, an `unregistered_reason` on a decision still `proposed` already on the main line; releasing somebody else's claim, deleting an abandoned thread's branch, and from 4.16.0 pinned, or no version that reads, resuming an abandoned join, `join --from` (`contribute`, `release`) | `join` refuses -- from 4.16.0 pinned on the join's branch, or no version that reads, `sync` on it too, asking `--who`; from 4.16.0 pinned on the main line, or no version that reads, on the areas the join writes, forecast when it opens and real at `--finish` and `--merge`, whoever signed included --, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it, from 4.16.0 pinned by product on the areas of its file; `LC006` and `PR005` quiet only on a join signed by whoever holds it -- from 4.16.0 pinned in the first parent of the merge that landed it, or no version that reads, by product on every area the `area:` lines of that merge name --; the main-line job of `ci/branches.yml`, in a copy from 4.16.0 or later on the areas the join writes |
+| `administer` | `.framework/work.yaml` and its roles; giving and revoking a delegation -- whoever holds one may give it up --; adopting a framework version; annotating an expected finding (`audit`), in `.framework/expected-findings.yaml` and, from 4.16.0 pinned, or no version that reads, in `products/<p>/expected-findings.yaml`, and taking one away, the one an `unregistered_reason` leaves with no finding included; from that pin, splitting the shared files by product with `migrate.py --split --apply`, on the branch of a join they run; what is under `.github/`, the workflows among it | held for the repository alone: no role by product gives it; `delegate` and `revoke` refuse; the main-line job reports a join that changes `.framework/work.yaml`, `framework.yaml`, the annotations at the root or -- in a copy of `ci/branches.yml` from 4.16.0 or later -- a product's annotations, `products/<p>/expected-findings.yaml`, or what is under `.github/` signed by whoever does not hold it |
 
 `join` brings `decide` with it: whoever runs a join accepts there the decisions proposed and
 closes the known issues of the parking lot, and decides the directions of the product. The other
@@ -582,42 +584,142 @@ roles:
   developer:     { people: [marco], can: [write, implement] }
 ```
 
-A role names only people of `people`, and only the five actions: an action this version does
-not know is a `WK001`. A role naming somebody not in `people`, nobody who holds `administer` or
-`join`, `admins` or `deputies` beside `roles` -- read no more there: say them as roles --, and
-`roles` outside the mode are a `WK002`. A person of `people` with no role does only what every
-person does. Without `roles`, or below 4.14.0 pinned, where it is not read -- a validator of an
-older version reads it as a `WK001` --, the keys of before are read as the last row of the
-matrix: a project that writes no `roles` sees nothing change, but `release --theirs`, which from
-4.14.0 pinned wants `join`. So `roles` is written after the adoption, on the join that brings
-4.14.0 or a later one. A delegation (`work.py delegate`, given by whoever holds `administer` to
-somebody who does not hold `join`) gives `write`, `implement`, `decide` and `join` until it is
-revoked. The roles are changed as every line of `.framework/work.yaml`, by whoever holds
-`administer`, on the branch of a join they run -- which wants `join` as well, the two apart in a
-role: `join` refuses whoever does not hold `join`, and the main-line job reports a join that
-changes the file signed by whoever does not hold `administer` --; every command reads them from
-the main line, so they hold
-once that join lands. Asked of `contribute` -- "sara può decidere le OD", "aggiungi un ruolo di
-analista" --, the skill proposes the line and writes it there on the yes.
+A role names only people of `people`, and only the five actions: an action this version does not
+know is a `WK001`. A role naming somebody not in `people`, nobody who holds `administer` or `join`
+for the repository -- a role by product counts for neither --, `admins` or `deputies` beside
+`roles` -- read no more there: say them as roles --, and `roles` outside the mode are a `WK002`. A
+person of `people` with no role does only what every person does. Without `roles`, or below 4.14.0
+pinned, where it is not read -- a validator of an older version reads it as a `WK001` --, the keys
+of before are read as the last row of the matrix: a project that writes no `roles` sees nothing
+change, but `release --theirs`, which from 4.14.0 pinned wants `join`. So `roles` is written after
+the adoption, on the join that brings 4.14.0 or a later one. A delegation (`work.py delegate`,
+given by whoever holds `administer` to somebody who does not hold `join` for the repository) gives
+`write`, `implement`, `decide` and `join`, for the repository, until it is revoked. The roles are
+changed as every line of `.framework/work.yaml`, by whoever holds `administer`, on the branch of a
+join they run -- which wants `join` as well, the two apart in a role: `join` refuses whoever does
+not hold `join` for the repository, the file being `tutto` (*Roles by product*), and the main-line
+job reports a join that changes the file signed by whoever does not hold `administer` --; every
+command reads them from the main line, so they hold once that join lands. Asked of `contribute` --
+"sara può decidere le OD", "aggiungi un ruolo di analista" --, the skill proposes the line and
+writes it there on the yes.
 
-Nothing blocks but the refusals of the commands, each saying the action missing and the roles
-that hold it. The rest is seen one way or another: a check reports -- `BR004`, on who approved:
-a `DEC` accepted names in `approvers` somebody who holds `decide`, a `CHG` approved or past it
-somebody who holds `join`; `BR006`, on a mandate withdrawn, a forecast moved or, from 4.15.0
-pinned, or no version that reads, what it waits for moved --, or the join
-shows it before merging: a classification confirmed and a `KI` closed without a change, and,
-from 4.14.0 pinned, or no version that reads, first and apart, the decisions a thread brings to
-`accepted` whose `approvers` names nobody who holds `join`. Taken
-by a role that holds `decide` alone, they come in without a yes; whoever runs the join who does
-not agree, or a review that finds substance on one, keeps that thread out until it is talked
-over. `approvers` is declared, not proven, as `--who` is. Some acts are a convention nobody
-checks: deleting an abandoned thread's branch; `.framework/work.yaml`, an adoption, an
-annotation, at the root or, from 4.16.0 pinned, or no version that reads, in a product's file,
-and from that pin an `unregistered_reason` on a decision still `proposed` already on the main
-line, written on a thread's or a parking branch instead of a join's; below 4.14.0 pinned,
-releasing somebody else's claim;
-and, from 4.11.0, a mandate written `implemented` or a `KI` it repairs closed, on whatever branch
--- from 4.13.0 but a mandate written `implemented` with no line of its merge request on the
+**Roles by product.** From 4.16.0 pinned, or no version that reads, `.framework/work.yaml` may also
+give a role on one product alone, beside those of the repository: `product_roles`, keyed by the
+product's folder, `products/<p>/` -- never the name its manifest declares --, each role by its name
+with its people, a list or a mapping as `people` is:
+
+```yaml
+product_roles:
+  alpha:
+    product-owner: [sara]
+  beta:
+    developer: [marco]
+```
+
+A role by product takes the actions of the role of the same name in `roles`, where `roles` is read
+and declares it, else those of the built-in one, `join` bringing `decide`, and holds them on that
+product alone; never `administer`, the repository's alone: a role that carries it gives on the
+product its other actions. What does not read gives nothing, so that a doubt closes, and the
+validator says it as a warning, `WK003`: `product_roles`, a product or the people of a role that do
+not read as a mapping, or as a list or a mapping; a key that is not a first-level folder of
+`products/` holding a file; a role neither `roles`, where it is read, nor the framework knows; and
+`administer`. Somebody it names who is not in `people` is a `WK002`, as in `roles`, and so is a mode
+where nobody holds `join` or `administer` for the repository. Below 4.16.0 pinned the key is a
+`WK001`, and nobody holds a role by product. The commands read it as they read `roles`, with the pin
+and the `.framework/work.yaml` of the main line, so that a branch that writes a role does not give
+it to itself; a key that is not a folder of `products/` there gives nothing. A delegation stays of
+the repository, as before.
+
+An act held by product is held on its areas: what it writes, each path a value. `prodotto:<p>` is
+what is under `products/<p>/`, by the folder, and under `_meta/corpus/<p>/`, but the product's
+`product.index.yaml`, a view; `piattaforma`, what is under `platform/`; `radice`, every other file
+of the root -- `OPEN.md` only where it changes outside the region the generator writes, `AGENTS.md`
+outside the framework's sections --; `codice:<id>`, a code repository whose merge request a join
+merges; `tutto`, `framework.yaml`, `.framework/`, `.github/`, the framework's sections of
+`AGENTS.md`, a `.claude` folder or a `.mcp.json` at any depth, a merge request of a repository
+nobody declares and whatever does not read. A decision and an initiative count also for the products
+their `products:` binds -- `[all]`, `scope: platform` or none named, every product and the platform;
+`[none]`, the root --; the generated views, `decisions/INDEX.md`, `TRACEABILITY.md` and the
+products' `product.index.yaml`, and `_filoni/` give none; in doubt an area widens. Each path is read
+at both trees, where the act starts and where it arrives, and summed: a file moved from one product
+to another gives both, a decision narrowed from `[all]` to `[alpha]` every product still. The code
+of a repository of a product counts as that product.
+
+A role by product gives its action on a set of areas only where every one of them is `prodotto:<p>`
+of a product it holds it on: what binds two products wants it on each, and `radice`, `piattaforma`,
+`tutto`, the code of a platform repository, and no area at all, read as `tutto`, want it held for
+the repository. So sara, `product-owner` of `alpha` alone, takes a thread whose elements are all
+`alpha`'s -- an entry of `products/alpha/OPEN.md`, one of the root's register bound to `[alpha]` --
+and decides it, and runs and lands a join whose areas are all `prodotto:alpha`, the code of a
+repository of `alpha` included; a join that writes the root's `STACK.md` or the platform waits for
+whoever holds `join` for the repository, and one that writes a decision bound to `beta` as well for
+whoever holds it for the repository or on both products. `write`, `implement` and `decide` take a thread so, on the products of its elements, which
+the to-do gives beside it, and the parking branch of an approved hotfix on the areas of its `CHG`;
+any other parking branch, an emergency hotfix's with no `CHG` yet included, wants the action for the
+repository. `join` checks the areas its threads forecast when it opens and when threads are added,
+and the areas of its real diff at `--finish` and `--merge` -- of whoever lands it and of whoever
+signed it, so that `--finish` signs again a signature by somebody who does not hold them --, at a
+resume, at `sync --who` and at `--abandon`; a join whose diff is empty is abandoned only by whoever
+opened it or holds `join` for the repository, and one whose diff came to write outside the areas of
+whoever opened it is signed, taken a thread off or abandoned only by whoever holds `join` on those
+areas.
+
+From 4.16.0 pinned on the main line, or no version that reads, `join --merge` writes in the merge
+that lands a join a line `area: <value>` for each area of its real diff -- `area: tutto` where there
+is none --, for every join, whether or not the project writes `product_roles`. `LC006`, `PR005`,
+`LC001`, `LC009` and the to-do's list of what a join brought and nobody has read count a landing as
+a join's, as before, where its signature names somebody who holds `join` for the repository, by a
+role or a delegation -- one name of the trailer is enough --, or, from 4.16.0 pinned in the first
+parent of the merge, or no version that reads, by product on every area its `area:` lines name, each
+a folder of `products/` there; a merge without them reads as `tutto`, which wants the repository, as
+a landing by hand or by an older plugin does. The lines are text, as the trailer is: a false one
+silences every one of those readers, the `LC006` the main-line job repeats in its issue included,
+and not the job's own line on who joined, which reads the areas the landing writes.
+
+The guarantee is that of every role: `work.py` refuses on the honest machine, and the main-line job
+reports after the landing -- a report, not a block. In a copy of `ci/branches.yml` from 4.16.0 or
+later, where the first parent of a landing pins 4.16.0 or later, or no version that reads, somebody
+holds `join` by product there and the last signature on the join's line names nobody who holds it
+for the repository, the job asks the framework, `validate.py --landing`, the areas the landing
+writes -- from that first parent to the merge: what arrived, a merge by hand included, with the code
+the `merge-request:` lines of that last signature name, which are text -- and who holds `join` by
+product on them. A join by one of them is a join, its branch named for the validator where the
+merge is the one `join --merge` leaves, as for any join. The job takes for who joined every trailer
+of what the merge brought, as before -- an earlier signature's, one written by hand in a thread --,
+and one of them naming somebody who holds `join` for the repository or by product on those areas
+makes it a join; one none of whose trailers does is reported, as a join by somebody
+"who does not hold `join` -- by a role, a role by product or a delegation -- on what it writes",
+each area with the first paths that give it, or saying "the areas it writes were not read" where the
+framework did not give them -- an error, a framework checked out at a `ref:` before 4.16.0. The job
+takes each value of the trailer as one name, so a trailer that carries several names in one value is
+nobody's there and reported, as before; and a join by product that changes what is under `.github/`,
+`tutto`, is reported as one by somebody who does not hold `join` on what it writes, beside the line
+on `administer`, its branch not named. A copy before 4.16.0 reads a landing by a role by product as
+reaching the main line outside a join: it opens the issue, and validates the merge without the
+join's branch, every living document the join rewrote a `BR005`. So `product_roles` is written after
+the copy of `ci/branches.yml` is that of 4.16.0, made again by whoever holds `administer` --
+`work.py doctor` says a copy that differs from the pin's --, on the join that brings the version or
+a later one.
+
+Nothing blocks but the refusals of the commands, each saying the action missing and the roles that
+hold it -- from 4.16.0 pinned, or no version that reads, on an act with areas, the areas too, the
+first paths that give each, and for each product the roles by product that hold the action there,
+or none. The rest is seen one way or another: a check reports -- `BR004`, on who approved: a `DEC`
+accepted names in `approvers` somebody who holds `decide`, a `CHG` approved or past it somebody
+who holds `join`, each for the repository or, from 4.16.0 pinned, or no version that reads, by
+product on the areas of its file, read at the head and where it left the main line; `BR006`, on a
+mandate withdrawn, a forecast moved or, from 4.15.0 pinned, or no version that reads, what it
+waits for moved --, or the join shows it before merging: a classification confirmed and a `KI`
+closed without a change, and, from 4.14.0 pinned, or no version that reads, first and apart, the
+decisions a thread brings to `accepted` whose `approvers` names nobody who holds `join`. Taken by
+a role that holds `decide` alone, they come in without a yes; whoever runs the join who does not
+agree, or a review that finds substance on one, keeps that thread out until it is talked over.
+`approvers` is declared, not proven, as `--who` is. Some acts are a convention nobody checks:
+deleting an abandoned thread's branch; `.framework/work.yaml`, an adoption, an annotation, at the root or, from 4.16.0 pinned, or no version that reads, in a product's file, and from
+that pin an `unregistered_reason` on a decision still `proposed` already on the main line, written on a
+thread's or a parking branch instead of a join's; below 4.14.0 pinned, releasing somebody else's
+claim; and, from 4.11.0, a mandate written `implemented` or a `KI` it repairs closed, on whatever
+branch -- from 4.13.0 but a mandate written `implemented` with no line of its merge request on the
 branch of the thread that claims it, which `join` names and asks whoever runs it about; one
 written so on a parking branch, or at a join for a mandate no thread held, and a `KI` closed,
 still rest on who writes them.

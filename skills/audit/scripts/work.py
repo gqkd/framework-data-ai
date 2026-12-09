@@ -83,7 +83,9 @@ nothing, and `sync` of a join's branch on its true diff (`_may_join`, `_join_are
 `_forecast`). A parking branch, a delegation and `administer` stay of the repository. The root,
 the platform, everything, a code repository of no product -- one the manifests of the tree the
 join left the main line at do not give a product, whatever its tip renames --, and no area at
-all, want the role for the repository.
+all, want the role for the repository. From the same pin, whoever runs it, `--merge`
+writes in the merge that lands a join the areas of what it lands, one `area:` line each
+(`branches.AREA_LINE`), which the validator reads of who may land it.
 
 THE DECISIONS A MANDATE'S CODE RESTS ON, from 4.14.0 pinned, or no version that reads: a
 mandate's thread whose `_filoni/<slug>/decisioni.md` names a `DEC` another thread holds, not yet
@@ -1671,23 +1673,11 @@ def _joiner(p: Project, args, fetch: bool = True) -> tuple[dict, str]:
     return roles, who
 
 
-def _as_roles(found: "B.Areas", *trees) -> "B.Areas":
-    """Areas as the roles read them (`B.role_areas`), each with what gave it. The callers hand
-    the tree the join or the thread left the main line at alone, never the tip's: a manifest
-    renamed on the branch to a product's name no folder declares there does not make that
-    product's repository its own folder's, which would let `join` on the folder land its code."""
-    why: dict[str, set] = {}
-    for area, reasons in found.why.items():
-        for new in B.role_areas({area}, *trees):
-            why.setdefault(new, set()).update(reasons)
-    return B.Areas(frozenset(why), {a: tuple(sorted(r)) for a, r in sorted(why.items())})
-
-
 def _join_areas(p: Project, ref: str, signed: bool) -> "B.Areas":
     """From `v.PRODUCT_ROLES_SINCE`, the areas a join writes, on its true diff: from its common
     base with the main line to `ref`, and the code of the `merge-request:` lines of its merges --
     of its last signature, `signed`, which is what `--merge` merges --, read as the roles read
-    them (`B.role_areas`) on the manifests of the common base alone (`_as_roles`). `ref` is what
+    them (`B.role_areas`) on the manifests of the common base alone (`B.roles_why`). `ref` is what
     the step reads: the local branch at `--finish`, at a resume and at `sync`, the remote's at
     `--merge`, at `--abandon` the tip it keeps and the remote's, summed, and in `join` the local
     branch where this clone has one, the remote's otherwise."""
@@ -1696,7 +1686,7 @@ def _join_areas(p: Project, ref: str, signed: bool) -> "B.Areas":
     before, after = p.view(base).arts, p.view(ref).arts
     found = B.areas_of(p.root, base, ref, before, after,
                        line.signed_merge_requests() if signed else line.merge_requests())
-    return _as_roles(found, before)
+    return B.roles_why(found, before)
 
 
 def _forecast(p: Project, r: dict, names: list[str], codes: dict[str, list[str]]) -> "B.Areas":
@@ -1705,7 +1695,7 @@ def _forecast(p: Project, r: dict, names: list[str], codes: dict[str, list[str]]
     head on the remote, with the code of the `merge-request:` lines step 1 gave it (`codes`) --
     a hotfix's, merged on the forge already, gives none --, and the areas of the path of each
     effect it wrote (`T.effects_on`), at its head, which the join rewrites; read as the roles
-    read them, on the manifests of the thread's common base alone (`_as_roles`), each with what
+    read them, on the manifests of the thread's common base alone (`B.roles_why`), each with what
     gave it. The locks of the joins read it in turn."""
     why: dict[str, set] = {}
     for name in names:
@@ -3219,18 +3209,14 @@ def _join_merge(p: Project, who: str) -> int:
                  "worktree -- and finish it again.")
     # From `v.PRODUCT_ROLES_SINCE`: `join` on what lands, the true diff of the remote's branch
     # and the code of its signature, held by whoever runs `--merge` and by each name of the
-    # signature, before anything is touched here or asked of the forge.
+    # signature, before anything is touched here or asked of the forge. Read once, whoever runs
+    # it: the merge below writes them (`B.AREA_LINE`). Below the pin, not read.
     roles = main_roles(p)
-    held_areas: dict = {}
-
-    def areas() -> "B.Areas":
-        if "found" not in held_areas:
-            held_areas["found"] = _join_areas(p, remote_branch, True)
-        return held_areas["found"]
-    _may_join(p, roles, who, areas, "Nothing was merged.")
-    unheld = _unheld_signers(p, roles, remote_branch, areas)
+    landed = _join_areas(p, remote_branch, True) if products_on(p) else None
+    _may_join(p, roles, who, landed, "Nothing was merged.")
+    unheld = _unheld_signers(p, roles, remote_branch, lambda: landed)
     if unheld:
-        found = areas().values
+        found = landed.values
         v.refuse(f"{branch} is signed by {', '.join(unheld)}, who "
                  f"{'does' if len(unheld) == 1 else 'do'} not hold `join` on {p.base} for "
                  + (", ".join(f"`{a}`" for a in sorted(found)) or f"`{B.AREA_ALL}`")
@@ -3330,7 +3316,15 @@ def _join_merge(p: Project, who: str) -> int:
                     else "`join --abandon` and a join without the mandate's thread")
                  + ". Nothing was merged.")
     _merge_code(p, who, remote_branch)
-    git(main, "merge", "--no-ff", "-q", "-m", f"Merge {branch} into {p.main}", tip)
+    # From `v.PRODUCT_ROLES_SINCE` pinned on the main line, or no version that reads, whoever
+    # runs it, the merge says the areas of what it lands, one `area:` line each, `tutto` for none
+    # (P1): what `validate.read_joins` reads of who may land it, by product; a merge by hand
+    # writes none, and reads as everything. Read above, on the remote's branch whose tip this
+    # merges: the main line is its first parent, which the check "moved past" holds.
+    lines = [f"{B.AREA_LINE}{a}" for a in sorted(landed.values or {B.AREA_ALL})] \
+        if landed is not None else []
+    git(main, "merge", "--no-ff", "-q", "-m", f"Merge {branch} into {p.main}",
+        *(["-m", "\n".join(lines)] if lines else []), tip)
     head = git(main, "rev-parse", "HEAD").stdout.strip()
     outcome, said = p.push([f"refs/heads/{p.main}:refs/heads/{p.main}"],
                            {f"refs/heads/{p.main}": head})

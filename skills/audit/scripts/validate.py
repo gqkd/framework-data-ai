@@ -311,8 +311,13 @@ ROWS_SPLIT_SINCE = "4.16.0"
 # a branch that pins the version and writes the roles does not authorize itself. What does not
 # read gives nothing, and is a `WK003`, which does not stop: read as nothing it only takes rights
 # away. From the pin too, whatever `product_roles` says: `join --merge` refuses a signature of
-# somebody who does not hold `join` on what the join writes, and `join --finish` signs it again.
-# Below, the key is a `WK001`, and nobody holds a role by product.
+# somebody who does not hold `join` on what the join writes, and `join --finish` signs it again;
+# and it writes the areas of what it lands in its merge, one `area:` line each, which
+# `read_joins` reads at the merge's first parent -- `LC006`, `PR005`, `LC001`, `LC009` and the
+# texts not read of the to-do count as a join's a landing signed by whoever holds `join` by
+# product on every one of them --, and a copy of `ci/branches.yml` from the version reads the
+# areas of the true diff through `--landing` (`landing_report`). Below, the key is a `WK001`,
+# and nobody holds a role by product.
 PRODUCT_ROLES_SINCE = "4.16.0"
 
 
@@ -1640,6 +1645,7 @@ class Repository:
     _check: subprocess.Popen | None = None
     _blobs: dict[str, str | None] = field(default_factory=dict)
     _oids: dict[str, str | None] = field(default_factory=dict)
+    _folders: dict[str, bool] = field(default_factory=dict)
 
     @classmethod
     def open(cls, root: Path, tip: str = "HEAD", plain: bool = False,
@@ -1796,14 +1802,11 @@ class Repository:
                    "Nothing was checked.")
             return None, None, None, False   # unreachable: `refuse` exits
 
-    def oid(self, rev: str, rel: str) -> str | None:
-        """The object `rel` is at `rev`, or None: enough to tell two versions apart without
-        reading either, which matters at every merge the walk passes for a file of half a
-        megabyte."""
-        key = f"{rev}:{self.prefix}{rel}"
-        if key in self._oids:
-            return self._oids[key]
-        oid: str | None = None
+    def _kind(self, key: str) -> tuple[str, str] | None:
+        """The object `key` names and its type, `rev:path`, from the one `cat-file
+        --batch-check` process `oid` and `folder` share; None where there is none. A missing
+        path is "<key> missing", whatever spaces the key holds: an answer is three words, the
+        last a size."""
         try:
             if self._check is None:
                 self._check = subprocess.Popen(
@@ -1813,12 +1816,29 @@ class Repository:
                                     + b"\n")
             self._check.stdin.flush()
             header = self._check.stdout.readline().decode("utf-8", "replace").split()
-            if len(header) >= 2 and header[1] == "blob":
-                oid = header[0]
         except (OSError, ValueError):
-            oid = None
-        self._oids[key] = oid
-        return oid
+            return None
+        return (header[0], header[1]) if len(header) == 3 and header[2].isdigit() else None
+
+    def oid(self, rev: str, rel: str) -> str | None:
+        """The object `rel` is at `rev`, or None: enough to tell two versions apart without
+        reading either, which matters at every merge the walk passes for a file of half a
+        megabyte."""
+        key = f"{rev}:{self.prefix}{rel}"
+        if key not in self._oids:
+            kind = self._kind(key)
+            self._oids[key] = kind[0] if kind is not None and kind[1] == "blob" else None
+        return self._oids[key]
+
+    def folder(self, rev: str, rel: str) -> bool:
+        """Whether `rel` is a folder at `rev`: a tree, which holds a file, as `ls-tree -r` lists
+        one. Asked of the process `oid` has open, with no git process more, and kept apart
+        from what `oid` keeps, which holds the object of a file alone."""
+        key = f"{rev}:{self.prefix}{rel}"
+        if key not in self._folders:
+            kind = self._kind(key)
+            self._folders[key] = kind is not None and kind[1] == "tree"
+        return self._folders[key]
 
     def blob(self, rev: str, rel: str) -> str | None:
         """The file at `rev`, or None when it is not there. One process serves them all."""
@@ -2331,16 +2351,35 @@ def read_joins(repo: Repository) -> dict[str, str]:
     pins (`roles_read`) -- below `ROLES_SINCE`, an admin or a deputy --, or by a delegation this
     clone holds, given before the merge -- one given later does not make an earlier join quiet,
     and one revoked since is not seen: what that delegate landed is then read as text that
-    reached the main line outside a join.
+    reached the main line outside a join. One name of the trailer is enough, a value split at its
+    commas.
+
+    BY PRODUCT, ON THE `area:` LINES OF THE MERGE, from `PRODUCT_ROLES_SINCE` pinned at the first
+    parent, or no version that reads: a signer who holds `join` by a role of `product_roles`
+    there on every area the lines say (`_branches.landed_areas`), each `prodotto:<f>` a folder of
+    `products/` at the first parent. `join --merge` writes them from that pin; a merge without
+    them -- by hand, before the version, by an older plugin -- reads as everything, and wants the
+    repository's role. THE LINES ARE TEXT, as the trailer is: one written by hand quiets every
+    reader of this function -- `LC006`, `PR005`, `LC001`, `LC009`, the texts not read in the
+    to-do -- and the `LC006` the main-line job repeats; the job's own line on who joined reads
+    the areas of the true diff (`--landing`), and says it -- unless any trailer of what the merge
+    brought, an earlier signature's or one written by hand in a thread, names somebody who holds
+    `join` for the repository or by product on those areas: the job reads every one, as before.
+    Not the diff here: two trees read for
+    each landing of the history, at every `sync` and at every commit in CI, is not a cost this
+    can pay, and a path alone does not decide -- the root's `OPEN.md` changes at almost every
+    join, in its `open-union` region, and a decision is of its `products:`.
 
     This runs without knowing which branch is the main line. A join that reached it without a
     merge naming it -- a fast-forward -- brings nothing here: its text is read as any other, and
     `LC006` speaks, which is the safe way to be wrong.
 
-    TWO `git log`s, WHATEVER THE NUMBER OF JOINS: the signed commits and the merges; the rest is
-    walked over the parents the history above already read, which `LC006` needs anyway. Asking
-    git for each join's range cost seconds a run at two hundred joins, and this runs at every
-    `sync`, twice, and in CI at every commit of the main line.
+    TWO `git log`s, WHATEVER THE NUMBER OF JOINS: the signed commits and the merges, whose
+    messages hold the `area:` lines; the rest is walked over the parents the history above
+    already read, which `LC006` needs anyway, and the folders are asked of the `cat-file
+    --batch-check` process `Repository.oid` keeps open. Asking git for each join's range cost
+    seconds a run at two hundred joins, and this runs at every `sync`, twice, and in CI at every
+    commit of the main line.
     """
     def ask(args: list[str]) -> subprocess.CompletedProcess:
         r = _git(args, repo.root)
@@ -2416,16 +2455,88 @@ def read_joins(repo: Repository) -> dict[str, str]:
                 except yaml.YAMLError:
                     data = {}
                 read.append(data if isinstance(data, dict) else {})
-            roles[oid] = (read[0], roles_read(read[1]))
-        deciders = _branches.deciders(roles[oid][0], {to for to, since in delegations
-                                                      if since <= repo.when(merge)},
-                                      roles[oid][1])
+            roles[oid] = (read[0], roles_read(read[1]), product_roles_read(read[1]))
+        work, on, by_product = roles[oid]
+        given = {to for to, since in delegations if since <= repo.when(merge)}
+        deciders = _branches.deciders(work, given, on)
+        # From `PRODUCT_ROLES_SINCE` pinned at the first parent, or no version that reads: a
+        # signer who holds `join` by product on every area the merge's `area:` lines say, each
+        # `prodotto:<f>` a folder of `products/` there -- a name of the first level, as the
+        # keys of `product_roles` are read (`_branches.product_dirs`), asked of the process
+        # `oid` has open. No line reads as everything, and wants the repository's role.
+        areas = _branches.landed_areas(bodies.get(merge, "")) if by_product else None
+        folders: frozenset | None = None
         for sha in [s for s in line if s in signed]:
             if not signed[sha] & deciders:
-                continue
+                if not areas:
+                    continue
+                if folders is None:
+                    folders = frozenset(
+                        f for f in (a[len(_branches.AREA_PRODUCT):] for a in areas
+                                    if a.startswith(_branches.AREA_PRODUCT))
+                        if f and "/" not in f and f not in (".", "..")
+                        and repo.folder(first, f"products/{f}"))
+                if not any(_branches.can(work, given, n, "join", on, areas, folders)
+                           for n in signed[sha]):
+                    continue
             for c in walk([sha], behind):
                 brought[c] = merge
     return brought
+
+
+def landing_report(root: Path, merge: str, registry: dict, scan: dict) -> dict:
+    """What the merge `merge` lands, for the main-line job of `ci/branches.yml`, which reads
+    only `re`, `sys` and `yaml` and asks here, through `--landing`: `areas`, those of its true
+    diff from its first parent -- what arrived, what a merge by hand adds included --, with the
+    code of the `merge-request:` lines of the last signature on the join's line, as the roles
+    read them (`_branches.roles_why`), `tutto` for none; `why`, for each of them the first three
+    paths or links that give it -- a converted `codice:` under its `prodotto:` --; `join`, the
+    people `product_roles` names at the first parent who hold `join` on every one of them by
+    product. Read from git alone: nothing is written or fetched.
+
+    `{}` WHERE THE JOB NEEDS NOTHING MORE, before any tree is read: not a merge; a first parent
+    not in the additive mode, pinning below `PRODUCT_ROLES_SINCE`, or giving nobody `join` by
+    product; or a last signature on the join's line, above the first parent, one of whose
+    names holds `join` for the repository as the job reads it -- each value of the trailer a
+    name, as the job takes it, and a delegation this clone holds, given whenever, as the job
+    counts it. That signature, and not an earlier one: the job names the join's branch from
+    the trailer of the tip, and a join signed again by whoever holds `join` by product after a
+    correction would go unnamed. A commit that does not resolve is an error, as any other here:
+    refused, nothing printed, so that the job says the areas were not read."""
+    B = _branches
+    try:
+        sha = B.resolve(root, merge)
+        parents = str(B.git(root, "rev-list", "--parents", "-n", "1", sha)).split()[1:]
+    except B.BranchError as e:
+        refuse(f"{merge} is not a commit here ({e}): no areas read. Nothing was printed.")
+        return {}                        # unreachable: `refuse` exits
+    if len(parents) < 2:
+        return {}
+    first = parents[0]
+    work, project = B.work_at(root, first), B.project_at(root, first)
+    if work.get("mode") != "additive" or not product_roles_read(project):
+        return {}
+    on = roles_read(project)
+    folders = B.product_dirs(root, first)
+    table = B.product_table(work, on, folders)
+    if not any("join" in can for rows in table.values() for _, can in rows.values()):
+        return {}
+    line = B.join_line(root, parents[1], first)
+    signed = line.signature()
+    names = {n.strip() for n in line.graph[signed][1].split("\n") if n.strip()} if signed \
+        else set()
+    given = B.delegates(root) if names else set()
+    if any(B.can(work, given, n, "join", on) for n in names):
+        return {}
+    before, after = B.snapshot(root, first, registry, scan), B.snapshot(root, sha, registry, scan)
+    found = B.roles_why(B.areas_of(root, first, sha, before, after,
+                                   line.signed_merge_requests()), before)
+    why = {a: list(r[:3]) for a, r in found.why.items()} or {B.AREA_ALL: []}
+    areas = frozenset(why)
+    people = {n for rows in table.values() for held, _ in rows.values() for n in held}
+    return {"areas": sorted(areas), "why": why,
+            "join": sorted(n for n in people
+                           if B.can(work, set(), n, "join", on, areas, folders))}
 
 
 @dataclass
@@ -6399,6 +6510,12 @@ def main() -> int:
                     help="explicit opt-in; strict reads caller-trusted Git objects, not project worktrees")
     ap.add_argument("--trust-input", type=Path,
                     help="CI-authenticated contribution input, never a PR-supplied approval")
+    # The main-line job of `ci/branches.yml` asks it of each merge a push brings: what it lands,
+    # and who holds `join` there by product. See landing_report.
+    ap.add_argument("--landing", metavar="COMMIT",
+                    help="from 4.16.0 pinned at its first parent: print as JSON the areas the "
+                         "merge COMMIT lands and who holds `join` on them by product -- `{}` "
+                         "where the main-line job reads nothing more -- and exit")
     ap.add_argument("--rules-version", metavar="X.Y.Z",
                     help="read the project by the rules of this version, as if it declared it: "
                          "what `migrate.py` passes, with the version of arrival, so that what "
@@ -6432,6 +6549,15 @@ def main() -> int:
                  "the framework and not a file.")
     registry = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
     project = load_project(root)
+    # Before the warning on the checkout, which goes to stderr and changes nothing printed here:
+    # the job reads stdout, and only this.
+    if args.landing is not None:
+        try:
+            print(json.dumps(landing_report(root, args.landing, registry,
+                                            load_scan(registry, project)), sort_keys=True))
+        except _branches.BranchError as e:
+            refuse(f"the areas of {args.landing} could not be read: {e}. Nothing was printed.")
+        return 0
     # Before anything is read, and before any check decides whether it runs: see the
     # function for why the ordering is the whole point.
     say_if_the_checkout_moved(root, project)

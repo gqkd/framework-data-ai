@@ -155,8 +155,10 @@ is carried by hand (the framework's `cycle`, Step 6, *The launch*).
 This project writes its documentation in threads that a script computes, each on a branch of
 its own, and lands them on the main line together, at a join. What each person may do is an
 action of the roles of `.framework/work.yaml` -- `write`, `implement`, `decide`, `join`,
-`administer` --, which the commands ask: take a decision only for somebody who holds `decide`,
-and what is written at a join only for whoever runs it, who holds `join`. Never write the main
+`administer` --, for the repository or, where this project pins 4.16.0 or later, or no version
+that reads, by product, on what the act writes, which the commands ask: take a decision only
+for somebody who holds `decide`, and what is written at a join only for whoever runs it, who
+holds `join`. Never write the main
 line. On a thread's branch write new files, new entries in the open registers, parking lines and
 changes of state -- but a `CHG` withdrawn, and the `affects` of an approved one -- where this
 project pins 4.15.0 or later, or no version that reads, its `depends_on` too --, are written at a

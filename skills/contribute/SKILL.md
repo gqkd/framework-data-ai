@@ -64,7 +64,12 @@ otherwise the thread whose work unblocks the most -- the to-do, with `--who`, sa
 thread to take whether it is theirs. Taking a thread wants an action of the main line's roles
 (`references/additive.md`, *Who may do what*), which `open --thread` asks and the to-do names: a
 thread with a decision `decide`, with the roles that hold it beside; a mandate's -- from 4.11.0
-pinned, `mandate:` in the to-do -- `implement`; any other `write`. Whoever does not hold
+pinned, `mandate:` in the to-do -- `implement`; any other `write`. From 4.16.0 pinned, or no
+version that reads, the action is held for the repository or by product, by a role of
+`product_roles`, on the products of the thread's elements, which the to-do gives beside it as
+its areas: whoever holds it on alpha alone takes a thread whose elements are all alpha's
+(`references/additive.md`, *Roles by product*); a parking branch wants `write` for the
+repository. Whoever does not hold
 `decide` prepares a decision without taking it: a `DEC` in `proposed`, with the measures and the
 alternatives in its body, on a parking branch; at the join whoever runs it accepts it, and the
 entry closes, or leaves it proposed.
@@ -477,19 +482,24 @@ whoever takes it again finds the work done so far.
 
 ## The join
 
-For whoever holds `join`; `join` refuses anybody else, saying the roles that hold it. One join at
-a time, on a branch of its own. You run it, commands included: the person says "let's run the
-join" and answers only what is theirs -- the approvals, a conflict, the choices of form, the list
-to anchor, which mandates no thread holds have their code merged, the stages of a roadmap, and
-from 4.13.0 whether code on a forge `join` does not call is merged and how to merge where the
-project does not say -- and gives the yes that lands it. Without the sandbox you run every
-command below, `--merge` only after that yes. With it, the commands that reach the remote or
-write beside the repository -- `join` and its `--finish`, `--merge`, `--close` and
-`--abandon`, `sync` and, from 4.16.0 pinned, or no version that reads, `join --from <n>`, the
-resumption of a join abandoned, `join --from <n> --without <thread>` with it, and on the
-join's branch `join --drop <thread>`, which takes a thread off the join open (*When it goes
-wrong*, below), and `sync --who "<name>"` -- are the person's: give each as a line ready to
-paste and wait for them to say it ran
+For whoever holds `join` -- for the repository or, from 4.16.0 pinned, or no version that reads,
+by product on every area the join writes (`references/additive.md`, *Roles by product*) --; `join`
+refuses anybody else, saying the roles that hold it and, from that pin, the areas, each with the
+first paths that give it. Where it refuses on the areas, say which and with which paths, and
+propose to leave out the threads that write them, naming the others, or to ask whoever holds
+`join` there to run the join; a join open whose real diff writes outside the person's areas is
+signed, taken a thread off or abandoned only by whoever holds `join` there. One join at a time, on
+a branch of its own. You run it, commands included: the person says "let's run the join" and
+answers only what is theirs -- the approvals, a conflict, the choices of form, the list to anchor,
+which mandates no thread holds have their code merged, the stages of a roadmap, and from 4.13.0
+whether code on a forge `join` does not call is merged and how to merge where the project does not
+say -- and gives the yes that lands it. Without the sandbox you run every command below, `--merge`
+only after that yes. With it, the commands that reach the remote or write beside the repository --
+`join` and its `--finish`, `--merge`, `--close` and `--abandon`, `sync` and, from 4.16.0 pinned,
+or no version that reads, `join --from <n>`, the resumption of a join abandoned,
+`join --from <n> --without <thread>` with it, and on the join's branch `join --drop <thread>`,
+which takes a thread off the join open (*When it goes wrong*, below), and `sync --who "<name>"` --
+are the person's: give each as a line ready to paste and wait for them to say it ran
 (`references/workstation.md`); `reserve` and `renumber` stay yours, each run alone with the
 absolute path, where the settings let them out of the sandbox, and a line to paste where it
 stops one anyway; from 4.16.0 pinned on the join's branch, or no version that reads,
@@ -857,7 +867,10 @@ step 3 is skipped, and the review reads them committed.
    findings, what it will merge. A commit after the signature -- a `sync` because the main line
    moved, a correction -- is signed again by `--finish`, and `--merge` refuses a branch whose
    last commit is unsigned -- and, from 4.13.0, one signed by a plugin older than 4.13.0, whose
-   signature lacks the lines its merges carry: `--finish` again.
+   signature lacks the lines its merges carry: `--finish` again. From 4.16.0 pinned on the main
+   line, or no version that reads, it refuses too a signature by somebody who does not hold `join`
+   on what it lands, saying the way out: `join --finish --who "<name>"` of whoever runs it signs
+   it again, then `--merge`.
    Once it has landed, close the delivery of each mandate carried at step 2 and written
    `implemented` at step 5: `python3 "$F/exchange.py" --root <main checkout> integrate <CHG>
    --commit <the commit of its cascade at step 2>`, which the main line now holds and which
@@ -1036,9 +1049,9 @@ by whoever does not hold `administer` -- what is under `.github/` in a copy of `
 from 4.16.0 or later.
 
 **Delegation.** Whoever holds `administer` and will be away gives a delegation, to somebody who
-does not hold `join`: `work.py delegate --to "<name>" --who "<name>"`, which gives `write`,
-`implement`, `decide` and `join` until it is taken back with `work.py revoke --to "<name>" --who
-"<who holds administer, or the delegate>"`.
+does not hold `join` for the repository: `work.py delegate --to "<name>" --who "<name>"`, which
+gives `write`, `implement`, `decide` and `join`, for the repository, until it is taken back with
+`work.py revoke --to "<name>" --who "<who holds administer, or the delegate>"`.
 
 **The roles.** Who may do what is the main line's `.framework/work.yaml`
 (`references/additive.md`, *Who may do what*): from 4.14.0 pinned, or no version that reads, its
@@ -1054,6 +1067,20 @@ is written on the join that brings the version, or after. Asked by somebody who 
 `administer`, say who does; by somebody who holds it without `join`, that the join that carries
 the line is run by somebody who holds both. Every command reads the roles of the main line, so
 they hold once that join lands.
+
+From 4.16.0 pinned, or no version that reads, a role is given on one product alone too, with
+`product_roles` (`references/additive.md`, *Roles by product*): "sara fa i ricongiungimenti di
+alpha" proposes `product_roles: {alpha: {product-owner: [sara]}}`, under the folder of
+`products/` that holds alpha -- not the name its manifest declares, where the two differ --, a
+role by its name, of `roles` or built-in, never `administer`. It is written as every line of
+`work.yaml`, by whoever holds `administer` on the branch of a join they run, and only once the
+copies of the CI are those of 4.16.0: first `ci/branches.yml`, and `ci/refs.yml` with it, are
+copied again under `.github/workflows/` by whoever holds `administer`, since a copy before
+4.16.0 reads every landing of a join by a role by product as text that reached the main line
+outside a join, and opens an issue for it. Before proposing the line read what `doctor` said
+of the copies: where it says one differs from the pin's, propose copying it again first. Below
+4.16.0 pinned `product_roles` is a `WK001` and gives nothing: say so, and that it is written on
+the join that brings the version, or after.
 
 ## The hotfix
 

@@ -360,15 +360,16 @@ What a person writes for the threads is `affects` and, for a mandate from 4.11.0
 prefixes of its block. A thread is taken whole with `work.py open --thread`, and what belongs to
 no thread goes on a parking branch with `work.py open --branch`. Who may do what is five actions
 -- `write`, `implement`, `decide`, `join`, `administer` -- held by the roles of
-`.framework/work.yaml`, each with the actions it lists, whatever its name -- the framework brings
-four, three of them read from `admins`, `deputies` and the other `people` where no `roles` are
-written --, and the commands ask them. The join is run by whoever holds `join`: `work.py join`
-merges the ready threads into a branch of its own, the living documents are rewritten there from
-the effects, the whole is reviewed before anybody decides, the changes are approved after the
-review, and `join --merge` lands it on the main line by a merge of its own, the one push of the
-main line the tooling makes, on the person's yes. The `contribute` skill carries all of it,
-commands included; [`references/additive.md`](references/additive.md) is the rule, with what may
-still reach the main line outside a join and the actions and roles of who may do what.
+`.framework/work.yaml`, for the repository or, from 4.16.0, by product, each with the actions it
+lists, whatever its name -- the framework brings four, three of them read from `admins`,
+`deputies` and the other `people` where no `roles` are written --, and the commands ask them.
+The join is run by whoever holds `join`: `work.py join` merges the ready threads into a branch of
+its own, the living documents are rewritten there from the effects, the whole is reviewed before
+anybody decides, the changes are approved after the review, and `join --merge` lands it on the
+main line by a merge of its own, the one push of the main line the tooling makes, on the person's
+yes. The `contribute` skill carries all of it, commands included;
+[`references/additive.md`](references/additive.md) is the rule, with what may still reach the main
+line outside a join and the actions and roles of who may do what.
 
 ## The gate
 
