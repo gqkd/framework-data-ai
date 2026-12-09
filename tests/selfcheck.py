@@ -23236,6 +23236,614 @@ def _p10_parking_written_alike():
     return problems
 
 
+# --- 4.16.0 passo 11, R1-R3: i ruoli per prodotto, i lettori, chi firma sul diff vero ---
+
+
+@check("from 4.16.0 a role by product gives its actions on that product alone")
+def _p11_role_by_product():
+    # R1, on `branches.py`: a role by product takes the actions of the role of its name in
+    # `roles`, else of the built-in one, never `administer`, and holds them where every area is
+    # one of its products; the root, the platform, everything and no area at all want the
+    # repository's role. With the defaults nothing moves: `_roles_in_work_yaml` holds that.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p11_roles")
+    B = v._branches
+    names = ("product_table", "products_with", "product_holding", "role_areas", "product_dirs")
+    if not all(hasattr(B, n) for n in names) or not hasattr(v, "PRODUCT_ROLES_SINCE"):
+        return [f"branches.py has no {', '.join(names)}, or validate.py no PRODUCT_ROLES_SINCE"]
+    work = {"people": ["anna", "sara", "ugo", "vera"],
+            "roles": {"admin": {"people": ["anna"], "can": list(B.ACTIONS)},
+                      "analyst": {"people": ["vera"], "can": ["write", "decide"]},
+                      "lander": {"people": [], "can": ["join"]}},
+            "product_roles": {"p": {"product-owner": ["sara"], "analyst": ["ugo"]},
+                              "q": {"admin": ["vera"], "lander": ["ugo"]}}}
+    P, Q = B.AREA_PRODUCT + "p", B.AREA_PRODUCT + "q"
+    both = frozenset({"p", "q"})
+    can = lambda who, action, areas, folders=both: B.can(work, set(), who, action, True, areas,
+                                                        folders)
+    if not can("sara", "join", frozenset({P})):
+        problems.append("sara, product-owner of p, does not hold `join` on p")
+    for areas in (frozenset({P, Q}), frozenset({B.AREA_ROOT}), frozenset(), None):
+        if can("sara", "join", areas):
+            problems.append(f"sara holds `join` on {sorted(areas) if areas is not None else None}")
+    if can("sara", "join", frozenset({P}), frozenset()) \
+            or can("sara", "join", frozenset({P}), frozenset({"q"})):
+        problems.append("sara holds `join` on p where p is not a folder of products/")
+    if not can("sara", "decide", frozenset({P})):
+        problems.append("sara, product-owner of p, does not hold `decide` on p")
+    # A role of `roles` with `join` alone, held by product: `join` brings `decide` there.
+    if not can("ugo", "join", frozenset({Q})) or not can("ugo", "decide", frozenset({Q})):
+        problems.append("ugo, lander of q -- `join` alone in `roles` --, does not hold `join` "
+                        "and with it `decide` on q")
+    if not can("vera", "join", frozenset({Q})) or can("vera", "administer", frozenset({Q})):
+        problems.append("vera, admin of q, does not hold `join` on q, or holds `administer` there")
+    if not can("ugo", "decide", frozenset({P})) or can("ugo", "join", frozenset({P})):
+        problems.append("ugo, analyst of p, does not take the analyst's actions of `roles` there")
+    got = (B.holders(work, set(), "join", True, frozenset({P}), both),
+           B.holders(work, set(), "join", True), B.products_with(work, "sara", "join", True, both))
+    if got != ({"anna", "sara"}, {"anna"}, {"p"}):
+        problems.append(f"holders on p, holders, products_with: {got}")
+    said = B.holding(work, set(), "join", True, frozenset({P, B.AREA_ROOT}), both)
+    if "product-owner (sara)" not in said or B.AREA_ROOT not in said:
+        problems.append(f"holding on p and the root names neither sara's role nor the root: "
+                        f"{said!r}")
+    scan = v.load_scan(REGISTRY, {})
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        for rel, text in _area_fixture_files().items():
+            repo.write(rel, text)
+        base = repo.commit("base", "2026-06-01T09:00:00+02:00")
+        arts = B.snapshot(repo.path, base, REGISTRY, scan)
+        code = B.AREA_CODE + "repository:product:"
+        got = B.role_areas({code + "alpha:api", B.AREA_CODE + "repository:platform:x",
+                            code + "ghost:x"}, arts)
+        if got != {P, B.AREA_CODE + "repository:platform:x", code + "ghost:x"}:
+            problems.append(f"role_areas: {sorted(got)}")
+        if B.product_dirs(repo.path, base) != {"p", "q"}:
+            problems.append(f"product_dirs: {sorted(B.product_dirs(repo.path, base))}")
+    return problems
+
+
+@check("from 4.16.0 `product_roles` is read: WK003 says what gives nothing, WK002 wants join for the repository, BR004 reads by product")
+def _p11_product_roles_validated():
+    # R1 and R3 in the validator: below the pin the key is a `WK001`; from it, what gives
+    # nothing is a `WK003` and stops nothing, whoever it names is among the people, `join`
+    # held by product alone leaves the mode with nobody to run a join on the root; and `BR004`
+    # reads an approval on the areas of its file, at the head and at the base.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p11_wk")
+    since = getattr(v, "PRODUCT_ROLES_SINCE", None)
+    if not since:
+        return ["validate.py has no PRODUCT_ROLES_SINCE"]
+    below = _previous_version(since)
+    head = "mode: additive\npeople: [anna, sara, ugo, vera]\n"
+    admin = "roles:\n  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        repo = _Repo(tmp / "keys")
+        repo.write("products/p/OPEN.md", _register({"OD-010": {"status": "open"}}))
+        repo.write("products/q/OPEN.md", _register({"OD-011": {"status": "open"}}))
+        repo.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+
+        def said(text: str, pinned: str) -> tuple[dict, str]:
+            repo.write("framework.yaml", f"framework_version: {pinned}\n")
+            repo.write(".framework/work.yaml", text)
+            code, out, err = repo.validate()
+            found: dict[str, list[str]] = {}
+            for f in (out or {}).get("findings", []):
+                if f["code"] in ("WK001", "WK002", "WK003"):
+                    found.setdefault(f["code"], []).append(f["message"])
+            return found, err
+
+        written = (head + admin + "  analyst: {people: [vera], can: [write, decide]}\n"
+                   "product_roles:\n  p: {product-owner: [sara, zed], ghost: [ugo]}\n"
+                   "  q: {admin: [vera], developer: ugo}\n  nope: {product-owner: [sara]}\n")
+        found, err = said(written, below)
+        if not any("product_roles" in m and since in m for m in found.get("WK001", [])) \
+                or found.get("WK003"):
+            problems.append(f"pinned at {below}, product_roles is not a WK001 naming {since}, or "
+                            f"is read: {found or err[-200:]}")
+        found, err = said(written, since)
+        wk3 = " | ".join(found.get("WK003", []))
+        if any("product_roles" in m for m in found.get("WK001", [])):
+            problems.append(f"pinned at {since}, product_roles is still a WK001: {found['WK001']}")
+        for word, why in (("`product_roles.nope`", "a key that is no folder"),
+                          ("`product_roles.p.ghost`", "a role nobody declares"),
+                          ("`administer`", "an admin by product"),
+                          ("`product_roles.q.developer`", "people written as one name")):
+            if word not in wk3:
+                problems.append(f"pinned at {since}, no WK003 for {why} ({word}): {wk3[:600]!r}")
+        if "the folders: p, q" not in wk3.lower():
+            problems.append(f"the WK003 of a key that is no folder does not name the folders: "
+                            f"{wk3[:400]!r}")
+        if len(found.get("WK003", [])) != 4:
+            problems.append(f"pinned at {since}, {len(found.get('WK003', []))} WK003, 4 expected: "
+                            f"{found.get('WK003')}")
+        if not any("zed" in m and "product_roles" in m for m in found.get("WK002", [])):
+            problems.append(f"zed, named by product and not among the people, is no WK002: "
+                            f"{found.get('WK002')}")
+        found, err = said(head + "roles:\n  admin: {people: [anna], can: [write, administer]}\n"
+                          "product_roles:\n  p: {product-owner: [sara]}\n", since)
+        if not any("nobody holds `join` for the repository" in m for m in found.get("WK002", [])):
+            problems.append(f"join held by product alone: no WK002 for the repository: "
+                            f"{found.get('WK002') or err[-200:]}")
+
+        # BR004 with --base, on the areas of the file.
+        br = _Repo(tmp / "branch")
+        br.write(".framework/work.yaml", head + admin + "product_roles:\n"
+                 "  p: {product-owner: [sara]}\n  q: {product-owner: [vera]}\n")
+        br.write("products/p/OPEN.md", _register({"OD-010": {"status": "open"}}))
+        br.write("products/q/OPEN.md", _register({"OD-011": {"status": "open"}}))
+        wide = _decision("DEC-002", "OD-010", products="[all]", status="proposed",
+                         approvers="[sara]")
+        br.write("decisions/DEC-002.md", wide)
+        br.commit("base", "2026-06-01T08:00:00+02:00")
+        chg = lambda i, by, of: _fm(
+            schema="framework/change-contract/v1", artifact_type="change-contract",
+            lifecycle="immutable", status="approved", id=i, products=f"[{of}]", owners="[o]",
+            created="2026-06-02", approvers=by) + f"# {i}\n"
+
+        def br004(pinned: str, rel: str, text: str) -> list[str]:
+            # Each case on a branch of its own from the main line, pinned as asked.
+            br.git("checkout", "-q", "main")
+            br.write("framework.yaml", f"framework_version: {pinned}\n")
+            br.commit(f"pinned {pinned}", "2026-06-01T09:00:00+02:00", allow_empty=True)
+            br.git("checkout", "-q", "-B", "work/x")
+            br.write(rel, text)
+            br.commit(rel, "2026-06-02T09:00:00+02:00")
+            out = br.validate("--base", "main")[1] or {}
+            return [f["message"] for f in out.get("findings", []) if f["code"] == "BR004"]
+        for rel, text, want, why in (
+                ("decisions/DEC-001.md", _decision("DEC-001", "OD-010", products="[p]",
+                                                   approvers="[sara]"), [],
+                 "a decision of p accepted by p's product owner"),
+                ("decisions/DEC-001.md", _decision("DEC-001", "OD-010", products="[p, q]",
+                                                   approvers="[sara]"), ["`prodotto:q`"],
+                 "a decision of p and q accepted by p's product owner"),
+                ("decisions/DEC-002.md", _decision("DEC-002", "OD-010", products="[p]",
+                                                   approvers="[sara]"), ["`piattaforma`"],
+                 "a decision of every product at the base, narrowed to p and accepted by p's"),
+                ("products/p/changes/CHG-006.md", chg("CHG-006", "[sara]", "p"), [],
+                 "a change of p approved by p's product owner"),
+                ("products/q/changes/CHG-007.md", chg("CHG-007", "[sara]", "q"),
+                 ["`prodotto:q`", "product-owner (vera)"],
+                 "a change of q approved by p's product owner")):
+            got = br004(since, rel, text)
+            if len(got) != (1 if want else 0) or (got and not all(w in got[0] for w in want)):
+                problems.append(f"pinned at {since}, {why}: {got}")
+        if len(br004(below, "decisions/DEC-001.md", _decision(
+                "DEC-001", "OD-010", products="[p]", approvers="[sara]"))) != 1:
+            problems.append(f"pinned at {below}, a decision of p accepted by p's product owner "
+                            "gave no BR004: the roles by product were read")
+    return problems
+
+
+def _p11_world(tmp: Path, pinned: str, extra: dict[str, str] | None = None) -> tuple[_Repo, Path]:
+    """A remote and a clone of it in the additive mode, pinned at `pinned`: anna admin, sara
+    product owner of p, ugo developer of p, vera product owner of q, by product; three entries
+    of p and one of q, each its own thread, a hotfix of p approved, a root `STACK.md`, and the
+    files of `extra` on the main line with them."""
+    origin = tmp / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                   env={**os.environ, **_WORK_ENV})
+    seed = _Repo(tmp / "seed")
+    seed.write("framework.yaml", f"framework_version: {pinned}\n")
+    seed.write(".framework/work.yaml",
+               "mode: additive\npeople: [anna, sara, ugo, vera]\nroles:\n"
+               "  admin: {people: [anna], can: [write, implement, decide, join, administer]}\n"
+               "product_roles:\n  p: {product-owner: [sara], developer: [ugo]}\n"
+               "  q: {product-owner: [vera]}\n")
+    seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+    seed.write("products/p/OPEN.md", _register({
+        f"{k}": {"status": "open", "affects": f"[products/p/OPEN.md#{k}]"}
+        for k in ("KI-001", "OD-002", "KI-005")}))
+    seed.write("products/q/OPEN.md", _register({
+        "KI-003": {"status": "open", "affects": "[products/q/OPEN.md#KI-003]"}}))
+    seed.write("products/p/changes/CHG-004.md", _fm(
+        schema="framework/change-contract/v1", artifact_type="change-contract",
+        lifecycle="immutable", status="approved", id="CHG-004", products="[p]", owners="[o]",
+        created="2026-06-01", approvers="[anna]", hotfix="true") + "# CHG-004\n")
+    seed.write("STACK.md", _p10_stack({"query-engine": ("DuckDB", "[all]")}))
+    for rel, text in (extra or {}).items():
+        seed.write(rel, text)
+    seed.validate("--emit-index")
+    seed.commit("base", "2026-06-01T09:00:00+02:00")
+    seed.git("remote", "add", "origin", str(origin))
+    seed.git("push", "-q", "origin", "main")
+    a = tmp / "projects" / "docs"
+    a.parent.mkdir()
+    subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True,
+                   env={**os.environ, **_WORK_ENV})
+    return seed, a
+
+
+@check("from 4.16.0 the commands read the roles by product, and a join by product opens on its forecast, signs and lands on the real diff with its signer")
+def _p11_commands_by_product():
+    # R3 on a remote and a clone: each command refuses whoever does not hold its action on what
+    # it reads -- a thread on the products of its elements, a hotfix on its change's, a claim on
+    # its element's, a join on its forecast and then on its real diff, with each name of its
+    # signature -- and lets whoever holds it by product alone. The delegation comes last, since it
+    # gives sara `join` for the repository. Below the pin, nobody holds a role by product.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p11_commands")
+    since = getattr(v, "PRODUCT_ROLES_SINCE", None)
+    if not since:
+        return ["validate.py has no PRODUCT_ROLES_SINCE"]
+    below = _previous_version(since)
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        seed, a = _p11_world(tmp, since)
+        heads = lambda: _g(a, "ls-remote", "origin").stdout
+        main_at = lambda: _g(a, "ls-remote", "origin", "refs/heads/main").stdout.split()[0]
+
+        def run(args, want: int, says=(), absent=(), why: str = "") -> str:
+            rc, out = _work(a, *args)
+            if rc != want or not all(s in out for s in says) or any(s in out for s in absent):
+                problems.append(f"{why}: exit {rc}, expected {want}, saying {list(says)}"
+                                + (f" and not {list(absent)}" if absent else "")
+                                + f": {out[-700:]!r}")
+            return out
+
+        # The to-do, for sara: p's threads hers, q's not, said with its area and who holds it.
+        _work(a, "list")
+        page = subprocess.run([sys.executable, str(TODO), "--root", str(a), "--who", "sara"],
+                              capture_output=True, text=True).stdout
+        if "### p-ki-001 -- yours to take" not in page \
+                or "### p-od-002 (with a decision" not in page \
+                or not re.search(r"### q-ki-003 -- not yours: it wants `write` on `prodotto:q`, "
+                                 r"held by [^\n]*product-owner \(vera\)", page):
+            problems.append(f"the to-do for sara does not say which threads are hers by product, "
+                            f"with q's area and its product owner: {page[:1500]!r}")
+        data = json.loads(subprocess.run([sys.executable, str(TODO), "--root", str(a), "--json",
+                                          "--who", "sara"], capture_output=True, text=True).stdout
+                          or "{}")
+        mine = {t["name"]: (t.get("areas"), t.get("yours")) for t in data.get("threads", [])}
+        if mine.get("p-od-002") != (["prodotto:p"], True) \
+                or mine.get("q-ki-003") != (["prodotto:q"], False):
+            problems.append(f"the to-do's JSON for sara: {mine}")
+
+        # The threads and the parking branches.
+        run(("open", "--who", "sara", "--thread", "q-ki-003"), 2,
+            ["does not hold `write`", "`prodotto:q`", "product-owner (vera)"],
+            why="q's thread taken by p's product owner")
+        for thread in ("p-ki-001", "p-od-002", "p-ki-005"):
+            run(("open", "--who", "sara", "--thread", thread), 0, why=f"{thread} taken by p's "
+                "product owner")
+        run(("open", "--who", "vera", "--branch", "hotfix-p-chg-004", "--no-worktree"), 2,
+            ["does not hold `implement`", "`prodotto:p`"], why="p's hotfix opened by q's owner")
+        run(("open", "--who", "vera", "--branch", "parcheggio-hotfix-p-chg-004", "--no-worktree"),
+            2, ["does not hold `implement`", "`prodotto:p`"],
+            why="p's hotfix, named with its parking prefix, opened by q's owner")
+        run(("open", "--who", "ugo", "--branch", "hotfix-p-chg-004", "--no-worktree"), 0,
+            why="p's hotfix opened by p's developer")
+        if "refs/heads/work/parcheggio-hotfix-p-chg-004" not in heads():
+            problems.append("p's hotfix opened by p's developer: no parking branch on the remote")
+        run(("open", "--who", "ugo", "--branch", "hotfix-p-chg-009", "--no-worktree"), 2,
+            ["does not hold `implement`", "`tutto`"],
+            why="a name that is no hotfix approved, by p's developer")
+        run(("open", "--who", "ugo", "--branch", "notes", "--no-worktree"), 2,
+            ["does not hold `write`"], why="a parking branch by p's developer, who has no role "
+            "for the repository")
+        bare = {"GH_CONFIG_DIR": str(tmp / "no-gh"), "GH_TOKEN": "", "GITHUB_TOKEN": "",
+                "GH_ENTERPRISE_TOKEN": ""}
+        out = _work(a, "doctor", "--who", "sara", env=bare)[1]
+        if "todo  `gh` declares no access" not in out:
+            problems.append(f"doctor for sara, who holds `join` on p, does not ask what a join "
+                            f"needs: {out[-600:]!r}")
+        run(("release", "KI-001", "--who", "vera", "--theirs"), 2,
+            ["does not hold `join`", "`prodotto:p`"], why="sara's claim on KI-001 released by "
+            "q's product owner")
+        run(("join", "--who", "ugo"), 2, ["nor for any product"], why="a join by p's developer")
+
+        # p-ki-001 and p-ki-005 written and ready; p-ki-005 writes the root's STACK.md too.
+        if not all((a.parent / f"docs--{t}").is_dir() for t in ("p-ki-001", "p-od-002",
+                                                                 "p-ki-005")):
+            return problems + ["p's threads have no worktree: nothing more is read"]
+        for thread, entry, stack in (("p-ki-001", "KI-001", False), ("p-ki-005", "KI-005", True)):
+            tree = a.parent / f"docs--{thread}"
+            reg = tree / "products" / "p" / "OPEN.md"
+            reg.write_text(reg.read_text().replace(f"  {entry}:\n    status: open",
+                                                   f"  {entry}:\n    status: decided"))
+            if stack:
+                (tree / "STACK.md").write_text((tree / "STACK.md").read_text() + "\nA note.\n")
+            _commit_all(tree, f"{entry} closed")
+            _g(tree, "push", "-q", "origin", f"work/{thread}")
+        nothing = lambda: "ricongiungimento" not in heads()
+        run(("join", "--who", "vera", "p-ki-001"), 2, ["`prodotto:p`", "Nothing was opened."],
+            why="a join of p opened by q's product owner")
+        if not nothing():
+            problems.append("a join refused on its forecast left a branch or a claim on the remote")
+        run(("join", "--who", "sara", "p-ki-005"), 2,
+            ["`radice`", "STACK.md", "Nothing was opened."],
+            why="a join whose thread writes the root, opened by p's product owner")
+        if not nothing():
+            problems.append("a join refused on the root left a branch or a claim on the remote")
+        run(("join", "--who", "sara", "p-ki-001"), 0, why="a join of p by p's product owner")
+        # A thread added to the open join: on what it writes and on the thread's forecast.
+        run(("join", "--who", "sara", "p-ki-001", "p-ki-005"), 2,
+            ["`radice`", "STACK.md", "Nothing was merged."],
+            why="a thread that writes the root added to the open join by p's product owner")
+        if "joined: work/p-ki-005" in _g(a, "log", "--format=%B",
+                                         "work/ricongiungimento-1").stdout:
+            problems.append("a thread refused on its forecast was merged in the open join")
+
+        # Signed on the real diff: a correction on the root is not signed by p's owner.
+        jt = a.parent / "docs--ricongiungimento-1"
+        branch = "work/ricongiungimento-1"
+        trailers = lambda ref: _g(a, "log", "--format=%(trailers:key=Ricongiungimento-di,"
+                                  "valueonly)", ref).stdout.split()
+        (jt / "STACK.md").write_text((jt / "STACK.md").read_text() + "\nA correction.\n")
+        _commit_all(jt, "a correction on the root")
+        run(("join", "--who", "sara", "--finish", "--review", "full"), 2,
+            ["`radice`", "STACK.md", "Nothing was signed."],
+            why="a join whose correction writes the root, signed by p's product owner")
+        if trailers(branch):
+            problems.append(f"a refused --finish signed: {trailers(branch)}")
+        # `sync` of the join's branch, on its true diff with the commits not pushed.
+        pushed = _g(a, "ls-remote", "origin", f"refs/heads/{branch}").stdout
+        rc, out = _work(jt, "sync", "--who", "sara")
+        if rc != 2 or "`radice`" not in out or "Nothing was merged." not in out \
+                or _g(a, "ls-remote", "origin", f"refs/heads/{branch}").stdout != pushed:
+            problems.append(f"sync of a join's branch whose correction writes the root, by p's "
+                            f"product owner: exit {rc}: {out[-400:]!r}")
+        _g(jt, "reset", "-q", "--hard", "HEAD~1")
+        run(("join", "--who", "sara", "--finish", "--review", "full"), 0,
+            why="a join of p signed by p's product owner")
+        rc, out = _work(jt, "sync", "--who", "sara")
+        remote_tip = _g(a, "ls-remote", "origin", f"refs/heads/{branch}").stdout.split()
+        if rc or "does not hold" in out \
+                or remote_tip[:1] != [_g(jt, "rev-parse", "HEAD").stdout.strip()]:
+            problems.append(f"sync of the join's branch by p's product owner: exit {rc}, the "
+                            f"remote at {remote_tip[:1]}: {out[-400:]!r}")
+
+        # Who signed: a signature by hand in two trailers, one with two names: anna, who holds
+        # `join` for the repository, vera, who holds it on q alone, and ugo, who holds none.
+        _g(jt, "commit", "-q", "--allow-empty", "-m",
+           "signed by hand\n\nRicongiungimento-di: anna, vera\nRicongiungimento-di: ugo\n"
+           "Revisione: completa\n")
+        if _g(jt, "push", "-q", "origin", branch, ok=False).returncode:
+            return problems + ["the signature by hand could not be pushed: nothing more is read"]
+        before = main_at()
+        run(("join", "--who", "sara", "--merge"), 2,
+            ["signed by ugo, vera, who do not hold", "join --finish --who \"sara\"",
+             "Nothing was merged."], ["anna,"],
+            why="a join signed by names that do not hold `join` on what it lands, landed")
+        if main_at() != before:
+            problems.append("a join refused on its signer moved the main line")
+        tip = _g(a, "rev-parse", f"origin/{branch}", ok=False).stdout.strip()
+        run(("join", "--who", "sara", "--finish", "--review", "full"), 0,
+            why="a signature by somebody who does not hold `join` signed again")
+        _g(a, "fetch", "-q", "origin")
+        now = _g(a, "rev-parse", f"origin/{branch}", ok=False).stdout.strip()
+        if not now or now == tip or _g(a, "log", "-1", "--format=%(trailers:key="
+                                       "Ricongiungimento-di,valueonly)", now).stdout.strip() \
+                != "sara":
+            problems.append("--finish did not sign again, with sara, a signature naming ugo")
+        run(("join", "--who", "sara", "--merge"), 0, why="a join of p landed by p's product owner")
+        if main_at() == before:
+            return problems + ["the join of p did not land: nothing more is read"]
+
+        # --abandon, on what the join writes at the tip it keeps: p-od-002 decided by sara, its
+        # decision of p alone accepted by her, which the join does not show as without a yes.
+        tree = a.parent / "docs--p-od-002"
+        rc, out = _work(tree, "reserve", "DEC", "--who", "sara")
+        dec = re.search(r"Reserved: (DEC-\d+)", out)
+        if not dec:
+            return problems + [f"no DEC reserved on p-od-002: {out[-300:]!r}"]
+        reg = tree / "products" / "p" / "OPEN.md"
+        reg.write_text(reg.read_text().replace("  OD-002:\n    status: open",
+                                               "  OD-002:\n    status: decided"))
+        (tree / "decisions").mkdir(exist_ok=True)
+        (tree / "decisions" / f"{dec.group(1)}.md").write_text(
+            _decision(dec.group(1), "OD-002", products="[p]", approvers="[sara]"))
+        _commit_all(tree, "OD-002 decided")
+        _g(tree, "push", "-q", "origin", "work/p-od-002")
+        run(("join", "--who", "sara", "p-od-002"), 0, absent=["who does not hold `join`"],
+            why="a second join of p, with a decision of p accepted by p's product owner")
+        jt = a.parent / "docs--ricongiungimento-2"
+        if not jt.is_dir():
+            return problems + ["no second join: nothing more is read"]
+        (jt / "STACK.md").write_text((jt / "STACK.md").read_text() + "\nA cascade.\n")
+        _commit_all(jt, "a cascade on the root, not pushed")
+        run(("join", "--who", "vera", "--abandon"), 2, ["`prodotto:p`"],
+            why="a join of p abandoned by q's product owner")
+        run(("join", "--who", "sara", "--abandon"), 2,
+            ["`radice`", "STACK.md", "Nothing was abandoned"],
+            why="the join sara opened, whose tip writes the root, abandoned by her")
+        if "ricongiungimento-2" not in heads() or "claim/ricongiungimento" not in heads():
+            problems.append("a refused --abandon took the join's branch or claim off the remote")
+        _g(jt, "reset", "-q", "--hard", "HEAD~1")
+        # The remote's commits this clone lacks, which the abandon would delete: a note on the
+        # root pushed from another clone, apart from sara's merge here.
+        join2 = "work/ricongiungimento-2"
+        seed.git("fetch", "-q", "origin")
+        opened = seed.git("rev-parse", f"origin/{join2}")
+        seed.git("checkout", "-q", "-B", "side", opened)
+        seed.write("STACK.md", (seed.path / "STACK.md").read_text() + "\nFrom another clone.\n")
+        seed.commit("a note on the root, from another clone", "2026-06-03T09:00:00+02:00")
+        seed.git("push", "-q", "origin", f"side:refs/heads/{join2}")
+        run(("join", "--who", "sara", "--abandon"), 2,
+            ["`radice`", "STACK.md", "Nothing was abandoned"],
+            why="the join sara opened, whose remote holds a note on the root her clone lacks, "
+                "abandoned by her")
+        if f"refs/heads/{join2}" not in heads() or "claim/ricongiungimento" not in heads():
+            problems.append("a refused --abandon took the join's branch or claim off the remote")
+        seed.git("push", "-q", "-f", "origin", f"{opened}:refs/heads/{join2}")
+        run(("join", "--who", "sara", "--abandon"), 0,
+            why="the join of p abandoned by p's product owner")
+        now = heads()
+        if f"refs/heads/{join2}" in now or "claim/ricongiungimento" in now \
+                or "salvataggio/ricongiungimento-2" not in now:
+            problems.append(f"the join of p abandoned: its branch or claim still on the remote, "
+                            f"or its tip not kept: {now!r}")
+        # Resumed, on the real diff of the line built: not by q's product owner.
+        run(("join", "--from", "2", "--who", "vera"), 1, ["`prodotto:p`", "Nothing was opened"],
+            why="the join of p resumed by q's product owner")
+        if "claim/ricongiungimento" in heads() or "ricongiungimento-3" in heads():
+            problems.append("a resume refused on its areas opened a join")
+        # A join of p that writes nothing -- its merge not pushed, taken off here --: whoever
+        # opened it, by product, abandons it; nobody else who lacks the repository's role.
+        run(("join", "--who", "sara", "p-od-002"), 0, why="a third join of p, by p's product owner")
+        jt3, join3 = a.parent / "docs--ricongiungimento-3", "work/ricongiungimento-3"
+        if not jt3.is_dir():
+            return problems + ["no third join: nothing more is read"]
+        _g(a, "fetch", "-q", "origin")
+        _g(jt3, "reset", "-q", "--hard", f"origin/{join3}")
+        run(("join", "--who", "vera", "--abandon"), 2, ["whoever opened it, sara"],
+            why="a join that writes nothing, opened by p's product owner, abandoned by q's")
+        if f"refs/heads/{join3}" not in heads() or "claim/ricongiungimento" not in heads():
+            problems.append("a refused --abandon took the third join off the remote")
+        run(("join", "--who", "sara", "--abandon"), 0,
+            why="a join that writes nothing abandoned by whoever opened it, by product")
+        now = heads()
+        if f"refs/heads/{join3}" in now or "claim/ricongiungimento" in now:
+            problems.append(f"the third join abandoned by its opener is still on the remote: "
+                            f"{now!r}")
+        # A join that writes nothing, opened by the repository's role.
+        run(("join", "--who", "anna", "--no-threads"), 0, why="a join with no thread, by anna")
+        run(("join", "--who", "sara", "--abandon"), 2, ["whoever opened it, anna"],
+            why="a join that writes nothing abandoned by somebody who did not open it")
+        run(("join", "--who", "anna", "--abandon"), 0, why="a join that writes nothing "
+            "abandoned by whoever opened it")
+        now = heads()
+        if "refs/heads/work/ricongiungimento-4" in now or "claim/ricongiungimento" in now:
+            problems.append(f"the join anna opened and abandoned is still on the remote: {now!r}")
+
+        # A join of p and of the root, opened by the repository's role: by product, a thread is
+        # not dropped from it where what is left writes the root, nor where what that abandons
+        # does; nor is it resumed without a thread, abandoned, where what is left writes the
+        # root. Each refusal makes nothing and changes nothing, here or on the remote.
+        origin = tmp / "origin.git"
+        state = lambda: (_resume_refs(origin),
+                         _g(a, "for-each-ref", "refs/heads", "refs/tags").stdout,
+                         sorted(x.name for x in a.parent.iterdir()))
+        run(("join", "--who", "anna", "p-od-002", "p-ki-005"), 0,
+            why="a join of p and of the root, by anna")
+        if not (a.parent / "docs--ricongiungimento-5").is_dir():
+            return problems + ["no fifth join: nothing more is read"]
+        before = state()
+        run(("join", "--who", "sara", "--drop", "p-od-002"), 1,
+            ["does not hold `join`", "`radice`", "STACK.md", "Nothing was opened",
+             "is open as it was"],
+            why="p's thread dropped by p's product owner from a join whose other thread writes "
+                "the root")
+        if state() != before:
+            problems.append("a --drop refused on the line it leaves made or changed something")
+        run(("join", "--who", "sara", "--drop", "p-ki-005"), 2,
+            ["does not hold `join`", "`radice`", "Nothing was abandoned",
+             "could not be abandoned"],
+            why="the thread that writes the root dropped by p's product owner, which abandons it")
+        if state() != before:
+            problems.append("a --drop refused on the join it abandons made or changed something")
+        run(("join", "--who", "anna", "--abandon"), 0,
+            why="the join of p and of the root abandoned by anna")
+        before = state()
+        run(("join", "--who", "sara", "--from", "5", "--without", "p-od-002"), 1,
+            ["does not hold `join`", "`radice`", "STACK.md", "Nothing was opened"],
+            why="the join of p and of the root resumed by p's product owner without p's thread")
+        if state() != before:
+            problems.append("a --from --without refused on the line it leaves made or changed "
+                            "something")
+
+        # The delegation, of the repository.
+        run(("delegate", "--to", "sara", "--who", "anna"), 0,
+            why="a delegation to whoever holds `join` on a product alone")
+        run(("delegate", "--to", "anna", "--who", "anna"), 2,
+            ["already holds `join` for the repository"], why="a delegation to an admin")
+
+    # The code of a repository read on the common base alone: the root's policy gives `x` to a
+    # product `beta` no manifest declares there, and p's thread renames p's manifest to `beta`.
+    # The code of `x` the join merges wants `join` for the repository, not on p: sara does not
+    # sign it, nor land it once anna signed. `run`, `main_at` and `trailers` read this clone.
+    man = lambda name: ("schema: framework/product-manifest/v1\n"
+                        "artifact_type: product-manifest\nlifecycle: living\nstatus: active\n"
+                        f"products: [{name}]\nname: {name}\nowners: [o]\n"
+                        "created: 2026-01-01 09:00\nlast_review: 2026-01-01 09:10\n")
+    x, link = "repository:product:beta:x", "https://github.com/acme/x/pull/1"
+    with tempfile.TemporaryDirectory() as tmp:
+        seed, a = _p11_world(Path(tmp), since, {
+            "products/p/product.yaml": man("p"),
+            ".framework/contribution-policy.json": json.dumps(
+                {"repositories": {x: "https://github.com/acme/x"}}),
+            "products/p/changes/CHG-006.md": _fm(
+                schema="framework/change-contract/v1", artifact_type="change-contract",
+                lifecycle="immutable", status="implemented", id="CHG-006", products="[p]",
+                owners="[o]", created="2026-06-01", approvers="[anna]") + "# CHG-006\n"})
+        run(("open", "--who", "sara", "--thread", "p-ki-001"), 0,
+            why="p-ki-001 taken by p's product owner, beside a repository of beta")
+        tree = a.parent / "docs--p-ki-001"
+        if not tree.is_dir():
+            return problems + ["p-ki-001 has no worktree beside a repository of beta: nothing "
+                               "more is read"]
+        reg = tree / "products" / "p" / "OPEN.md"
+        reg.write_text(reg.read_text().replace("  KI-001:\n    status: open",
+                                               "  KI-001:\n    status: decided"))
+        (tree / "products" / "p" / "product.yaml").write_text(man("beta"))
+        _commit_all(tree, "KI-001 closed, p's manifest renamed beta")
+        _g(tree, "push", "-q", "origin", "work/p-ki-001")
+        head = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        run(("join", "--who", "anna", "--no-threads"), 0,
+            why="a join with no thread, by anna, beside a repository of beta")
+        jt, branch = a.parent / "docs--ricongiungimento-1", "work/ricongiungimento-1"
+        if not jt.is_dir():
+            return problems + ["no join beside a repository of beta: nothing more is read"]
+        _g(jt, "merge", "--no-ff", "-q", "-m", f"Join {branch}: merge work/p-ki-001\n\n"
+           f"joined: work/p-ki-001 {head}\n"
+           f"merge-request: work/p-ki-001 CHG-006 {link} {head} squash\n", head)
+        run(("join", "--who", "sara", "--finish", "--review", "full"), 2,
+            ["does not hold `join`", f"`codice:{x}`", "Nothing was signed."],
+            ["`radice`", "`tutto`"],
+            why="a join of p bringing the code of a repository the branch alone gives to p, "
+                "signed by p's product owner")
+        if trailers(branch):
+            problems.append(f"a --finish refused on the code of beta signed: {trailers(branch)}")
+        run(("join", "--who", "anna", "--finish", "--review", "full"), 0,
+            why="a join bringing the code of beta, signed by anna")
+        before = main_at()
+        run(("join", "--who", "sara", "--merge"), 2,
+            ["does not hold `join`", f"`codice:{x}`", "Nothing was merged."],
+            ["`radice`", "`tutto`"],
+            why="a join of p bringing the code of a repository the branch alone gives to p, "
+                "landed by p's product owner")
+        if main_at() != before:
+            problems.append("a --merge refused on the code of beta moved the main line")
+
+    # Below the pin, nobody holds a role by product.
+    with tempfile.TemporaryDirectory() as tmp:
+        seed, a = _p11_world(Path(tmp), below)
+        for args in (("open", "--who", "sara", "--thread", "p-ki-001", "--no-worktree"),
+                     ("join", "--who", "sara")):
+            rc, out = _work(a, *args)
+            if rc != 2 or "does not hold" not in out or any(
+                    w in out for w in ("nor for any product", "prodotto:", "no role by product",
+                                       "for the repository")):
+                problems.append(f"pinned at {below}, {' '.join(args[:2])} by p's product owner, "
+                                f"as before and with no word of the roles by product: exit {rc}: "
+                                f"{out[-300:]!r}")
+    return problems
+
+
+@check("the roles by product are written alike")
+def _p11_roles_by_product_written_alike():
+    # The contract of §8: the checks the roles by product bring, with the version they hold from.
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_p11_texts"), "PRODUCT_ROLES_SINCE", None)
+    if not since:
+        return ["validate.py has no PRODUCT_ROLES_SINCE"]
+    checks = CHECKS["checks"]
+    wk3 = checks.get("WK003") or {}
+    if wk3.get("level") != "warn" or "`product_roles`" not in wk3.get("prevents", "") \
+            or since not in wk3.get("prevents", ""):
+        problems.append("checks.yaml has no WK003 at warn naming `product_roles` and "
+                        f"{since}")
+    for code, word in (("WK001", "`product_roles`"), ("WK002", "for the repository"),
+                       ("BR004", "by product")):
+        text = (checks.get(code) or {}).get("prevents", "")
+        if word not in text:
+            problems.append(f"{code} in checks.yaml does not say {word}")
+    return problems
+
+
 @check("work.py calls the gh FRAMEWORK_DATA_AI_GH names, over the one on the PATH, at a join and in doctor: the behaviour runner's fake reaches it whatever PATH the shell of a run takes from the person's profile")
 def _work_gh_by_its_variable():
     # The `PATH` of a run's shell is the person's profile's, where the real `gh` may come first:

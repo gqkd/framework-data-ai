@@ -70,6 +70,21 @@ it. From 4.14.0 too, `release` refuses to leave an open decision while an entry 
 with (`decide_with`) stays claimed on the same branch: the two are decided together, or left
 together.
 
+ROLES BY PRODUCT, from 4.16.0 pinned on the main line, or no version that reads
+(`v.PRODUCT_ROLES_SINCE`): `product_roles` gives a role on one product's folder alone, and each
+command checks it on the areas of what it acts on (`needs`, `branches.can`): `open --thread` on
+the products of the thread's elements, `open --branch` of a hotfix on its change's file where
+the name is that of a hotfix approved on the main line, `release --theirs` on its element's;
+`join` on the forecast of its threads at the opening and when it adds threads, on the true diff
+of a resume, at `--finish` and at `--merge` -- with each name of the signature, which `--finish`
+signs again where one does not hold it --, at `--abandon` on the tip it keeps and on the
+remote's, whose commits the push deletes, which whoever opened it abandons too where they write
+nothing, and `sync` of a join's branch on its true diff (`_may_join`, `_join_areas`,
+`_forecast`). A parking branch, a delegation and `administer` stay of the repository. The root,
+the platform, everything, a code repository of no product -- one the manifests of the tree the
+join left the main line at do not give a product, whatever its tip renames --, and no area at
+all, want the role for the repository.
+
 THE DECISIONS A MANDATE'S CODE RESTS ON, from 4.14.0 pinned, or no version that reads: a
 mandate's thread whose `_filoni/<slug>/decisioni.md` names a `DEC` another thread holds, not yet
 accepted on the main line, comes into a join only with that thread, holding it accepted, or after
@@ -474,6 +489,30 @@ def _computed_thread(p: Project, name: str) -> dict:
     return found
 
 
+def _hotfix_areas(p: Project, name: str) -> frozenset:
+    """The areas of the parking branch of a hotfix, from `v.PRODUCT_ROLES_SINCE`: those of the
+    file of its change on the main line where `name`, `parcheggio-` taken off, is the name the
+    to-do gives the parking branch of a hotfix approved there (`T.hotfix_branch`); everything for
+    any other name -- a change that is no hotfix approved, a mandate closed, a hotfix of an
+    emergency that has no change yet --, which wants `implement` for the repository: otherwise
+    the name of any change of a product would open a parking branch free of the role it wants."""
+    short = name[len(B.PARKING):] if name.startswith(B.PARKING) else name
+    r = T.compute(p.root, p.remote, p.main)
+    for n in r.get("hotfixes", []):
+        if T.hotfix_branch(n) == short:
+            return T.element_areas(r["tree"], n.key,
+                                   B.side_at(p.root, r["base"], r["tree"].view.arts))
+    return frozenset({B.AREA_ALL})
+
+
+def _main_areas(p: Project, ident: str) -> frozenset:
+    """The areas of an element of the main line (`T.element_areas`), from
+    `v.PRODUCT_ROLES_SINCE`: for `release --theirs`."""
+    arts = p.view(p.base).arts
+    tree = T.Tree(arts, p.registry)
+    return T.element_areas(tree, ident, B.side_at(p.root, p.base, arts))
+
+
 def cmd_open(p: Project, args) -> int:
     who = p.who(args.who)
     args.thread = getattr(args, "thread", None)      # a caller that predates it passes none
@@ -503,22 +542,28 @@ def cmd_open(p: Project, args) -> int:
         # What taking it wants (`T.needs`): `decide` for a thread with a decision, `implement`
         # for a mandate's, `write` for the others -- the roles of the main line.
         action = T.needs(thread)
+        # From `v.PRODUCT_ROLES_SINCE`, on the products of its elements (`T.thread_areas`).
         needs(p, roles, who, action, f"{args.thread} " + {
             "decide": "holds a decision, which is taken on its branch",
             "implement": "is a mandate's, whose code a session is launched for",
-            "write": "is a thread of work"}[action] + f": taking it wants `{action}`")
+            "write": "is a thread of work"}[action] + f": taking it wants `{action}`",
+              frozenset(thread["areas"]) if "areas" in thread else None)
         ids = [i.replace("/", ":") for n in thread["nodes"] for i in n.ids]
     elif additive and ids:
         v.refuse("In the additive mode a thread is taken whole, as the to-do computes it: "
                  "`open --thread <name>`, or no element for a parking branch. "
                  "`todo.py` lists the threads to take.")
     elif additive:
-        # A parking branch wants `write`; the parking branch of a hotfix, whose code a session
-        # is launched for from it, `implement`.
+        # A parking branch wants `write`, for the repository: nothing says, when it is opened,
+        # what it will write. The parking branch of a hotfix, whose code a session is launched
+        # for from it, `implement`: from `v.PRODUCT_ROLES_SINCE`, on the areas of its change's
+        # file where its name is that of a hotfix approved on the main line, and for the
+        # repository otherwise (`_hotfix_areas`).
         hotfix = args.branch.startswith("hotfix-") or args.branch.startswith(B.PARKING + "hotfix-")
         needs(p, roles, who, "implement" if hotfix else "write",
               f"{'the parking branch of a hotfix, where its code is delivered' if hotfix else 'a parking branch'}"
-              f" wants `{'implement' if hotfix else 'write'}`")
+              f" wants `{'implement' if hotfix else 'write'}`",
+              (lambda: _hotfix_areas(p, args.branch)) if hotfix else None)
     # In the additive mode a piece of work without an element is a parking branch, and it is
     # known by its name: no claims is also what a thread whose claims were released looks like.
     short = args.branch
@@ -1322,8 +1367,10 @@ def cmd_release(p: Project, args) -> int:
                      "claim removes the one thing that tells others it is taken: do it only "
                      "with them, and say so with `--theirs`.")
         if holder != who and gated:
+            # From `v.PRODUCT_ROLES_SINCE`, on the areas of the element, on the main line.
             needs(p, roles, who, "join", f"{tag} is claimed by {holder}: releasing somebody "
-                  "else's claim, for a thread abandoned, is an act of `join`")
+                  "else's claim, for a thread abandoned, is an act of `join`",
+                  lambda tag=tag: _main_areas(p, tag))
     if together:
         # The decisions a person leaves of a thread they decide part of -- an open decision a
         # launch waits for, decided alone, the others of its thread tied to it only by an
@@ -1374,13 +1421,48 @@ def roles_on(p: Project) -> bool:
     return v.roles_read(B.project_at(p.root, p.base))
 
 
-def needs(p: Project, roles: dict, who: str, action: str, what: str) -> None:
+def products_on(p: Project) -> bool:
+    """Whether the main line's `product_roles` is read: where the main line pins
+    `v.PRODUCT_ROLES_SINCE` or later, or no version that reads -- as `roles_on`, the pin of the
+    commit whose `work.yaml` is read."""
+    return v.product_roles_read(B.project_at(p.root, p.base))
+
+
+def by_product(p: Project) -> frozenset:
+    """The folders of `products/` on the main line a role by product may be held on, from
+    `v.PRODUCT_ROLES_SINCE` pinned there; none below."""
+    return B.product_dirs(p.root, p.base) if products_on(p) else frozenset()
+
+
+def needs(p: Project, roles: dict, who: str, action: str, what: str, areas=None,
+          done: str = "") -> None:
     """Refuse, saying the action that is missing and the roles that hold it, unless `who` holds
-    `action` on the main line. `what` says what wants it."""
+    `action` on the main line: for the repository, or, from `v.PRODUCT_ROLES_SINCE` pinned
+    there, by a role by product on every one of `areas` (`B.can`). `areas` is a set of areas, a
+    `B.Areas`, whose `why` the refusal says with the first three paths of each area, or a
+    function with no argument giving either, called only where `who` does not hold `action` for
+    the repository: reading the areas of a join costs two trees, and changes nothing for whoever
+    holds the role for the repository. None is an act of the repository. `what` says what wants
+    it, `done` what was not done."""
     on, given = roles_on(p), delegated(p)
-    if not B.can(roles, given, who, action, on):
-        v.refuse(f"{who} does not hold `{action}` on {p.base}, and {what}. "
-                 f"{B.holding(roles, given, action, on)}.")
+    if B.can(roles, given, who, action, on):
+        return
+    found, why, folders = None, {}, frozenset()
+    if areas is not None and products_on(p):
+        folders = by_product(p)
+        got = areas() if callable(areas) else areas
+        found, why = (frozenset(got.values), got.why) if isinstance(got, B.Areas) else \
+            (frozenset(got), {})
+        if B.can(roles, given, who, action, on, found, folders):
+            return
+    where = (" for " + (", ".join(f"`{a}`" for a in sorted(found)) or f"`{B.AREA_ALL}`")
+             if found is not None else "")
+    because = "; ".join(f"`{a}` by {', '.join(why[a][:3])}" + (" ..." if len(why[a]) > 3 else "")
+                        for a in sorted(found or ()) if why.get(a))
+    v.refuse(f"{who} does not hold `{action}` on {p.base}{where}, and {what}. "
+             f"{B.holding(roles, given, action, on, found, folders)}."
+             + (f" What gives the areas: {because}." if because else "")
+             + (f" {done}" if done else ""))
 
 
 def main_person(p: Project, roles: dict, name: str | None, flag: str) -> str:
@@ -1406,9 +1488,12 @@ def cmd_delegate(p: Project, args) -> int:
     # a deputy, a product owner -- are declared beforehand for the day nobody else can act.
     needs(p, roles, who, "administer", "a delegation is given with it")
     to = main_person(p, roles, args.to, "--to")
+    # A delegation is of the repository: one given to whoever holds `join` on a product alone
+    # gives it for the repository.
     if B.can(roles, set(), to, "join", roles_on(p)):
-        v.refuse(f"{to} already holds `join`, by a role, and with it `decide`: a delegation "
-                 "adds nothing.")
+        v.refuse(f"{to} already holds `join`"
+                 + (" for the repository" if products_on(p) else "")
+                 + ", by a role, and with it `decide`: a delegation adds nothing.")
     name = B.slug(to)
     if not name:
         v.refuse(f"`{to}` gives no name a ref can carry.")
@@ -1559,7 +1644,13 @@ def _default_review(p: Project, branch: str) -> str:
 def _joiner(p: Project, args, fetch: bool = True) -> tuple[dict, str]:
     """The main line's roles, and the person, who holds `join` there. With no `fetch` for the
     two steps that work on the join's copy alone, `--corrections` and `--drop-act`: the main line
-    as the last fetch brought it, which is what they read."""
+    as the last fetch brought it, which is what they read.
+
+    From `v.PRODUCT_ROLES_SINCE` pinned there, `join` held for the repository or for a product
+    (`B.products_with`): what each step writes is checked by the step -- the forecast at the
+    opening and when threads are added, the true diff of a resume, at `--finish`, at `--merge`
+    with who signed, and at `--abandon` (`_may_join`); `--close`, `--corrections` and
+    `--drop-act` land nothing, and want `join` on something alone."""
     if fetch:
         p.fetch()
     roles = main_roles(p)
@@ -1567,8 +1658,117 @@ def _joiner(p: Project, args, fetch: bool = True) -> tuple[dict, str]:
         v.refuse(f"{B.WORK} on {p.base} does not declare `mode: additive`: a join lands threads, "
                  "and there are none here.")
     who = main_person(p, roles, args.who, "--who")
+    on = roles_on(p)
+    if products_on(p) and not B.can(roles, delegated(p), who, "join", on):
+        folders = by_product(p)
+        if not B.products_with(roles, who, "join", on, folders):
+            every = frozenset(B.AREA_PRODUCT + f for f in folders)
+            v.refuse(f"{who} does not hold `join` on {p.base} for the repository, nor for any "
+                     "product, and a join is run with it. "
+                     f"{B.holding(roles, delegated(p), 'join', on, every or None, folders)}.")
+        return roles, who
     needs(p, roles, who, "join", "a join is run with it")
     return roles, who
+
+
+def _as_roles(found: "B.Areas", *trees) -> "B.Areas":
+    """Areas as the roles read them (`B.role_areas`), each with what gave it. The callers hand
+    the tree the join or the thread left the main line at alone, never the tip's: a manifest
+    renamed on the branch to a product's name no folder declares there does not make that
+    product's repository its own folder's, which would let `join` on the folder land its code."""
+    why: dict[str, set] = {}
+    for area, reasons in found.why.items():
+        for new in B.role_areas({area}, *trees):
+            why.setdefault(new, set()).update(reasons)
+    return B.Areas(frozenset(why), {a: tuple(sorted(r)) for a, r in sorted(why.items())})
+
+
+def _join_areas(p: Project, ref: str, signed: bool) -> "B.Areas":
+    """From `v.PRODUCT_ROLES_SINCE`, the areas a join writes, on its true diff: from its common
+    base with the main line to `ref`, and the code of the `merge-request:` lines of its merges --
+    of its last signature, `signed`, which is what `--merge` merges --, read as the roles read
+    them (`B.role_areas`) on the manifests of the common base alone (`_as_roles`). `ref` is what
+    the step reads: the local branch at `--finish`, at a resume and at `sync`, the remote's at
+    `--merge`, at `--abandon` the tip it keeps and the remote's, summed, and in `join` the local
+    branch where this clone has one, the remote's otherwise."""
+    base = B.merge_base(p.root, p.base, ref)
+    line = B.join_line(p.root, ref, _join_span(p, ref))
+    before, after = p.view(base).arts, p.view(ref).arts
+    found = B.areas_of(p.root, base, ref, before, after,
+                       line.signed_merge_requests() if signed else line.merge_requests())
+    return _as_roles(found, before)
+
+
+def _forecast(p: Project, r: dict, names: list[str], codes: dict[str, list[str]]) -> "B.Areas":
+    """From `v.PRODUCT_ROLES_SINCE`, the areas a join will write with the threads `names`,
+    before it merges them: for each, its true diff from its common base with the main line to its
+    head on the remote, with the code of the `merge-request:` lines step 1 gave it (`codes`) --
+    a hotfix's, merged on the forge already, gives none --, and the areas of the path of each
+    effect it wrote (`T.effects_on`), at its head, which the join rewrites; read as the roles
+    read them, on the manifests of the thread's common base alone (`_as_roles`), each with what
+    gave it. The locks of the joins read it in turn."""
+    why: dict[str, set] = {}
+    for name in names:
+        head = f"refs/remotes/{p.remote}/{name}"
+        base = B.merge_base(p.root, p.base, head)
+        before, after = p.view(base).arts, p.view(head).arts
+        found = B.areas_of(p.root, base, head, before, after,
+                           B.marked_lines("\n".join(codes.get(name, [])), B.MERGE_REQUEST, (5, 6)))
+        side = B.side_at(p.root, head, after)
+        effects = {}
+        for e in T.effects_on(p.root, head, names_on(p)):
+            for area in B.path_areas(e.path, side):
+                effects.setdefault(area, set()).add(f"{e.target} (an effect of {name})")
+        for area, reasons in [*found.why.items(), *effects.items()]:
+            for new in B.role_areas({area}, before):
+                why.setdefault(new, set()).update(reasons)
+    return B.Areas(frozenset(why), {a: tuple(sorted(x)) for a, x in sorted(why.items())})
+
+
+def _summed(*found: "B.Areas") -> "B.Areas":
+    """Areas summed, with what gave each."""
+    why: dict[str, set] = {}
+    for one in found:
+        for area, reasons in one.why.items():
+            why.setdefault(area, set()).update(reasons)
+        for area in one.values:
+            why.setdefault(area, set())
+    return B.Areas(frozenset(why), {a: tuple(sorted(r)) for a, r in sorted(why.items())})
+
+
+def _may_join(p: Project, roles: dict, who: str, areas, done: str) -> None:
+    """Refuses, with `done` -- "Nothing was opened.", "Nothing was signed.", "Nothing was
+    merged." --, whoever does not hold `join` on `areas`, from `v.PRODUCT_ROLES_SINCE` pinned on
+    the main line (`needs`): for the repository, or by product on every area. Empty, what a join
+    writes reads as everything (P1), and wants the repository."""
+    needs(p, roles, who, "join", "a join is run with it", areas, done)
+
+
+def _signers(p: Project, ref: str) -> set[str]:
+    """The names the last signature on the join's line carries, `Ricongiungimento-di:` -- one
+    or more trailers, each one name or several separated by commas, as the validator reads them."""
+    line = B.join_line(p.root, ref, _join_span(p, ref))
+    sha = line.signature()
+    return {n.strip() for n in re.split(r"[,\n]", line.graph[sha][1]) if n.strip()} if sha \
+        else set()
+
+
+def _unheld_signers(p: Project, roles: dict, ref: str, areas) -> list[str]:
+    """From `v.PRODUCT_ROLES_SINCE` pinned on the main line, whatever `product_roles` says: the
+    names of the last signature on the join's line at `ref` that do not hold `join` on what the
+    join writes -- `areas`, a function giving them, called only where a name does not hold it for
+    the repository. Each must: a trailer is who answers for what lands, and a name that does not
+    hold `join` signs what nobody who holds it signed. Below the pin, none."""
+    if not products_on(p):
+        return []
+    on, given = roles_on(p), delegated(p)
+    lacking = sorted(n for n in _signers(p, ref) if not B.can(roles, given, n, "join", on))
+    if not lacking:
+        return []
+    got = areas()
+    found = frozenset(got.values if isinstance(got, B.Areas) else got)
+    folders = by_product(p)
+    return [n for n in lacking if not B.can(roles, given, n, "join", on, found, folders)]
 
 
 def _joined(p: Project, ref: str) -> list[tuple[str, str]]:
@@ -1812,6 +2012,19 @@ def _policy_notes(changed: set[str], where: str, split: bool) -> list[str]:
     return said
 
 
+def _file_areas(p: Project, ref: str, rel: str) -> frozenset:
+    """The areas of a file of the documentation, `rel` relative to its folder, at the head `ref`
+    of a thread and at its common base with the main line where it is there, summed
+    (`B.path_areas`)."""
+    base = B.merge_base(p.root, p.base, ref)
+    found = set()
+    for at in (base, ref):
+        arts = p.view(at).arts
+        if at == ref or any(a.rel.replace("\\", "/") == rel for a in arts):
+            found |= B.path_areas(rel, B.side_at(p.root, at, arts))
+    return frozenset(found)
+
+
 def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
                     roles: dict | None = None, branch: str | None = None) -> None:
     """What the threads bring that the roles keep to whoever holds `join` (§10), the effects each
@@ -1825,12 +2038,17 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
     `decide` alone, they come in without a yes, and whoever runs the join who does not agree, or
     a review that finds substance on one, keeps that thread out until it is talked over. From
     `v.DECISIONS_SINCE`, the lines of a `decisioni.md` that do not read, or name the thread
-    itself, come next: ties the join does not see (`EFF003`)."""
+    itself, come next: ties the join does not see (`EFF003`). From `v.PRODUCT_ROLES_SINCE`,
+    `join` is read on the areas of the decision's file too, at the common base where it is there
+    and at the thread's head, summed, as `BR004` reads them: a decision moved from `[all]` to
+    `[p]` and accepted by whoever holds `join` on `p` alone still comes in without a yes."""
     tree = r.get("tree")
     where = B.prefix(p.root)
     roles = roles if roles is not None else main_roles(p)
     apart = roles_on(p)
     joiners = B.holders(roles, delegated(p), "join", True) if apart else set()
+    product = apart and products_on(p)
+    folders = by_product(p) if product else frozenset()
     tie_on = v.rules_hold(B.project_at(p.root, p.base), v.DECISIONS_SINCE)
     policy = T.policy_at(p.root, p.base)
     # Where a delivered policy goes, by the pin of the join's branch (`v.POLICY_SPLIT_SINCE`).
@@ -1879,6 +2097,9 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
                             "join's branch -- or leave it proposed")
             elif a.type == "decision-record" and now == "accepted" and apart:
                 named = {str(n) for n in v.as_list(a.meta.get("approvers"))}
+                if not named & joiners and product and named & B.holders(
+                        roles, delegated(p), "join", True, _file_areas(p, ref, rel), folders):
+                    continue
                 if not named & joiners:
                     taken.append(f"{a.id or rel} accepted by {', '.join(sorted(named)) or 'nobody'}"
                                  ", who does not hold `join`: it comes in without a yes. Not "
@@ -2605,12 +2826,22 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
                            wanted, True, _merge_requests(p, branch if local else remote_branch))
         if codes is None:
             return 1
+        # From `v.PRODUCT_ROLES_SINCE`: `join` on what the join writes already and on the
+        # forecast of the threads it adds, before any merge.
+        _may_join(p, roles, who, lambda: _summed(
+            _join_areas(p, branch if local else remote_branch, False),
+            _forecast(p, r, [x for x in wanted if x not in merged], codes)),
+            "Nothing was merged.")
         say(f"A join is open: {branch}, by {held.get('who', '?')} since {held.get('when', '?')}. "
             "It goes on from where it is.")
     else:
         codes = _code_gate(p, r, roles, who, args, wanted, wanted, False)
         if codes is None:
             return 1
+        # From `v.PRODUCT_ROLES_SINCE`: `join` on the forecast of the threads it opens with,
+        # before the branch is made and the push that opens it; none, with `--no-threads`, is
+        # everything, and wants the repository.
+        _may_join(p, roles, who, lambda: _forecast(p, r, wanted, codes), "Nothing was opened.")
         number, branch = _next_join(p)
         git(p.root, "branch", "--no-track", branch, p.base)
         outcome, said = _open_join(p, who, branch, number, p.base, _fixed_heads(p, wanted))
@@ -2892,13 +3123,26 @@ def _join_finish(p: Project, who: str, review: str | None = None) -> int:
                  + " for that decision -- taken again, and different, it wants "
                  "a new launch on a brief that cites it. Nothing was signed.")
     _policy_in_place(p, branch, branch)
+    # From `v.PRODUCT_ROLES_SINCE`: `join` on the join's true diff, as this clone holds it,
+    # before anything is signed.
+    roles = main_roles(p)
+    held_areas: dict = {}
+
+    def areas() -> "B.Areas":
+        if "found" not in held_areas:
+            held_areas["found"] = _join_areas(p, branch, False)
+        return held_areas["found"]
+    _may_join(p, roles, who, areas, "Nothing was signed.")
     # Signed again too where the review given is not the one the last signature says: what lands
-    # carries the review it had; and where the last signature lacks a `merge-request:` line the
-    # join's merges carry -- made by a plugin older than 4.13.0 --, which `--merge` reads.
+    # carries the review it had; where the last signature lacks a `merge-request:` line the
+    # join's merges carry -- made by a plugin older than 4.13.0 --, which `--merge` reads; and,
+    # from `v.PRODUCT_ROLES_SINCE`, where a name it carries does not hold `join` on what the join
+    # writes, which `--merge` refuses: signed again by whoever does.
     mark = REVIEWS[review] if review else None
     lost = set(_merge_requests(p, branch)) - set(_merge_requests(p, branch, signed=True))
     extra = any(_signature_excess(p, branch))
-    if not _signed_tip(p, branch) or (mark and _review_of(p, branch) != mark) or lost or extra:
+    if not _signed_tip(p, branch) or (mark and _review_of(p, branch) != mark) or lost or extra \
+            or _unheld_signers(p, roles, branch, areas):
         mark = mark or _default_review(p, branch)
         where = B.prefix(p.root)
         folder = (tree / where / E_THREADS) if where else tree / E_THREADS
@@ -2973,6 +3217,27 @@ def _join_merge(p: Project, who: str) -> int:
     if git(p.root, "merge-base", "--is-ancestor", p.base, remote_branch, check=False).returncode:
         v.refuse(f"{p.base} moved past {branch}: bring the join up to date -- {sync_line} in its "
                  "worktree -- and finish it again.")
+    # From `v.PRODUCT_ROLES_SINCE`: `join` on what lands, the true diff of the remote's branch
+    # and the code of its signature, held by whoever runs `--merge` and by each name of the
+    # signature, before anything is touched here or asked of the forge.
+    roles = main_roles(p)
+    held_areas: dict = {}
+
+    def areas() -> "B.Areas":
+        if "found" not in held_areas:
+            held_areas["found"] = _join_areas(p, remote_branch, True)
+        return held_areas["found"]
+    _may_join(p, roles, who, areas, "Nothing was merged.")
+    unheld = _unheld_signers(p, roles, remote_branch, areas)
+    if unheld:
+        found = areas().values
+        v.refuse(f"{branch} is signed by {', '.join(unheld)}, who "
+                 f"{'does' if len(unheld) == 1 else 'do'} not hold `join` on {p.base} for "
+                 + (", ".join(f"`{a}`" for a in sorted(found)) or f"`{B.AREA_ALL}`")
+                 + ", what it lands: what lands is signed by whoever holds it. "
+                 f"{B.holding(roles, delegated(p), 'join', roles_on(p), found, by_product(p))}. "
+                 f"`join --finish --who \"{who}\"` signs it again, then `join --merge`. Nothing "
+                 "was merged.")
     # What is validated is what is merged: the join's tree at the commit the remote holds.
     tree = _join_tree(p, branch)
     tip = git(p.root, "rev-parse", remote_branch).stdout.strip()
@@ -3284,6 +3549,19 @@ def _join_abandon(p: Project, who: str) -> int:
         if tip and git(p.root, "merge-base", "--is-ancestor", tip, local, check=False).returncode:
             lacked = git(p.root, "log", "--oneline", "--no-decorate", f"{local}..{tip}",
                          check=False).stdout.strip()
+    # From `v.PRODUCT_ROLES_SINCE` pinned on the main line: abandoning takes off what the join
+    # wrote, so whoever holds `join` on the areas of its true diff does it -- at the tip it keeps
+    # and at the remote's, summed, since the push deletes the remote's commits this clone lacks,
+    # which no tag saves --; a join that writes nothing, whoever opened it too.
+    roles = main_roles(p)
+    if products_on(p) and not B.can(roles, delegated(p), who, "join", roles_on(p)):
+        found = _summed(*(_join_areas(p, ref, False) for ref in dict.fromkeys((keep, tip))
+                          if ref))
+        if found.values or who != held.get("who"):
+            _may_join(p, roles, who, found, "Nothing was abandoned, and the join stays open."
+                      + ("" if found.values else f" A join that writes nothing is abandoned by "
+                         f"whoever opened it, {held.get('who', '?')}, or by whoever holds `join` "
+                         "for the repository."))
     number = branch[len(p.prefix):]
     saved = f"{B.SAVED_REF}{number}"
     keeps = bool(keep) and number.startswith(B.JOIN) and \
@@ -4875,6 +5153,10 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
             _regenerate(top)
             git(tree, "commit", "-q", "-m", f"Merge {p.base} ({incoming[:12]}) into {branch}")
             merge = git(tree, "rev-parse", "HEAD").stdout.strip()
+        # From `v.PRODUCT_ROLES_SINCE`: `join` on the true diff of the line built here, before the
+        # open join is abandoned (`--drop`) and before the push that opens the resume: refused, it
+        # goes back as any stop.
+        _may_join(p, roles, who, lambda: _join_areas(p, branch, False), "Nothing was opened.")
     except BaseException as e:           # an interruption too: what this run made goes back
         _resume_back(p, tree, branch, made)
         _resume_stopped(p, who, n, old, root, tip, e, sorted(acts), leave, dropping)
@@ -5886,9 +6168,13 @@ def cmd_sync(p: Project, args) -> int:
                 v.refuse(f"`--who` is required on {branch}: from {v.PARTIAL_LANDING_SINCE} the "
                          "branch of a join is brought up to date and pushed by whoever runs it, "
                          "holding `join`. Nothing was merged.")
+            # From `v.PRODUCT_ROLES_SINCE` pinned on the main line, on the areas of the branch's
+            # true diff, read before the merge.
             roles = main_roles(p)
             needs(p, roles, main_person(p, roles, args.who, "--who"), "join",
-                  "the branch of a join is brought up to date and pushed with it")
+                  "the branch of a join is brought up to date and pushed with it",
+                  lambda: _join_areas(p, "HEAD", False),
+                  "Nothing was merged." if products_on(p) else "")
         # Commits pushed to this same branch from another clone come in first: by fast-forward,
         # and then the main line in the same run; or by a merge with the same resolution, and
         # then the main line on the next run.
@@ -6151,6 +6437,10 @@ def cmd_doctor(p: Project, args) -> int:
     # where the main line's `work.yaml` does not read --: what a join needs is asked of them.
     pin = B.project_at(p.root, p.base) if main else v._project_quietly(p.root)
     decides = bool(who) and B.can(roles, delegated(p), who, "join", v.roles_read(pin))
+    # From `v.PRODUCT_ROLES_SINCE` pinned there, `join` held on a product is a join to run too.
+    if who and not decides and main and v.product_roles_read(pin):
+        decides = bool(B.products_with(roles, who, "join", v.roles_read(pin),
+                                       B.product_dirs(p.root, p.base)))
     if code_on:
         claude = shutil.which("claude")
         line(bool(claude), "`claude`, the command line of Claude Code, is "

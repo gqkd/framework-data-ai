@@ -123,7 +123,13 @@ WHO TAKES WHAT, from the main line's roles (`branches.ACTIONS`; `roles` where th
 4.14.0 or later, or no version that reads, `admins` and `deputies` read as the built-in roles
 otherwise): a thread with a decision wants `decide`, a mandate's `implement`, any other `write`,
 as `work.py open --thread` asks. The to-do says beside a thread with a decision the roles that
-hold `decide`, and with `--who` whether each thread to take is that person's to take.
+hold `decide`, and with `--who` whether each thread to take is that person's to take. From
+4.16.0 pinned, or no version that reads (`v.PRODUCT_ROLES_SINCE`), a role by product
+(`product_roles`) gives its actions on the products of a thread's elements (`thread_areas`): an
+entry of a product's register that product, one of the root's or the platform's the products
+its `products:` names, a decision, a change or an increment the areas of its file. Each thread
+carries its `areas`, and one that is not the person's says them, with who holds the action on
+each.
 
 THE DECISIONS A MANDATE'S CODE RESTS ON, where the main line pins 4.14.0 or later, or no version
 that reads (`v.DECISIONS_SINCE`). An open decision the review of a mandate's brief asked is
@@ -268,6 +274,7 @@ class Tree:
         self.roadmap: dict[str, str] = {}       # <product>/INC -> path of its roadmap
         self.roadmaps = []
         self.keys: set[str] = set()           # `<path>#<key>` of the maps an anchor can name
+        self.homes: dict[str, str] = {}       # identifier -> the file that declares it
         for a in arts:
             rel = a.rel.replace("\\", "/")
             if a.meta.get("lifecycle") == "living":
@@ -278,12 +285,15 @@ class Tree:
                     if isinstance(row, dict):
                         self.entries[str(key)] = row
                         self.register[str(key)] = rel
+                        self.homes[str(key)] = rel
                 for m in re.finditer(r"^###\s+((?:OD|KI)-\d+)\s*[·:.-]?\s*(.*)$", a.body, re.M):
                     self.titles.setdefault(m.group(1), m.group(2).strip())
             elif a.type == "decision-record" and isinstance(a.id, str):
                 self.decisions[a.id] = str(a.meta.get("status"))
+                self.homes[a.id] = rel
             elif a.type == "change-contract" and isinstance(a.id, str):
                 self.changes[a.id] = a
+                self.homes[a.id] = rel
                 head = re.search(r"^#\s+(.+)$", a.body, re.M)
                 self.titles.setdefault(a.id, head.group(1).strip() if head else "")
             elif a.type == "roadmap":
@@ -293,6 +303,7 @@ class Tree:
                     if isinstance(row, dict):
                         self.increments[f"{product}/{key}"] = row
                         self.roadmap[f"{product}/{key}"] = rel
+                        self.homes[f"{product}/{key}"] = rel
         # What each change carries of the increments it derives from, `<product>/INC-NNN`, with
         # what the withdrawn ones handed on. The product is the folder, here as for the roadmap.
         self.carried: dict[str, set[str]] = {}
@@ -725,6 +736,30 @@ def decisions_on(root: Path, ref: str, plain: bool = False) -> list[tuple[str, s
     return found
 
 
+def element_areas(tree: Tree, ident: str, side) -> frozenset:
+    """The areas of an element of the main line, as the roles by product read a thread
+    (`v.PRODUCT_ROLES_SINCE`): an `OD` or a `KI` of a register under `products/<f>/` that
+    product; of the root's or the platform's register, the products its `products:` names, as
+    `validate.binds` reads it -- `[all]` or silence every product and the platform, `[none]` the
+    root --; a `DEC`, a `CHG` or an increment the areas of its file (`B.path_areas`); an element
+    the main line does not declare, everything. `side` is the main line's tree (`B.side_at`)."""
+    rel = tree.homes.get(ident)
+    if rel is None:
+        return frozenset({B.AREA_ALL})
+    if ident in tree.entries:
+        folder = product_of_path(rel)
+        if folder:
+            return frozenset({B.AREA_PRODUCT + folder})
+        return B.products_areas(tree.entries[ident].get("products"), side)
+    return B.path_areas(rel, side)
+
+
+def thread_areas(t: dict, tree: Tree, side) -> frozenset:
+    """The areas of a thread: those of every element of its nodes, summed. A thread is the
+    products of its elements, as `BR004` reads a decision by its `products:`."""
+    return frozenset().union(*(element_areas(tree, i, side) for n in t["nodes"] for i in n.ids))
+
+
 def needs(thread: dict) -> str:
     """The action taking a thread wants (`work.py open --thread`): `decide` where it holds a
     decision, `implement` where it is a mandate's, `write` otherwise."""
@@ -789,6 +824,10 @@ def compute(root: Path, remote: str, main: str) -> dict:
     # decisions a mandate's code rests on, on another thread's branch (`v.DECISIONS_SINCE`).
     roles_on = v.roles_read(pinned if isinstance(pinned, dict) else {})
     tie_on = v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.DECISIONS_SINCE)
+    # From 4.16.0, the roles by product (`v.PRODUCT_ROLES_SINCE`): the folders of `products/`
+    # they may be given on, and each thread's areas below.
+    product_on = v.product_roles_read(pinned if isinstance(pinned, dict) else {})
+    by_product = B.product_dirs(root, base) if product_on else frozenset()
     try:
         delegated = B.delegates(root)
     except B.BranchError:
@@ -967,6 +1006,10 @@ def compute(root: Path, remote: str, main: str) -> dict:
                              if not any(i in claimed for i in n.ids)]
         else:
             free.append(t)
+    if product_on:
+        side = B.side_at(root, base, main_tree.view.arts)
+        for t in free:
+            t["areas"] = sorted(thread_areas(t, main_tree, side))
     join = join_state(bool(after_join), [open_threads[n]["age_days"] for n in ready],
                       per_section, limits)
     return {"additive": True, "base": base, "prefix": prefix, "limits": limits,
@@ -976,6 +1019,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
             "hotfixes": hotfixes, "hotfix_days": hotfix_days, "link_on": link_on,
             "ready": ready, "join": join, "unread": unread, "tree": main_tree,
             "trees": trees, "work": work, "roles_on": roles_on, "delegated": delegated,
+            "product_on": product_on, "by_product": by_product,
             "repaired": repaired_by(nodes),
             # A repaired issue a thread claimed before -- while its change waited, before the
             # change was approved, or before the adoption -- is said with that thread, which
@@ -1035,25 +1079,31 @@ def describe(n: Node, tree: Tree) -> str:
     return f"{kind}: {titles}{repairs}"
 
 
-def roles_with(r: dict, action: str) -> str:
+def roles_with(r: dict, action: str, areas=None) -> str:
     """The roles of the main line that hold `action`, by name, and a delegation where it gives
-    it: what the to-do says beside a thread."""
+    it: what the to-do says beside a thread. From `v.PRODUCT_ROLES_SINCE`, with a thread's
+    `areas`, then the roles by product that hold it on each, with their people, and the areas
+    that want it for the repository (`B.product_holding`)."""
     work = r.get("work") or {}
     held = [name for name, (people, can) in B.role_table(work, r.get("roles_on", False)).items()
             if action in can and (people is None or people)]
     if action in B.DELEGATION:
         held.append("a delegation")
-    return ", ".join(held) or "nobody"
+    by_area = B.product_holding(work, action, r.get("roles_on", False), areas,
+                                r.get("by_product") or frozenset())
+    return (", ".join(held) or "nobody") + (f"; {by_area}" if by_area else "")
 
 
 def takes(r: dict, t: dict) -> bool | None:
     """Whether the person the to-do was asked for (`--who`) may take the thread `t`; None where
-    it was asked for nobody."""
+    it was asked for nobody. From `v.PRODUCT_ROLES_SINCE`, on the thread's areas: by a role for
+    the repository, or by a role by product on every product of its elements."""
     who = r.get("who")
     if not who:
         return None
+    areas = frozenset(t["areas"]) if "areas" in t else None
     return B.can(r.get("work") or {}, r.get("delegated") or set(), who, needs(t),
-                 r.get("roles_on", False))
+                 r.get("roles_on", False), areas, r.get("by_product") or frozenset())
 
 
 def tied_said(r: dict, t: dict) -> str:
@@ -1121,11 +1171,13 @@ def markdown(r: dict) -> str:
         out.append("- none")
     for t in r["threads"]:
         flag = (f" (with a decision: taking it wants `decide`, held by "
-                f"{roles_with(r, 'decide')})" if needs(t) == "decide" else "")
+                f"{roles_with(r, 'decide', t.get('areas'))})" if needs(t) == "decide" else "")
         mine = takes(r, t)
+        on = (" on " + ", ".join(f"`{a}`" for a in t["areas"])) if t.get("areas") else ""
         if mine is not None:
             flag += (" -- yours to take" if mine else
-                     f" -- not yours: it wants `{needs(t)}`, held by {roles_with(r, needs(t))}")
+                     f" -- not yours: it wants `{needs(t)}`{on}, held by "
+                     f"{roles_with(r, needs(t), t.get('areas'))}")
         big = (f" -- over {r['limits']['items_per_thread']} elements: what holds it together is "
                "below" if sum(len(n.ids) for n in t["nodes"]) > r["limits"]["items_per_thread"] else "")
         out.append(f"### {t['name']}{flag}{big}")
@@ -1261,8 +1313,10 @@ def as_json(r: dict) -> dict:
             "threads": [{"name": t["name"], "why": t["why"], "notes": t.get("notes", []),
                          "mixed": t["mixed"], "nodes": [n.as_dict(tree) for n in t["nodes"]],
                          "needs": needs(t),
+                         **({"areas": t["areas"]} if "areas" in t else {}),
                          **({} if takes(r, t) is None else {"yours": takes(r, t)})}
                         for t in r["threads"]],
+            **({"by_product": sorted(r["by_product"])} if r.get("product_on") else {}),
             "open": {k: {"claims": [i for i, _ in t["claims"]], "who": sorted({w for _, w in t["claims"]}),
                          "parking": t["parking"], "ready": t["ready"], "effects": t["effects"],
                          "merge_requests": {c: {"link": link, "commit": sha}

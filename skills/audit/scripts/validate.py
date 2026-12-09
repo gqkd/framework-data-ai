@@ -301,6 +301,19 @@ ANNOTATIONS_SPLIT_SINCE = "4.16.0"
 # each keep a row on one capability, one of them at the root. In the additive mode a thread
 # writes a product's rows as the root's, as effects: `BR005` says one of those files it created.
 ROWS_SPLIT_SINCE = "4.16.0"
+# FROM 4.16.0 A ROLE MAY BE HELD ON ONE PRODUCT ALONE (`PRODUCT_ROLES_SINCE`, R1-R3):
+# `.framework/work.yaml` may write `product_roles`, for each folder of `products/` the people
+# who hold a role there (`_branches.product_table`), and the commands read it on the areas of
+# what an act writes -- a thread's elements, a hotfix's change, a join's forecast at its opening
+# and its true diff at `--finish` and `--merge`, with who signed it --, `BR004` on the areas of
+# the file a decision or an approval is written in, at the head and at every base. Read with the
+# pin of the commit whose `work.yaml` is read, the main line's for the commands, as `roles` is:
+# a branch that pins the version and writes the roles does not authorize itself. What does not
+# read gives nothing, and is a `WK003`, which does not stop: read as nothing it only takes rights
+# away. From the pin too, whatever `product_roles` says: `join --merge` refuses a signature of
+# somebody who does not hold `join` on what the join writes, and `join --finish` signs it again.
+# Below, the key is a `WK001`, and nobody holds a role by product.
+PRODUCT_ROLES_SINCE = "4.16.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -543,6 +556,13 @@ def roles_read(project: dict | None) -> bool:
     return rules_hold(project or {}, ROLES_SINCE)
 
 
+def product_roles_read(project: dict | None) -> bool:
+    """Whether `product_roles` in `.framework/work.yaml` is read: where the project pins
+    `PRODUCT_ROLES_SINCE` or later, or no version that reads -- the pin of the commit whose
+    `work.yaml` is read, as `roles_read`."""
+    return rules_hold(project or {}, PRODUCT_ROLES_SINCE)
+
+
 def _project_quietly(root: Path) -> dict:
     """`framework.yaml`, or an empty map: for a reader of `work.yaml` that is not handed the
     project, read here and quietly -- `load_project` stops on what it cannot read, and the
@@ -568,6 +588,10 @@ def load_work(root: Path, report: "Report", project: dict | None = None) -> dict
     a mapping of roles, each `people` and `can`, whose shape stops as `admins` does, an action
     or a key of a role this version does not know a `WK001`. Below it, the key a validator of
     before does not know, `WK001` as there.
+
+    `product_roles`, from `PRODUCT_ROLES_SINCE` pinned: what of it gives nothing is a `WK003`,
+    which does not stop (`_read_product_roles`). Below it, a `WK001`: nobody holds a role by
+    product.
     """
     path = root / _branches.WORK
     if not path.exists():
@@ -619,8 +643,72 @@ def load_work(root: Path, report: "Report", project: dict | None = None) -> dict
                    f"{ROLES_SINCE}, or after.")
     elif data.get("roles") is not None:
         _read_roles(path, data["roles"], report)
-    check_roles(data, root, report, roles_on)
+    product_on = product_roles_read(pin)
+    if data.get("product_roles") is not None and not product_on:
+        report.add("WK001", _branches.WORK,
+                   f"`product_roles` is read from {PRODUCT_ROLES_SINCE} pinned, and the project "
+                   f"pins {RULES_VERSION or pin.get('framework_version')}: until it declares "
+                   "that version, it does nothing here, and nobody holds a role by product. "
+                   f"Write it at the join that adopts {PRODUCT_ROLES_SINCE}, or after.")
+    elif data.get("product_roles") is not None:
+        _read_product_roles(root, data, report, roles_on)
+    check_roles(data, root, report, roles_on, product_on)
     return data
+
+
+def _read_product_roles(root: Path, data: dict, report: "Report", roles_on: bool) -> None:
+    """`WK003`: what of `product_roles` gives nothing. Not a stop, as the shape of `roles` is:
+    read as nothing, a role by product only takes rights away, and stopping every check for a
+    setting that can only add some would be the wrong way round. Not a `WK001` either, which
+    says a newer version may read it: none will. Said: a value that does not read as
+    `<folder>: {<role>: [people]}`; a key that is not a folder of the first level of `products/`
+    holding a file; a role neither `roles`, where it is read, nor the framework declares; a role
+    that carries `administer`, which is the repository's."""
+    held = data["product_roles"]
+    folders = sorted(d.name for d in (root / "products").iterdir()
+                     if d.is_dir() and any(f.is_file() for f in d.rglob("*"))) \
+        if (root / "products").is_dir() else []
+    if not isinstance(held, dict):
+        report.add("WK003", _branches.WORK,
+                   "`product_roles` is not a mapping, `<folder>: {<role>: [people]}`: it does "
+                   "not read, and gives nothing -- nobody holds a role by product.")
+        return
+    declared = data.get("roles") if _branches.roles_written(data, roles_on) else {}
+    for folder, roles in held.items():
+        if str(folder) not in folders:
+            report.add("WK003", _branches.WORK,
+                       f"`product_roles.{folder}` is not a folder of `products/` holding a file, "
+                       f"so it gives nothing: a key is the folder, never the name a manifest "
+                       f"declares. The folders: {', '.join(folders) or 'none'}.")
+        if not isinstance(roles, dict):
+            report.add("WK003", _branches.WORK,
+                       f"`product_roles.{folder}` is not a mapping, `{{<role>: [people]}}`: it "
+                       "does not read, and gives nothing.")
+            continue
+        for name, people in roles.items():
+            if not isinstance(people, (list, dict)):
+                report.add("WK003", _branches.WORK,
+                           f"`product_roles.{folder}.{name}` is not a list of names: it does not "
+                           "read, and gives nothing -- a single value would read as no list.")
+            if str(name) in declared:
+                role = declared[name] if isinstance(declared[name], dict) else {}
+                can = [str(a) for a in as_list(role.get("can")) if str(a) in _branches.ACTIONS]
+            elif str(name) in _branches.BUILT_IN:
+                can = list(_branches.BUILT_IN[str(name)])
+            else:
+                known = sorted(set(map(str, declared)) | set(_branches.BUILT_IN))
+                report.add("WK003", _branches.WORK,
+                           f"`product_roles.{folder}.{name}` is a role neither `roles` nor the "
+                           f"framework declares, so it gives nothing. The roles: "
+                           f"{', '.join(known)}.")
+                continue
+            if "administer" in can:
+                rest = [a for a in can if a != "administer"]
+                report.add("WK003", _branches.WORK,
+                           f"`product_roles.{folder}.{name}` carries `administer`, which is the "
+                           f"repository's: on `{folder}` it gives "
+                           + (", ".join(f"`{a}`" for a in rest) if rest else "nothing")
+                           + ", and `administer` nowhere.")
 
 
 def _read_roles(path: Path, roles, report: "Report") -> None:
@@ -652,7 +740,8 @@ def _read_roles(path: Path, roles, report: "Report") -> None:
                        f"{', '.join(_branches.ACTIONS)}.")
 
 
-def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False) -> None:
+def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False,
+                product_on: bool = False) -> None:
     """`WK002`: the roles, and the additive mode, as `.framework/work.yaml` declares them, hold
     together.
 
@@ -665,8 +754,24 @@ def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False
     that keeps them reads as though they still counted. Outside the mode the deputies, the
     roles, the rereading and the thresholds do nothing, and a file that sets them reads as
     though they did.
+
+    From `PRODUCT_ROLES_SINCE` pinned (`product_on`): whoever `product_roles` names is among the
+    people too; "nobody holds" counts the roles for the repository alone, as a join on a root
+    or a platform wants them, and says so where `product_roles` is written; and `product_roles`
+    without the mode is among the keys that do nothing.
     """
     people = _branches.names(work.get("people"))
+    by_product = product_on and isinstance(work.get("product_roles"), dict)
+    if by_product:
+        named = {n for roles in work["product_roles"].values() if isinstance(roles, dict)
+                 for held in roles.values() for n in _branches.names(held)}
+        stray = sorted(named - people) if people else []
+        if stray:
+            report.add("WK002", _branches.WORK,
+                       f"{', '.join(stray)} {'is' if len(stray) == 1 else 'are'} named in "
+                       "`product_roles` and not among the people: `--who` accepts only the "
+                       "people, so a role by product nobody can act under is no role.")
+    repository = " for the repository" if by_product else ""
     admins, deputies = _branches.names(work.get("admins")), _branches.names(work.get("deputies"))
     written = _branches.roles_written(work, roles_on)
     if written:
@@ -702,8 +807,11 @@ def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False
                                  ("join", "runs a join, approves a change or lands a thread")):
                 if not _branches.holders(work, set(), action, True):
                     report.add("WK002", _branches.WORK,
-                               f"`mode: additive` and nobody holds `{action}` in `roles`: "
-                               f"nobody {what}, and everything waits.")
+                               f"`mode: additive` and nobody holds `{action}`{repository} in "
+                               f"`roles`: nobody {what}"
+                               + (" outside one product's folder -- the root, the platform, "
+                                  "everything --, and that waits." if repository and
+                                  action == "join" else ", and everything waits."))
         elif not admins:
             # The deputies decide and join (`product-owner`): what nobody does without an admin
             # is administer -- and, without deputies either, everything else.
@@ -726,7 +834,8 @@ def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False
                        "thread.")
     else:
         idle = [k for k in ("deputies", "rereading", "thresholds", "merge_method")
-                + (("roles",) if roles_on else ()) if work.get(k) is not None]
+                + (("roles",) if roles_on else ()) + (("product_roles",) if product_on else ())
+                if work.get(k) is not None]
         if idle:
             report.add("WK002", _branches.WORK,
                        f"{', '.join(f'`{k}`' for k in idle)} without `mode: additive`: read only "
@@ -5867,20 +5976,47 @@ def check_approvers(root: Path, bases: list[str], before: list["_branches.View"]
     join which changes the roles does not authorize itself. Without `roles`, `decide` and `join`
     are both the admins', the deputies' and the delegates', as before. Declared, not proven, like
     `--who`: a warning, which a person reads.
+
+    From `PRODUCT_ROLES_SINCE` pinned at a base, by product too: the action held by a role by
+    product on every area of the file, read at the head and at every base that holds it, and
+    summed (`_branches.path_areas`) -- so that a decision moved from `[all]` to `[p]` wants the
+    role on every product, as its base reads it. The areas are read only for a file whose
+    `approvers` name nobody who holds the action for the repository.
     """
     try:
-        works = [(_branches.work_at(root, b), roles_read(_branches.project_at(root, b)))
-                 for b in bases]
-        if not any(w.get("mode") == "additive" for w, _ in works):
+        pins = [_branches.project_at(root, b) for b in bases]
+        read = [(_branches.work_at(root, b), roles_read(pin)) for b, pin in zip(bases, pins)]
+        if not any(w.get("mode") == "additive" for w, _ in read):
             return
+        # The folders of `products/` at each base, read only in the additive mode: a project
+        # outside it pays no listing of `products/` per base.
+        works = [(w, on, _branches.product_dirs(root, b) if product_roles_read(pin)
+                  else frozenset()) for (w, on), b, pin in zip(read, bases, pins)]
         delegated = _branches.delegates(root)
     except _branches.BranchError as e:
         refuse(f"--base: {e}. Nothing was checked.")
         return
     allowed = {action: set().union(*(_branches.holders(w, delegated, action, on)
-                                     for w, on in works))
+                                     for w, on, _ in works))
                for action in ("decide", "join")}
-    said_by = next((w, on) for w, on in works if w.get("mode") == "additive")
+    said_by = next((w, on, by) for w, on, by in works if w.get("mode") == "additive")
+    sides: dict[int, "_branches.Side"] = {}
+
+    def side(i: int) -> "_branches.Side":
+        # The tree of a base, read once and only where a file asks for its areas; the head's
+        # is the disk's.
+        if i not in sides:
+            sides[i] = (_branches.disk_side(root, head.arts) if i < 0 else
+                        _branches.side_at(root, bases[i], before[i].arts))
+        return sides[i]
+
+    def areas(rel: str) -> frozenset:
+        found = set(_branches.path_areas(rel, side(-1)))
+        for i, view in enumerate(before):
+            if any(b.rel.replace("\\", "/") == rel for b in view.arts):
+                found |= _branches.path_areas(rel, side(i))
+        return frozenset(found)
+
     for a in sorted(head.arts, key=lambda a: a.rel):
         decided = DECIDED.get(a.type, set())
         status = a.meta.get("status")
@@ -5894,13 +6030,19 @@ def check_approvers(root: Path, bases: list[str], before: list["_branches.View"]
         action = "decide" if a.type == "decision-record" else "join"
         if named & allowed[action]:
             continue
+        on = areas(rel) if any(by for _, _, by in works) else None
+        if on is not None and named & set().union(*(
+                _branches.holders(w, delegated, action, r, on, by) for w, r, by in works if by)):
+            continue
         report.add("BR004", a.rel,
                    f"{a.id or a.rel} is `{status}` on this branch, and its `approvers` "
                    f"({', '.join(sorted(named)) or 'nobody'}) names nobody who may "
                    + ("accept a decision" if action == "decide" else "approve a change")
+                   + (f" on {', '.join(f'`{x}`' for x in sorted(on)) or f'`{_branches.AREA_ALL}`'}"
+                      if on is not None else "")
                    + f" where it left the main line: "
-                   f"{_branches.holding(said_by[0], delegated, action, said_by[1])}. Whoever "
-                   f"does not hold `{action}` leaves "
+                   f"{_branches.holding(said_by[0], delegated, action, said_by[1], on, said_by[2])}"
+                   f". Whoever does not hold `{action}` leaves "
                    + ("the decision `proposed`" if action == "decide" else "the change `draft`")
                    + ", for the join.")
 

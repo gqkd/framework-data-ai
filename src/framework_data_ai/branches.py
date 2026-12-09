@@ -20,7 +20,8 @@ root's `.framework/contribution-policy.json` and each `products/<p>/contribution
 one block in one place, and none of them reads what it would have to guess. And the areas a
 set of changes writes -- a product's folder, the platform, the root, a code repository, or
 everything (`areas_of`, `path_areas`) --, read at both trees, which the roles by product and the
-locks of the joins compare: nothing reads them in 4.16.0 yet, and whoever does says the pin.
+locks of the joins compare: the roles by product read them from 4.16.0 pinned (`product_table`,
+`can` with its areas), and whoever reads them says the pin.
 """
 from __future__ import annotations
 
@@ -36,7 +37,8 @@ from typing import Callable
 import yaml
 
 from .artifacts import Artifact, as_list, as_map, discover, parse_front_matter
-from .references import ReferenceIndex, canonical_repo, product_dirs
+from .references import ReferenceIndex, canonical_repo
+from .references import product_dirs as _declared_dirs
 
 # Where a project says that its documentation is written on branches. Its presence is the
 # switch: `BR003` asks for reservations only where it exists, and `work.py` refuses to work
@@ -51,9 +53,11 @@ WORK = ".framework/work.yaml"
 # whether a join waits for an attested reading, `thresholds` when the to-do suggests a join,
 # from 4.13.0 `merge_method` how a join merges on the forge the code of a thread it brings in,
 # and from 4.14.0 pinned `roles`, who may do what, in place of `admins` and `deputies` (`ROLES`,
-# below). Only `mode` and `admins` mean anything without the mode: the rest is read under it.
+# below); from 4.16.0 pinned `product_roles`, the roles each product gives on its folder alone
+# (`ROLES BY PRODUCT`, below). Only `mode` and `admins` mean anything without the mode: the rest
+# is read under it.
 WORK_KEYS = {"branch_prefix", "people", "mode", "admins", "deputies", "rereading", "thresholds",
-             "merge_method", "roles"}
+             "merge_method", "roles", "product_roles"}
 
 # ROLES, WHERE THE PROJECT PINS 4.14.0 OR LATER, OR NO VERSION THAT READS (`validate.ROLES_SINCE`).
 # What a person may do on the framework is one of five actions, by the moment it is done at:
@@ -74,6 +78,22 @@ WORK_KEYS = {"branch_prefix", "people", "mode", "admins", "deputies", "rereading
 # (`read_roles`), from the pin of the same commit whose `work.yaml` it hands over, as it hands
 # over the roles -- so that a branch that pins the version and writes the roles does not
 # authorize itself.
+#
+# ROLES BY PRODUCT, WHERE THE PROJECT PINS 4.16.0 OR LATER, OR NO VERSION THAT READS
+# (`validate.PRODUCT_ROLES_SINCE`). `product_roles` gives, for each folder of `products/`, the
+# roles a person holds on that product alone: `<folder>: {<role>: [people]}`. A role takes the
+# actions of the role of the same name in `roles`, where `roles` is read and written, and
+# otherwise those of the built-in one; never `administer`, which is the repository's. An action
+# taken on a set of areas (`AREA_*`, below) is held by product only where every area is
+# `prodotto:<f>` and the person holds it on each `<f>`: the root, the platform, a code repository
+# not of a product, everything -- and no area at all, which reads as everything -- want the role
+# held for the repository. What does not read gives nothing, so that a doubt closes: a key that
+# is not a folder of `products/` at the commit whose `work.yaml` is read (`by_product`, which
+# the caller reads with `product_dirs` where the pin reads the key, and leaves empty
+# otherwise), a role neither `roles` nor the framework knows, people that are not a list. A
+# delegation stays of the repository. The commands check the areas -- the forecast at the
+# opening of a join, its true diff at `--finish` and `--merge`, a thread's elements, a hotfix's
+# change -- and the validator says what does not read (`WK003`).
 ACTIONS = ("write", "implement", "decide", "join", "administer")
 # The four roles the framework brings, in the order of the matrix. Where `roles` is not read --
 # not written, or a pin below the version that reads it -- the keys of before are read as three
@@ -373,9 +393,70 @@ def role_table(work: dict | None, read_roles: bool) -> dict[str, tuple[set[str] 
             "developer": (None, set(BUILT_IN["developer"]))}
 
 
-def actions_of(work: dict | None, delegated: set[str], person: str, read_roles: bool) -> set[str]:
+def product_table(work: dict | None, read_roles: bool,
+                  by_product=frozenset()) -> dict[str, dict[str, tuple[set[str], set[str]]]]:
+    """For each folder of `by_product` that `product_roles` names, each role with its people and
+    the actions it takes there (`ROLES BY PRODUCT`, above): those of the role of the same name in
+    `roles` where `roles` is read and written, the built-in one's otherwise, `join` bringing
+    `decide`, never `administer`. A folder not in `by_product`, a value that is not a mapping, a
+    role nobody declares and people that are not a list or a mapping give nothing. Empty with
+    `by_product` empty: below the version that reads it."""
+    work = work or {}
+    written = work.get("product_roles")
+    if not by_product or not isinstance(written, dict):
+        return {}
+    declared = work.get("roles") if roles_written(work, read_roles) else {}
+    out: dict[str, dict[str, tuple[set[str], set[str]]]] = {}
+    for folder, held in written.items():
+        if str(folder) not in by_product or not isinstance(held, dict):
+            continue
+        rows: dict[str, tuple[set[str], set[str]]] = {}
+        for name, people in held.items():
+            name = str(name)
+            if name in declared:
+                role = declared[name] if isinstance(declared[name], dict) else {}
+                can = {str(a) for a in as_list(role.get("can")) if str(a) in ACTIONS}
+            elif name in BUILT_IN:
+                can = set(BUILT_IN[name])
+            else:
+                continue
+            can = (can | ({"decide"} if "join" in can else set())) - {"administer"}
+            if isinstance(people, (list, dict)) and can:
+                rows[name] = (names(people), can)
+        if rows:
+            out[str(folder)] = rows
+    return out
+
+
+def products_with(work: dict | None, person: str, action: str, read_roles: bool,
+                  by_product=frozenset()) -> set[str]:
+    """The folders of `products/` on which `person` holds `action` by a role by product."""
+    return {folder for folder, rows in product_table(work, read_roles, by_product).items()
+            if any(person in people and action in can for people, can in rows.values())}
+
+
+def _on_products(work: dict | None, person: str, action: str, read_roles: bool,
+                 areas, by_product) -> bool:
+    """Whether `person` holds `action` by product on every one of `areas`: each a product's
+    folder of `by_product` on which a role by product gives it. No area, or one that is not a
+    product's, wants the repository."""
+    if not by_product or not areas or action == "administer":
+        return False
+    folders = set()
+    for area in areas:
+        folder = str(area)[len(AREA_PRODUCT):] if str(area).startswith(AREA_PRODUCT) else None
+        if folder is None or folder not in by_product:
+            return False
+        folders.add(folder)
+    return folders <= products_with(work, person, action, read_roles, by_product)
+
+
+def actions_of(work: dict | None, delegated: set[str], person: str, read_roles: bool,
+               areas=None, by_product=frozenset()) -> set[str]:
     """What `person` may do: the union of the actions of the roles they hold, and of a
-    delegation they hold."""
+    delegation they hold -- for the repository. With `areas`, also what their roles by product
+    give on every one of them (`ROLES BY PRODUCT`, above); `areas` None is an act of the
+    repository."""
     work = work or {}
     out: set[str] = set()
     for people, can_do in role_table(work, read_roles).values():
@@ -390,24 +471,36 @@ def actions_of(work: dict | None, delegated: set[str], person: str, read_roles: 
             out |= can_do
     if person in delegated:
         out |= set(DELEGATION)
+    if areas is not None:
+        out |= {a for a in ACTIONS if a not in out
+                and _on_products(work, person, a, read_roles, areas, by_product)}
     return out
 
 
 def can(work: dict | None, delegated: set[str], person: str, action: str,
-        read_roles: bool) -> bool:
-    """Whether `person` may take `action`."""
-    return action in actions_of(work, delegated, person, read_roles)
+        read_roles: bool, areas=None, by_product=frozenset()) -> bool:
+    """Whether `person` may take `action`: for the repository, or, with `areas`, by product on
+    every one of them -- an empty set reads as everything, and wants the repository."""
+    if action in actions_of(work, delegated, person, read_roles):
+        return True
+    return areas is not None and _on_products(work, person, action, read_roles, areas,
+                                              by_product)
 
 
-def holders(work: dict | None, delegated: set[str], action: str, read_roles: bool) -> set[str]:
-    """The people, by name, who may take `action`: whoever `people`, a role or a delegation
-    names and `actions_of` gives it."""
+def holders(work: dict | None, delegated: set[str], action: str, read_roles: bool,
+            areas=None, by_product=frozenset()) -> set[str]:
+    """The people, by name, who may take `action`: whoever `people`, a role, a delegation or a
+    role by product names and `can` gives it -- on `areas` where given, for the repository
+    otherwise."""
     work = work or {}
     named = names(work.get("people")) | names(work.get("admins")) | names(work.get("deputies")) \
         | set(delegated)
     for people, _ in role_table(work, read_roles).values():
         named |= people or set()
-    return {n for n in named if can(work, delegated, n, action, read_roles)}
+    for rows in product_table(work, read_roles, by_product).values():
+        for people, _ in rows.values():
+            named |= people
+    return {n for n in named if can(work, delegated, n, action, read_roles, areas, by_product)}
 
 
 def deciders(work: dict | None, delegated: set[str], read_roles: bool = False) -> set[str]:
@@ -417,10 +510,37 @@ def deciders(work: dict | None, delegated: set[str], read_roles: bool = False) -
     return holders(work, delegated, "join", read_roles)
 
 
-def holding(work: dict | None, delegated: set[str], action: str, read_roles: bool) -> str:
+def product_holding(work: dict | None, action: str, read_roles: bool, areas,
+                    by_product=frozenset()) -> str:
+    """Who holds `action` on each of `areas` by product, as a refusal says it after `holding`:
+    for each `prodotto:<f>`, the roles by product that take it there with their people, or "no
+    role by product"; and the areas that want it held for the repository. Empty with no
+    `by_product`, below the version that reads the roles by product, or no areas."""
+    if not by_product or areas is None:
+        return ""
+    table = product_table(work, read_roles, by_product)
+    rows, apart = [], []
+    for area in sorted(areas) or [AREA_ALL]:
+        folder = area[len(AREA_PRODUCT):] if area.startswith(AREA_PRODUCT) else None
+        if folder is None or folder not in by_product:
+            apart.append(f"`{area}`")
+            continue
+        held = [f"{name} ({', '.join(sorted(people))})"
+                for name, (people, can_do) in sorted(table.get(folder, {}).items())
+                if action in can_do and people]
+        rows.append(f"on `{area}` by " + (" and ".join(held) if held else "no role by product"))
+    if apart:
+        rows.append(f"{' and '.join(apart)} {'want' if len(apart) > 1 else 'wants'} it held "
+                    "for the repository")
+    return "; ".join(rows)
+
+
+def holding(work: dict | None, delegated: set[str], action: str, read_roles: bool,
+            areas=None, by_product=frozenset()) -> str:
     """Who holds `action`, as a refusal or a finding says it: the roles that can take it, each
     with its people, and a delegation where it gives it -- and, where `roles` is not what is
-    read, that the roles are the built-in ones read from `admins` and `deputies`."""
+    read, that the roles are the built-in ones read from `admins` and `deputies`. With `areas`
+    and `by_product`, then who holds it on each area by product (`product_holding`)."""
     work = work or {}
     rows = []
     for name, (people, can_do) in role_table(work, read_roles).items():
@@ -440,7 +560,41 @@ def holding(work: dict | None, delegated: set[str], action: str, read_roles: boo
         said += ("; the roles are the built-in ones, read from `admins` and `deputies`, as "
                  + ("`roles` is not read at the version pinned" if work.get("roles") is not None
                     else "`.framework/work.yaml` writes no `roles`"))
-    return said
+    by_area = product_holding(work, action, read_roles, areas, by_product)
+    return said + (f"; {by_area}" if by_area else "")
+
+
+def product_dirs(root: Path, ref: str) -> frozenset:
+    """The folders of the first level of `products/`, under the documentation's folder, that
+    hold a file at `ref`: the keys `product_roles` may give roles on, read at the commit whose
+    `work.yaml` is read. Not `product_folders`, which turns a product's name into its folders,
+    nor `references.product_dirs`, which reads the manifests of one tree's artifacts."""
+    where = prefix(root)
+    listing = str(git(root, "ls-tree", "-r", "-z", "--name-only", "--full-tree", ref, "--",
+                      f"{where}products/"))
+    out = set()
+    for name in listing.split("\0"):
+        parts = name[len(where):].split("/") if name.startswith(where) else []
+        if len(parts) >= 3 and parts[0] == "products" and parts[1]:
+            out.add(parts[1])
+    return frozenset(out)
+
+
+def role_areas(values, *trees) -> frozenset:
+    """Areas as the roles read them: `codice:repository:product:<q>:…` becomes `prodotto:<f>`
+    for each folder whose manifest declares `<q>` in any of `trees`, each the artifacts of one
+    tree -- the code of a product's repository wants the role on that product --; a name no
+    manifest declares stays `codice:`, which wants the repository, as every other area does.
+    `work.py` hands the tree a join or a thread left the main line at alone, not its tip's: a
+    manifest renamed on the branch does not give its folder a repository it did not have."""
+    found = _folder_map(*trees)
+    out: set[str] = set()
+    for value in values:
+        name = repository_product(str(value)[len(AREA_CODE):]) \
+            if str(value).startswith(AREA_CODE) else None
+        folders = found.get(name) if name else None
+        out |= {AREA_PRODUCT + f for f in folders} if folders else {str(value)}
+    return frozenset(out)
 
 
 def work_at(root: Path, ref: str) -> dict:
@@ -770,13 +924,16 @@ def policy_at(root: Path, ref: str, split: bool) -> tuple[dict, list[tuple[str, 
 
 
 # THE AREAS A JOIN WRITES (4.16.0, §2): what a set of changes touches, in the namespace of the
-# locks -- a product, the platform, the root, a code repository, or everything. Read by nobody
-# in this version: the roles by product and the locks of the joins read them, each by its own
-# pin, as `read_roles` is said by whoever calls. A PRODUCT IS ITS FOLDER, `products/<p>/`, never
-# the name its manifest declares: the two may differ, and the rule of the paths knows the folder
-# alone. A name read in a field -- a `products:`, the `<q>` of `repository:product:<q>:…` --
-# becomes the folder of the manifest that declares it, read at both trees (`product_folders`):
-# a name two manifests declare gives both folders, one no manifest declares stays as it is.
+# locks -- a product, the platform, the root, a code repository, or everything. Read from
+# 4.16.0 pinned by the roles by product (`product_table`, `can` with its areas), and by the locks
+# of the joins after them, each by its own pin, as `read_roles` is said by whoever calls. A
+# PRODUCT IS ITS FOLDER, `products/<p>/`, never the name its manifest declares: the two may
+# differ, and the rule of the paths knows the folder alone. A name read in a field -- a
+# `products:`, the `<q>` of `repository:product:<q>:…` -- becomes the folder of the manifest
+# that declares it, read at both trees (`product_folders`): a name two manifests declare gives
+# both folders, one no manifest declares stays as it is. The roles convert the code of a
+# repository on the tree a join left the main line at alone (`role_areas`, whose caller hands
+# that tree), so that a manifest renamed on the branch does not give its folder a repository.
 # WHERE IN DOUBT, WIDER: an area wider than the truth costs a lock or a signature more, a
 # narrower one lets land who should not -- so a decision gives its fields' areas wherever it is
 # filed, and a file Claude Code loads by name what its sessions reach (`BOUND_TYPES`,
@@ -906,6 +1063,7 @@ class Side:
     arts: tuple
     read: Callable[[str], "str | None"]
     _by_rel: dict = field(default_factory=dict, init=False, repr=False)
+    _alone: object = field(default=None, init=False, repr=False)
 
     def __post_init__(self) -> None:
         self.files = frozenset(self.files)
@@ -914,6 +1072,13 @@ class Side:
 
     def art(self, rel: str) -> Artifact | None:
         return self._by_rel.get(rel)
+
+    def alone(self) -> "_Both":
+        """What the rules read on this tree alone (`_Both`), read once: the to-do asks it for
+        every element of every thread."""
+        if self._alone is None:
+            self._alone = _Both(self)
+        return self._alone
 
 
 def side_at(root: Path, ref: str, arts) -> Side:
@@ -956,7 +1121,7 @@ def product_folders(name: str, *trees) -> set[str]:
 def _folder_map(*trees) -> dict[str, set[str]]:
     out: dict[str, set[str]] = {}
     for arts in trees:
-        for name, rel in product_dirs(list(arts)).values():
+        for name, rel in _declared_dirs(list(arts)).values():
             parts = rel.replace("\\", "/").split("/")
             if len(parts) >= 2 and parts[0] == "products" and parts[1]:
                 out.setdefault(str(name), set()).add(parts[1])
@@ -1018,6 +1183,21 @@ def _bound(art: Artifact | None, both: _Both) -> set[str]:
     if NO_PRODUCTS in named:
         out.add(AREA_ROOT)
     return out | both.products(n for n in named if n not in (ALL_PRODUCTS, NO_PRODUCTS))
+
+
+class _Fields:
+    """Fields read as an artifact's front matter, for `_bound`."""
+
+    def __init__(self, meta: dict):
+        self.meta = meta
+
+
+def products_areas(products, side: Side) -> frozenset:
+    """The areas a `products:` field binds on one tree, as `_bound` reads a decision's and
+    `validate.binds` an entry's: a list the folders of its names, `[all]` or silence every product
+    and the platform, `[none]` the root. The to-do reads with it an entry of the root's or the
+    platform's register."""
+    return frozenset(_bound(_Fields({"products": products}), side.alone()))
 
 
 def repository_product(rid) -> str | None:
@@ -1193,7 +1373,7 @@ def path_areas(rel: str, side: Side) -> frozenset:
     blocks, a product's `STACK.md` or `COMMITMENTS.md` its path and the names of all its rows,
     the most that `areas` would give them; any other path as `areas` reads it, a file Claude
     Code loads and a decision anywhere included."""
-    return frozenset(_one(rel, side, _Both(side)))
+    return frozenset(_one(rel, side, side.alone()))
 
 
 def _compared(rel: str, before: Side, after: Side, both: _Both) -> set[str]:
