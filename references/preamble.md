@@ -188,11 +188,14 @@ it that changed when the file is long.
 
 Two things you apply without asking, because they destroy nothing and asking would only
 make them annoying: appending a `SIG` to `LOG`, and adding an entry to the parking lot in
-`§3` of `OPEN.md` at the root — the root and not a product's register, because what goes in
-the parking lot has not been qualified yet, and deciding which product it belongs to is
-part of qualifying it. In the additive mode both go on a parking branch, or on the thread's
-branch when they belong to its work; with none open, propose them, and ask the person to open
-one, since opening a branch takes their name. Other new documentary writes/cascades are proposed. The project's `AGENTS.md` says when the second one
+`§3` of an `OPEN.md` -- from 4.16.0 pinned, or no version that reads, of `products/<p>/OPEN.md`
+when the line is about that product alone, and of the root's when it is about several products
+or none; below that pin, always at the root, because what goes in the parking lot has not
+been qualified yet, and deciding which product it belongs to is part of qualifying it
+(`references/routing-table.md`, *Which open register*). In the additive mode both go on a
+parking branch, or on the thread's branch when they belong to its work; with none open,
+propose them, and ask the person to open one, since opening a branch takes their name.
+Other new documentary writes/cascades are proposed. The project's `AGENTS.md` says when the second one
 applies even though nobody asked you to write anything, and it says it there rather than
 here because that rule has to reach an agent answering a question with no skill running,
 which never reaches this file.
@@ -283,8 +286,10 @@ conflicts is a correction. From 4.16.0 pinned on the join's branch, or no versio
 `join --corrections` commits the corrections before each relaunch of the reviser, act by act and
 thread by thread, those shared and the rest apart, the log last, and the reviser reads the diff
 from the commit its log last read; an act is left with `join --drop-act`, which takes off its
-cascade and its corrections in one commit, with a line in the parking lot where the root's
-`OPEN.md` has a `# §3` heading, and never resolves a conflict -- with a pass left, a revert by
+cascade and its corrections in one commit, with a line in the parking lot -- in the `# §3`
+of `products/<p>/OPEN.md` where the commits it takes off write that product alone, otherwise,
+or where that register has no such heading, in the root's, where it has one --, and never
+resolves a conflict -- with a pass left, a revert by
 hand that conflicts is still a correction, and a removal no command reads, whose act the meeting
 cards still count --; every
 removal is followed by a whole pass, then at most three on the corrections alone;

@@ -4058,7 +4058,16 @@ types:
     axis: platform
     born_in: day one
     template: templates/COMMITMENTS.md
-    path: [COMMITMENTS.md]
+    path: [COMMITMENTS.md, products/<p>/COMMITMENTS.md]
+    path_since: {products/<p>/COMMITMENTS.md: "4.16.0"}
+    # FROM 4.16.0 PINNED, A ROW OF ONE PRODUCT MAY LIVE IN ITS FOLDER (`ROWS_SPLIT_SINCE`, S6):
+    # `products/<p>/COMMITMENTS.md` is a second placement, read where the project pins 4.16.0
+    # or later, or no version that reads (`path_since`, which `validate.placements` reads);
+    # below, the file is a `LOC001`, as before. A row there reads as one at the root: it
+    # carries its `products` all the same -- the folder does not replace it, and `XP006` still
+    # asks for it --, since `XP005`, `XP007`, `REF006` and the triage of an `ICG` read the field
+    # wherever the row is. A `CMT` declared by two files is a `REG017` on each after the first.
+    # `migrate.py --split` moves the rows whose `products` names one product.
     lifecycle: living
     status: [active]
     # THE THIRD REGISTER TO MAKE THIS MOVE, AND FOR THE THIRD TIME THE SAME REASON. The
@@ -4171,7 +4180,17 @@ types:
     axis: platform
     born_in: the first time a tool is named, which is usually earlier than anybody thinks
     template: templates/STACK.md
-    path: [STACK.md]
+    path: [STACK.md, products/<p>/STACK.md]
+    path_since: {products/<p>/STACK.md: "4.16.0"}
+    # FROM 4.16.0 PINNED, A ROW OF ONE PRODUCT MAY LIVE IN ITS FOLDER (`ROWS_SPLIT_SINCE`, S6):
+    # `products/<p>/STACK.md` is a second placement, read where the project pins 4.16.0 or
+    # later, or no version that reads (`path_since`, which `validate.placements` reads); below,
+    # the file is a `LOC001`, as before. A row there reads as one at the root and carries its
+    # `used_by` all the same. A key of `stack:` in a product's file and in the root's, whose
+    # row's `used_by` there names that product, every product or none, is a `REG017` on the
+    # product's: two rows on one capability for that product. Two products may each have a row
+    # on the same capability, with different tools, one of them at the root. `migrate.py --split`
+    # moves the rows whose `used_by` names one product; the tables of the body by hand.
     lifecycle: living
     status: [active]
     sections: [chosen, unratified, ruled-out]

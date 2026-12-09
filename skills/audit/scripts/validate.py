@@ -262,7 +262,8 @@ CODE_REPOSITORY_SINCE = "4.16.0"
 # in one commit for each set of owners -- an act whose cascade wrote the lines a hunk replaces or
 # stands beside, a thread, several of them, nobody -- and the review's log last; `join
 # --drop-act <ID>` takes an act off with its cascade and its corrections in one commit, a parking
-# line in it where the root's `OPEN.md` has a `# §3` heading, and never settles a conflict. Each
+# line in it under the `# §3` heading of the register of the one product those commits write --
+# `products/<p>/OPEN.md` -- or else of the root's `OPEN.md`, and never settles a conflict. Each
 # pass after the first whole one reads only what changed. Read on the join's branch, as `work.py`
 # reads what is left of a join: the join that adopts it holds it. Below, both commands refuse,
 # and the skill and the reviser work as before.
@@ -291,6 +292,15 @@ UNREGISTERED_REASON_SINCE = "4.16.0"
 # anywhere. The root's covers everything still, and keeps `require_all`, which a product's file
 # does not hold. `AN001` and `AN002` name the file that carries the row. Below, the root's alone.
 ANNOTATIONS_SPLIT_SINCE = "4.16.0"
+# FROM 4.16.0 THE ROWS OF ONE PRODUCT MAY LIVE IN ITS FOLDER (`ROWS_SPLIT_SINCE`, S6):
+# `products/<p>/STACK.md` and `products/<p>/COMMITMENTS.md` are placements of their types from
+# this version pinned, as the registry's `path_since` says and `placements` reads -- below, each
+# is a `LOC001`, as before. A row there reads as one at the root and carries its field, `used_by`
+# or `products`. `REG017` says a `CMT` declared by two files, and a key of `stack:` in a
+# product's file and in the root's, where the root's row binds that product too; two products may
+# each keep a row on one capability, one of them at the root. In the additive mode a thread
+# writes a product's rows as the root's, as effects: `BR005` says one of those files it created.
+ROWS_SPLIT_SINCE = "4.16.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -2810,6 +2820,27 @@ def check_commitments_and_risks(arts: list[Artifact], report: Report,
             if isinstance(row, dict)}
     risk_files = [a for a in arts if a.type == "risk-register"]
 
+    # FROM 4.16.0 PINNED A `CMT` IS DECLARED BY ONE FILE (`REG017`, `ROWS_SPLIT_SINCE`): a
+    # product's rows may live in `products/<p>/COMMITMENTS.md`, and a `CMT` in two files was read
+    # from whichever came last, in silence -- the map above keeps doing so, so that what `XP005`
+    # and `XP007` read does not move. Said on each file after the first, by its path, as
+    # `REG007` says an entry.
+    if rules_hold(project or {}, ROWS_SPLIT_SINCE):
+        first: dict[str, str] = {}
+        for a in sorted((a for a in arts if a.type == "commitments"),
+                        key=lambda a: a.rel.replace("\\", "/")):
+            for cid in as_map(a.meta.get("commitments")):
+                if cid not in first:
+                    first[cid] = a.rel
+                    continue
+                report.add("REG017", a.rel,
+                           f"{cid} is also declared by {first[cid]}. A commitment is one row, "
+                           "and every reader of it -- the risk that names it, the triage of "
+                           "an `ICG`, a reference -- finds one of the two and not the other, "
+                           "whichever was read last. Keep the row in one file: in "
+                           "`products/<p>/COMMITMENTS.md` when it binds that product alone, "
+                           "else at the root.")
+
     # WHICH PROMISES HAVE SOMEBODY BEHIND THEM. A risk that names a commitment is the
     # exposure owned; `closed` and `expired` are the two states that say it is not owned any
     # more, the same pair `REF006` already excludes. Read across every register and not only
@@ -3293,7 +3324,17 @@ def placement_pattern(one: str) -> re.Pattern:
     return re.compile("^" + s + "$")
 
 
-def check_placement(arts: list[Artifact], registry: dict, report: Report) -> int:
+def placements(spec: dict, project: dict | None) -> list[str]:
+    """The placements of a type, its `path`, that hold for this project: each but those whose
+    version in `path_since` the project does not pin (`rules_hold`), in their order. The one
+    reader of `path_since`: a placement a version brought is a `LOC001` below it, as before."""
+    since = spec.get("path_since") if isinstance(spec.get("path_since"), dict) else {}
+    return [one for one in as_list(spec.get("path"))
+            if one not in since or rules_hold(project or {}, str(since[one]))]
+
+
+def check_placement(arts: list[Artifact], registry: dict, report: Report,
+                    project: dict | None = None) -> int:
     """Where an artifact sits, against where its type says it lives.
 
     THE FILE THAT PRODUCED THIS WAS NOT BROKEN, IT WAS SOMEWHERE ELSE. A working directory
@@ -3319,6 +3360,9 @@ def check_placement(arts: list[Artifact], registry: dict, report: Report) -> int
     pinned, those under a product's folder in `products/<p>/expected-findings.yaml` too --
     with the reason and what would end it, which is a door that did not exist when this check
     was first proposed and is what makes it affordable now.
+
+    The placements are those the project's pin holds (`placements`): from 4.16.0 pinned a
+    product's `STACK.md` and `COMMITMENTS.md` among them (`ROWS_SPLIT_SINCE`).
     """
     types = registry["types"]
     exempt = sum(1 for spec in types.values() if spec.get("path_not_enforced"))
@@ -3327,7 +3371,7 @@ def check_placement(arts: list[Artifact], registry: dict, report: Report) -> int
         if not spec or not spec.get("path") or spec.get("path_not_enforced"):
             continue
         rel = a.rel.replace("\\", "/")
-        where = as_list(spec["path"])
+        where = placements(spec, project)
         if any(placement_pattern(one).match(rel) for one in where):
             continue
         report.add("LOC001", a.rel,
@@ -3343,7 +3387,7 @@ def check_placement(arts: list[Artifact], registry: dict, report: Report) -> int
 
 
 def check_product_of_the_directory(arts: list[Artifact], registry: dict,
-                                   report: Report) -> None:
+                                   report: Report, project: dict | None = None) -> None:
     """An artifact filed under one product's directory while declaring another.
 
     `REG008` IS THIS RULE, WRITTEN FOR AN ENTRY INSTEAD OF FOR A DOCUMENT. A register scoped
@@ -3365,7 +3409,10 @@ def check_product_of_the_directory(arts: list[Artifact], registry: dict,
     WHAT IT COVERS, AND IT IS WIDER THAN IT LOOKS. Seventeen of the thirty types carry `<p>` in
     their placement, so for seventeen the directory names the product. That includes the ones
     a register-shaped rule would never reach: a change contract, a data contract, a release
-    note, an impact classification.
+    note, an impact classification. From 4.16.0 pinned two more, `STACK.md` and
+    `COMMITMENTS.md` in a product's folder (`ROWS_SPLIT_SINCE`): the placements read are those
+    the pin holds (`placements`), so below it the folder names no product and `LOC001` says the
+    file.
     """
     types = registry["types"]
     for a in arts:
@@ -3380,7 +3427,7 @@ def check_product_of_the_directory(arts: list[Artifact], registry: dict,
         # the path: the pattern says which segment is `<p>`, so a repository keeping its
         # products somewhere the registry does not describe gets `LOC001` and not this.
         here = None
-        for one in as_list(spec.get("path")):
+        for one in placements(spec, project):
             parts = one.strip().split("/")
             if "<p>" not in parts:
                 continue
@@ -4523,18 +4570,53 @@ def check_triage(arts: list[Artifact], report: Report, *, references=None) -> No
                    "`not-a-candidate`, which is what stops the next cycle re-reading them.")
 
 
-def check_stack(arts: list[Artifact], report: Report) -> None:
+def check_stack(arts: list[Artifact], report: Report, project: dict | None = None) -> None:
     """What a stack entry's `status` claims, against what it carries.
 
     The template says a `chosen` row names the decision that chose it and an `unratified`
     row is one nobody decided. The schema requires neither, so `status: chosen` with nothing
     behind it validates -- which is the ambiguity this artifact was added to remove, arriving
     back through the field that was supposed to remove it.
+
+    From 4.16.0 pinned (`ROWS_SPLIT_SINCE`) a product's rows may live in
+    `products/<p>/STACK.md`, and a key in a product's file and in the root's, where the root's
+    row binds that product too -- its `used_by` names it, by its folder or by the name its
+    manifest declares, names every product, or names none --, is a `REG017` on the product's:
+    two rows on one capability for that product. Two products may each have a row on a
+    capability, with tools of their own, one of them at the root: nobody resolves a key of
+    `stack:` by its bare name.
     """
     accepted = {a.id for a in arts
                 if a.type == "decision-record" and a.meta.get("status") == "accepted" and a.id}
     known_dec = {a.id for a in arts if a.type == "decision-record" and a.id}
     products = {p for a in arts for p in as_list(a.meta.get("products"))}
+
+    if rules_hold(project or {}, ROWS_SPLIT_SINCE):
+        stacks = [a for a in arts if a.type == "operational-stack"]
+        at_root = {cap: row for a in stacks if a.rel.replace("\\", "/") == "STACK.md"
+                   for cap, row in as_map(a.meta.get("stack")).items()}
+        names: dict[str, set[str]] = {}
+        for name, where in product_dirs(arts).values():
+            bits = where.replace("\\", "/").split("/")
+            if len(bits) >= 2 and bits[0] == "products":
+                names.setdefault(bits[1], set()).add(str(name))
+        for a in sorted(stacks, key=lambda a: a.rel.replace("\\", "/")):
+            parts = a.rel.replace("\\", "/").split("/")
+            if not (len(parts) == 3 and parts[0] == "products" and parts[2] == "STACK.md"):
+                continue
+            mine = {parts[1]} | names.get(parts[1], set())
+            for cap in sorted(set(as_map(a.meta.get("stack"))) & set(at_root)):
+                row = at_root[cap]
+                used = {str(n) for n in as_list(row.get("used_by") if isinstance(row, dict)
+                                                 else None) if n is not None}
+                if used and ALL_PRODUCTS not in used and not used & mine:
+                    continue        # the root's row is another product's: a tool of its own
+                report.add("REG017", a.rel,
+                           f"{cap!r} is also a row of the root's STACK.md. For {parts[1]!r} "
+                           "there are then two rows on one capability, and which tool it "
+                           "reaches for depends on which file is read. Keep one: here when "
+                           f"the row is {parts[1]!r}'s alone, and take {parts[1]!r} off the "
+                           "root's `used_by`; else at the root.")
 
     for a in arts:
         if a.type != "operational-stack":
@@ -5217,7 +5299,7 @@ def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, sc
 
     check_approvers(root, bases, before, head, report)
 
-    check_additive(root, bases, before, head, branch, report)
+    check_additive(root, bases, before, head, branch, report, project)
     check_mandate_moves(root, tip, bases, before, head, branch, report, project)
 
     if work is None:
@@ -5492,7 +5574,8 @@ def _not_additive(old: Artifact, new: Artifact) -> list[str]:
 
 
 def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
-                   head: "_branches.View", branch: str, report: Report) -> None:
+                   head: "_branches.View", branch: str, report: Report,
+                   project: dict | None = None) -> None:
     """`BR005`: in the additive mode, a thread's branch changes a living document only by adding.
 
     Against every point where it left the main line, and said only where the change is not an
@@ -5501,6 +5584,11 @@ def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
     branch deleted or moved is not an addition either. Not on the branch of a join, which is
     where living documents are rewritten. After a `sync` resolved by hand the point is the main
     line merged in, so a resolution that drops lines the main line brought is said too.
+
+    From 4.16.0 pinned on the branch (`ROWS_SPLIT_SINCE`), a product's `COMMITMENTS.md` or
+    `STACK.md` the branch created is not an addition either: its rows are effects, as the
+    root's, on a file the main line holds -- the root's while the product has none --, and the
+    file is created by a join or by `migrate.py --split --apply`. Below, as before.
     """
     try:
         works = [_branches.work_at(root, b) for b in bases]
@@ -5517,6 +5605,7 @@ def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
     # A parking branch -- what belongs to no thread: new information, a new entry, a line in
     # `LOG`, parking lines -- is checked as a thread's is.
     norm = lambda a: a.rel.replace("\\", "/")
+    rows = rules_hold(project or {}, ROWS_SPLIT_SINCE)
     found: dict[str, list[str]] = {}
     for n, view in enumerate(before):
         here = {}
@@ -5531,6 +5620,15 @@ def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
                                    "a join"]
             else:
                 here[norm(old)] = _not_additive(old, new)
+        for rel in now:
+            parts = rel.split("/")
+            if rows and rel not in was and len(parts) == 3 and parts[0] == "products" \
+                    and parts[2] in ("COMMITMENTS.md", "STACK.md"):
+                here[rel] = [f"created: from {ROWS_SPLIT_SINCE} pinned the rows of a "
+                             f"product's {parts[2]} are written as the root's, as effects on "
+                             "a file the main line holds -- the root's while the product has "
+                             "none of its own --, and the file is created by a join or by "
+                             "`migrate.py --split --apply`"]
         # Said only where every point the branch left from finds something.
         found = here if n == 0 else {rel: found[rel] for rel in found if here.get(rel)}
     for rel, reasons in sorted(found.items()):
@@ -6280,8 +6378,8 @@ def main() -> int:
     check_open_register(arts, report, project)
     check_manifest_derived_fields(arts, report)
     unanswerable = check_unanswerable(arts, registry, report, project)
-    unenforced = check_placement(arts, registry, report)
-    check_product_of_the_directory(arts, registry, report)
+    unenforced = check_placement(arts, registry, report, project)
+    check_product_of_the_directory(arts, registry, report, project)
     attestations = read_attestations(arts, repo)
     uncommitted, gaps = check_review_gap(attestations, repo, report, changed_files, quiet)
     check_pr_review(gaps, changed_files, report)
@@ -6295,7 +6393,7 @@ def main() -> int:
     check_decisions_leave_open(arts, report, project)
     check_commitments_and_risks(arts, report, project)
     check_triage(arts, report, references=references)
-    check_stack(arts, report)
+    check_stack(arts, report, project)
     check_cross_product(arts, report, project)
     check_roadmap(arts, report, project)
     work = load_work(root, report, project)

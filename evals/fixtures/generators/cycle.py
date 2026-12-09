@@ -63,7 +63,7 @@ working on.
 | What the product does and for whom | `products/atlas/PBR.md` |
 | What a term or a metric means | `GLOSSARY.md` |
 | What a piece of data guarantees | `products/atlas/contracts/DC-001-atlas-scores.md` |
-| What was promised to a customer | `COMMITMENTS.md` |
+| What was promised to a customer | `COMMITMENTS.md` and, from 4.16.0 pinned, or no version that reads, `products/<p>/COMMITMENTS.md`, which holds the commitments of that product alone |
 | **What is NOT decided** | `OPEN.md` |
 | What you are authorized to build right now | `products/atlas/changes/CHG-NNN.md` |
 

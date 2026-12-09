@@ -6182,17 +6182,21 @@ def _placement_is_declared_and_true():
         return problems + ["no fixture roots could be built: the check is not running"]
     seen = 0
     for root in roots:
-        scan = v.load_scan(REGISTRY, v.load_project(root))
+        # The placements each fixture's pin holds, as `LOC001` reads them: one a version
+        # brought (`path_since`) is not where a type lives below it.
+        project = v.load_project(root)
+        scan = v.load_scan(REGISTRY, project)
         for a in v.discover(root, scan, REGISTRY, v.Report({})):
             spec = REGISTRY["types"].get(a.type or "")
             if not spec or not spec.get("path") or spec.get("path_not_enforced"):
                 continue
             seen += 1
             rel = a.rel.replace("\\", "/")
-            if not any(v.placement_pattern(one).match(rel) for one in spec["path"]):
+            where = v.placements(spec, project)
+            if not any(v.placement_pattern(one).match(rel) for one in where):
                 problems.append(
                     f"{root.name}/{rel}: a {a.type} sits where the registry does not say one "
-                    f"lives ({' or '.join(spec['path'])}). Either the file is misfiled or the "
+                    f"lives ({' or '.join(where)}). Either the file is misfiled or the "
                     "placement is wrong, and the second is how this field came to be false "
                     "about two types for months")
     if seen < 100:
@@ -6244,7 +6248,7 @@ def _misplaced_artifact_is_reported():
     rep = v.Report({})
     art = v.Artifact(Path("x"), "anywhere/else.md",
                      {"artifact_type": "roadmap"}, "")
-    exempt = v.check_placement([art], fake, rep)
+    exempt = v.check_placement([art], fake, rep, {})
     if rep.findings:
         problems.append("a type declared `path_not_enforced` was still reported: the key is "
                         "the framework saying it cannot write the pattern, and reporting "
@@ -21824,6 +21828,11 @@ def _areas_of_both_trees():
     if not filed or set(B.BOUND_TYPES) != filed:
         problems.append(f"branches.BOUND_TYPES is {sorted(B.BOUND_TYPES)}, the registry files "
                         f"{sorted(filed)} under decisions/DEC- and initiatives/")
+    if not all(hasattr(migrate, n) for n in ("POLICY_REL", "PRODUCT_POLICY", "RESERVED_NAMES")) \
+            or ((migrate.POLICY_REL, migrate.PRODUCT_POLICY) != (B.POLICY, B.PRODUCT_POLICY)
+            or set(migrate.RESERVED_NAMES) != {B.ALL_PRODUCTS, B.NO_PRODUCTS}):
+        problems.append("migrate.py's POLICY_REL, PRODUCT_POLICY and RESERVED_NAMES are not "
+                        "branches.py's POLICY, PRODUCT_POLICY, ALL_PRODUCTS and NO_PRODUCTS")
     contract = yaml.safe_load((ROOT / "schemas" / "memory-contracts.yaml").read_text())
     if contract["definitions"]["repository-id"]["pattern"] != f"^{B.REPOSITORY_ID.pattern}$":
         problems.append("branches.REPOSITORY_ID is not the contract's repository-id")
@@ -22462,6 +22471,768 @@ def _p9_product_annotations_written_alike():
         for word in words:
             if word not in text:
                 problems.append(f"{rel} does not name {word}")
+    return problems
+
+
+# --- 4.16.0 passo 10, S4 S6 S7: il parcheggio e le righe per prodotto, l'aiutante ---
+
+def _p10_register(name: str, numbered: bool = True) -> str:
+    """A product's register: no entry, a parking lot under the level-one heading `sync` keeps
+    parking lines under where `numbered`, a plain one otherwise."""
+    return ("---\nschema: framework/open-register/v1\nartifact_type: open-register\n"
+            "lifecycle: living\nstatus: active\nowners: [o]\ncreated: 2026-06-01 09:00\n"
+            "last_review: 2026-06-01 09:00\nclassification: internal\nentries: {}\n---\n\n"
+            f"# Open of {name}\n\n{'# §3 · ' if numbered else '## '}Parking lot\n\n"
+            f"- first line of {name}\n")
+
+
+def _p10_manifest(name: str) -> str:
+    return ("schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+            f"lifecycle: living\nstatus: active\nproducts: [{name}]\nname: {name}\nowners: [o]\n"
+            "created: 2026-01-01 09:00\nlast_review: 2026-01-01 09:10\n")
+
+
+def _p10_products(tree: Path, root_line: bool = False) -> None:
+    """Two products on the join's line, `p` and `q`, each with its manifest, its register with
+    a `# §3` and a file of plain lines, `RSK.md`, committed with the views; `root_line`, in the
+    same commit a parking line added to the root's register, as a thread adds one."""
+    for name in ("p", "q"):
+        _partial_put(tree / "products" / name / "product.yaml", _p10_manifest(name).splitlines())
+        (tree / "products" / name / "OPEN.md").write_text(_p10_register(name), encoding="utf-8")
+        _partial_put(tree / "products" / name / "RSK.md", [f"{name}{i}" for i in range(1, 15)])
+    if root_line:
+        register = (tree / "OPEN.md").read_text(encoding="utf-8")
+        (tree / "OPEN.md").write_text(register.replace(
+            "- first line\n", "- first line\n- a line a thread parked\n", 1), encoding="utf-8")
+    _resume_views(tree)
+    _commit_all(tree, "the products")
+
+
+def _p10_cascade(tree: Path, ident: str, edits: dict, views: bool = False) -> str:
+    """The cascade of `ident` on the join's line, `edits` as `_partial_commit` takes them; with
+    `views`, the views regenerated in it."""
+    for rel, edit in edits.items():
+        path = tree / rel
+        if callable(edit):
+            _partial_put(path, edit(_partial_lines(path)))
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(edit, encoding="utf-8")
+    if views:
+        _resume_views(tree)
+    _commit_all(tree, f"join: the cascade of {ident}")
+    return _g(tree, "rev-parse", "HEAD").stdout.strip()
+
+
+def _p10_parked(path: Path, ident: str, number: str = "ricongiungimento-1") -> bool:
+    """Whether the register at `path` ends its `# §3` with the parking line of `ident`."""
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8")
+    line = f"- {ident}: taken off {number} after its review, to take up again."
+    at = text.find("\n# §3")
+    if at < 0 or line not in text[at:]:
+        return False
+    section = text[at + 1:]
+    end = section.find("\n# ", 1)
+    section = section if end < 0 else section[:end]
+    rows = [x for x in section.splitlines() if x.strip() and not set(x.strip()) <= {"-"}]
+    return bool(rows) and rows[-1] == line
+
+
+@check("from 4.16.0 pinned on the join's branch, the parking line of an act taken off goes to the register of the one product its commits write -- each read against its parent, so that a line a thread parked at the root and the union the views rewrite do not count --, else to the root's; a product's register with no # §3 sends it to the root's, and says the join writes the root too; join --from --drop-act and join --drop --drop-act place it alike")
+def _p10_parking_by_product():
+    problems = []
+    since, below = _partial_since()
+    v = _load(VALIDATE, "validate_for_p10_parking")
+    B = v._branches
+    if not since or not below:
+        return [f"no version from which an act is taken off ({since}), or none before it "
+                f"({below})"]
+    scan = v.load_scan(REGISTRY, {})
+
+    def areas_of(where: Path, commit: str) -> set:
+        arts = lambda ref: B.snapshot(where, ref, REGISTRY, scan)
+        return set(B.areas_of(where, f"{commit}^", commit, arts(f"{commit}^"),
+                              arts(commit)).values)
+
+    plus = lambda n, words: _partial_set({n: f"{words}"})
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _ = _partial_world(tmp, since, since)
+        _p10_products(tree, root_line=True)
+        # DEC-910 of p alone: its decision and p's file.
+        dec = _area_decision("DEC-910", "[p]")
+        _p10_cascade(tree, "DEC-910", {"decisions/DEC-910.md": dec,
+                                       "products/p/RSK.md": plus(2, "p2 by DEC-910")}, views=True)
+        # DEC-913 of p alone, whose cascade adds an open entry to p's register: the views write
+        # the union of the root's register again in the same commit.
+        register = (tree / "products" / "p" / "OPEN.md").read_text(encoding="utf-8")
+        c913 = _p10_cascade(tree, "DEC-913", {"products/p/OPEN.md": register.replace(
+            "entries: {}\n", "entries:\n  OD-002:\n    status: open\n    cost_to_reverse: low\n"
+            "    default_in_force: none\n", 1)}, views=True)
+        if "OPEN.md" not in _g(tree, "diff", "--name-only", f"{c913}^", c913).stdout.split():
+            problems.append("the cascade of DEC-913 did not write the union of the root's "
+                            "register: the mixed case is not built")
+        _p10_cascade(tree, "DEC-911", {"products/p/RSK.md": plus(5, "p5 by DEC-911"),
+                                       "products/q/RSK.md": plus(5, "q5 by DEC-911")})
+        _p10_cascade(tree, "DEC-912", {"products/p/RSK.md": plus(8, "p8 by DEC-912"),
+                                       "notes/e.md": plus(2, "e2 by DEC-912")})
+        _p10_cascade(tree, "DEC-914", {"products/p/RSK.md": plus(11, "p11 by DEC-914")})
+        _p10_cascade(tree, "DEC-915", {"products/p/RSK.md": plus(13, "p13 by DEC-915")})
+        root_open, p_open = tree / "OPEN.md", tree / "products" / "p" / "OPEN.md"
+
+        def drop(ident: str) -> tuple[int, str, str]:
+            rc, out = _work(a, "join", "--who", "Owner", "--drop-act", ident)
+            return rc, out, _g(tree, "rev-parse", "HEAD").stdout.strip()
+
+        # An act of p: the line at the end of p's `# §3`, in the removal's commit; the root's
+        # register untouched, the removal of p alone; the message names the register.
+        was = root_open.read_bytes()
+        rc, out, head = drop("DEC-910")
+        if rc or not _p10_parked(p_open, "DEC-910") or root_open.read_bytes() != was \
+                or "products/p/OPEN.md" not in _g(tree, "diff", "--name-only", f"{head}^",
+                                                  head).stdout.split():
+            problems.append(f"--drop-act of an act of p alone: the line is not at the end of "
+                            f"`# §3` of products/p/OPEN.md in the removal's commit, or the "
+                            f"root's register changed (exit {rc}): {out[-400:]!r}")
+        if "Parked at the end of `# §3` in products/p/OPEN.md" not in out:
+            problems.append(f"the removal does not name products/p/OPEN.md: {out[-300:]!r}")
+        if not rc and areas_of(a, head) != {B.AREA_PRODUCT + "p"}:
+            problems.append(f"the removal of an act of p writes {sorted(areas_of(a, head))}, "
+                            "not p alone")
+        # The mixed join: a thread parked a line at the root, the cascade rewrote the union.
+        rc, out, head = drop("DEC-913")
+        if rc or not _p10_parked(p_open, "DEC-913") or _p10_parked(root_open, "DEC-913"):
+            problems.append(f"--drop-act of an act of p, on a join where a thread parked at the "
+                            f"root and the cascade rewrote the union: the line is not in p's "
+                            f"register (exit {rc}): {out[-400:]!r}")
+        elif areas_of(a, head) != {B.AREA_PRODUCT + "p"}:
+            problems.append(f"the removal of DEC-913 writes {sorted(areas_of(a, head))}, not p "
+                            "alone")
+        # An act of p and q, and one with a file of the root: the root's register.
+        for ident in ("DEC-911", "DEC-912"):
+            rc, out, _ = drop(ident)
+            if rc or not _p10_parked(root_open, ident) or _p10_parked(p_open, ident) \
+                    or "in the root's OPEN.md" not in out:
+                problems.append(f"--drop-act of {ident}, not of p alone: the line is not at the "
+                                f"end of the root's `# §3` (exit {rc}): {out[-400:]!r}")
+        # p's register with no `# §3`: the root's, and said.
+        p_open.write_text(p_open.read_text(encoding="utf-8").replace("# §3 · Parking lot",
+                                                                      "## Parking lot"),
+                          encoding="utf-8")
+        _commit_all(tree, "p's register without its numbers")
+        rc, out, _ = drop("DEC-914")
+        if rc or not _p10_parked(root_open, "DEC-914") or "DEC-914" in p_open.read_text(
+                encoding="utf-8"):
+            problems.append(f"--drop-act of an act of p whose register has no `# §3`: the line "
+                            f"is not at the root's (exit {rc}): {out[-400:]!r}")
+        if "products/p/OPEN.md has no level-one heading" not in out \
+                or "now writes the root too" not in out:
+            problems.append(f"the removal does not say that p's register has no `# §3` and that "
+                            f"the join now writes the root: {out[-400:]!r}")
+        # Neither: no line, as before.
+        root_open.write_text(root_open.read_text(encoding="utf-8").replace(
+            "# §3 · Parking lot", "## Parking lot"), encoding="utf-8")
+        _commit_all(tree, "the root's register without its numbers")
+        was_root, was_p = root_open.read_bytes(), p_open.read_bytes()
+        rc, out, _ = drop("DEC-915")
+        if rc or "No parking line" not in out or root_open.read_bytes() != was_root \
+                or p_open.read_bytes() != was_p:
+            problems.append(f"--drop-act with no `# §3` anywhere: exit {rc}, {out[-300:]!r}")
+
+    # `join --from <n> --drop-act`: the act of p left, its line in p's register of the resume.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _, origin = _resume_world(tmp, since)
+        _p10_products(tree)
+        _p10_cascade(tree, "DEC-920", {"products/p/RSK.md": plus(3, "p3 by DEC-920")})
+        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        if rc:
+            problems.append(f"join --abandon (exit {rc}): {out[-300:]!r}")
+        else:
+            rc, out = _work(a, "join", "--who", "Owner", "--from", "1", "--drop-act", "DEC-920")
+            new = tmp / "projects" / "docs--ricongiungimento-2"
+            if rc or not _p10_parked(new / "products" / "p" / "OPEN.md", "DEC-920") \
+                    or _p10_parked(new / "OPEN.md", "DEC-920") \
+                    or "Parked at the end of `# §3` in products/p/OPEN.md" not in out:
+                problems.append(f"join --from 1 --drop-act of an act of p: the line is not in "
+                                f"p's register (exit {rc}): {out[-600:]!r}")
+
+    # `join --drop <thread> --drop-act`: the same.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, origin, sha = _drop_world(tmp)
+        _p10_products(tree)
+        _p10_cascade(tree, "DEC-963", {"products/p/RSK.md": plus(3, "p3 by DEC-963")})
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-h", "--drop-act", "DEC-963")
+        new = tmp / "projects" / "docs--ricongiungimento-2"
+        if rc or not _p10_parked(new / "products" / "p" / "OPEN.md", "DEC-963") \
+                or _p10_parked(new / "OPEN.md", "DEC-963") \
+                or "Parked at the end of `# §3` in products/p/OPEN.md" not in out:
+            problems.append(f"join --drop a-h --drop-act of an act of p: the line is not in p's "
+                            f"register (exit {rc}): {out[-600:]!r}")
+    return problems
+
+
+
+def _p10_stack(rows: dict, title: str = "# Operational stack") -> str:
+    """A `STACK.md`: its rows, `{key: (tool, used_by)}`, and the three sections the type asks."""
+    body = "".join(f"  {k}:\n    tool: {tool}\n    status: unratified\n"
+                   + (f"    used_by: {used}\n" if used is not None else "")
+                   for k, (tool, used) in rows.items())
+    return ("---\nschema: framework/operational-stack/v1\nartifact_type: operational-stack\n"
+            "lifecycle: living\nstatus: active\nowners: [o]\ncreated: 2026-01-01 09:00\n"
+            "last_review: 2026-01-01 09:00\nclassification: internal\nstack:\n" + body
+            + f"---\n\n{title}\n\n<!-- section: chosen -->\n## 1 · Chosen\n\n"
+              "<!-- section: unratified -->\n## 2 · In use, never decided\n\n"
+              "<!-- section: ruled-out -->\n## 3 · Ruled out\n")
+
+
+def _p10_commitments(rows: dict, document: str | None = None) -> str:
+    """A `COMMITMENTS.md`: its rows, `{CMT: products}`, each with its heading and its table in
+    the body under `## Register`; `document`, a `products:` of the document."""
+    fm = "".join(f"  {c}:\n    to: a customer\n    status: open\n    products: {named}\n"
+                 for c, named in rows.items())
+    body = "".join(f"### {c} · A promise\n\n| Field | Content |\n|---|---|\n"
+                   f"| **What was promised** | {c}, in the words used |\n\n" for c in rows)
+    return ("---\nschema: framework/commitments/v1\nartifact_type: commitments\n"
+            "lifecycle: living\nstatus: active\n"
+            + (f"products: {document}\n" if document else "")
+            + "owners: [o]\ncreated: 2026-01-01 09:00\nlast_review: 2026-01-01 09:00\n"
+              "classification: confidential\ncommitments:\n" + fm
+            + "---\n\n# Commercial commitments made\n\n## Register\n\n" + body)
+
+
+def _p10_validate(pin: str, files: dict) -> dict | None:
+    """The validator over a repository of two products, `p` and `q`, pinned at `pin`, with
+    `files`."""
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        for rel, text in {"framework.yaml": f"framework_version: {pin}\n",
+                          "products/p/product.yaml": _p10_manifest("p"),
+                          "products/q/product.yaml": _p10_manifest("q"), **files}.items():
+            (root / rel).parent.mkdir(parents=True, exist_ok=True)
+            (root / rel).write_text(text, encoding="utf-8")
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", tmp, "--json",
+                            "--stale-days", "36500"], capture_output=True, text=True)
+        if r.returncode not in (0, 1) or not r.stdout.strip():
+            return None
+        return json.loads(r.stdout)
+
+
+@check("from 4.16.0 a product keeps its own stack and commitments rows")
+def _p10_rows_by_product():
+    # S6: `products/<p>/STACK.md` and `products/<p>/COMMITMENTS.md` are placements from the
+    # version that brings them, `LOC001` below; a `CMT` in two files and a key of `stack:` in a
+    # product's and in the root's, whose row there binds that product too, are `REG017` -- two
+    # products may each have a row on a capability, one of them at the root.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p10_rows")
+    since = getattr(v, "ROWS_SPLIT_SINCE", None)
+    if not since or not hasattr(v, "placements"):
+        return ["validate.py has no ROWS_SPLIT_SINCE or placements"]
+    below = _previous_version(since)
+    if not below:
+        return [f"no version before {since} in the registry's history"]
+    files = {
+        "STACK.md": _p10_stack({"query-engine": ("DuckDB", "[all]"),
+                                "orchestration": ("Airflow", "[p, q]"),
+                                "scheduler": ("Cron", "[q]")}),
+        "products/p/STACK.md": _p10_stack({"query-engine": ("Postgres", "[p]"),
+                                           "table-format": ("Iceberg", "[p]"),
+                                           "scheduler": ("Airflow", "[p]")}),
+        "products/q/STACK.md": _p10_stack({"table-format": ("Delta", "[q]")}),
+        "COMMITMENTS.md": _p10_commitments({"CMT-001": "[all]", "CMT-002": "[p, q]"}),
+        "products/p/COMMITMENTS.md": _p10_commitments({"CMT-001": "[p]", "CMT-003": "[p]"}),
+        "products/q/COMMITMENTS.md": _p10_commitments({"CMT-004": "[q]"}, document="[p]"),
+    }
+    seen, said = {}, {}
+    for pin in (since, below):
+        report = _p10_validate(pin, files)
+        if report is None:
+            return problems + [f"pinned at {pin}, the validator returned nothing"]
+        seen[pin] = {(f["code"], f["path"]): f for f in report["findings"]}
+        said[pin] = [f["message"] for f in report["findings"] if f["code"] == "REG017"]
+    if any("'scheduler'" in m for m in said[since]):
+        problems.append(f"pinned at {since}, REG017 on scheduler, which the root's row gives to q "
+                        "alone and p's file to p: two products, two tools")
+    product_files = [rel for rel in files if rel.startswith("products/")]
+    at, under = seen[since], seen[below]
+    for rel in product_files:
+        if ("LOC001", rel) in at:
+            problems.append(f"pinned at {since}, {rel} is a LOC001")
+        if ("LOC001", rel) not in under:
+            problems.append(f"pinned at {below}, {rel} is not a LOC001")
+    if ("LOC002", "products/q/COMMITMENTS.md") not in at:
+        problems.append(f"pinned at {since}, products/q/COMMITMENTS.md declaring `products: [p]` "
+                        "is not a LOC002")
+    if any(code == "LOC002" for code, path in under if path in product_files):
+        problems.append(f"pinned at {below}, a product's file that is not a placement there is a "
+                        "LOC002 besides its LOC001")
+    reg017 = lambda pin: sorted(path for code, path in seen[pin] if code == "REG017")
+    want = ["products/p/COMMITMENTS.md", "products/p/STACK.md"]
+    if reg017(since) != want:
+        problems.append(f"pinned at {since}, REG017 on {reg017(since)}, {want} expected: a CMT in "
+                        "the root and in p's file, and a key of the root's stack in p's -- not "
+                        "table-format, which p and q each keep")
+    if reg017(below):
+        problems.append(f"pinned at {below}, REG017 on {reg017(below)}")
+    for rel in want:
+        f = at.get(("REG017", rel))
+        if f and (f["level"] != "warn" or not re.search(r"CMT-001|'query-engine'", f["message"])):
+            problems.append(f"REG017 on {rel}: level {f['level']}, {f['message'][:160]!r}")
+    if (CHECKS["checks"].get("REG017") or {}).get("level") != "warn":
+        problems.append("checks.yaml has no REG017 at warn")
+    # The registry: the second placement with the version that brings it, read by one reader.
+    for name in ("operational-stack", "commitments"):
+        spec = REGISTRY["types"][name]
+        since_of = spec.get("path_since") or {}
+        file = Path(spec["template"]).name
+        if since_of != {f"products/<p>/{file}": since} \
+                or f"products/<p>/{file}" not in spec["path"]:
+            problems.append(f"{name}: path {spec['path']}, path_since {since_of}: "
+                            f"products/<p>/{file} from {since} expected")
+        if v.placements(spec, {"framework_version": below}) != [file] \
+                or v.placements(spec, {"framework_version": since}) != spec["path"]:
+            problems.append(f"{name}: the placements below {since} and at it are not the "
+                            "root's alone and both")
+    for name, spec in REGISTRY["types"].items():
+        for one, when in (spec.get("path_since") or {}).items():
+            if one not in spec["path"] or when != since:
+                problems.append(f"{name}: path_since names {one} from {when}: a placement of its "
+                                f"own `path`, from {since}")
+    catalog = (ROOT / "templates" / "README.md").read_text(encoding="utf-8")
+    for file in ("STACK.md", "COMMITMENTS.md"):
+        if f"`products/<p>/{file}` (from {since})" not in catalog:
+            problems.append(f"templates/README.md does not give products/<p>/{file} (from {since})")
+    # In the additive mode, from the pin read on the thread's branch as every `BR` rule reads
+    # it, a product's file of rows is written as the root's: created or changed on a thread, a
+    # `BR005` -- its rows are effects on a file the main line holds, the root's while the
+    # product has none. Below, as before: changed is one, created is not. Never on a join.
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        repo.write(".framework/work.yaml", "mode: additive\npeople: [Admin]\nadmins: [Admin]\n")
+        for name in ("p", "q"):
+            repo.write(f"products/{name}/product.yaml", _p10_manifest(name))
+        repo.write("COMMITMENTS.md", _p10_commitments({"CMT-001": "[all]"}))
+        repo.write("STACK.md", _p10_stack({"query-engine": ("DuckDB", "[all]")}))
+        repo.write("products/q/COMMITMENTS.md", _p10_commitments({"CMT-004": "[q]"}))
+        repo.write("products/q/STACK.md", _p10_stack({"table-format": ("Delta", "[q]")}))
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        repo.git("checkout", "-q", "-b", "work/x")
+        repo.write("products/p/COMMITMENTS.md", _p10_commitments({"CMT-007": "[p]"}))
+        repo.write("products/p/STACK.md", _p10_stack({"scheduler": ("Airflow", "[p]")}))
+        repo.write("products/q/COMMITMENTS.md",
+                   _p10_commitments({"CMT-004": "[q]", "CMT-008": "[q]"}))
+        repo.write("products/q/STACK.md", _p10_stack({"table-format": ("Delta", "[q]"),
+                                                      "scheduler": ("Cron", "[q]")}))
+        repo.write("COMMITMENTS.md", _p10_commitments({"CMT-001": "[all]", "CMT-009": "[p]"}))
+        created = ["products/p/COMMITMENTS.md", "products/p/STACK.md"]
+        changed = ["COMMITMENTS.md", "products/q/COMMITMENTS.md", "products/q/STACK.md"]
+        for n, (pin, want) in enumerate(((since, sorted(created + changed)),
+                                         (below, sorted(changed)))):
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            repo.commit(f"pinned at {pin}", f"2026-06-0{2 + n}T09:00:00+02:00")
+            out = repo.validate("--base", "main")[1]
+            got = {f["path"]: f["message"] for f in (out or {}).get("findings", [])
+                   if f["code"] == "BR005"}
+            if out is None or sorted(got) != want:
+                problems.append(f"a thread pinned at {pin}: BR005 on {sorted(got)}, {want} "
+                                "expected -- a product's file of rows created on a thread from "
+                                f"{since}, and changed, as the root's, at any pin")
+            for rel in set(created) & set(got):
+                if "created" not in got[rel] or "--split" not in got[rel]:
+                    problems.append(f"BR005 on {rel}, created: it does not say so, nor the "
+                                    f"way out: {got[rel][:300]!r}")
+        repo.write("framework.yaml", f"framework_version: {since}\n")
+        repo.commit("pinned again", "2026-06-04T09:00:00+02:00")
+        repo.git("checkout", "-q", "-b", "work/ricongiungimento-1")
+        out = repo.validate("--base", "main")[1] or {}
+        if any(f["code"] == "BR005" for f in out.get("findings", [])):
+            problems.append("BR005 on the branch of a join, where a product's file of rows is "
+                            "created")
+    return problems
+
+
+
+@check("the rows of a product's stack and commitments give the products they name")
+def _p10_row_areas():
+    # D-3 a: a row of `products/<p>/COMMITMENTS.md` or `STACK.md` binds the products of its
+    # field, as a decision binds those of its `products:`, so a change to it writes them too:
+    # each row added, taken off or changed, read at the tree that holds it. The root's two
+    # files stay the root's by their path.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p10_row_areas")
+    B = v._branches
+    if not hasattr(B, "row_file"):
+        return ["branches.py has no row_file: the rows of a product's files are not read"]
+    P, Q, R = (B.AREA_PRODUCT + f for f in ("p", "q", "r"))
+    scan = v.load_scan(REGISTRY, {})
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        for name in ("p", "q"):
+            repo.write(f"products/{name}/product.yaml", _p10_manifest(name))
+        # `r` declares the name `gamma`: a row naming it gives the folder.
+        repo.write("products/r/product.yaml", _p10_manifest("gamma"))
+        repo.write("products/p/COMMITMENTS.md", _p10_commitments({"CMT-001": "[p]",
+                                                                  "CMT-002": "[q]"}))
+        repo.write("products/p/STACK.md", _p10_stack({"query-engine": ("DuckDB", "[p]")}))
+        repo.write("COMMITMENTS.md", _p10_commitments({"CMT-009": "[all]"}))
+        base = repo.commit("base", "2026-06-01T09:00:00+02:00")
+
+        def areas(files: dict) -> set:
+            repo.git("checkout", "-q", "--detach", base)
+            for rel, text in files.items():
+                repo.write(rel, text)
+            head = repo.commit("case", "2026-06-02T09:00:00+02:00", allow_empty=True)
+            arts = lambda ref: B.snapshot(repo.path, ref, REGISTRY, scan)
+            return set(B.areas_of(repo.path, base, head, arts(base), arts(head)).values)
+
+        commitments = lambda **more: _p10_commitments({"CMT-001": "[p]", "CMT-002": "[q]",
+                                                       **more})
+        for what, files, want in (
+                ("a row of p's commitments naming q added",
+                 {"products/p/COMMITMENTS.md": commitments(**{"CMT-003": "[q]"})}, {P, Q}),
+                ("a row of p's commitments naming p added",
+                 {"products/p/COMMITMENTS.md": commitments(**{"CMT-003": "[p]"})}, {P}),
+                ("a row of p's commitments naming every product added",
+                 {"products/p/COMMITMENTS.md": commitments(**{"CMT-003": "[all]"})}, {P, Q, R}),
+                ("a row of p's commitments naming gamma, r's name, added",
+                 {"products/p/COMMITMENTS.md": commitments(**{"CMT-003": "[gamma]"})}, {P, R}),
+                ("a row of p's commitments naming nobody added",
+                 {"products/p/COMMITMENTS.md": commitments(**{"CMT-003": "[]"})}, {P}),
+                ("the row of p changed, the row naming q left as it was",
+                 {"products/p/COMMITMENTS.md": _p10_commitments({"CMT-001": "[p, p]",
+                                                                 "CMT-002": "[q]"})}, {P}),
+                ("the row naming q taken off",
+                 {"products/p/COMMITMENTS.md": _p10_commitments({"CMT-001": "[p]"})}, {P, Q}),
+                ("a row of p's stack used by q added",
+                 {"products/p/STACK.md": _p10_stack({"query-engine": ("DuckDB", "[p]"),
+                                                     "orchestration": ("Airflow", "[q]")})},
+                 {P, Q}),
+                ("a row of p's stack used by p changed",
+                 {"products/p/STACK.md": _p10_stack({"query-engine": ("Postgres", "[p]")})},
+                 {P}),
+                ("a row of the root's commitments naming q added",
+                 {"COMMITMENTS.md": _p10_commitments({"CMT-009": "[all]", "CMT-004": "[q]"})},
+                 {B.AREA_ROOT}),
+                # In doubt, wider: a file that does not read at a tree gives every product.
+                ("p's commitments with a front matter that does not read",
+                 {"products/p/COMMITMENTS.md": commitments(**{"CMT-003": "[q]"}).replace(
+                     "classification: confidential\n", "classification: [confidential\n")},
+                 {P, Q, R}),
+                ("p's stack with its map written as a list",
+                 {"products/p/STACK.md": _p10_stack({}).replace("stack:\n",
+                                                               "stack: [query-engine]\n")},
+                 {P, Q, R})):
+            got = areas(files)
+            if got != want:
+                problems.append(f"{what}: {sorted(got)}, {sorted(want)} expected")
+        # The forecast, with no diff: the path and the names of every row.
+        arts = B.snapshot(repo.path, base, REGISTRY, scan)
+        side = B.side_at(repo.path, base, arts)
+        got = set(B.path_areas("products/p/COMMITMENTS.md", side))
+        if got != {P, Q}:
+            problems.append(f"path_areas of p's commitments: {sorted(got)}, every row's names "
+                            "expected")
+    return problems
+
+
+
+def _p10_split_files(since: str) -> dict:
+    """The project of the split, pinned at `since`: `products/p/`, whose manifest declares the
+    name `alpha`, and `q`; in the root's policy a block of `p`'s change and one of the
+    platform's; annotations on a path of `p`, on a decision of `alpha` alone and on one of every
+    product, with `require_all`; a stack with rows used by `alpha`, by `alpha` and `q`, by every
+    product, each with its row in the tables of the body; commitments of `alpha` and of every
+    product, each with its heading and its table, and the prose of the register after the
+    last."""
+    block = {"repositories": ["repository:product:q:app"], "obligations": [], "tests": []}
+    policy = {"schema": "framework-memory/contribution-policy/v1",
+              "repositories": {"repository:product:q:app": "https://github.com/acme/app"},
+              "mandates": {"products/p/changes/CHG-001-x.md": block,
+                           "platform/changes/CHG-002-x.md": block}}
+    annotations = (
+        "# Why each stays.\nexpected:\n"
+        "  # On p's own file.\n"
+        "  - code: LOC001\n    path: products/p/x.md\n    reason: >\n      kept there on "
+        "purpose,\n      for the case.\n    clears_when: >\n      the case ends.\n"
+        "  - code: REG014\n    path: decisions/DEC-001-x.md\n    reason: >\n      the debt of "
+        "alpha.\n    clears_when: >\n      it is registered.\n"
+        "  - code: REG014\n    path: decisions/DEC-002-x.md\n    reason: >\n      the debt of "
+        "everybody.\n    clears_when: >\n      it is registered.\n"
+        "require_all: true\n")
+    decision = lambda ident, named: _p9_decision(ident, status="accepted", products=named)
+    stack = (
+        "---\nschema: framework/operational-stack/v1\nartifact_type: operational-stack\n"
+        "lifecycle: living\nstatus: active\nowners: [o]\ncreated: 2026-01-01 09:00\n"
+        "last_review: 2026-01-01 09:00\nclassification: internal\nstack:\n"
+        "  query-engine:\n    tool: DuckDB\n    status: chosen\n    used_by: [alpha]\n"
+        "  orchestration:\n    tool: Airflow\n    status: unratified\n    used_by: [alpha, q]\n"
+        "  table-format:\n    tool: Iceberg\n    status: unratified\n    used_by: [all]\n"
+        "---\n\n# Operational stack\n\nWhat we reach for.\n\n"
+        "<!-- section: chosen -->\n## 1 · Chosen\n\n| Capability | Tool |\n|---|---|\n"
+        "| Query engine | DuckDB |\n\n"
+        "<!-- section: unratified -->\n## 2 · In use, never decided\n\n| Capability | Tool |\n"
+        "|---|---|\n| Orchestration | Airflow |\n| Table format | Iceberg |\n\n"
+        "<!-- section: ruled-out -->\n## 3 · Ruled out\n\nNothing yet.\n")
+    commitments = (
+        "---\nschema: framework/commitments/v1\nartifact_type: commitments\nlifecycle: living\n"
+        "status: active\nowners: [o]\ncreated: 2026-01-01 09:00\n"
+        "last_review: 2026-01-01 09:00\nclassification: confidential\ncommitments:\n"
+        "  CMT-001:\n    to: a customer of alpha\n    status: open\n    products: [alpha]\n"
+        "  CMT-002:\n    to: every customer\n    status: open\n    products: [all]\n"
+        "---\n\n# Commercial commitments made\n\nWhat was promised.\n\n## Register\n\n"
+        "### CMT-002 · Everybody's promise\n\n| Field | Content |\n|---|---|\n"
+        "| **What was promised** | every product, hourly |\n\n"
+        "### CMT-001 · Alpha's promise\n\n| Field | Content |\n|---|---|\n"
+        "| **What was promised** | alpha, daily |\n\n"
+        "The vocabulary of the register, which stays where it is.\n\n"
+        "## §Owed a conversation\n\nNothing owed.\n")
+    return {"framework.yaml": f"framework_version: {since}\n",
+            "products/p/product.yaml": _p10_manifest("alpha"),
+            "products/q/product.yaml": _p10_manifest("q"),
+            "products/p/x.md": "x\n",
+            ".framework/contribution-policy.json": json.dumps(policy, indent=2) + "\n",
+            ".framework/expected-findings.yaml": annotations,
+            "decisions/DEC-001-x.md": decision("DEC-001", "[alpha]"),
+            "decisions/DEC-002-x.md": decision("DEC-002", "[all]"),
+            "STACK.md": stack, "COMMITMENTS.md": commitments}
+
+
+def _p10_split(root: Path, *args: str) -> tuple[int, dict | None, str]:
+    r = subprocess.run([sys.executable, str(ROOT / "skills" / "audit" / "scripts" / "migrate.py"),
+                        "--root", str(root), "--split", *args, "--json"],
+                       capture_output=True, text=True)
+    try:
+        return r.returncode, json.loads(r.stdout), r.stderr
+    except json.JSONDecodeError:
+        return r.returncode, None, r.stdout[-300:] + r.stderr[-300:]
+
+
+@check("migrate.py --split moves what reads by itself, and nothing else")
+def _p10_split_moves():
+    # S7: from 4.16.0 pinned, what the root holds of one product alone -- a block of its change,
+    # an annotation on what is its alone, a row of its stack or of its commitments whose field
+    # names it alone -- moves to its folder; the rest stays, each with why. `--split` writes
+    # nothing, `--split --apply` all or nothing, every reader reading the same after.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p10_split")
+    B = v._branches
+    since = getattr(v, "ROWS_SPLIT_SINCE", None)
+    if not since:
+        return ["validate.py has no ROWS_SPLIT_SINCE"]
+    below = _previous_version(since)
+    p_annotations = "products/p/expected-findings.yaml"
+    created = ["products/p/COMMITMENTS.md", "products/p/STACK.md",
+               "products/p/contribution-policy.json", p_annotations]
+    changed = [".framework/contribution-policy.json", ".framework/expected-findings.yaml",
+               "COMMITMENTS.md", "STACK.md"]
+
+    def project(where: Path, files: dict) -> "_Repo":
+        repo = _Repo(where)
+        for rel, text in files.items():
+            repo.write(rel, text)
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        return repo
+
+    def disk(repo: "_Repo") -> dict:
+        return {str(f.relative_to(repo.path)): f.read_bytes() for f in repo.path.rglob("*")
+                if f.is_file() and ".git" not in f.relative_to(repo.path).parts}
+
+    def items(report: dict, key: str) -> dict:
+        return {(e["what"], e["key"]): e for e in (report or {}).get("split", {}).get(key, [])}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        repo = project(tmp / "docs", _p10_split_files(since))
+        was = disk(repo)
+        # `--split` says, and writes nothing.
+        rc, report, err = _p10_split(repo.path)
+        moved, stayed = items(report, "moved"), items(report, "stayed")
+        if rc or report is None or disk(repo) != was:
+            return problems + [f"--split (exit {rc}) wrote something, or said nothing: {err!r}"]
+        want_moved = {("mandate", "products/p/changes/CHG-001-x.md"): "products/p/"
+                      "contribution-policy.json",
+                      ("annotation", "LOC001 products/p/x.md"): p_annotations,
+                      ("annotation", "REG014 decisions/DEC-001-x.md"): p_annotations,
+                      ("operational-stack", "query-engine"): "products/p/STACK.md",
+                      ("commitments", "CMT-001"): "products/p/COMMITMENTS.md"}
+        if {k: e["to"] for k, e in moved.items()} != want_moved:
+            problems.append(f"--split moves {sorted(moved)}, {sorted(want_moved)} expected")
+        for key in (("mandate", "platform/changes/CHG-002-x.md"),
+                    ("annotation", "REG014 decisions/DEC-002-x.md"),
+                    ("annotation", "require_all"),
+                    ("operational-stack", "orchestration"), ("operational-stack", "table-format"),
+                    ("commitments", "CMT-002")):
+            if not (stayed.get(key) or {}).get("why"):
+                problems.append(f"--split does not say that {key} stays, and why")
+        if set(items(report, "by_hand")) != {("operational-stack", "query-engine")}:
+            problems.append(f"--split does not name the row of STACK.md's tables to move by "
+                            f"hand: {sorted(items(report, 'by_hand'))}")
+        if set(items(report, "left")) != {("commitments", "CMT-001")}:
+            problems.append(f"--split does not name the prose after the last commitment's table, "
+                            f"which stays: {sorted(items(report, 'left'))}")
+        # `--split --apply`: the files of p written, the root's reduced; then committed and read.
+        rows_before = sorted(json.dumps({k: x for k, x in r.items() if k != "file"},
+                                        sort_keys=True) for r in v.load_annotations(repo.path,
+                                                                                    True)[0])
+        found_before = {(f["code"], f["path"]) for f in repo.validate()[1]["findings"]}
+        rc, report, err = _p10_split(repo.path, "--apply")
+        written = (report or {}).get("split", {}).get("written")
+        if rc or written != sorted(created + changed):
+            return problems + [f"--split --apply (exit {rc}) wrote {written}: {err!r}"]
+        base = repo.git("rev-parse", "HEAD")
+        repo.commit("the split", "2026-06-02T09:00:00+02:00")
+        found_after = {(f["code"], f["path"]) for f in repo.validate()[1]["findings"]}
+        went = {(m["from"], m["to"]) for m in report["split"]["moved"]}
+        moved_findings = {(code, to) for code, path in found_before for frm, to in went
+                          if path == frm}
+        for code, path in sorted(found_after - found_before):
+            # `require_all` asks a ruling on each warning, those two among them.
+            if (code, path) in moved_findings or (code in ("LC001", "AN003") and path in created) \
+                    or (code in ("LC006", "AN003") and path in changed):
+                continue
+            problems.append(f"after the split, a finding that was not there: {code} on {path}")
+        for code, path in sorted(found_before - found_after):
+            if not any((code, to) in found_after for frm, to in went if frm == path):
+                problems.append(f"after the split, {code} on {path} is gone, and not on the file "
+                                "where its row went")
+        if ("STK001", "products/p/STACK.md") not in found_after:
+            problems.append("the STK001 of the row moved is not on products/p/STACK.md")
+        old, new = (B.policy_at(repo.path, ref, True) for ref in (base, "HEAD"))
+        if old[0].get("mandates") != new[0].get("mandates") or new[1]:
+            problems.append(f"the policy, read by merge_policy, is not as before: {new}")
+        rows_after = v.load_annotations(repo.path, True)[0]
+        if sorted(json.dumps({k: x for k, x in r.items() if k != "file"}, sort_keys=True)
+                  for r in rows_after) != rows_before \
+                or sorted(r["path"] for r in rows_after if r["file"] == p_annotations) \
+                != ["decisions/DEC-001-x.md", "products/p/x.md"]:
+            problems.append(f"the annotations, read by the validator, are not as before: "
+                            f"{rows_after}")
+        root_text = lambda rel: (repo.path / rel).read_text(encoding="utf-8")
+        if "require_all: true" not in root_text(".framework/expected-findings.yaml"):
+            problems.append("require_all left the root's annotations")
+        if repo.git("diff", "--name-only", base, "HEAD", "--", "decisions"):
+            problems.append("the split changed a decision")
+        prose = "The vocabulary of the register, which stays where it is."
+        if prose not in root_text("COMMITMENTS.md") \
+                or prose in root_text("products/p/COMMITMENTS.md") \
+                or "### CMT-001" in root_text("COMMITMENTS.md") \
+                or not re.search(r"(?s)## Register\n+### CMT-001 · Alpha's promise\n+\| Field",
+                                 root_text("products/p/COMMITMENTS.md")):
+            problems.append("the commitment did not move with its heading and table under "
+                            "`## Register`, or the prose after it left the root")
+        for rel in ("products/p/COMMITMENTS.md", "products/p/STACK.md"):
+            meta = v.parse_front_matter(root_text(rel))[0] or {}
+            if "last_review" in meta or "products" in meta or "created" not in meta:
+                problems.append(f"{rel} created with last_review or a products: of the document, "
+                                f"or no created: {sorted(meta)}")
+        if root_text("products/p/STACK.md").count("<!-- section: ") != 3:
+            problems.append("products/p/STACK.md is created without the three sections")
+
+        # What stays: a key, a CMT and a row already in p's files; a stack of p's rows alone;
+        # a row of COMMITMENTS.md under an annotation that names the file.
+        files = _p10_split_files(since)
+        already = project(tmp / "already", {
+            **files,
+            "products/p/contribution-policy.json": json.dumps(
+                {"mandates": {"products/p/changes/CHG-001-x.md": {}}}),
+            "products/p/COMMITMENTS.md": _p10_commitments({"CMT-001": "[alpha]"}),
+            "products/p/STACK.md": _p10_stack({"query-engine": ("Postgres", "[alpha]")})})
+        rc, report, err = _p10_split(already.path)
+        stayed = items(report, "stayed")
+        for key, there in ((("mandate", "products/p/changes/CHG-001-x.md"),
+                            "products/p/contribution-policy.json"),
+                           (("commitments", "CMT-001"), "products/p/COMMITMENTS.md"),
+                           (("operational-stack", "query-engine"), "products/p/STACK.md")):
+            if key in items(report, "moved") or there not in (stayed.get(key) or {}).get("why", ""):
+                problems.append(f"{key}, already in {there}, is not said to stay: "
+                                f"{stayed.get(key)}")
+        only = project(tmp / "only", {**files, "STACK.md": files["STACK.md"].replace(
+            "used_by: [alpha, q]", "used_by: [alpha]").replace("used_by: [all]",
+                                                               "used_by: [alpha]")})
+        rc, report, err = _p10_split(only.path)
+        if any(k[0] == "operational-stack" for k in items(report, "moved")) \
+                or "empty" not in (items(report, "stayed").get(
+                    ("operational-stack", "query-engine")) or {}).get("why", ""):
+            problems.append(f"a root stack of p's rows alone: {items(report, 'moved')}, "
+                            f"{items(report, 'stayed')}")
+        named = project(tmp / "named", {**files, ".framework/expected-findings.yaml": files[
+            ".framework/expected-findings.yaml"].replace(
+            "require_all:", "  - code: XP006\n    path: COMMITMENTS.md\n    reason: >\n      a "
+            "case.\n    clears_when: >\n      it ends.\nrequire_all:")})
+        rc, report, err = _p10_split(named.path)
+        said = items(report, "stayed").get(("commitments", "CMT-001")) or {}
+        if ("commitments", "CMT-001") in items(report, "moved") \
+                or "annotation" not in said.get("why", ""):
+            problems.append(f"a row of COMMITMENTS.md that an annotation names moved, or is not "
+                            f"said to stay: {said}")
+
+        # Refused, nothing written: below the pin, a file to write not committed, with --adopt.
+        low = project(tmp / "low", {**files, "framework.yaml": f"framework_version: {below}\n"})
+        was = disk(low)
+        rc, report, err = _p10_split(low.path, "--apply")
+        if rc != 1 or disk(low) != was or not any(
+                f"adopt {since} first" in p for p in (report or {}).get("problems", [])):
+            problems.append(f"--split --apply pinned at {below}: exit {rc}, {report or err}")
+        dirty = project(tmp / "dirty", files)
+        (dirty.path / "STACK.md").write_text(files["STACK.md"] + "\nmine\n", encoding="utf-8")
+        was = disk(dirty)
+        rc, report, err = _p10_split(dirty.path, "--apply")
+        if rc != 1 or disk(dirty) != was or not any(
+                "STACK.md" in p and "not committed" in p for p in (report or {}).get("problems",
+                                                                                     [])):
+            problems.append(f"--split --apply over STACK.md not committed: exit {rc}, "
+                            f"{(report or {}).get('problems') or err}")
+        both = project(tmp / "both", files)
+        was = disk(both)
+        rc, report, err = _p10_split(both.path, "--apply", "--adopt")
+        if rc != 1 or disk(both) != was or not (report or {}).get("problems"):
+            problems.append(f"--split with --adopt: exit {rc}, {report or err}")
+
+        # All or nothing: a file that cannot be written halfway puts back the one replaced before
+        # it, removes the one created, and leaves no `.migrate`.
+        migrate = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_for_split")
+        if not hasattr(migrate, "_write_all"):
+            return problems + ["migrate.py has no _write_all"]
+        undo = tmp / "undo"
+        undo.mkdir()
+        (undo / "a.md").write_bytes(b"as it was\r\n")
+        (undo / "z").write_text("a file where a folder would be\n", encoding="utf-8")
+        failed = migrate._write_all(undo, {"a.md": "changed\n", "b.md": "created\n",
+                                           "z/c.md": "never written\n"})
+        left = sorted(str(f.relative_to(undo)) for f in undo.rglob("*") if f.is_file())
+        if not failed or "were put back as they were" not in failed \
+                or (undo / "a.md").read_bytes() != b"as it was\r\n" or left != ["a.md", "z"]:
+            problems.append(f"a write that fails halfway: {failed!r}, the folder holds {left}, "
+                            f"a.md {(undo / 'a.md').read_bytes()!r}")
+    return problems
+
+
+
+@check("the parking per product is written alike")
+def _p10_parking_written_alike():
+    # The contract of §8, by paragraph: where a parking line goes names `products/<p>/OPEN.md`
+    # with the version it holds from; the adoption names `--split` with it; REG017 is a warning.
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_p10_texts"), "ROWS_SPLIT_SINCE", None)
+    if not since:
+        return ["validate.py has no ROWS_SPLIT_SINCE"]
+    paragraphs = lambda rel: re.split(r"\n\s*\n", (ROOT / rel).read_text(encoding="utf-8"))
+    for rel, word in (("references/routing-table.md", "products/<p>/OPEN.md"),
+                      ("references/preamble.md", "products/<p>/OPEN.md"),
+                      ("templates/AGENTS.md", "products/<p>/OPEN.md"),
+                      ("templates/OPEN.md", "products/<p>/OPEN.md"),
+                      ("skills/requirement/SKILL.md", "products/<p>/OPEN.md"),
+                      ("SKILLS.md", "products/<p>/OPEN.md"),
+                      ("references/adoption.md", "--split"),
+                      ("skills/audit/SKILL.md", "--split")):
+        if not any(word in x and since in x for x in paragraphs(rel)):
+            problems.append(f"{rel} has no paragraph that names {word} with {since}")
+    if (CHECKS["checks"].get("REG017") or {}).get("level") != "warn":
+        problems.append("checks.yaml has no REG017 at warn")
     return problems
 
 

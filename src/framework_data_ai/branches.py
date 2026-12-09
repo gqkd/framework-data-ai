@@ -35,7 +35,7 @@ from typing import Callable
 
 import yaml
 
-from .artifacts import Artifact, as_list, as_map, discover
+from .artifacts import Artifact, as_list, as_map, discover, parse_front_matter
 from .references import ReferenceIndex, canonical_repo, product_dirs
 
 # Where a project says that its documentation is written on branches. Its presence is the
@@ -1072,6 +1072,60 @@ def _block(key, block, side: Side, both: _Both) -> set[str]:
     return out
 
 
+# THE ROWS OF A PRODUCT'S `STACK.md` AND `COMMITMENTS.md` (4.16.0, S6, D-3 a): a row there binds
+# the products its field names, `used_by` or `products`, as a decision binds those of its
+# `products:`, and the folder does not replace the field. So such a file is compared at both
+# trees as a policy file is: its path gives `prodotto:<p>`, and each row added, taken off or
+# changed gives the folders of the names in its field at each tree that holds it -- `[all]` every
+# product, an empty field and `[none]` nothing. A file that is at a tree and does not read there
+# -- its front matter, or its map written as something else -- gives every product, as `[all]`,
+# the most a row of it could give: in doubt the area is wider, as for a decision that does not
+# read; its rows at the other tree count as well. A file that is not at a tree holds no row
+# there. The root's two files stay the root by their path. No pin is read, as for `areas_of`.
+ROW_FILES = {"STACK.md": ("stack", "used_by"), "COMMITMENTS.md": ("commitments", "products")}
+
+
+def row_file(rel: str) -> tuple[str, str] | None:
+    """The map and the field of a product's `STACK.md` or `COMMITMENTS.md`, its path relative
+    to the documentation's folder; None for any other path, the root's two among them."""
+    parts = str(rel).replace("\\", "/").split("/")
+    if len(parts) == 3 and parts[0] == "products" and parts[1] not in ("", ".", "..") \
+            and parts[2] in ROW_FILES:
+        return ROW_FILES[parts[2]]
+    return None
+
+
+def _rows(text: str | None, key: str) -> dict | None:
+    """The rows of the map `key` in a file's front matter, as written; none where the file is
+    not there or holds no `key`, and None where it is there and does not read -- its front
+    matter, or `key` written as something else than a map."""
+    if text is None:
+        return {}
+    meta = parse_front_matter(text.replace("\r\n", "\n"))[0]
+    rows = meta.get(key) if isinstance(meta, dict) else None
+    if not isinstance(meta, dict) or (rows is not None and not isinstance(rows, dict)):
+        return None
+    return rows or {}
+
+
+def _held(side: Side, rel: str, key: str) -> dict | None:
+    """`_rows` of a file on one tree: None too where the tree lists it and its text does not
+    read."""
+    text = side.read(rel)
+    if text is None:
+        return None if rel in side.files else {}
+    return _rows(text, key)
+
+
+def _row(row, field_name: str, both: _Both) -> set[str]:
+    """The areas a row binds by its field: the folders of its names, every product for
+    `[all]`, nothing for an empty field or `[none]`."""
+    named = [str(n) for n in as_list(row.get(field_name) if isinstance(row, dict) else None)
+             if n is not None]
+    out = {AREA_PRODUCT + f for f in both.every} if ALL_PRODUCTS in named else set()
+    return out | both.products(n for n in named if n not in (ALL_PRODUCTS, NO_PRODUCTS))
+
+
 def _one(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
     """The areas of a path, relative to the documentation's folder, on one tree: what holds on
     any path, then the table of §2 (`_by_path`), summed. A folder `.claude` or a `.mcp.json` at
@@ -1089,8 +1143,18 @@ def _one(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
 
 def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
     """The table of §2, by the path alone. A policy file, with `blocks`, with the areas of every
-    block it holds."""
+    block it holds; a product's `STACK.md` or `COMMITMENTS.md`, with `blocks`, with those of every
+    row it holds."""
     parts = rel.split("/")
+    rows = row_file(rel)
+    if rows is not None:
+        out = {AREA_PRODUCT + parts[1]}
+        held = _held(side, rel, rows[0]) if blocks else {}
+        if held is None:
+            out |= {AREA_PRODUCT + f for f in both.every}
+        for row in (held or {}).values():
+            out |= _row(row, rows[1], both)
+        return out
     if rel in ("decisions/INDEX.md", "TRACEABILITY.md") or (parts[0] == "_filoni" and len(parts) > 1) \
             or (len(parts) == 3 and parts[0] == "products" and parts[2] == "product.index.yaml"):
         return set()
@@ -1126,17 +1190,20 @@ def path_areas(rel: str, side: Side) -> frozenset:
     """The areas of a path, relative to the documentation's folder, on one tree -- a forecast,
     where there is no diff yet: the root's `OPEN.md` the root, the root's `AGENTS.md` the root and
     everything where it has the framework's sections, a policy file its path and all its
-    blocks, the most that `areas` would give them; any other path as `areas` reads it, a file
-    Claude Code loads and a decision anywhere included."""
+    blocks, a product's `STACK.md` or `COMMITMENTS.md` its path and the names of all its rows,
+    the most that `areas` would give them; any other path as `areas` reads it, a file Claude
+    Code loads and a decision anywhere included."""
     return frozenset(_one(rel, side, _Both(side)))
 
 
 def _compared(rel: str, before: Side, after: Side, both: _Both) -> set[str]:
     """The areas of a path changed between two trees: read at each tree where it is, and
-    summed. Three files are compared, and count only where the part that gives the area
+    summed. Four files are compared, and count only where the part that gives the area
     changed: the root's `OPEN.md` without its `open-union` region; the root's `AGENTS.md`, the
     framework's sections (everything) apart from the rest (the root); a policy file, its path
-    and the blocks added, taken off or changed, each at the tree that holds it."""
+    and the blocks added, taken off or changed, each at the tree that holds it; a product's
+    `STACK.md` or `COMMITMENTS.md`, its path and the names of the rows added, taken off or
+    changed, each at the tree that holds it."""
     if rel == "OPEN.md":
         old, new = before.read(rel), after.read(rel)
         same = old is not None and new is not None and _without_union(old) == _without_union(new)
@@ -1162,6 +1229,20 @@ def _compared(rel: str, before: Side, after: Side, both: _Both) -> set[str]:
                 out |= _block(key, old[key], before, both)
             if key in new:
                 out |= _block(key, new[key], after, both)
+        return out
+    rows = row_file(rel)
+    if rows is not None:
+        out = _one(rel, after, both, blocks=False)
+        old, new = (_held(s, rel, rows[0]) for s in (before, after))
+        if old is None or new is None:
+            out |= {AREA_PRODUCT + f for f in both.every}
+        old, new = old or {}, new or {}
+        for key in old.keys() | new.keys():
+            if key in old and key in new and old[key] == new[key]:
+                continue
+            for side_rows in (old, new):
+                if key in side_rows:
+                    out |= _row(side_rows[key], rows[1], both)
         return out
     out: set[str] = set()
     for side in [s for s in (before, after) if rel in s.files] or [after]:

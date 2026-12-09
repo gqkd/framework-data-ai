@@ -11,9 +11,9 @@ they describe the concrete ways that document becomes useless.
 |---|---|---|---|
 | `AGENTS.md` | Control plane for agents | living | `AGENTS.md` |
 | `OPEN.md` | Open decisions and known issues | living | `products/<p>/OPEN.md · platform/OPEN.md · OPEN.md` |
-| `COMMITMENTS.md` | Commercial commitments made | living | `COMMITMENTS.md` |
+| `COMMITMENTS.md` | Commercial commitments made | living | `COMMITMENTS.md` · `products/<p>/COMMITMENTS.md` (from 4.16.0) |
 | `GLOSSARY.md` | Glossary and metric dictionary | living | `GLOSSARY.md` |
-| `STACK.md` | Operational stack | living | `STACK.md` |
+| `STACK.md` | Operational stack | living | `STACK.md` · `products/<p>/STACK.md` (from 4.16.0) |
 | `PLATFORM.md` | Architecture of the shared substrate | living | `PLATFORM.md` |
 | `product.yaml` | Product manifest | living, partly generated | `products/<p>/product.yaml` |
 | `PBR.md` | Product brief | living | `products/<p>/PBR.md` |

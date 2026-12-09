@@ -108,7 +108,7 @@ crosses between them.
 | What a piece of published data guarantees | the `DC` that publishes it |
 | Why it is built that way | `decisions/DEC-NNN.md` |
 | What a term means | `GLOSSARY.md` |
-| What was promised to a customer | `COMMITMENTS.md` |
+| What was promised to a customer | `COMMITMENTS.md` and, from 4.16.0 pinned, or no version that reads, `products/<p>/COMMITMENTS.md`, which holds the commitments of that product alone |
 | **What is not decided** | `OPEN.md` |
 
 ## Non negotiable rules

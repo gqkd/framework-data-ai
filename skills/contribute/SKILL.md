@@ -642,7 +642,10 @@ step 3 is skipped, and the review reads them committed.
    `products/<p>/contribution-policy.json`, unless that key is at the root already, where it is
    updated, so that no key is written twice, and only what it adds to the keys of the
    repositories, an address or a test, into `.framework/contribution-policy.json` --; sort the
-   parking lot; write the text of a release, and the `EVR`
+   parking lot -- from 4.16.0 pinned on the join's branch, or no version that reads, an old line
+   of the root's about one product alone that the join touches moves to the end of the `# §3` of
+   `products/<p>/OPEN.md`, since the join writes the root already; the lines it does not touch
+   stay where they are --; write the text of a release, and the `EVR`
    the freeze of the evaluation plan writes. Ask the person
    which approved mandates no thread holds have their code merged -- one that waited for
    another on the same code, one nobody opened --: the delivery of each is a text, written
@@ -758,7 +761,14 @@ step 3 is skipped, and the review reads them committed.
      commit, `join: the removal of <ID>`, that reverts its cascade and the corrections
      `join --corrections` gave it, a `reverts:` line for each, and writes
      `- <ID>: taken off ricongiungimento-<n> after its review, to take up again.` at the end of
-     the `# §3` section of the root `OPEN.md`, where there is one. An act that shares a commit
+     the `# §3` section of a register: of `products/<p>/OPEN.md` where the commits it takes off,
+     each read against its parent, write `p` alone -- a cascade on a decision of `p` alone and
+     on `products/p/RSK.md`, say, the views it regenerated, the root's `§5` among them, counting
+     for nothing --; of the root's `OPEN.md` otherwise -- two products, a file of the root's,
+     the platform. Acts taken off together have a line each, in one register, since the commit
+     is one. Where that product's register has no `# §3` the line goes in the root's, and the
+     command says that the join now writes the root too; with that heading in neither, no line.
+     Its message names the register it wrote. An act that shares a commit
      with another is taken off only with it: the command stops, names both and gives the line
      that names them all, which you run on the person's yes. A commit an act shares with a
      thread goes with the act, and the command names the thread. It refuses changes not
@@ -770,8 +780,9 @@ step 3 is skipped, and the review reads them committed.
      it; where it stops on a conflict there, the way above stays: the revert by hand of the
      act's commits, from the latest, the lines it resolves a correction -- a removal no command
      reads: the meeting cards made again still count the act, the parking line is yours to
-     write, in the form above, and the act is not named to `join --drop-act` afterwards, which
-     reads a removal only from its own commit and does not know the act is gone.
+     write, in the form and the register above, and the act is not named to `join --drop-act`
+     afterwards, which reads a removal only from its own commit and does not know the act is
+     gone.
    - **after every removal**, a whole pass: the rehearsal again (step 3), the meeting cards
      again (`meetings`, as at step 2), and the reviser relaunched with the removal, the diff of
      the whole join and every input of the first pass, those made again included; at most three
@@ -937,7 +948,9 @@ When it goes wrong:
   the saved line that wrote them, and where those hold an act's cascade or correction it gives
   `join --from <n> --drop-act <ID> --who "<name>"`, which resumes it without that act -- its
   commits skipped, a commit `join: the removal of <ID>` after that of `resumes`, with a `skips:`
-  line for each and the parking line, which names `<n>`; an act that shares a commit with another goes only with it,
+  line for each and the parking line, which names `<n>`, in the register `join --drop-act`
+  writes it in, read from the commits skipped; an act that shares a commit with another goes
+  only with it,
   as with `join --drop-act` --, and where they hold a thread's merge or a correction of its
   text, `join --from <n> --without <thread> --who "<name>"`, which resumes it without that
   thread, as `join --drop` builds a join without one (below), the two in one line where both
@@ -991,12 +1004,14 @@ When it goes wrong:
   naming the commit, its title and the commits of the join's line that wrote the files in
   conflict, with the line that takes off too the acts or threads among their owners,
   `join --drop <A> --drop <B> --who "<name>"` for a thread,
-  `join --drop <A> --drop-act <ID> --who "<name>"` for an act. A thread that stays whose code
-  rests on a decision a thread taken off holds stops it the same way, with the line that takes
-  off both; one that names an element of a thread taken off is said, and it goes on. Only once
-  everything applied does it abandon the join, saved in `salvataggio/ricongiungimento-<n>` as
-  `--abandon` saves it, and open the one built, with the same reservations; where another join
-  was opened in between, it says the join is abandoned and saved and that
+  `join --drop <A> --drop-act <ID> --who "<name>"` for an act, which skips that act's commits as
+  `join --from <n> --drop-act` does, with its parking line in the register they say. A thread
+  that stays whose code rests on a decision a thread taken off holds stops it the same way,
+  with the line that takes off both; one that names an element of a thread taken off is said,
+  and it goes on. Only once everything applied does it abandon the join, saved in
+  `salvataggio/ricongiungimento-<n>` as `--abandon` saves it, and open the one built, with the
+  same reservations; where another join was opened in between, it says the join is abandoned
+  and saved and that
   `join --from <n> --without <thread> --who "<name>"` resumes it once it can. It says the
   threads taken off, which keep their branches and claims and wait for a later join -- one whose
   code the forge holds merged stays merged there, and the next join counts it merged --, the

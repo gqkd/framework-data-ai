@@ -65,7 +65,7 @@ working on.
 | What the product does and for whom | `products/riconciliazione/PBR.md` |
 | What a term or a metric means | `GLOSSARY.md` |
 | What a piece of data guarantees | `products/riconciliazione/contracts/DC-001-vendite.md` |
-| What was promised to a customer | `COMMITMENTS.md` |
+| What was promised to a customer | `COMMITMENTS.md` and, from 4.16.0 pinned, or no version that reads, `products/<p>/COMMITMENTS.md`, which holds the commitments of that product alone |
 | **What is NOT decided** | `OPEN.md` |
 | What you are authorized to build right now | `products/riconciliazione/changes/CHG-NNN.md` |
 

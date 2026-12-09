@@ -139,8 +139,9 @@ A JOIN'S REVIEW, ACT BY ACT, where the join's branch pins 4.16.0 or later, or no
 reads (`v.PARTIAL_LANDING_SINCE`). `join --corrections` commits the review's corrections in the
 join's copy, one commit for each act, thread or set of them whose lines a hunk replaces or stands
 beside, the rest apart and the review's log last; `join --drop-act <ID>` takes an act off, its
-cascade and its corrections reverted in one commit with a parking line where the root's `OPEN.md`
-has a `# §3` heading, and settles no conflict.
+cascade and its corrections reverted in one commit with a parking line under the `# §3` heading of
+the register of the one product they write, `products/<p>/OPEN.md`, else of the root's `OPEN.md`,
+where it has one, and settles no conflict.
 Both are local -- no fetch, no push -- and go only forward: the join's branch is pushed, and is
 never rewritten.
 
@@ -4128,6 +4129,69 @@ def _park(path: Path, rows: list[str]) -> bool:
     return True
 
 
+def _act_register(p: Project, commits: list[str]) -> str:
+    """The register the parking line of acts taken off goes to, relative to the documentation's
+    folder: `products/<p>/OPEN.md` where the commits taken off, or left, write the one product
+    `p` -- their areas, each commit read against its parent (`B.areas_of`) and summed, are
+    `prodotto:<p>` alone --, else the root's `OPEN.md`. Each commit against its parent, and never
+    the join's base against its tip: there, what other commits of the join did to the same files
+    would count -- a parking line a thread added to the root's register would give the root to
+    the act of one product. Where the commits cannot be read, the root's."""
+    snaps: dict[str, list] = {}
+
+    def arts(ref: str) -> list:
+        if ref not in snaps:
+            snaps[ref] = B.snapshot(p.root, ref, p.registry, p.scan)
+        return snaps[ref]
+    found: set[str] = set()
+    try:
+        for c in commits:
+            found |= set(B.areas_of(p.root, f"{c}^", c, arts(f"{c}^"), arts(c)).values)
+    except (B.BranchError, OSError, ValueError, UnicodeError) as e:
+        say(f"The areas of the commits taken off could not be read ({e}): their parking line goes "
+            "to the root's OPEN.md.")
+        return "OPEN.md"
+    (one,) = found if len(found) == 1 else ("",)
+    folder = one[len(B.AREA_PRODUCT):] if one.startswith(B.AREA_PRODUCT) else ""
+    if folder in ("", ".", "..") or "/" in folder:
+        return "OPEN.md"
+    return f"products/{folder}/OPEN.md"
+
+
+def _park_act(p: Project, top: Path, commits: list[str], rows: list[str]) \
+        -> tuple[str | None, str | None]:
+    """The parking lines of acts taken off, `rows`, written where the rule of the parking lot
+    sends them, from 4.16.0 (`_act_register`): at the end of `# §3` of the register of the one
+    product `commits` write, else of the root's -- with a `# §3` of its own: a product's register
+    without one sends them to the root's. `top` is the documentation's folder in the copy. The
+    register written, relative to it, or None where neither has the heading; and the product's
+    register that had none, or None."""
+    register = _act_register(p, commits)
+    if register != "OPEN.md":
+        if _park(top / register, rows):
+            return register, None
+        return ("OPEN.md" if _park(top / "OPEN.md", rows) else None), register
+    return ("OPEN.md" if _park(top / "OPEN.md", rows) else None), None
+
+
+def _parked_said(written: str | None, missed: str | None, rows: list[str]) -> str:
+    """What `_park_act` did, said: the register that holds the lines, and where a product's
+    register had no `# §3` that the join now writes the root too."""
+    name = lambda rel: "the root's OPEN.md" if rel == "OPEN.md" else rel
+    lines = "\n".join(f"  {x}" for x in rows)
+    if written and missed:
+        return (f"Parked at the end of `# §3` in the root's OPEN.md, since {missed} has no "
+                "level-one heading that starts with `# §3`, or is not there: the join now writes "
+                f"the root too. To keep it off the root, give {missed} its `# §3` and move the "
+                f"lines there, with a correction a whole pass reads.\n{lines}")
+    if written:
+        return f"Parked at the end of `# §3` in {name(written)}:\n{lines}"
+    return ("No parking line: " + (f"neither {missed} nor the root's OPEN.md has a" if missed
+                                   else "the root's OPEN.md has no")
+            + " level-one heading that starts with `# §3`, or the file is not there. Say there "
+            "that the act was taken off, with a correction a whole pass reads.")
+
+
 def _back(tree: Path, start: str) -> None:
     """The copy back at `start`, clean, after a revert that did not go: nothing was committed,
     and it held no change before."""
@@ -4143,11 +4207,12 @@ def _join_drop(p: Project, who: str, ids: list[str]) -> int:
     cascade and the commits of corrections that name it, read on the join's line, reverted from
     the most recent in one commit, `join: the removal of <A>[, <B>]`, a `reverts:` line for each,
     with the parking line, `- <ID>: taken off ricongiungimento-<n> after its review, to take up
-    again.`, at the end of `# §3` of the root's `OPEN.md`, and the views. An act sharing a commit
-    with another is taken off only with it: that one named too, the command stops before touching
-    anything and gives the line that names them all; a commit shared with a thread goes with the
-    act, and the thread is said. A revert that conflicts is put back, and the act stays: it never
-    settles a conflict. Local: no fetch, no push."""
+    again.`, at the end of `# §3` of the register of the one product the commits taken off
+    write, `products/<p>/OPEN.md`, else of the root's `OPEN.md` (`_park_act`), and the views. An
+    act sharing a commit with another is taken off only with it: that one named too, the command
+    stops before touching anything and gives the line that names them all; a commit shared with
+    a thread goes with the act, and the thread is said. A revert that conflicts is put back, and
+    the act stays: it never settles a conflict. Local: no fetch, no push."""
     branch, tree = _join_local(p, "--drop-act")
     wanted = sorted({i.strip() for i in ids if i and i.strip()})
     threads_named = [i for i in wanted if i.startswith(p.prefix)]
@@ -4239,9 +4304,9 @@ def _join_drop(p: Project, who: str, ids: list[str]) -> int:
     where = B.prefix(p.root)
     root = tree / where if where else tree
     try:
-        parked = _park(root / "OPEN.md", rows)
-        if parked:
-            git(tree, "add", "--", f"{where}OPEN.md")
+        written, missed = _park_act(p, root, commits, rows)
+        if written:
+            git(tree, "add", "--", f"{where}{written}")
         _regenerate(root)
         git(tree, "commit", "-q", "-m", f"{REMOVAL}{', '.join(sorted(acts))}\n\n"
             + "".join(f"{REVERTS}{c}\n" for c in commits))
@@ -4260,11 +4325,7 @@ def _join_drop(p: Project, who: str, ids: list[str]) -> int:
     if threads:
         say(f"Among them a correction of {', '.join(threads)} too: the whole pass reads its text "
             "again.")
-    if parked:
-        say("Parked at the end of `# §3` in the root's OPEN.md:\n" + "\n".join(f"  {x}" for x in rows))
-    else:
-        say("No parking line: the root's OPEN.md has no level-one heading that starts with "
-            "`# §3`. Say there that the act was taken off, with a correction a whole pass reads.")
+    say(_parked_said(written, missed, rows))
     say("Nothing pushed, `join --finish` pushes. Now a whole pass of the review: the diff of the "
         "whole join, with the inputs of the first pass, the rehearsal and the meetings' cards "
         "made again (`meetings`), which no longer count it.")
@@ -4784,15 +4845,14 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
         _regenerate(top)
         git(tree, "commit", "-q", "--allow-empty", "-m",
             f"{RESUMED}{number}\n\n{B.RESUMES}{number} {tip}\n")
-        rows = []
+        rows: list[str] = []
+        written = missed = None
         if acts:
             rows = [f"- {a}: taken off {number} after its review, to take up again."
                     for a in sorted(acts)]
-            parked = _park(top / "OPEN.md", rows)
-            if parked:
-                git(tree, "add", "--", f"{where}OPEN.md")
-            else:
-                rows = []
+            written, missed = _park_act(p, top, [c for c in line if c in skip], rows)
+            if written:
+                git(tree, "add", "--", f"{where}{written}")
             _regenerate(top)
             git(tree, "commit", "-q", "--allow-empty", "-m", f"{REMOVAL}{', '.join(sorted(acts))}\n\n"
                 + "".join(f"{SKIPS}{c}\n" for c in line if c in skip))
@@ -4867,12 +4927,8 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
     if shared:
         say(f"Among the commits left, a correction of {', '.join(shared)} too: the whole pass "
             "reads its text again.")
-    if rows:
-        say("Parked at the end of `# §3` in the root's OPEN.md:\n"
-            + "\n".join(f"  {x}" for x in rows))
-    elif acts:
-        say("No parking line: the root's OPEN.md has no level-one heading that starts with "
-            "`# §3`. Say there that the act was taken off, with a correction a whole pass reads.")
+    if acts:
+        say(_parked_said(written, missed, rows))
     if merge:
         say(f"Merged {p.base} into {branch}.")
         _owed(top, merge)
@@ -6437,7 +6493,8 @@ def main() -> int:
     step.add_argument("--drop-act", action="append", metavar="ID",
                       help="from 4.16.0 pinned on the join's branch, local, no push: take an act "
                            "off, its cascade and its corrections reverted in one commit with a "
-                           "parking line under `# §3` of the root's OPEN.md, where there is one; "
+                           "parking line under `# §3` of products/<p>/OPEN.md where they write "
+                           "the one product <p>, else of the root's OPEN.md, where there is one; "
                            "repeated for acts that share a commit; a conflict is "
                            "never settled, and the act stays")
     j.add_argument("--from", dest="resume", type=int, metavar="N",

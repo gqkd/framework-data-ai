@@ -58,7 +58,9 @@ For each candidate, classify the impact. Read `PBR`, `ARC`, the relevant `DC`, `
 too narrow, because a change can leave the architecture untouched and still invalidate an
 outcome, a price, a data contract or the risk profile.
 
-Read `COMMITMENTS.md` and the accepted `DEC` records too. They are where the hardest calls
+Read `COMMITMENTS.md` -- from 4.16.0 pinned, or no version that reads, every
+`products/<p>/COMMITMENTS.md` with it, each row binding the products its `products:` names,
+wherever it sits -- and the accepted `DEC` records too. They are where the hardest calls
 are settled and neither is visible from the five above. A candidate that contradicts a
 signed commitment is not a change to classify, and a candidate that contradicts an accepted
 decision needs a `DEC` that supersedes rather than a `CHG` — an agent reading only `ARC`

@@ -868,6 +868,32 @@ checks:
       English reported clean on the whole corpus. The bench reproduced the flaw of the thing it
       was testing.
 
+  REG017:
+    level: warn
+    title: a commitment or a tool written in two files of the same register
+    prevents: >
+      A row that two files declare, read from one of them and said by neither. From 4.16.0
+      pinned, or no version that reads, `COMMITMENTS.md` and `STACK.md` may keep the rows of one
+      product alone in `products/<p>/COMMITMENTS.md` and `products/<p>/STACK.md`, beside the
+      root's files that keep the rest, and a row moves from one to the other by being written
+      in the second and taken out of the first -- the half left behind is the case. The
+      commitments are read into one map by id, so with a `CMT` in two files the one read last
+      wins in silence; a reference to it reads as ambiguous, and nothing said that the
+      declaration itself was written twice.
+
+      A `CMT-NNN` declared by two files of commitments, wherever they are, is reported on each
+      file after the first, in the order of their paths, as `REG007` reports an entry id. A key
+      of `stack:` only when it is written in a product's file and at the root, with a root's row
+      that binds that product too -- its `used_by` names it, by its folder or by its manifest's
+      name, names every product, or names none --, reported on the product's: two rows on one
+      capability for that product, and nothing says which holds. The same key in the files of
+      two products is not reported, nor in a product's file and at the root when the root's row
+      is used by other products alone: two products may use different tools for the same
+      capability, and nothing resolves a key of `stack:` by its bare name -- an anchor of
+      `affects` carries the path. At `warn`, as `REG007`. Below 4.16.0
+      pinned it is not reported: there a `STACK.md` or a `COMMITMENTS.md` under `products/<p>/`
+      is a `LOC001`.
+
   # ── STACK ──────────────────────────────────────────────────────────────────
   STK001:
     level: warn
@@ -1263,6 +1289,11 @@ checks:
       about this repository's own files for months. A field wrong for months is a field nobody
       reads.
 
+      A place may hold from a version on, and the registry says from which beside it, in
+      `path_since`: `products/<p>/STACK.md` and `products/<p>/COMMITMENTS.md` are places of
+      their types from 4.16.0 pinned, or no version that reads, for the rows of one product
+      alone. Below that pin a file there is reported, as it was before the place existed.
+
       `warn` and not `error`, and the reason is a limit on the evidence rather than on the
       rule. Measured over every fixture here no artifact sits anywhere its type does not
       describe, and that is zero out of everything observable rather than zero: there is one
@@ -1291,7 +1322,8 @@ checks:
       born explained by a reason written about something else. Two codes that resemble each
       other cost a sentence saying how they differ; one code costs a silence.
 
-      Seventeen of the thirty types carry `<p>` in their placement, so for seventeen the
+      Seventeen of the thirty types carry `<p>` in their placement -- nineteen from 4.16.0
+      pinned, or no version that reads, with the stack and the commitments --, so for those the
       directory names the product, including the ones a register-shaped rule would never reach:
       a change contract, a data contract, a release note, an impact classification. Which of
       the two statements is wrong is not decidable from here, and the finding says so.
@@ -1947,9 +1979,12 @@ checks:
       the join is the one moment living documents are rewritten. Measured on lines: in the
       body only lines added, outside the regions the generator owns; in the front matter only
       new `entries` of a register, the `status` and `closed_by` of an entry, and the two fields
-      an attestation writes. Against every point where the branch left the main line, and not
-      on the branch of a join. A parking branch (`parcheggio-<name>`, a thread without elements,
-      for what belongs to no thread) is checked the same way. Runs with `--base`.
+      an attestation writes. From 4.16.0 pinned on the branch, or no version that reads there, a
+      product's `COMMITMENTS.md` or `STACK.md` the branch created is one too: its rows are
+      effects as the root's, on a file the main line holds -- the root's while the product has
+      none --, created by a join or by `migrate.py --split --apply`. Against every point where the branch left the main line,
+      and not on the branch of a join. A parking branch (`parcheggio-<name>`, a thread without
+      elements, for what belongs to no thread) is checked the same way. Runs with `--base`.
   BR006:
     level: warn
     title: a change contract withdrawn, brought back, its forecast or what it waits for moved, or marked a hotfix, when or where it may not be

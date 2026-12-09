@@ -109,25 +109,35 @@ maintained: `PRB` `HYP` `EVD` `CMP` `DFB` `SD`
 different initiatives: `PBR` `WF` `ARC` `EVP` `DC` `RB` `RMP` `RSK` `LOG`
 
 **Platform artifacts.** Shared across every product: `GLOSSARY.md` `DEC-ADR` (single
-register) `COMMITMENTS.md`. And `PLATFORM.md`, but only if you decided to build a shared
-substrate: see §9.
+register) `COMMITMENTS.md` `STACK.md`. And `PLATFORM.md`, but only if you decided to build a
+shared substrate: see §9. From 4.16.0 pinned, or no version that reads, `COMMITMENTS.md` and
+`STACK.md` are one register each read from more than one file: the rows of one product alone
+may sit in `products/<p>/COMMITMENTS.md` and `products/<p>/STACK.md`, each row still naming the
+products it binds, and the rest stay at the root. Below that pin they are at the root alone.
 
 `OPEN.md` is the one that is not single, and the one exception is worth stating here rather
 than in a footnote: **one per product, mandatory**, plus one at the root for what belongs to
 no product in particular. It is the file an agent reads before deciding anything, so it has
-to be beside the thing being worked on. See §9.
+to be beside the thing being worked on. From 4.16.0 pinned, or no version that reads, its
+parking lot follows it: a line about one product alone in `products/<p>/OPEN.md`, the rest at
+the root; below, the parking lot is the root's alone. The stack and the commitments may be
+split by row and need not be; the open register is split by rule. See §9.
 
 The folder structure follows from this:
 
 ```
 repo/
 ├── AGENTS.md                    control plane for agents
-├── OPEN.md                      what is open above the products, the parking lot,
-│                                and §5: the generated union of every register below
-├── COMMITMENTS.md               what has been promised commercially
+├── OPEN.md                      what is open above the products, the parking lot (from
+│                                4.16.0, a new line about one product alone goes in that
+│                                product's), and §5: the generated union of every register
+│                                below
+├── COMMITMENTS.md               what has been promised commercially (from 4.16.0, a
+│                                product's own rows may sit in its folder)
 ├── GLOSSARY.md                  single, shared by every product
 ├── PLATFORM.md                  only if you share a substrate. See §9
-├── STACK.md                     which tool for which job, and who decided
+├── STACK.md                     which tool for which job, and who decided (from 4.16.0,
+│                                a product's own rows may sit in its folder)
 ├── framework.yaml               validator configuration, at the root like any other
 ├── .framework/                  what the project writes FOR the framework, not what the
 │   └── expected-findings.yaml   framework asks it to write: the findings it has examined
@@ -153,6 +163,8 @@ repo/
     ├── product-a/
     │   ├── product.yaml         machine-readable manifest
     │   ├── OPEN.md              what is undecided about THIS product. Mandatory
+    │   ├── COMMITMENTS.md       from 4.16.0, optional: the commitments of THIS product alone
+    │   ├── STACK.md             from 4.16.0, optional: the tools of THIS product alone
     │   ├── PBR.md               product brief (living)
     │   ├── ARC.md               architecture: §current §target §delta
     │   ├── WF.md                workflow: §current §target §delta
@@ -492,7 +504,9 @@ nobody decided to build.
 
 N products managed in the same framework with nothing technical in common is a perfectly
 normal configuration, and the framework supports it as it stands: one `GLOSSARY.md`, one
-`decisions/`, one `COMMITMENTS.md`, an `OPEN.md` per product, and a full `ARC` per product.
+`decisions/`, one `COMMITMENTS.md` -- from 4.16.0 pinned, or no version that reads, with the
+rows of one product alone in that product's folder if you want them there --, an `OPEN.md`
+per product, and a full `ARC` per product.
 No `PLATFORM.md`, because there is no platform.
 
 **Do not create `PLATFORM.md` in advance.** An empty file waiting to be filled collects

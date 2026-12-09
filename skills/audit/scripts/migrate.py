@@ -26,6 +26,12 @@ the archive.
 The migration notes are not restated here either. They live beside the number they explain,
 in the registry, and this reads them out of it -- so there is one copy, and it is the one
 whoever bumps the version has to write.
+
+`--split`, from 4.16.0 pinned, is a command of its own, after the adoption and never with it: it
+says what the root holds of one product alone -- a block of its change in the policy, an
+annotation on what is its alone, a row of the stack or of the commitments that names it alone --
+and would move to its folder, and why the rest stays; `--split --apply` writes it, all or
+nothing. It compares no validators.
 """
 
 import argparse
@@ -38,6 +44,7 @@ import sys
 import tarfile
 import tempfile
 from collections import Counter
+from datetime import datetime
 from pathlib import Path
 
 try:
@@ -647,20 +654,27 @@ def exchange_declared(root: Path, framework: Path) -> tuple[str | None, str | No
 
 
 def _exchange_rule(framework: Path):
-    """`exchange.py` of the framework being adopted, in a namespace of its own, the way
-    `validate.py` loads its package: two checkouts in one process never share modules."""
+    """`exchange.py` of the framework being adopted (`_framework_module`)."""
+    return _framework_module(framework, "exchange")
+
+
+def _framework_module(framework: Path, name: str):
+    """A module of the package of the framework being adopted, `src/framework_data_ai/<name>.py`,
+    in a namespace of its own, the way `validate.py` loads its package -- by the same name, so
+    that the validator of that checkout loaded here reads the same modules: two checkouts in one
+    process never share modules."""
     import hashlib
     import importlib
     import importlib.util
-    name = "_framework_data_ai_" + hashlib.sha256(str(framework).encode()).hexdigest()[:16]
-    if name not in sys.modules:
+    space = "_framework_data_ai_" + hashlib.sha256(str(framework).encode()).hexdigest()[:16]
+    if space not in sys.modules:
         spec = importlib.util.spec_from_file_location(
-            name, framework / "src/framework_data_ai/__init__.py",
+            space, framework / "src/framework_data_ai/__init__.py",
             submodule_search_locations=[str(framework / "src/framework_data_ai")])
         core = importlib.util.module_from_spec(spec)
-        sys.modules[name] = core
+        sys.modules[space] = core
         spec.loader.exec_module(core)
-    return importlib.import_module(f"{name}.exchange")
+    return importlib.import_module(f"{space}.{name}")
 
 
 def _find(have: list[dict], sid: str | None, heading: str) -> dict | None:
@@ -1185,6 +1199,709 @@ def adopt(cfg: Path, version: str, commit: str | None, drop=()) -> str | None:
     return None
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# THE SPLIT (4.16.0, S7): what the root holds of one product alone, moved to its folder
+#
+# From 4.16.0 pinned three things of one product may live in its folder: the blocks of its
+# changes in `products/<p>/contribution-policy.json`, its annotations in
+# `products/<p>/expected-findings.yaml`, the rows of its stack and commitments in
+# `products/<p>/STACK.md` and `products/<p>/COMMITMENTS.md`. Nothing asks to move them: a join
+# that holds `p` alone writes the root only where they stay there. `--split` says what would
+# move and why the rest stays, and writes nothing; `--split --apply` writes it all or nothing,
+# after a check that every reader reads the same before and after. Apart from `--adopt`: first
+# the version, then the split, two commands. It moves no decision and no parking line -- a
+# parking line names a person's judgement, and a decision accepted keeps its annotation -- and
+# the rows of the tables in `STACK.md`'s body, which have no cell with the key, are moved by
+# hand: the report names them. The reading of the pin, of the annotations, of the policy and of
+# the folders is that of the framework of `--framework`, loaded in this process.
+
+SPLIT_SINCE = ("POLICY_SPLIT_SINCE", "ANNOTATIONS_SPLIT_SINCE", "ROWS_SPLIT_SINCE")
+POLICY_REL = ".framework/contribution-policy.json"
+PRODUCT_POLICY = "contribution-policy.json"
+# The two registers whose rows move, by file: their type, their map and the field that names
+# the products a row binds.
+SPLIT_ROWS = (("STACK.md", "operational-stack", "stack", "used_by"),
+              ("COMMITMENTS.md", "commitments", "commitments", "products"))
+# What a product's file created by the split takes of the root's front matter: no `products:`
+# of the document -- the folder says whose the file is, and `LOC002` reads that field against
+# it --, no `last_review`, which a creation does not write.
+SPLIT_KEEPS = ("schema", "artifact_type", "lifecycle", "status", "owners", "classification")
+RESERVED_NAMES = ("all", "none")
+
+
+def _framework_validator(framework: Path):
+    """`validate.py` of the framework being adopted, loaded from its path in a namespace of its
+    own: the reading of the pin and of the annotations is that version's. Its package is the one
+    `_framework_module` gives, by the same name."""
+    import hashlib
+    import importlib.util
+    name = "_framework_validate_" + hashlib.sha256(str(framework).encode()).hexdigest()[:16]
+    if name not in sys.modules:
+        spec = importlib.util.spec_from_file_location(name, framework / VALIDATE_REL)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        try:
+            spec.loader.exec_module(module)
+        except BaseException:
+            sys.modules.pop(name, None)
+            raise
+    return sys.modules[name]
+
+
+def _lead(line: str) -> int:
+    return len(line) - len(line.lstrip(" "))
+
+
+def _is_text(line: str) -> bool:
+    """A line that is neither blank nor a comment."""
+    return bool(line.strip()) and not line.lstrip().startswith("#")
+
+
+def _children(lines: list[str], start: int, end: int, above: bool):
+    """The children of a YAML collection in block style whose lines are `lines[start:end]`:
+    `(head, begin, stop)` for each -- its first line, where its block begins, the comments right
+    above it among them with `above`, and where it stops: the lines indented under it, blanks
+    inside -- and their indentation. None where they are not written so."""
+    body = [n for n in range(start, end) if _is_text(lines[n])]
+    if not body:
+        return [], None
+    indent = _lead(lines[body[0]])
+    if any(_lead(lines[n]) < indent for n in body):
+        return None
+    heads = [n for n in body if _lead(lines[n]) == indent]
+    out: list[tuple[int, int, int]] = []
+    for k, head in enumerate(heads):
+        nxt = heads[k + 1] if k + 1 < len(heads) else end
+        stop = head + 1
+        for n in range(head + 1, nxt):
+            if not lines[n].strip():
+                continue
+            if _lead(lines[n]) <= indent:
+                break
+            stop = n + 1
+        begin = head
+        floor = out[-1][2] if out else start
+        while above and begin - 1 >= floor and lines[begin - 1].lstrip().startswith("#"):
+            begin -= 1
+        out.append((head, begin, stop))
+    return out, indent
+
+
+def _key_span(lines: list[str], key: str, start: int, end: int):
+    """Where the top-level `key:` of a YAML text is, between `start` and `end`, and the end of
+    what is indented under it: `(line, stop)`, or None."""
+    rx = re.compile(rf"^{re.escape(key)}:(\s.*)?$")
+    for n in range(start, end):
+        if rx.match(lines[n]):
+            stop = next((m for m in range(n + 1, end)
+                         if _is_text(lines[m]) and _lead(lines[m]) == 0), end)
+            return n, stop
+    return None
+
+
+def _front(lines: list[str]):
+    """The lines of a Markdown file's front matter, `(1, closing)`, or None."""
+    if not lines or lines[0].strip() != "---":
+        return None
+    end = next((n for n in range(1, len(lines)) if lines[n].strip() == "---"), None)
+    return (1, end) if end else None
+
+
+def _shift(block: list[str], delta: int) -> list[str]:
+    """`block` indented by `delta` more columns, or fewer."""
+    if delta >= 0:
+        return [(" " * delta + x) if x.strip() else x for x in block]
+    return [x[min(-delta, _lead(x)):] for x in block]
+
+
+def _key_of(line: str) -> str:
+    key = line.strip().split(":", 1)[0].strip()
+    return key[1:-1] if len(key) > 1 and key[0] == key[-1] and key[0] in "'\"" else key
+
+
+def _empty_map(lines: list[str], at: int) -> bool:
+    """Whether the line of a key says an empty mapping or list, `{}` or `[]`, or nothing."""
+    value = lines[at].split(":", 1)[1].split("#", 1)[0].strip()
+    return value in ("", "{}", "[]")
+
+
+def _shifted(blocks: list[list[str]], indent: int) -> list[str]:
+    """`blocks` one after the other, each moved to `indent` by its first line that is text."""
+    return [x for b in blocks
+            for x in _shift(b, indent - _lead(next((y for y in b if _is_text(y)), " " * indent)))]
+
+
+def _put_children(lines: list[str], start: int, end: int, key: str, blocks: list[list[str]],
+                  indent: int) -> list[str] | None:
+    """`lines` with `blocks` added at the end of the collection `key` written between `start`
+    and `end`, at the indentation of its children: the key written at `end` where there is none,
+    and its `{}` or `[]` taken off, the blocks at `indent` then. None where the collection is not
+    written in block style."""
+    found = _key_span(lines, key, start, end)
+    if found is None:
+        return lines[:end] + [f"{key}:"] + _shifted(blocks, indent) + lines[end:]
+    at, stop = found
+    read = _children(lines, at + 1, stop, False)
+    if read is None:
+        return None
+    have, have_indent = read
+    inline = lines[at].split(":", 1)[1].split("#", 1)[0].strip()
+    if have:
+        if inline:
+            return None
+        last = have[-1][2]
+        return lines[:last] + _shifted(blocks, have_indent) + lines[last:]
+    if inline not in ("", "{}", "[]"):
+        return None
+    return lines[:at] + [f"{key}:"] + _shifted(blocks, indent) + lines[at + 1:]
+
+
+def _split_rows(root: Path, V, B, registry: dict, arts, annotated: set, stamp: str,
+                out: dict) -> dict:
+    """The rows of the root's `STACK.md` and `COMMITMENTS.md` to move, with their blocks of the
+    body: the new texts by path, `out` filled with what moves and what stays."""
+    texts: dict[str, str] = {}
+    for name, kind, field, named_by in SPLIT_ROWS:
+        path = root / name
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        lines = text.replace("\r\n", "\n").split("\n")
+        front = _front(lines)
+        meta = V.parse_front_matter(text.replace("\r\n", "\n"))[0]
+        if front is None or not isinstance(meta, dict) or meta.get("artifact_type") != kind:
+            continue
+        rows = meta.get(field) if isinstance(meta.get(field), dict) else {}
+        span = _key_span(lines, field, *front)
+        read = _children(lines, span[0] + 1, span[1], False) if span else ([], None)
+        stay = lambda key, why: out["stayed"].append({"what": kind, "key": key, "file": name,
+                                                      "why": why})
+        if read is None:
+            for key in rows:
+                stay(key, f"the rows of `{field}:` are not written as a block mapping, which "
+                          "this tool moves line by line")
+            continue
+        if name in annotated:
+            for key in rows:
+                stay(key, f"an annotation names {name} as its `path`: a finding of a row moved "
+                          "would change file, and the annotation would apply to nothing")
+            continue
+        blocks = {_key_of(lines[h]): (b, s) for h, b, s in read[0]}
+        body_at = front[1] + 1
+        candidates: dict[str, tuple[str, tuple[int, int] | None, str | None]] = {}
+        prose: set[str] = set()
+        for key, row in rows.items():
+            names = [str(n) for n in V.as_list(row.get(named_by) if isinstance(row, dict)
+                                               else None)]
+            folders = sorted(B.product_folders(names[0], arts)) if len(names) == 1 else []
+            folder = folders[0] if len(folders) == 1 else None
+            if len(names) != 1 or names[0] in RESERVED_NAMES:
+                stay(key, f"its `{named_by}` names " + (
+                    "no product" if not names else f"`[{names[0]}]`, not one product"
+                    if names[0] in RESERVED_NAMES else "more than one product"))
+            elif folder is None or not (root / "products" / folder).is_dir():
+                stay(key, f"`{names[0]}` gives " + (f"the folders {', '.join(folders)}"
+                                                    if len(folders) > 1 else
+                                                    f"no folder products/{names[0]}/")
+                     + ": a name is moved only where it gives one folder under products/")
+            elif str(key) not in blocks:
+                stay(key, "its key is not written on a line of its own")
+            else:
+                candidates[str(key)] = (folder, None, None)
+        # The products' files as they are, and the keys they hold.
+        theirs: dict[str, tuple[list[str] | None, dict]] = {}
+        for folder in sorted({f for f, _, _ in candidates.values()}):
+            there = root / "products" / folder / name
+            if not there.exists():
+                theirs[folder] = (None, {})
+                continue
+            other = there.read_text(encoding="utf-8").replace("\r\n", "\n")
+            other_meta = V.parse_front_matter(other)[0]
+            ok = isinstance(other_meta, dict) and other_meta.get("artifact_type") == kind \
+                and _front(other.split("\n")) is not None
+            theirs[folder] = (other.split("\n") if ok else [], other_meta if ok else {})
+        for key in list(candidates):
+            folder = candidates[key][0]
+            have_lines, have_meta = theirs[folder]
+            rel = f"products/{folder}/{name}"
+            if have_lines == []:
+                stay(key, f"{rel} does not read as a {kind} whose front matter this tool edits")
+                del candidates[key]
+            elif key in (have_meta.get(field) or {}):
+                stay(key, f"it is in {rel} already: a `REG017` to settle by hand")
+                del candidates[key]
+        # A commitment goes with its block of the body: its heading and the table under it.
+        if kind == "commitments":
+            heading_rx = lambda key: re.compile(rf"^###\s+{re.escape(key)}(?![\w-])")
+            for key in list(candidates):
+                at = next((n for n in range(body_at, len(lines))
+                           if heading_rx(key).match(lines[n])), None)
+                table = next((n for n in range(at + 1, len(lines)) if lines[n].strip()),
+                             None) if at is not None else None
+                if at is None or table is None or not lines[table].lstrip().startswith("|"):
+                    stay(key, "no `### " + key + "` heading in the body" if at is None else
+                         f"its heading `{lines[at].strip()}` is not followed by its table")
+                    del candidates[key]
+                    continue
+                stop = table
+                while stop < len(lines) and lines[stop].lstrip().startswith("|"):
+                    stop += 1
+                section = next((lines[n] for n in range(at - 1, body_at - 1, -1)
+                                if lines[n].startswith("## ")), None)
+                candidates[key] = (candidates[key][0], (at, stop), section)
+                after = next((n for n in range(stop, len(lines))
+                              if lines[n].startswith("#")), len(lines))
+                if any(x.strip() for x in lines[stop:after]):
+                    prose.add(key)
+        if kind == "operational-stack" and candidates and len(candidates) == len(rows):
+            for key in candidates:
+                stay(key, "every row of the root's `stack:` would leave it, and an empty "
+                          "`stack:` does not validate (`FM002`): the root keeps them")
+            candidates = {}
+        # Each product's file, as it is with the rows added, or created.
+        made_files: dict[str, list[str]] = {}
+        for folder in sorted({c[0] for c in candidates.values()}):
+            mine = [k for k, c in candidates.items() if c[0] == folder]
+            rel = f"products/{folder}/{name}"
+            fm_blocks = [lines[slice(*blocks[k])] for k in mine]
+            have_lines = theirs[folder][0]
+            if have_lines is None:
+                made = _created(lines, front, field, fm_blocks, read[1], kind, registry, stamp)
+            else:
+                made = _put_children(have_lines, 1, _front(have_lines)[1], field, fm_blocks,
+                                     read[1] or 2)
+            if made is None:
+                for k in mine:
+                    stay(k, f"the `{field}:` of {rel} is not written as a block mapping")
+                    del candidates[k]
+                continue
+            if kind == "commitments":
+                made = _sections_added(made, [(candidates[k][2],
+                                               lines[slice(*candidates[k][1])]) for k in mine])
+            made_files[rel] = made
+        if not candidates:
+            continue
+        # The root without the rows and their blocks of the body.
+        gone: set[int] = set()
+        for key, (_, block, _) in candidates.items():
+            gone |= set(range(*blocks[key]))
+            if block:
+                gone |= set(range(*block))
+        new_root = _without(lines, gone)
+        left = _key_span(new_root, field, *_front(new_root))
+        if left and not _children(new_root, left[0] + 1, left[1], False)[0]:
+            new_root[left[0]] = f"{field}: {{}}"
+        texts[name] = "\n".join(new_root)
+        for rel, made in made_files.items():
+            texts[rel] = "\n".join(made)
+        for key, (folder, _, _) in candidates.items():
+            rel = f"products/{folder}/{name}"
+            out["moved"].append({"what": kind, "key": key, "from": name, "to": rel})
+            if kind == "operational-stack":
+                out["by_hand"].append({"what": kind, "key": key, "file": name, "to": rel,
+                                       "why": "its row of the tables of the body, which have "
+                                              "no cell with the key, in the same join"})
+            if key in prose:
+                out["left"].append({"what": kind, "key": key, "file": name,
+                                    "why": "the text between its table and the next heading "
+                                           "stays in the root's file"})
+    return texts
+
+
+def _without(lines: list[str], gone: set[int]) -> list[str]:
+    """`lines` without those of `gone`; where a run taken out leaves two blank lines side by
+    side, one of them. The rest of the text as it was."""
+    out: list[str] = []
+    seam = False
+    for n, x in enumerate(lines):
+        if n in gone:
+            seam = True
+            continue
+        if seam and not x.strip() and out and not out[-1].strip():
+            continue
+        seam = False
+        out.append(x)
+    return out
+
+
+def _created(lines: list[str], front: tuple[int, int], field: str, blocks: list[list[str]],
+             indent: int | None, kind: str, registry: dict, stamp: str) -> list[str]:
+    """A product's file the split creates, from the root's: the keys of `SPLIT_KEEPS` as the
+    root writes them, `created` now, the rows; the title of the body, and for a stack the
+    markers of its sections with their headings."""
+    top = _children(lines, front[0], front[1], False)
+    keys = {_key_of(lines[h]): lines[h:s] for h, _, s in (top[0] if top else [])}
+    fm = [x for k in SPLIT_KEEPS if k in keys for x in keys[k]]
+    fm += [f"created: {stamp}", f"{field}:"] + _shifted(blocks, indent or 2)
+    body = lines[front[1] + 1:]
+    title = next((x for x in body if x.startswith("# ")), None)
+    made = ["---", *fm, "---", ""] + ([title, ""] if title else [])
+    if kind == "operational-stack":
+        wanted = (registry.get("types", {}).get(kind) or {}).get("sections") or []
+        for sid in wanted:
+            at = next((n for n, x in enumerate(body)
+                       if re.match(rf"^<!--\s*section:\s*{re.escape(sid)}\s*-->\s*$", x)), None)
+            heading = next((x for x in body[at + 1:] if x.strip()), None) \
+                if at is not None else None
+            if at is not None and heading and heading.startswith("#"):
+                made += [body[at], heading, ""]
+    return made
+
+
+def _sections_added(made: list[str], blocks: list[tuple[str | None, list[str]]]) -> list[str]:
+    """A commitments file with each block of the body moved, under the level-two heading it
+    stood under in the root's: at the end of that section where the file has it, else the
+    heading and the block at the end of the file."""
+    out = list(made)
+    while out and not out[-1].strip():
+        out.pop()
+    for section, block in blocks:
+        at = next((n for n, x in enumerate(out) if section and x == section), None)
+        if at is None:
+            out += ([""] + [section] if section else []) + [""] + block
+            continue
+        end = next((n for n in range(at + 1, len(out)) if out[n].startswith(("## ", "# "))),
+                   len(out))
+        while end > at + 1 and not out[end - 1].strip():
+            end -= 1
+        out[end:end] = [""] + block
+    return out + [""]
+
+
+def _split_annotations(root: Path, B, side, rows_before: list[dict], out: dict) -> dict:
+    """The root's annotations to move to the products' files, by `annotation_home`: the new
+    texts by path, `out` filled. The move is on the text, an entry of `expected:` whole with the
+    comments right above it, so that a block `>` and a comment stay as they were."""
+    path = root / ANNOTATIONS_REL
+    if not path.is_file():
+        return {}
+    lines = path.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n")
+    span = _key_span(lines, "expected", 0, len(lines))
+    read = _children(lines, span[0] + 1, span[1], True) if span else ([], None)
+    root_rows = [r for r in rows_before if r.get("file") == ANNOTATIONS_REL]
+    stay = lambda key, why: out["stayed"].append({"what": "annotation", "key": key,
+                                                  "file": ANNOTATIONS_REL, "why": why})
+    label = lambda r: f"{r.get('code')} {r.get('path')}"
+    if _key_span(lines, "require_all", 0, len(lines)):
+        stay("require_all", "the root's alone: a product's file holds `expected` alone")
+    if read is None or (read[0] and lines[span[0]].split(":", 1)[1].split("#", 1)[0].strip()) \
+            or len(read[0]) != len(root_rows):
+        for r in root_rows:
+            stay(label(r), "`expected:` is not written as a block list, one entry for each "
+                           "annotation, which this tool moves line by line")
+        return {}
+    moving: dict[str, list[int]] = {}
+    for k, r in enumerate(root_rows):
+        home = B.annotation_home(str(r.get("path") or ""), side)
+        if home == B.ANNOTATIONS:
+            stay(label(r), "its home is the root's (`annotation_home`): a path outside a "
+                           "product's folder -- an initiative and `_meta/corpus/<p>/` among "
+                           "them --, or a decision of several products, of every one, of none, "
+                           "of the platform, or that does not read")
+            continue
+        folder = home.split("/")[1]
+        if not (root / "products" / folder).is_dir():
+            stay(label(r), f"no folder products/{folder}/ on the disk")
+            continue
+        moving.setdefault(home, []).append(k)
+    texts: dict[str, str] = {}
+    gone: set[int] = set()
+    for home, ks in sorted(moving.items()):
+        blocks = [lines[read[0][k][1]:read[0][k][2]] for k in ks]
+        there = root / home
+        have = there.read_text(encoding="utf-8").replace("\r\n", "\n").split("\n") \
+            if there.is_file() else None
+        if have is None:
+            made = ["expected:"] + [x for b in blocks for x in b]
+        else:
+            made = _put_children(have, 0, len(have), "expected", blocks, read[1] or 2)
+        if made is None:
+            for k in ks:
+                stay(label(root_rows[k]), f"the `expected:` of {home} is not written as a block "
+                                          "list")
+            continue
+        texts[home] = "\n".join(made)
+        for k in ks:
+            gone |= set(range(read[0][k][1], read[0][k][2]))
+            out["moved"].append({"what": "annotation", "key": label(root_rows[k]),
+                                 "from": ANNOTATIONS_REL, "to": home})
+    if gone:
+        left = _without(lines, gone)
+        if not _children(left, span[0] + 1, _key_span(left, "expected", 0, len(left))[1],
+                         True)[0]:
+            left[span[0]] = "expected: []"
+        texts[ANNOTATIONS_REL] = "\n".join(left)
+    return texts
+
+
+def _split_policy(root: Path, B, out: dict) -> tuple[dict, dict, dict]:
+    """The blocks of the root's policy whose key is a change of `products/<f>/changes/`, moved to
+    `products/<f>/contribution-policy.json`: the new texts by path, `out` filled; and the policy
+    before and after, read as `merge_policy` reads them, for the check."""
+    path = root / POLICY_REL
+    if not path.is_file():
+        return {}, {}, {}
+    stay = lambda key, why: out["stayed"].append({"what": "mandate", "key": key,
+                                                  "file": POLICY_REL, "why": why})
+    try:
+        data = B.read_json(path.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeError):
+        data = None
+    if not isinstance(data, dict) or not isinstance(data.get("mandates", {}), dict):
+        out["stayed"].append({"what": "mandate", "key": "", "file": POLICY_REL,
+                              "why": "it does not read as a JSON object whose `mandates` is a "
+                                     "mapping"})
+        return {}, {}, {}
+    files: dict = {}
+    for f in sorted((root / "products").glob(f"*/{PRODUCT_POLICY}")) \
+            if (root / "products").is_dir() else []:
+        try:
+            files[f.parent.name] = B.read_json(f.read_text(encoding="utf-8"))
+        except (ValueError, UnicodeError):
+            files[f.parent.name] = None
+    before = (data, dict(files))
+    mandates = dict(data.get("mandates") or {})
+    after_files = {k: (dict(v_, mandates=dict(v_.get("mandates") or {}))
+                       if isinstance(v_, dict) and isinstance(v_.get("mandates", {}), dict)
+                       else None) for k, v_ in files.items()}
+    moved: dict[str, list[str]] = {}
+    for key in list(mandates):
+        parts = str(key).split("/")
+        folder = parts[1] if len(parts) >= 4 and parts[0] == "products" \
+            and parts[2] == "changes" and parts[1] not in ("", ".", "..") else None
+        if folder is None:
+            stay(key, "its key is not a change of a product's `changes/`")
+            continue
+        rel = f"products/{folder}/{PRODUCT_POLICY}"
+        if not (root / "products" / folder).is_dir():
+            stay(key, f"no folder products/{folder}/ on the disk")
+            continue
+        theirs = after_files.get(folder, {})
+        if theirs is None:
+            stay(key, f"{rel} does not read as a JSON object whose `mandates` is a mapping")
+            continue
+        if key in theirs.get("mandates", {}):
+            stay(key, f"it is in {rel} already: a `CHG006` to settle by hand")
+            continue
+        if folder not in after_files:
+            after_files[folder] = ({"schema": data["schema"]} if "schema" in data else {}) \
+                | {"mandates": {}}
+        after_files[folder]["mandates"][key] = mandates.pop(key)
+        moved.setdefault(folder, []).append(key)
+    if not moved:
+        return {}, {}, {}
+    after_root = dict(data, mandates=mandates)
+    texts = {POLICY_REL: json.dumps(after_root, indent=2, ensure_ascii=False) + "\n"}
+    for folder, keys in moved.items():
+        rel = f"products/{folder}/{PRODUCT_POLICY}"
+        texts[rel] = json.dumps(after_files[folder], indent=2, ensure_ascii=False) + "\n"
+        out["moved"] += [{"what": "mandate", "key": k, "from": POLICY_REL, "to": rel}
+                         for k in keys]
+    return texts, before, (after_root, after_files)
+
+
+def split(root: Path, framework: Path, apply: bool) -> dict:
+    """`--split`, and with `apply` its writing: the report's `split`, and its problems."""
+    out = {"moved": [], "stayed": [], "by_hand": [], "left": [], "written": []}
+    report = {"project": str(root), "split": out, "problems": []}
+    try:
+        V = _framework_validator(framework)
+        B = _framework_module(framework, "branches")
+    except (OSError, ImportError, SyntaxError, AttributeError) as e:
+        report["problems"].append(f"could not load the validator of {framework}: {e}")
+        return report
+    if not all(hasattr(V, n) for n in SPLIT_SINCE) or not hasattr(B, "annotation_home"):
+        report["problems"].append(f"{framework} has no split of the root by product: it comes "
+                                  "with 4.16.0. Point `--framework` at a checkout of 4.16.0 or "
+                                  "later.")
+        return report
+    try:
+        project = V.load_project(root)
+        registry = yaml.safe_load((framework / REGISTRY_REL).read_text(encoding="utf-8"))
+        if not all(V.rules_hold(project, getattr(V, n)) for n in SPLIT_SINCE):
+            report["problems"].append(
+                f"not split, and nothing written: {root / 'framework.yaml'} pins "
+                f"{project.get('framework_version')}, and what a product keeps in its folder "
+                f"is read from {getattr(V, 'ROWS_SPLIT_SINCE')} pinned: adopt "
+                f"{getattr(V, 'ROWS_SPLIT_SINCE')} first, with `--adopt`, then split.")
+            return report
+        arts = V.discover(root, V.load_scan(registry, project), registry, V.Report({}))
+        side = B.disk_side(root, arts)
+        rows_before = V.load_annotations(root, True)[0]
+    except SystemExit as e:
+        report["problems"].append(f"not split, and nothing written: {e}")
+        return report
+    stamp = datetime.now().astimezone().strftime("%Y-%m-%d %H:%M")
+    texts: dict[str, str] = {}
+    policy_texts, before, after = _split_policy(root, B, out)
+    texts.update(policy_texts)
+    texts.update(_split_annotations(root, B, side, rows_before, out))
+    annotated = {str(r.get("path")) for r in rows_before}
+    texts.update(_split_rows(root, V, B, registry, arts, annotated, stamp, out))
+    texts = {rel: text if text.endswith("\n") else text + "\n" for rel, text in texts.items()}
+    problem = _split_unchanged(root, V, B, texts, before, after, rows_before, side, out)
+    if problem:
+        report["problems"].append(f"not split, and nothing written: {problem}")
+        return report
+    if not apply or not texts:
+        return report
+    dirty = git(["status", "--porcelain", "--untracked-files=all", "--", *sorted(texts)], root)
+    if dirty.returncode == 0 and dirty.stdout.strip():
+        names = sorted({line[3:] for line in dirty.stdout.splitlines() if len(line) > 3})
+        report["problems"].append(
+            f"not split, and nothing written: {', '.join(names)} -- among the files the split "
+            "writes -- have changes that are not committed. Commit them, or set them aside, and "
+            "split again: what the split writes has to be a change of its own, for a person to "
+            "reread and attest.")
+        return report
+    problem = _write_all(root, texts)
+    if problem:
+        report["problems"].append(problem)
+    else:
+        out["written"] = sorted(texts)
+    return report
+
+
+def _split_unchanged(root: Path, V, B, texts: dict, before, after, rows_before: list[dict],
+                     side, out: dict) -> str | None:
+    """Why the texts of the split would not read as what they replace, or None: the policy
+    `merge_policy` reads -- the same `mandates`, no problem that was not there --, the
+    annotations `load_annotations` reads -- the same rows, each moved one in the file
+    `annotation_home` gives it --, the union of the rows of each register, each commitment moved
+    with its heading in the body of its new file."""
+    if after:
+        old, old_problems = B.merge_policy(*before)
+        new, new_problems = B.merge_policy(*after)
+        if new.get("mandates") != old.get("mandates") or set(new_problems) - set(old_problems):
+            return "the policy, read as its readers read it, would not be the same"
+    moved = {(m["key"], m["to"]) for m in out["moved"] if m["what"] == "annotation"}
+    if moved:
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp)
+            for f, rel in annotation_files(root):
+                if f.is_file():
+                    (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (copy / rel).write_bytes(f.read_bytes())
+            for rel, text in texts.items():
+                if rel == ANNOTATIONS_REL or rel.endswith("/" + PRODUCT_ANNOTATIONS):
+                    (copy / rel).parent.mkdir(parents=True, exist_ok=True)
+                    (copy / rel).write_text(text, encoding="utf-8")
+            try:
+                rows_after = V.load_annotations(copy, True)[0]
+            except SystemExit as e:
+                return f"the annotations would not read: {e}"
+        key = lambda r: json.dumps({k: v for k, v in r.items() if k != "file"}, sort_keys=True,
+                                   default=str)
+        if sorted(map(key, rows_before)) != sorted(map(key, rows_after)):
+            return "the annotations, read as the validator reads them, would not be the same"
+        for r in rows_after:
+            if (f"{r.get('code')} {r.get('path')}", r.get("file")) in moved \
+                    and B.annotation_home(str(r.get("path")), side) != r.get("file"):
+                return f"the annotation {r.get('code')} {r.get('path')} would not be in its file"
+    for name, _, field, _ in SPLIT_ROWS:
+        changed = sorted(rel for rel in texts if rel == name or rel.endswith("/" + name))
+        if not changed:
+            continue
+        union = {}
+        for when in ("before", "after"):
+            rows = []
+            for rel in changed:
+                text = texts[rel] if when == "after" else (
+                    (root / rel).read_text(encoding="utf-8") if (root / rel).is_file() else "")
+                meta = V.parse_front_matter(text.replace("\r\n", "\n"))[0] if text else {}
+                if not isinstance(meta, dict):
+                    return f"the front matter of {rel} would not read"
+                rows += sorted(json.dumps([k, v], sort_keys=True, default=str)
+                               for k, v in (meta.get(field) or {}).items())
+            union[when] = sorted(rows)
+        if union["before"] != union["after"]:
+            return f"the rows of {name}, taken together, would not be the same"
+        for m in out["moved"]:
+            if m["from"] == name and name == "COMMITMENTS.md" and not re.search(
+                    rf"(?m)^###\s+{re.escape(m['key'])}(?![\w-])",
+                    texts[m["to"]].split("\n---", 1)[-1]):
+                return f"{m['key']} would have no heading in the body of {m['to']}"
+    return None
+
+
+def _write_all(root: Path, texts: dict) -> str | None:
+    """Every file of `texts` written, or none: each beside, as `<file>.migrate`, then moved over;
+    at an error, what was replaced goes back, what was created goes, and no `.migrate` stays,
+    the one being written when it came among them. What cannot be put back is named."""
+    done: list[tuple[Path, bytes | None]] = []
+    staged = None
+    try:
+        for rel, text in sorted(texts.items()):
+            path = root / rel
+            was = path.read_bytes() if path.exists() else None
+            if was is not None and b"\r\n" in was:      # the file's line endings stay the file's
+                text = text.replace("\r\n", "\n").replace("\n", "\r\n")
+            staged = path.with_name(path.name + ".migrate")
+            staged.write_bytes(text.encode("utf-8"))
+            done.append((path, was))
+            os.replace(staged, path)
+            staged = None
+    except OSError as e:
+        stuck: list[str] = []
+        if staged is not None and staged.exists():
+            try:
+                staged.unlink()
+            except OSError:
+                stuck.append(str(staged.relative_to(root)))
+        for path, was in reversed(done):
+            try:
+                path.with_name(path.name + ".migrate").unlink(missing_ok=True)
+                if was is None:
+                    path.unlink(missing_ok=True)
+                else:
+                    path.write_bytes(was)
+            except OSError:
+                stuck.append(str(path.relative_to(root)))
+        if stuck:
+            return (f"not split: a file could not be written ({e}), and {', '.join(stuck)} could "
+                    "not be put back: none had a change that was not committed, so `git checkout "
+                    "-- <file>` gives back one the split replaced, and one it created, or a "
+                    "`.migrate`, goes by hand.")
+        return (f"not split: a file could not be written ({e}); the files written before it "
+                "were put back as they were, and those created removed.")
+    return None
+
+
+def print_split(report: dict, apply: bool) -> None:
+    out = report.get("split") or {}
+    print(f"Project:   {report['project']}")
+    for p in report["problems"]:
+        print(f"\n! {p}")
+    for key, label, why in (
+            ("moved", "MOVED", "to the file of its product"),
+            ("stayed", "STAYED", "at the root, each with why"),
+            ("by_hand", "BY HAND", "in the same join: the rows of the tables of STACK.md's body"),
+            ("left", "TEXT LEFT", "in the root's file, after a commitment moved")):
+        group = out.get(key) or []
+        if not group:
+            continue
+        print(f"\n-- {label} ({len(group)}) " + "-" * 20)
+        print(f"   {why}")
+        for e in group:
+            print(f"   [{e['what']}] {e['key'] or '(the file)'}  "
+                  + (f"{e['from']} -> {e['to']}" if key == "moved" else
+                     f"{e['file']}" + (f" -> {e['to']}" if e.get("to") else "")
+                     + f": {e['why']}"))
+    if report["problems"]:
+        print()
+        return
+    if out.get("written"):
+        print(f"\nWritten: {', '.join(out['written'])}. In the additive mode, commit them on the "
+              "branch of a join that holds everything -- the split writes `.framework/` --; "
+              "outside it, as any other change. The living documents changed are reread and "
+              "attested as any other.")
+    elif not out.get("moved"):
+        print("\nNothing to move.")
+    elif not apply:
+        print("\nNothing written: `--split --apply` writes it, all or nothing.")
+    print()
+
+
 def verdict(report: dict) -> int:
     """0 when there is nothing left to do, 1 when there is.
 
@@ -1221,6 +1938,12 @@ def main() -> int:
     ap.add_argument("--replace-section", action="append", default=[], metavar="ID",
                     help="with --adopt: put the template's text in place of a section of "
                          "AGENTS.md the report lists as left (edited, or copied by hand)")
+    ap.add_argument("--split", action="store_true",
+                    help="from 4.16.0 pinned: say what of the root's policy, annotations, stack "
+                         "and commitments is of one product alone and would move to its "
+                         "folder, and why the rest stays; nothing written")
+    ap.add_argument("--apply", action="store_true",
+                    help="with --split: write it, all or nothing")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -1234,6 +1957,25 @@ def main() -> int:
     if not (framework / REGISTRY_REL).exists():
         sys.exit(f"{framework}: no {REGISTRY_REL} here, so this is not a checkout of the "
                  "framework. `--framework` is the definition, `--root` is the project.")
+    # THE SPLIT IS A COMMAND OF ITS OWN, after the adoption: it reads the project by the version
+    # it pins, which has to be the one that brings it, and compares no validators.
+    if args.apply and not args.split:
+        sys.exit("--apply goes with --split: `--split` says what would move, `--split --apply` "
+                 "writes it.")
+    if args.split:
+        if args.adopt or args.replace_section:
+            report = {"project": str(root), "split": {"moved": [], "stayed": [], "by_hand": [],
+                                                      "left": [], "written": []},
+                      "problems": ["not split, and nothing written: `--split` goes alone. "
+                                   "Adopt first, with `--adopt`, commit, then split, in a "
+                                   "command of its own."]}
+        else:
+            report = split(root, framework, args.apply)
+        if args.json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        else:
+            print_split(report, args.apply)
+        return 1 if report["problems"] else 0
     say_if_the_checkout_moved(root, framework)
 
     registry = (framework / REGISTRY_REL).read_text(encoding="utf-8")

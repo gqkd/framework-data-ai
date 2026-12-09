@@ -302,7 +302,9 @@ Read this before the first session. A tool that surprises you once gets switched
 
 **New documentary writes are proposed first.** Two things happen without asking, because
 neither can destroy anything: adding a signal to `LOG`, and adding a line to the parking lot
-in the `OPEN.md` at the root. Other new documentary writes and cascades come back as a diff
+in the `OPEN.md` at the root -- from 4.16.0 pinned, or no version that reads, in
+`products/<p>/OPEN.md` when the line is about that product alone. Other new documentary writes
+and cascades come back as a diff
 and a question. Ordinary technical edits and tests within an implementation already approved
 through the project process need no per-step approval; new decisions, wider scope or
 cascades, immutable-body edits and additional permissions still require escalation. Analysis
@@ -379,7 +381,7 @@ python3 skills/audit/scripts/validate.py --root ../my-project --emit-index
 <!-- generated: counts -->
 *Generated from `schemas/artifact-types.yaml` and `skills/audit/checks.yaml`. Edit those, not this line.*
 
-**30 artifact types. 122 checks** (28 error, 92 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
+**30 artifact types. 123 checks** (28 error, 93 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
 <!-- /generated -->
 
 The count is generated because the one that used to be here was wrong by fifteen: true when it

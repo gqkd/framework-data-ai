@@ -547,8 +547,18 @@ def catalogs(registry: dict) -> dict[str, str]:
                       # one sentence it used to be. That is the whole point of the change:
                       # the prose is generated from the constraint instead of standing
                       # beside it, so the two cannot say different things.
-                      f"| {artifact_class(s)} | `{' · '.join(s['path'])}` |"),
+                      f"| {artifact_class(s)} | {naming(s)} |"),
     }
+
+
+def naming(spec: dict) -> str:
+    """A type's placements as the catalog writes them: those that hold at every pin in one span,
+    and after them each one a version brought (`path_since`), with the version: the
+    `validate.placements` reading, said."""
+    since = spec.get("path_since") or {}
+    always = [one for one in spec["path"] if one not in since]
+    later = [f"`{one}` (from {since[one]})" for one in spec["path"] if one in since]
+    return " · ".join(([f"`{' · '.join(always)}`"] if always else []) + later)
 
 
 def rewrite_regions(text: str, tables: dict[str, str], path: Path) -> str:

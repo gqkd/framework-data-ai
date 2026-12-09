@@ -213,6 +213,11 @@ decisions: they are things to look at. One line each, no format. If one sits her
 months without anyone touching it, delete it. A parking lot that never empties is a second
 backlog nobody reads.
 
+Which register a line goes in: from 4.16.0 pinned, or no version that reads, a line about one
+product alone goes here in `products/<p>/OPEN.md`, that product's register, and a line about
+several products, or about none, here in the register at the root. The lines already written
+stay where they are. Below 4.16.0 pinned every line goes in the register at the root.
+
 ---
 
 # §4 · Closed decisions

@@ -775,6 +775,29 @@ itself goes through neither: in the additive mode it lands by a local merge, wit
 on those lines at the old pin, as on any move in place the old runtime does not exempt. A project that declares no version that reads has these rules
 already: `todo.py --lost-waits HEAD --since <the version it followed>` says what it lost.
 
+**From 4.16.0 pinned, the shared files may be split by product, and the helper is this skill's
+to run.** Nothing has to move to adopt 4.16.0, and the split comes after the adoption, never in
+the same command: `--split` beside `--adopt` is refused, as is a project whose `framework.yaml`
+does not hold 4.16.0. Once it does:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/migrate.py" --root <project> --split
+```
+
+It writes nothing, and says what would move -- the blocks of the contribution policy of one
+product's changes, the annotations on what is one product's alone, the rows of `STACK` and
+`COMMITMENTS` that name one product -- and what stays, each with why
+(`references/adoption.md`, *Splitting the shared files by product*). Show it whole, the
+capabilities whose rows in the tables of `STACK` move by hand included. On the yes of whoever
+holds `administer` -- in the additive mode on the branch of a join they run, in its worktree,
+the one place it is written -- run it again with `--split --apply`, which writes all of it or
+nothing. Then move by hand the table rows it listed, commit, and run the validator: each file
+created carries an `LC001`, and each root file changed an `LC006`, until a person rereads and
+attests it, as the preamble says -- you do not run `attest.py` to attest. A key the product's
+file has already stays where it is, and one of the policy is a `CHG006` to settle by hand. It
+moves no parking line and writes no decision: whose a line is, and what an accepted decision
+says, are not its to change.
+
 If the tool reports that no commit ever declared the version the project pins, the checkout
 is shallow or the project pins a version that never shipped. Say which, do not guess a
 starting point: a comparison against the wrong baseline reports the whole repository as

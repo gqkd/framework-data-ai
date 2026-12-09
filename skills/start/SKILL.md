@@ -128,6 +128,11 @@ The product's register holds what is undecided about that product; the root hold
 belongs to no product in particular, which on day one is most of it — including whether the
 products share a substrate, which cannot be filed under any of them. Numbering is a single
 sequence across all of them: `OD-001` exists once in the repository, wherever it sits.
+`COMMITMENTS.md`, and `STACK.md` below, start at the root; from 4.16.0 pinned, or no version
+that reads, the rows of one product alone may sit in `products/<p>/COMMITMENTS.md` and
+`products/<p>/STACK.md` instead, each still naming the products it binds
+(`references/routing-table.md`, *Which commitments file, and which stack*). From that pin a
+parking line about one product alone goes in `products/<p>/OPEN.md`, the rest at the root.
 
 The root register also carries the `§5` region that `validate.py --emit-index` fills with
 the union of every register under a heading per product. Copy it from the template with the

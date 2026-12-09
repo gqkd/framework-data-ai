@@ -75,6 +75,58 @@ A pinned project needs a clean committed target Git checkout; a Gitless export c
 its pin. The strict profiles also require the actual approved Git objects; a package alone
 cannot authenticate them.
 
+**Splitting the shared files by product, from 4.16.0.** Nothing has to move to adopt 4.16.0.
+Once the project pins it, `migrate.py --split` says what can move by itself from the root's
+shared files into a product's folder, and writes nothing; `--split --apply` writes it. They are
+apart from `--adopt`, and refused beside it: adopt first, then split, in two commands. Both
+refuse, writing nothing, a `framework.yaml` that does not hold 4.16.0 by the framework given --
+"adopt 4.16.0 first" -- and a check below that does not come back equal; `--split --apply`
+refuses too a file to write that has uncommitted changes. Each thing moves only when it names
+one folder under `products/` -- a
+product's name read through the manifests, so that `alpha`, declared by
+`products/p/product.yaml`, gives `products/p/`:
+
+- a block of `mandates` in `.framework/contribution-policy.json` whose key is a change of
+  `products/<p>/changes/` goes to `products/<p>/contribution-policy.json`, with the root's
+  `schema`; the root keeps `mandates`, `{}` when it is left empty;
+- an entry of `expected:` in `.framework/expected-findings.yaml` whose home is the product's
+  file -- a path under `products/<p>/`, or a decision of that product alone -- goes to
+  `products/<p>/expected-findings.yaml`, whole with its comments; `require_all` stays at the
+  root, with every entry whose home is the root, an initiative's and a corpus's among them;
+- a row of `STACK.md` or `COMMITMENTS.md` whose `used_by`, or `products`, names one product and
+  no reserved word goes to `products/<p>/STACK.md` or `products/<p>/COMMITMENTS.md`, its key
+  whole and its field as it is; a commitment takes with it its heading `### CMT-NNN` and the
+  table right under it.
+
+What stays, each named in the report with why: a key of the policy, a row's key or a `CMT` the
+product's file has already -- the first a `CHG006` to settle by hand --; every row of `stack:`
+when the root would be left with none, which its type does not admit; the rows of a root file
+an annotation names as its `path`, whose finding would change file and leave the annotation
+behind; a commitment whose heading is not followed by its table, or that the body does not
+have; and the text between the table of a commitment moved and the next heading, which after
+the last commitment of the template is the prose of `## Register`. A row of `STACK` moves in the
+front matter alone: the tables of the body have no cell with its key, so the report lists the
+capabilities whose table rows are moved by hand, in the same join. A product's file that does
+not exist is created with the root's `schema`, `artifact_type`, `lifecycle`, `status`, `owners`
+and `classification`, `created` at the time of the command, the root's headings its body needs,
+and no `last_review` nor a `products:` of the document: the folder says whose the file is, and
+each row names its own. It writes no decision,
+not even a `proposed` one, and it does not move the parking lot: whose a line is, is a person's
+to say. With `--json` the report carries `split`, with `moved` and `stayed`.
+
+The write is all or nothing: each file beside itself first, then in place, and on an error the
+files replaced go back and those created are removed. Before writing, the policy read must give
+the same `mandates` with no problem it did not have, the annotations read the same entries, each
+moved one in the file its home says, and the union of the maps be what it was, each `CMT` moved
+with its heading in the new body. It does not validate the result: `join --finish` and
+`--merge` stop on the validator's errors already. In the additive mode it is run and committed
+on the branch of a join alone, by whoever holds `administer` (`references/additive.md`);
+outside it, it is committed as any other change. The living documents it changed are reread and
+attested like any other -- an `LC001` on each file created, an `LC006` on each root file
+changed, until then. The
+root's policy changes, so a request of the strict profile selected before the landing gets
+`AUT001` -- the policy it selected has changed --, as after any new block at the root.
+
 The normal migration and selfcheck gates still apply. No automated check can approve a new
 architectural choice or declare that a human reviewed an annotation.
 

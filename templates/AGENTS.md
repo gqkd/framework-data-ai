@@ -37,7 +37,7 @@ here.
 | **Where the code is** | `products/<p>/product.yaml` under `code:`, one entry per repository. `path: .` is this one |
 | **Where the code shared by several products is** | `PLATFORM.md` under `code:`. It is not repeated in any product |
 | How the system is built | `products/<p>/ARC.md#current`, plus `PLATFORM.md` if there is one |
-| **Which tool to use, and which not to** | `STACK.md`. A row with no `DEC` was never decided |
+| **Which tool to use, and which not to** | `STACK.md` and, from 4.16.0 pinned, or no version that reads, `products/<p>/STACK.md`, which holds the rows of that product alone. A row with no `DEC` was never decided |
 | What shape it is going to have | `products/<p>/ARC.md#target` |
 | What is missing to get there | `products/<p>/ARC.md#delta`, ordered by `RMP.md` |
 | Why it is built that way | `decisions/DEC-NNN-slug.md` |
@@ -45,7 +45,7 @@ here.
 | What a term or a metric means | `GLOSSARY.md` |
 | What a piece of data guarantees | `products/<p>/contracts/DC-NNN-slug.md` |
 | How to operate it in production | `products/<p>/RB.md` |
-| What was promised to a customer | `COMMITMENTS.md` |
+| What was promised to a customer | `COMMITMENTS.md` and, from 4.16.0 pinned, or no version that reads, `products/<p>/COMMITMENTS.md`, which holds the commitments of that product alone |
 | **What is NOT decided, about the product you are on** | `products/<p>/OPEN.md`. One per product, and it is the one you read |
 | What is not decided about the shared substrate | `platform/OPEN.md` |
 | What is not decided above the products | `OPEN.md` at the root. Its `§5` is the generated union of all three, ordered by cost to reverse |
@@ -69,8 +69,10 @@ here.
 3. **Do not implement a signal.** A line in `LOG`, a piece of feedback or an increment in
    `RMP` does not authorize you to build. What you implement is a `CHG` with
    `status: approved`.
-4. **A contradiction you find while answering a question goes in the parking lot at the
-   root — `OPEN.md §3` — one line, before you answer.** The root and not a product's
+4. **A contradiction you find while answering a question goes in a parking lot — `§3` of an
+   `OPEN.md` — one line, before you answer.** From 4.16.0 pinned, or no version that reads,
+   in `products/<p>/OPEN.md` when it is about that product alone, and in the root's when it is
+   about several products or none. Below that pin, at the root and not in a product's
    register: what is in the parking lot has not been qualified yet, and deciding which
    product it belongs to is part of qualifying it. Most of what these documents get read for is
    questions, and reading them turns things up: two signed commitments that cannot both

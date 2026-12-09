@@ -19,7 +19,7 @@ apart, **ask**: it is the question that pays best in the whole skill.
 
 | Kind | Recognisable by | Authoritative destination | Class |
 |---|---|---|---|
-| **Commitment** | it appears in a document shown to a customer; "we promised", "it is in the contract" | `COMMITMENTS.md` → `CMT-NNN` | living |
+| **Commitment** | it appears in a document shown to a customer; "we promised", "it is in the contract" | `COMMITMENTS.md` → `CMT-NNN` -- which file, below | living |
 | **Decision taken** | "we decided", "we are using X", "we are going with" | new `DEC-NNN` | immutable |
 | **Definition** | "an X is", "it is computed as", "by Y we mean" | `GLOSSARY.md` | living |
 | **Observation about the present** | "today it works like this", "the data arrives hourly" | `WF.md#current` | living |
@@ -33,15 +33,32 @@ apart, **ask**: it is the question that pays best in the whole skill.
 | **Numeric target** | "a 30% reduction", "under 2 seconds" | `EVP.md` threshold, **and** `COMMITMENTS` if it was promised | living |
 | **Promised capability** | "the system will do", "it includes the module" | `PBR.md` capability | living |
 | **Correction of something written** | "actually no", "that changed" | depends on the document holding it → §3 | — |
-| **Unfinished reasoning** | "maybe", "I am thinking", "we could look at" | `OPEN.md` §3 parking lot **at the root**, or nothing | living |
+| **Unfinished reasoning** | "maybe", "I am thinking", "we could look at" | `OPEN.md` §3 parking lot, **at the root** or, from 4.16.0, the product's (below), or nothing | living |
 
 **Which open register.** `OPEN.md` is the one destination in this table that is not a single
 file: one per product, one for the substrate, one at the root. The entry goes in the
 register of the thing it is about — `products/<p>/OPEN.md` when it concerns one product,
 `platform/OPEN.md` when it concerns the substrate, the root when it concerns no single one.
-The parking lot is the exception and it is always at the root: what sits there has not been
-qualified yet, and deciding whose it is is part of qualifying it. Numbering continues across
-all of them, never restarts.
+Numbering continues across all of them, never restarts. The parking lot follows the same
+rule from 4.16.0 pinned, or no version that reads: a line about one product alone goes at the
+end of the `# §3` of `products/<p>/OPEN.md`, and a line about several products, or about
+none, in the `# §3` of the root's. A line written about one product belongs to it as an entry
+does, and filed at the root it makes every piece of work that parks one write the file all
+products share. The lines already written stay where they are; in the additive mode, whoever
+runs a join that touches an old line of the root about one product alone moves it to that
+product's register, since the join writes the root already. Below 4.16.0 pinned the parking
+lot is the exception and it is always at the root: what sits there has not been qualified
+yet, and deciding whose it is is part of qualifying it.
+
+**Which commitments file, and which stack.** `COMMITMENTS.md` and `STACK.md` are one register
+each, at the root. From 4.16.0 pinned, or no version that reads, the rows of one product alone
+may sit in `products/<p>/COMMITMENTS.md` and `products/<p>/STACK.md` instead, and the others
+stay at the root. A row says whom it binds in its own field wherever it sits -- `products:`
+on a commitment, `used_by` on a tool --, and the folder does not replace it: every check that
+joins commitments or tools reads the field. A `CMT` written in two of those files, or a key of
+`stack:` in a product's file and at the root, where the root's row is that product's too, is
+`REG017`. Below 4.16.0 pinned every row is at the
+root, and one of those files under `products/<p>/` is a `LOC001`.
 
 **The one most often got wrong.** A request is not a mandate. "The customer wants Excel
 export" goes into `LOG` as a `SIG`, and at most produces a conditional increment in `RMP`.
@@ -170,8 +187,9 @@ destination, close an open decision or satisfy a cascade obligation.
 
 **Apply directly**, without asking: one destination, append-only class, no interpretation,
 no conflict. In practice that is recording a `SIG` in `LOG`, or an entry in the parking lot
-in `§3` of the root `OPEN.md`. These destroy nothing, and asking would only make them
-annoying.
+in `§3` of the root `OPEN.md` -- from 4.16.0 pinned, or no version that reads, of
+`products/<p>/OPEN.md` when the line is about that product alone (§1). These destroy nothing,
+and asking would only make them annoying.
 
 **One write is excluded from this whatever shape it takes:** `last_review` and
 `review_scope`, and `skills/audit/scripts/attest.py`, which is how a person writes them. The

@@ -206,7 +206,9 @@ document:
 Then, after the user agrees and the write has happened, it prints the document. A wall of
 generated document is not reviewable, so nobody reviews it and the approval becomes a
 formality. Two things are applied without asking, because they destroy nothing: appending a
-`SIG` to `LOG`, and adding to the parking lot in `§3` of the root `OPEN.md`.
+`SIG` to `LOG`, and adding to the parking lot in `§3` of the root `OPEN.md` -- from 4.16.0
+pinned, or no version that reads, of `products/<p>/OPEN.md` when the line is about that product
+alone.
 
 **Close with the validator.** Not only `audit`. The cascade is where a write goes wrong, and
 the validator is what notices that a `DEC` moved and its `ARC` did not.

@@ -173,7 +173,9 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    decision. With a pass left, an act may be left too, and `join --drop-act` is
    the way, which resolves no conflict; a revert that conflicts there, resolved by hand, is a
    correction, with the lines it resolved, and a removal no command reads: the meeting cards
-   still count the act, no parking line is written but by hand, and the act is not named to
+   still count the act, no parking line is written but by hand -- in the register
+   `join --drop-act` would write it in: `products/<p>/OPEN.md` where the act's commits write
+   that product alone, the root's otherwise --, and the act is not named to
    `join --drop-act` afterwards, which reads a removal only from its own commit and does not
    know the act is gone.
    **After a removal**, from 4.16.0 pinned, or no version that reads. Relaunched with a removal,

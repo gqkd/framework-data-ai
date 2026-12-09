@@ -54,7 +54,7 @@ unmaintainable. Route by what the requirement *is*:
 
 | The requirement is really… | It goes to |
 |---|---|
-| something promised to a customer | `COMMITMENTS.md`, plus the technical constraint it implies |
+| something promised to a customer | `COMMITMENTS.md`, plus the technical constraint it implies -- from 4.16.0 pinned, or no version that reads, `products/<p>/COMMITMENTS.md` may hold one that binds that product alone, its `products:` written all the same |
 | a behaviour of the product | `PBR.md` capability, and `WF.md#target` for the process |
 | a guarantee about data | the relevant `DC`, in its **guarantees**, not only its schema |
 | a quality threshold | `EVP.md`, and `COMMITMENTS` too if it was promised |
@@ -63,7 +63,10 @@ unmaintainable. Route by what the requirement *is*:
 | something nobody has decided | an `OD` with its cost to reverse, in the register of what it is about: `products/<p>/OPEN.md`, `platform/OPEN.md`, or the root when it is neither |
 
 If a statement does not fit any row, that is information: it is probably reasoning rather
-than a requirement, and it belongs in the parking lot or nowhere.
+than a requirement, and it belongs in the parking lot or nowhere. Which parking lot: from
+4.16.0 pinned, or no version that reads, the `# §3` of `products/<p>/OPEN.md` when the line is
+about that product alone, and the root's when it is about several products or none; below
+that pin, always the root's (`references/routing-table.md`, *Which open register*).
 
 ## Discrepancies
 
