@@ -216,9 +216,9 @@ A plan or a diff nobody else has read looks the same as a reviewed one, so every
 reviewed before the person sees them, by the plugin's `framework-data-ai:reviser` subagent. It
 runs `framework-data-ai:critic`, which only reads; it fixes by itself the objections the
 critic classes as slips in the proposal, has its fixes reviewed again when they were many or
-an objection needed a person, at most three passes, and hands back in a few lines what needs
-a person: the critic's reports, which would fill this session after a few rounds, stay out
-of it.
+an objection needed a person, at most three passes (on a diff from 4.16.0, below), and hands
+back in a few lines what needs a person: the critic's reports, which would fill this session
+after a few rounds, stay out of it.
 
 - **a plan** -- the proposal table above, a classification, a brief, any work you are about to
   ask the person to approve -- before you show it. Write it to a file in your scratchpad -- from
@@ -249,17 +249,25 @@ a script makes of its own output.
 Pass it, every time, the absolute path of this framework, the parent of `references/`: the
 critic reads there the rules the work invokes before saying a procedure exists.
 
+**On a diff, from 4.16.0.** Where the repository under review pins 4.16.0 or later, or no
+version that reads, the reviser has a diff reviewed again whenever it fixed anything or the
+critic left points out, each pass on what the one before changed and the points it left out,
+up to the first that changes nothing, three at most after the whole one; a substance objection
+alone, which changes no text, asks for no other pass. A plan, a brief included, keeps up to
+three passes in all, as above.
+
 **On a thread, one pass; at the join, the whole review.** In the additive mode, where the
 project pins 4.12.0 or later, or no version that reads, ask the reviser for one pass on the
 branch of a thread or of a parking line: it fixes the slips and does not relaunch, and what is
 substance goes to whoever holds the thread, who fixes it or brings it to the join, written in
 the thread's log. A plan there is the rows of substance of the proposal table and the brief: a
 choice of form is noted in `scelte.md`, not shown. The join has the review whole, up to three
-passes, before anybody decides: on everything the threads bring and the texts the join writes,
-with the logs of the threads and parking branches it lands, whose substance left open the
-critic reads again, and the outcome of its rehearsal, the acts of decision applied without a
-commit and checked; and, from 4.13.0 pinned, or no version that reads, with the diffs `join`
-writes in its `--out` folder, or in one it makes and names, one for each thread or parking
+passes -- from 4.16.0 pinned on the join's branch, or no version that reads, a whole pass and
+three at most after it --, before anybody decides: on everything the threads bring and the texts
+the join writes, with the logs of the threads and parking branches it lands, whose substance
+left open the critic reads again, and the outcome of its rehearsal, the acts of decision applied
+without a commit and checked; and, from 4.13.0 pinned, or no version that reads, with the diffs
+`join` writes in its `--out` folder, or in one it makes and names, one for each thread or parking
 branch of a hotfix whose merge request the forge merged at another head than the delivery's
 commit: the commits that came after the delivery, which the critic reads with the documentation
 that branch brings, what they do that it does not cover being substance, which whoever runs the
@@ -268,9 +276,20 @@ another forge, which `join` does not call, nobody reads those commits but whoeve
 who looks at them there and corrects the same way. What whoever runs the join corrects of the
 substance the review hands back, the reviser reads again, relaunched with those corrections,
 among the three passes or, once they are spent, in one more on them alone, and what that one
-still finds leaves the element in draft or proposed for a later join (`contribute`, the join). An
-act left has its cascade taken back by the revert of the commit that holds it alone, which gives
-back the text the review read and is not reviewed again; a revert that conflicts is a correction.
+still finds leaves the element in draft or proposed for a later join (`contribute`, the join).
+Below 4.16.0 pinned, an act left has its cascade taken back by the revert of the commit that holds
+it alone, which gives back the text the review read and is not reviewed again; a revert that
+conflicts is a correction. From 4.16.0 pinned on the join's branch, or no version that reads,
+`join --corrections` commits the corrections before each relaunch of the reviser, act by act and
+thread by thread, those shared and the rest apart, the log last, and the reviser reads the diff
+from the commit its log last read; an act is left with `join --drop-act`, which takes off its
+cascade and its corrections in one commit, with a line in the parking lot where the root's
+`OPEN.md` has a `# §3` heading, and never resolves a conflict -- with a pass left, a revert by
+hand that conflicts is still a correction, and a removal no command reads, whose act the meeting
+cards still count --; every
+removal is followed by a whole pass, then at most three on the corrections alone;
+and once the passes are spent, substance is only taken off -- an act, a thread by abandoning the
+join, or the whole join -- (`agents/reviser.md`).
 A brief keeps up to three passes wherever it is written: it reaches no join, and a code session
 follows it to the letter. A hotfix is the one exception the other way, and `cycle` says it: one
 pass on its lightning join, before anybody decides, and one on its brief, written in that join --
@@ -320,10 +339,12 @@ critic yourself, with this framework's path: fix the objections on the proposal 
 pass on a brief's changed *Commands*, nor on a command among a brief's answers, whose objections
 go to the person --, run the
 validator again, show the others, and ask it again on your corrections and on the points it
-left out only when `agents/reviser.md` would, with the passes it would have -- three at most,
-one where the paragraphs above ask for one, on the corrections of whoever runs the join one more
-once the three are spent, on the answers that rewrote a brief one more once its passes are
-spent, and on a brief's *Commands* the person changed one more, on them alone. If the critic is
+left out only when `agents/reviser.md` would, with the passes it would have -- three at most
+(on a diff from 4.16.0 pinned, or with no version that reads, after the whole pass, and at a
+join a whole pass again after every removal), one where the paragraphs above ask for one, on
+the corrections of whoever runs the join one more once the three are spent, on the answers
+that rewrote a brief one more once its passes are spent, and on a brief's *Commands* the person
+changed one more, on them alone. If the critic is
 not in this session either -- the plugin was installed or updated after the session started,
 or the framework is read from a checkout with no plugin enabled -- run a general-purpose
 agent told to read `agents/critic.md` in the framework directory this file sits in, the

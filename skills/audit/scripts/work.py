@@ -18,6 +18,8 @@ what, release a claim, and bring a branch up to date with the main line.
                   [--out <scratchpad>]                             # from 4.13.0: the code
     python3 work.py --root . join --finish --who "Admin" --review full    # or one-pass
     python3 work.py --root . join --merge --who "Admin"               # or --close, --abandon
+    python3 work.py --root . join --corrections --who "Admin"         # from 4.16.0: local
+    python3 work.py --root . join --drop-act DEC-012 --who "Admin"    # from 4.16.0: local
     python3 work.py --root . meetings --out <scratchpad>              # at a join, offline
     python3 work.py --root . doctor [--who "Name"]                    # read only: this machine
 
@@ -126,6 +128,15 @@ plugin older than 4.13.0, which a `--finish` with this one signs again -- and be
 documentation, merges on the forge with `--match-head-commit`: refused there, or left by the forge
 for later (a merge queue), the documentation does not land, and what was merged stays merged and
 is said.
+
+A JOIN'S REVIEW, ACT BY ACT, where the join's branch pins 4.16.0 or later, or no version that
+reads (`v.PARTIAL_LANDING_SINCE`). `join --corrections` commits the review's corrections in the
+join's copy, one commit for each act, thread or set of them whose lines a hunk replaces or stands
+beside, the rest apart and the review's log last; `join --drop-act <ID>` takes an act off, its
+cascade and its corrections reverted in one commit with a parking line where the root's `OPEN.md`
+has a `# §3` heading, and settles no conflict.
+Both are local -- no fetch, no push -- and go only forward: the join's branch is pushed, and is
+never rewritten.
 
 WHAT IT NEVER DOES. It never pushes the main line -- but for `join --merge`, which lands a join
 on the yes of whoever holds `join`, the gesture, given with their name, and merges
@@ -1495,9 +1506,12 @@ def _default_review(p: Project, branch: str) -> str:
     return _review_of(p, last)
 
 
-def _joiner(p: Project, args) -> tuple[dict, str]:
-    """The main line's roles, and the person, who holds `join` there."""
-    p.fetch()
+def _joiner(p: Project, args, fetch: bool = True) -> tuple[dict, str]:
+    """The main line's roles, and the person, who holds `join` there. With no `fetch` for the
+    two steps that work on the join's copy alone, `--corrections` and `--drop-act`: the main line
+    as the last fetch brought it, which is what they read."""
+    if fetch:
+        p.fetch()
     roles = main_roles(p)
     if roles.get("mode") != "additive":
         v.refuse(f"{B.WORK} on {p.base} does not declare `mode: additive`: a join lands threads, "
@@ -2502,8 +2516,11 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
 def _what_is_left(branch: str, tree: Path, project: dict) -> str:
     """What `join` says is left once the threads are merged, in the order the project's pin
     reads: from `REVIEW_BEFORE_DECIDING_SINCE` the review before anybody decides and the acts
-    of decision after it; before, the approvals among the texts and the review after them."""
+    of decision after it; before, the approvals among the texts and the review after them. From
+    `v.PARTIAL_LANDING_SINCE` the review's corrections are committed by `join --corrections` and
+    an act is left by `join --drop-act`."""
     code = v.rules_hold(project, T.LINK_SINCE)
+    partial = v.rules_hold(project, v.PARTIAL_LANDING_SINCE)
     if not v.rules_hold(project, REVIEW_BEFORE_DECIDING_SINCE):
         return (f"\nJoin: {branch}, in {tree}. Now rewrite the living documents from the effects "
                 f"in `{E_THREADS}/*/effetti.md`, confirm or change the choices in "
@@ -2522,8 +2539,14 @@ def _what_is_left(branch: str, tree: Path, project: dict) -> str:
             "away. The review, before anybody decides, with what the rehearsal said"
             + (" and the diff of the commits a merge request brought after its delivery, where "
                "`join` wrote one" if code else "")
-            + ", its corrections committed with its log, and an act left taken back by `git "
-            "revert` of its cascade's commit. The acts of decision -- the changes approved, "
+            + (", its corrections committed after each launch by `join --corrections`, one commit "
+               "for each act, thread or set of them whose lines they change, the rest apart and "
+               "the review's log last, and an act left taken off by `join --drop-act <ID>`, its "
+               "cascade and its corrections in one commit, which settles no conflict, with a "
+               "whole pass after it" if partial else
+               ", its corrections committed with its log, and an act left taken back by `git "
+               "revert` of its cascade's commit")
+            + ". The acts of decision -- the changes approved, "
             "the decisions accepted"
             + (", each change a thread or a hotfix's parking branch brought in with its code "
                "(`merge-request:` in its merge) written `implemented`, with the known issues it "
@@ -2940,25 +2963,50 @@ SANDBOX_EXCLUDED = ("python3 *work.py* reserve *", "python3 *work.py* renumber *
 # session's worktree beside the code repository and whose `--launch` starts it (trial of 9/11).
 CODE_EXCLUDED = "python3 *exchange.py* code *"
 CASCADE = "join: the cascade of "      # the subject of a cascade's commit of its own (step 2)
+# From `v.PARTIAL_LANDING_SINCE`, the commits `join --corrections` and `join --drop-act` make on a
+# join's line, and the lines their bodies carry. No subject starts with `CASCADE`: `meetings`
+# reads the cascades from it.
+CORRECTIONS = "join: the corrections "   # `of <ID>`, `of thread <branch>`, `shared by ...`, `of the rest`
+REVIEW_LOG_COMMIT = "join: the review's log"
+REMOVAL = "join: the removal of "
+CORRECTS, REVERTS, CORRECTED = "corrects: ", "reverts: ", "corrections: "
+REVIEW_LOG = "revisione.md"           # `_filoni/ricongiungimento-<n>/revisione.md`, the review's log
 
 
-def _line_commit(p: Project, ref: str, path: str, first: int, last: int) -> tuple[str, str]:
-    """The last commit that wrote one of the lines `first` to `last` of `path` as `ref` holds
-    it, and its day. `path` is read from `p.root`, as git reads a path after `--`."""
-    r = git(p.root, "blame", "--porcelain", "-L", f"{first},{last}", ref, "--", path,
-            check=False)
+def _line_commits(root: Path, ref: str, path: str, first: int | None = None,
+                  last: int | None = None) -> tuple[dict[int, str], dict[str, int]]:
+    """The commit that last wrote each line of `path` as `ref` holds it -- lines `first` to
+    `last` where given, all of them otherwise --, and the author's time of each of those commits.
+    `path` is read from `root`, as git reads a path after `--`. Empty where git cannot blame it.
+    The porcelain gives a commit's fields only at its first line, so they are kept by commit.
+    No revision is skipped: an empty `--ignore-revs-file` clears `blame.ignoreRevsFile`."""
+    r = subprocess.run(["git", "-C", str(root), "blame", "--porcelain", "--ignore-revs-file", "",
+                        *(["-L", f"{first},{last}"] if first else []), ref, "--", path],
+                       capture_output=True, env=ENV)
     if r.returncode or not r.stdout:
-        return "?", "?"
+        return {}, {}
+    lines: dict[int, str] = {}
     times: dict[str, int] = {}
     sha = ""
-    for row in r.stdout.splitlines():
-        head = re.match(r"^([0-9a-f]{40,64}) \d+ \d+", row)
+    for row in r.stdout.decode("utf-8", "replace").split("\n"):
+        if row.startswith("\t"):
+            continue                       # the line's text
+        head = re.match(r"^([0-9a-f]{40,64}) \d+ (\d+)(?: \d+)?$", row)
         if head:
             sha = head.group(1)
+            lines[int(head.group(2))] = sha
         elif sha and row.startswith("author-time "):
             when = row[len("author-time "):].strip()
             if when.isdigit():
                 times[sha] = int(when)
+    return lines, times
+
+
+def _line_commit(p: Project, ref: str, path: str, first: int, last: int) -> tuple[str, str]:
+    """The last commit that wrote one of the lines `first` to `last` of `path` as `ref` holds
+    it, and its day: the latest by author's time of `_line_commits`. `path` is read from
+    `p.root`, as git reads a path after `--`."""
+    _, times = _line_commits(p.root, ref, path, first, last)
     if not times:
         return "?", "?"
     sha = max(times, key=lambda s: times[s])
@@ -2974,15 +3022,47 @@ def _last_commit(p: Project, sha: str, bases: list[str], rel: str) -> str:
     return f"{got[:12]}, {day}" if got else "?, ?"
 
 
+def _front_anchors(path: str, meta: dict, was: dict) -> set[str]:
+    """What a change of the front matter of `path` changed, as the anchors an effect can name:
+    `<path>#<key>` for each key of a map an anchor can name (`E.ANCHOR_MAPS`) whose row was
+    added, removed or changed, and `<path>` whole for any other key that changed."""
+    maps = {m for names in E.ANCHOR_MAPS.values() for m in names}
+    out: set[str] = set()
+    for m in maps:
+        now, then = v.as_map(meta.get(m)), v.as_map(was.get(m))
+        out |= {f"{path}#{k}" for k in set(now) | set(then) if now.get(k) != then.get(k)}
+    if {k: x for k, x in meta.items() if k not in maps} != \
+            {k: x for k, x in was.items() if k not in maps}:
+        out.add(path)
+    return out
+
+
+def _hunk_anchors(path: str, first: int, spans: list, start: int, count: int) -> set[str]:
+    """What one hunk of `path` changed in its body, as the anchors an effect can name: the lines
+    `start` to `start + count - 1` of its new side, or the one line `start` where it only
+    removed, as `git diff -U0` gives them; `<path>#<marker>` for each marked section of `spans`
+    holding one of them, every enclosing one too, and `<path>` whole for a line outside any. The
+    lines before `first`, the front matter, give nothing here: `_front_anchors` reads them."""
+    out: set[str] = set()
+    for n in (range(start, start + count) if count else [max(start, 1)]):
+        if n < first:
+            continue
+        inside = [s for s in spans if s.start_line <= n <= s.end_line]
+        out |= {f"{path}#{s.marker}" for s in inside}
+        if not inside:
+            out.add(path)
+    return out
+
+
 def _touched_anchors(p: Project, sha: str) -> set[str]:
     """What one commit changed, as the anchors an effect can name: `<path>#<key>` for each key
     of a map an anchor can name (`E.ANCHOR_MAPS`) whose row it added, removed or changed;
     `<path>#<marker>` for each marked section whose lines it changed, every enclosing one too;
     and `<path>` whole for a change outside any marked section, in the front matter outside
-    those maps, or to a file it deleted or whose front matter does not read."""
+    those maps, or to a file it deleted or whose front matter does not read. The front matter by
+    `_front_anchors`, the body hunk by hunk by `_hunk_anchors`."""
     out: set[str] = set()
     where = B.prefix(p.root)
-    maps = {m for names in E.ANCHOR_MAPS.values() for m in names}
     listing = git(p.root, "diff", "--name-only", "-z", "--relative", "--no-renames", f"{sha}^",
                   sha, check=False).stdout
     for path in filter(None, listing.split("\0")):
@@ -2996,13 +3076,7 @@ def _touched_anchors(p: Project, sha: str) -> set[str]:
         if meta is None and error != "no front matter":
             out.add(path)
             continue
-        meta, was = meta or {}, was or {}
-        for m in maps:
-            now, then = v.as_map(meta.get(m)), v.as_map(was.get(m))
-            out |= {f"{path}#{k}" for k in set(now) | set(then) if now.get(k) != then.get(k)}
-        if {k: x for k, x in meta.items() if k not in maps} != \
-                {k: x for k, x in was.items() if k not in maps}:
-            out.add(path)
+        out |= _front_anchors(path, meta or {}, was or {})
         try:
             first = v.body_first_line(new.stdout, body)
         except ValueError:
@@ -3013,16 +3087,8 @@ def _touched_anchors(p: Project, sha: str) -> set[str]:
                     check=False).stdout
         for row in hunks.splitlines():
             h = re.match(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@", row)
-            if not h:
-                continue
-            start, count = int(h.group(1)), int(h.group(2) or "1")
-            for n in (range(start, start + count) if count else [max(start, 1)]):
-                if n < first:
-                    continue               # the front matter, read above by its maps
-                inside = [s for s in spans if s.start_line <= n <= s.end_line]
-                out |= {f"{path}#{s.marker}" for s in inside}
-                if not inside:
-                    out.add(path)
+            if h:
+                out |= _hunk_anchors(path, first, spans, int(h.group(1)), int(h.group(2) or "1"))
     return out
 
 
@@ -3056,7 +3122,8 @@ def cmd_meetings(p: Project, args) -> int:
     the cascade of a decision written at this join on the same section, read from the cascade's
     commit of its own, `join: the cascade of <ID>`; an entry or a document whose state two
     threads changed; and elements two threads created deriving from the same one. Two acts of
-    the join that meet, with no thread's effect among them, are not a meeting. Each card
+    the join that meet, with no thread's effect among them, are not a meeting; the cascade of an
+    act taken off by `join --drop-act`, which stays on the line reverted, is not counted. Each card
     gives each text with its thread, who holds it, the commit and the day it was written -- for
     an effect the last commit on any of its lines, for a state or a creation the thread's last
     on its file --, and the effect's `Da:` and `Perché:`. It decides nothing."""
@@ -3094,12 +3161,16 @@ def cmd_meetings(p: Project, args) -> int:
                 ""]))
     log = git(p.root, "log", "--no-merges", "--format=%H%x00%s%x00%as", f"{p.base}..HEAD",
               check=False).stdout
+    # The cascade of an act taken off by `join --drop-act` stays on the line, reverted: not counted.
+    removed = _removed_acts(B.join_line(p.root, "HEAD", p.base))
     for record in log.splitlines():
         sha, _, rest = record.partition("\x00")
         subject, _, day = rest.partition("\x00")
         if not subject.startswith(CASCADE):
             continue
         ident = subject[len(CASCADE):].strip()
+        if ident in removed:
+            continue
         for anchor in sorted(_touched_anchors(p, sha)):
             path = anchor.split("#", 1)[0]
             texts.append((f"the cascade of {ident}", anchor, [
@@ -3202,10 +3273,591 @@ def cmd_meetings(p: Project, args) -> int:
     return 0
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# a join's review, act by act (`v.PARTIAL_LANDING_SINCE`)
+#
+# A JOIN'S BRANCH IS PUSHED, AND IS NEVER REWRITTEN: it goes on only by commits, and an act is
+# taken off by reverting its commits. So that the revert comes out clean, the corrections of the
+# review go each into a commit of whoever wrote the lines it changes. Who wrote a line is its
+# blame, read by the rule of the join's line (`B.join_line`): on the line, a cascade's commit is
+# its act's, and a commit of corrections is of what its `corrects:` lines name; off the line, a
+# commit a thread brought -- reachable from the head of a `joined:` line, not from the main line
+# nor from where the join started -- is that thread's; anything else is nobody's: a merge of
+# `join` with its conflicts settled, the rest with the views, the main line, a removal. A hunk
+# belongs to the owners of the lines it replaces and of the line just above and just below it --
+# a revert conflicts on a change that touches its own --, and to an act where a commit of that
+# act only removed lines, at that place. Lines of nobody do not count: a hunk on an act's lines
+# and nobody's goes to the act, and its revert gives back the text the review read.
+
+
+def _raw(root: Path, *args: str, stdin: bytes | None = None) -> subprocess.CompletedProcess:
+    """git at `root`, its output as bytes: the texts the index takes are composed byte for byte."""
+    return subprocess.run(["git", "-C", str(root), *args], capture_output=True, env=ENV,
+                          input=stdin)
+
+
+DIFF_PLAIN = ("--no-renames", "--no-color", "--no-ext-diff", "--no-textconv")
+
+
+def _zero_hunks(diff: str) -> list[tuple[int, int, int, int]]:
+    """The hunks of a `git diff -U0`: the first old line and how many, the first new line and how
+    many. A count of 0 numbers the line before, as git does: `+4,0` is the place after line 4."""
+    return [(int(h.group(1)), int(h.group(2) or "1"), int(h.group(3)), int(h.group(4) or "1"))
+            for h in re.finditer(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", diff, re.M)]
+
+
+def _carry(gaps: list[int], hunks: list[tuple[int, int, int, int]]) -> set[int]:
+    """The places `gaps` -- each `k`, the place after line `k` -- carried over `hunks`, from their
+    old side to their new. A place a hunk touches, its lines on either side or the place itself
+    rewritten, is every place of that hunk's new side: whoever changes any of them conflicts with
+    the revert of the commit that left it."""
+    out: set[int] = set()
+    for k in gaps:
+        touched = [(c, d) for a, b, c, d in hunks if (a - 1 <= k <= a + b - 1 if b else a == k)]
+        if touched:
+            for c, d in touched:
+                out |= set(range(c - 1, c + d)) if d else {c}
+            continue
+        out.add(k + sum(d - b for a, b, c, d in hunks if (a + b - 1 < k if b else a < k)))
+    return out
+
+
+def _hunk_owners(a: int, b: int, lines: dict[int, set], gaps: dict[int, set]) -> set[str]:
+    """Who a hunk of `git diff -U0` belongs to, from its old side: the owners of the lines it
+    replaces, of the line just above and just below, and of the places where an act only removed
+    lines, inside it or at its edges; for a hunk that only adds after line `a`, the owners of
+    lines `a` and `a + 1` and of the place between them. Measured with git 2.53: a revert
+    conflicts with a change that touches what it gives back, and comes out clean with one line
+    left as it was in between."""
+    span, between = ((range(a - 1, a + b + 1), range(a - 1, a + b)) if b
+                     else ((a, a + 1), (a,)))
+    out: set[str] = set()
+    for n in span:
+        out |= lines.get(n, set())
+    for k in between:
+        out |= gaps.get(k, set())
+    return out
+
+
+def _removed_acts(line) -> set[str]:
+    """The acts taken off on a join's line: those a `join: the removal of` commit names."""
+    out: set[str] = set()
+    for c in line.commits:
+        parents, _, body = line.graph[c]
+        subject = body.partition("\n")[0]
+        if len(parents) == 1 and subject.startswith(REMOVAL):
+            out |= {x.strip() for x in subject[len(REMOVAL):].split(",") if x.strip()}
+    return out
+
+
+def _join_owners(p: Project, line) -> tuple[dict[str, set], set[str], set[str]]:
+    """Who each commit of the open join belongs to, by the rule above: each commit that is
+    somebody's with its owners -- an act's identifier, or a thread's branch --; the acts taken
+    off already, named by a `join: the removal of` commit; and the commits on the line, the
+    single-parent ones that can be reverted. A commit a removal reverted is nobody's."""
+    owners: dict[str, set] = {}
+    removed: set[str] = set()
+    reverted: set[str] = set()
+    on_line: set[str] = set()
+    for c in line.commits:
+        parents, _, body = line.graph[c]
+        if len(parents) != 1:
+            continue
+        on_line.add(c)
+        subject, _, rest = body.partition("\n")
+        if subject.startswith(REMOVAL):
+            removed |= {x.strip() for x in subject[len(REMOVAL):].split(",") if x.strip()}
+            reverted |= {x[len(REVERTS):].strip() for x in rest.splitlines()
+                         if x.startswith(REVERTS)}
+        elif subject.startswith(CASCADE):
+            owners[c] = {subject[len(CASCADE):].strip()}
+        elif subject.startswith(CORRECTIONS):
+            named = {x[len(CORRECTS):].strip() for x in rest.splitlines() if x.startswith(CORRECTS)}
+            if named:
+                owners[c] = named
+    for c in list(owners):
+        owners[c] -= removed
+        if c in reverted or not owners[c]:
+            del owners[c]
+    every = set(line.commits)
+    root = _join_root(p)
+    for name, sha in line.joined():
+        brought = git(p.root, "rev-list", sha, f"^{p.base}", *([f"^{root}"] if root else []),
+                      check=False).stdout.split()
+        for c in brought:
+            if c not in every:
+                owners.setdefault(c, set()).add(name)
+    return owners, removed, on_line
+
+
+def _join_local(p: Project, flag: str) -> tuple[str, Path]:
+    """The open join's branch and copy, for the steps that work there alone, with no fetch and no
+    push: found as `--finish` finds them, from the claim, and refused as it refuses -- no join
+    open, one landed, the branch here behind the remote's or apart --, below
+    `v.PARTIAL_LANDING_SINCE` pinned on the join's branch, and with a merge, a revert or a
+    cherry-pick in progress in the copy."""
+    held = p.held(B.CLAIM_REF).get(JOIN_CLAIM)
+    if not held:
+        v.refuse("no join is open: `join` opens one.")
+    branch = held.get("branch", "")
+    if _join_landed(p, branch):
+        v.refuse(f"{branch} is on {p.base} already: `join --close` releases what it landed.")
+    tree = _join_tree(p, branch)
+    remote_branch = f"refs/remotes/{p.remote}/{branch}"
+    if git(p.root, "merge-base", "--is-ancestor", remote_branch, branch, check=False).returncode:
+        v.refuse(f"{branch} here is behind or apart from {p.remote}'s, as the last fetch brought "
+                 "it, which another clone may have moved: bring it to the remote's commit first.")
+    pin = B.project_at(p.root, branch).get("framework_version")
+    if not v.rules_hold(B.project_at(p.root, branch), v.PARTIAL_LANDING_SINCE):
+        v.refuse(f"`join {flag}` is of {v.PARTIAL_LANDING_SINCE} pinned, on the join's branch, "
+                 f"which pins {pin}: adopt {v.PARTIAL_LANDING_SINCE} first, at a join. Below it "
+                 "the review's corrections are committed with its log, and an act left is taken "
+                 "back by `git revert` of its cascade's commit (`contribute`, the join).")
+    for head, what, verb in (("MERGE_HEAD", "a merge", "merge"), ("REVERT_HEAD", "a revert", "revert"),
+                             ("CHERRY_PICK_HEAD", "a cherry-pick", "cherry-pick")):
+        if git(tree, "rev-parse", "-q", "--verify", head, check=False).returncode == 0:
+            v.refuse(f"{what} is in progress in {tree}: finish it, or `git {verb} --abort`, "
+                     f"then `join {flag}` again.")
+    if git(tree, "ls-files", "-u").stdout.strip():
+        v.refuse(f"{tree} has paths in conflict: settle them, or put them back, first.")
+    return branch, tree
+
+
+def _owner_words(key) -> str:
+    return ", ".join(sorted(key)) or "the rest"
+
+
+def _corrections_title(p: Project, key: frozenset) -> str:
+    if not key:
+        return f"{CORRECTIONS}of the rest"
+    if len(key) > 1:
+        return f"{CORRECTIONS}shared by {', '.join(sorted(key))}"
+    (one,) = key
+    return f"{CORRECTIONS}of thread {one}" if one.startswith(p.prefix) else f"{CORRECTIONS}of {one}"
+
+
+def _split_lines(data: bytes) -> list[bytes]:
+    """The lines of a text as git counts them, each with its end: a last line with no newline is
+    a line."""
+    parts = data.split(b"\n")
+    return [x + b"\n" for x in parts[:-1]] + ([parts[-1]] if parts[-1] else [])
+
+
+def _diff_lines(diff: bytes) -> list[tuple[int, int, int, int, list[bytes]]]:
+    """The hunks of a `git diff -U0` of one file, each with the lines of its new side, byte for
+    byte: `\\ No newline at end of file` after a `+` line takes that line's newline away."""
+    out: list[list] = []
+    last = ""
+    for row in diff.split(b"\n"):
+        h = re.match(rb"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", row)
+        if h:
+            out.append([int(h.group(1)), int(h.group(2) or b"1"), int(h.group(3)),
+                        int(h.group(4) or b"1"), []])
+            last = ""
+        elif not out:
+            continue                       # the header of the file
+        elif row.startswith(b"+"):
+            out[-1][4].append(row[1:] + b"\n")
+            last = "+"
+        elif row.startswith(b"-"):
+            last = "-"
+        elif row.startswith(b"\\") and last == "+" and out[-1][4]:
+            out[-1][4][-1] = out[-1][4][-1][:-1]
+    return [tuple(h) for h in out]
+
+
+def _compose(old: list[bytes], hunks: list) -> tuple[bytes, dict]:
+    """`old` with `hunks` applied, and where each landed: its first line and how many in the
+    result, numbered as `git diff -U0` numbers a new side."""
+    out: list[bytes] = []
+    pos, landed = 0, {}
+    for a, b, c, d, new in sorted(hunks, key=lambda h: h[0]):
+        cut = a - 1 if b else a
+        out += old[pos:cut]
+        landed[(a, b)] = (len(out) + 1 if d else len(out), d)
+        out += new
+        pos = cut + b
+    out += old[pos:]
+    return b"".join(out), landed
+
+
+def _join_corrections(p: Project, who: str) -> int:
+    """`join --corrections`, from `v.PARTIAL_LANDING_SINCE`: the changes of the join's copy against
+    its last commit -- tracked, or in the index, and the views it regenerates first; never a file
+    nobody added, which it names and leaves, nor the review's log, which goes last -- in one
+    commit for each set of owners (above): an act, `join: the corrections of <ID>`; a thread,
+    `join: the corrections of thread <branch>`; several, `join: the corrections shared by <A>, <B>`;
+    nobody, `join: the corrections of the rest`; and the log, `join: the review's log`, with a
+    `corrections:` line for each. Each body a `corrects:` line for each owner, then a line for
+    each hunk, `<file>:<first>-<last> <anchors>`. The index is built from the last commit, group
+    by group; the copy is not touched after the views but for the log. Local: no fetch, no push."""
+    branch, tree = _join_local(p, "--corrections")
+    where = B.prefix(p.root)
+    root = tree / where if where else tree
+    log = f"{where}{E_THREADS}/{branch[len(p.prefix):]}/{REVIEW_LOG}"
+    shown = lambda path: path[len(where):] if where and path.startswith(where) else path
+    _regenerate(root)
+    start = git(tree, "rev-parse", "HEAD").stdout.strip()
+    entries: list[tuple[str, str, str, str]] = []     # status, old mode, new mode, path
+    fields = _raw(tree, "diff", "--raw", "-z", *DIFF_PLAIN, "HEAD").stdout.split(b"\0")
+    for meta, path in zip(fields[0::2], fields[1::2]):
+        parts = meta.decode("ascii", "replace").lstrip(":").split()
+        if len(parts) >= 5:
+            entries.append((parts[4][:1], parts[0], parts[1], os.fsdecode(path)))
+    binary = set()
+    for row in _raw(tree, "diff", "--numstat", "-z", *DIFF_PLAIN, "HEAD").stdout.split(b"\0"):
+        if row.startswith(b"-\t-\t"):
+            binary.add(os.fsdecode(row[4:]))
+    untracked = [os.fsdecode(x) for x in _raw(tree, "ls-files", "--others", "--exclude-standard",
+                                               "-z").stdout.split(b"\0") if x]
+    log_changed = any(path == log for *_, path in entries) or log in untracked
+    entries = [e for e in entries if e[3] != log]
+    left = sorted(x for x in untracked if x != log)
+    leave = (f" Left as they are, added by nobody: {', '.join(shown(x) for x in left)} -- `git add` "
+             "those that belong to the join, and run it again." if left else "")
+    if not entries and not log_changed:
+        say(f"Nothing to commit on {branch}: no correction in {tree}, the views as they "
+            f"were.{leave}")
+        return 0
+
+    line = B.join_line(p.root, branch, p.base)
+    owners, _, on_line = _join_owners(p, line)
+    touched: dict[str, set[str]] = {}
+
+    def touches(c: str) -> set[str]:
+        if c not in touched:
+            touched[c] = {os.fsdecode(x) for x in _raw(tree, "diff", "--name-only", "-z",
+                                                       *DIFF_PLAIN, f"{c}^", c).stdout.split(b"\0")
+                          if x}
+        return touched[c]
+
+    hunks: dict[str, list] = {}                       # path -> its hunks, each with its owners
+    whole: list[str] = []                             # paths that go to the rest whole
+    for status, old_mode, new_mode, path in entries:
+        if status not in ("M", "D") or path in binary or "120000" in (old_mode, new_mode) \
+                or "160000" in (old_mode, new_mode):
+            whole.append(path)
+            continue
+        diff = _raw(tree, "--literal-pathspecs", "diff", "-U0", *DIFF_PLAIN, "HEAD", "--",
+                    path).stdout
+        found = _diff_lines(diff)
+        if not found:
+            whole.append(path)                         # its mode alone
+            continue
+        blame, _ = _line_commits(tree, "HEAD", path)
+        if not blame and _raw(tree, "cat-file", "blob", f"HEAD:{path}").stdout:
+            v.refuse(f"git blame could not read {shown(path)} as {branch} holds it: its "
+                     "corrections cannot be given to whoever wrote the lines they change. Nothing "
+                     "committed, the views regenerated.")
+        lines = {n: owners.get(c, set()) for n, c in blame.items()}
+        gaps: dict[int, set] = {}
+        for c in owners:
+            if c in on_line and path in touches(c):
+                own = _zero_hunks(_raw(tree, "--literal-pathspecs", "diff", "-U0", *DIFF_PLAIN,
+                                       f"{c}^", c, "--", path).stdout.decode("utf-8", "replace"))
+                left_at = [cc for a, b, cc, d in own if d == 0]
+                if not left_at:
+                    continue
+                later = _zero_hunks(_raw(tree, "--literal-pathspecs", "diff", "-U0",
+                                         *DIFF_PLAIN, c, "HEAD", "--",
+                                         path).stdout.decode("utf-8", "replace"))
+                for k in _carry(left_at, later):
+                    gaps.setdefault(k, set()).update(owners[c])
+        hunks[path] = [(h, frozenset(_hunk_owners(h[0], h[1], lines, gaps))) for h in found]
+
+    keys = {key for found in hunks.values() for _, key in found} | ({frozenset()} if whole else set())
+    order = sorted(keys, key=lambda k: (0 if len(k) == 1 and not next(iter(k)).startswith(p.prefix)
+                                        else 1 if len(k) == 1 else 2 if k else 3, sorted(k)))
+    rank = {k: i for i, k in enumerate(order)}
+    olds = {path: _split_lines(_raw(tree, "cat-file", "blob", f"HEAD:{path}").stdout)
+            for path in hunks}
+    modes = {path: (old_mode, new_mode) for _, old_mode, new_mode, path in entries}
+    saved = git(tree, "write-tree").stdout.strip()
+    log_file = tree / log
+    log_was = log_file.read_bytes() if log_file.is_file() else None   # put back if anything fails
+    made: list[tuple[str, frozenset, int]] = []
+    try:
+        git(tree, "reset", "-q")                      # the index back at HEAD; the copy as it is
+        for i, key in enumerate(order):
+            rows = []
+            for path, found in sorted(hunks.items()):
+                if not any(rank[k] == i for _, k in found):
+                    continue
+                upto = [h for h, k in found if rank[k] <= i]
+                content, landed = _compose(olds[path], upto)
+                done = len(upto) == len(found)
+                if done and not (tree / path).exists() and not (tree / path).is_symlink():
+                    git(tree, "update-index", "--force-remove", "--", path)
+                else:
+                    blob = _raw(tree, "hash-object", "-w", "--stdin", stdin=content)
+                    if blob.returncode:
+                        v.refuse(f"git hash-object: {blob.stderr.decode('utf-8', 'replace').strip()}")
+                    old_mode, new_mode = modes[path]
+                    mode = new_mode if done and new_mode != "000000" else old_mode
+                    git(tree, "update-index", "--add", "--cacheinfo",
+                        f"{mode},{blob.stdout.decode().strip()},{path}")
+                text = content.decode("utf-8", "replace")
+                meta, body, error = v.parse_front_matter(text)
+                try:
+                    first = v.body_first_line(text, body) if meta is not None or \
+                        error == "no front matter" else None
+                except ValueError:
+                    first = None
+                spans = [s for s in v.locate_sections(body, first_line=first) if s.marker] \
+                    if first is not None else []
+                prior, _ = _compose(olds[path], [h for h, k in found if rank[k] < i])
+                was = v.parse_front_matter(prior.decode("utf-8", "replace"))[0]
+                front = _front_anchors(shown(path), meta or {}, was or {}) \
+                    if first is not None else set()
+                for h, k in found:
+                    if rank[k] != i:
+                        continue
+                    at, count = landed[(h[0], h[1])]
+                    names = (_hunk_anchors(shown(path), first, spans, at, count)
+                             if first is not None else {shown(path)})
+                    if first is not None and at < first:
+                        names |= front or {shown(path)}
+                    rows.append(f"{shown(path)}:{at}-{max(at, at + count - 1)} "
+                                f"{' '.join(sorted(names))}")
+            if not key:
+                for path in whole:
+                    if (tree / path).exists() or (tree / path).is_symlink():
+                        git(tree, "--literal-pathspecs", "add", "-f", "--", path)
+                    else:
+                        git(tree, "update-index", "--force-remove", "--", path)
+                    rows.append(f"{shown(path)}: the whole file")
+            git(tree, "commit", "-q", "-m", _corrections_title(p, key) + "\n\n"
+                + "".join(f"{CORRECTS}{x}\n" for x in sorted(key)) + "\n".join(rows) + "\n")
+            made.append((git(tree, "rev-parse", "HEAD").stdout.strip(), key, len(rows)))
+        paths = [path for *_, path in entries]
+        if (paths and git(tree, "--literal-pathspecs", "diff", "--quiet", "HEAD", "--", *paths,
+                          check=False).returncode) \
+                or git(tree, "diff", "--cached", "--quiet", check=False).returncode:
+            raise RuntimeError("what was committed is not what the copy holds")
+        # The log last, with the commits it names.
+        text = log_was.decode("utf-8") if log_was is not None else ""
+        if made:
+            text = (text if not text or text.endswith("\n") else text + "\n") + "".join(
+                f"{CORRECTED}{sha[:12]} {_owner_words(key)}\n" for sha, key, _ in made)
+            log_file.parent.mkdir(parents=True, exist_ok=True)
+            log_file.write_text(text, encoding="utf-8")
+        if log_file.exists():
+            git(tree, "--literal-pathspecs", "add", "-f", "--", log)
+            if git(tree, "diff", "--cached", "--quiet", check=False).returncode:
+                git(tree, "commit", "-q", "-m", REVIEW_LOG_COMMIT)
+                made.append((git(tree, "rev-parse", "HEAD").stdout.strip(), None, 0))
+    except (SystemExit, Exception) as e:
+        git(tree, "reset", "-q", "--soft", start, check=False)
+        git(tree, "read-tree", saved, check=False)
+        if log_was is not None:
+            log_file.write_bytes(log_was)
+        elif log_file.is_file():
+            log_file.unlink()
+        # A refusal of git said its words already, on the error stream.
+        why = "" if isinstance(e, SystemExit) else f" ({str(e)[-300:]})"
+        v.refuse(f"the corrections could not be committed by owner{why}: "
+                 f"{branch} is back at {start[:12]}, the copy as it was, the views regenerated, "
+                 "nothing committed. Commit them by hand in one commit -- an act it touches is "
+                 "then left only by abandoning the join -- and say it to whoever keeps the "
+                 "framework.")
+    say(f"Committed on {branch}, in {tree} -- nothing pushed, `join --finish` pushes:")
+    for sha, key, count in made:
+        subject = git(tree, "log", "-1", "--format=%s", sha).stdout.strip()
+        say(f"  {sha[:12]} {subject}" + (f" ({count} hunks)" if key is not None else ""))
+    if leave:
+        say(leave.strip())
+    return 0
+
+
+def _park(path: Path, rows: list[str]) -> bool:
+    """`rows` at the end of the section under the level-one heading that starts with `# §3` in
+    the register at `path` -- the heading `sync` keeps parking lines under --, above the rule
+    that closes it. False where the file or the heading is not there."""
+    if not path.is_file():
+        return False
+    data = path.read_bytes()
+    newline = "\r\n" if b"\r\n" in data else "\n"
+    text = data.decode("utf-8").replace("\r\n", "\n")
+    lines = text.split("\n")
+    _, end = v._front_matter_lines(text)
+    after = end + 1 if end else 0
+    heading = next((n for n in range(after, len(lines)) if lines[n].startswith("# §3")), None)
+    if heading is None:
+        return False
+    stop = next((n for n in range(heading + 1, len(lines)) if lines[n].startswith("# ")),
+                len(lines))
+    rule = re.compile(r"^\s*(?:-\s*){3,}$|^\s*(?:\*\s*){3,}$|^\s*(?:_\s*){3,}$")
+    last = next((n for n in range(stop - 1, heading, -1)
+                 if lines[n].strip() and not rule.match(lines[n])), heading)
+    block = ([] if last != heading and re.match(r"^\s*[-*+] ", lines[last]) else [""]) + rows
+    if last + 1 < len(lines) and lines[last + 1].strip():
+        block.append("")
+    lines[last + 1:last + 1] = block
+    with open(path, "w", encoding="utf-8", newline="") as f:
+        f.write("\n".join(lines).replace("\n", newline))
+    return True
+
+
+def _back(tree: Path, start: str) -> None:
+    """The copy back at `start`, clean, after a revert that did not go: nothing was committed,
+    and it held no change before."""
+    git(tree, "revert", "--abort", check=False)
+    if git(tree, "rev-parse", "HEAD").stdout.strip() != start or \
+            git(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        git(tree, "reset", "-q", "--hard", start, check=False)
+    git(tree, "revert", "--quit", check=False)
+
+
+def _join_drop(p: Project, who: str, ids: list[str]) -> int:
+    """`join --drop-act <ID>`, from `v.PARTIAL_LANDING_SINCE`: an act of the join taken off, its
+    cascade and the commits of corrections that name it, read on the join's line, reverted from
+    the most recent in one commit, `join: the removal of <A>[, <B>]`, a `reverts:` line for each,
+    with the parking line, `- <ID>: taken off ricongiungimento-<n> after its review, to take up
+    again.`, at the end of `# §3` of the root's `OPEN.md`, and the views. An act sharing a commit
+    with another is taken off only with it: that one named too, the command stops before touching
+    anything and gives the line that names them all; a commit shared with a thread goes with the
+    act, and the thread is said. A revert that conflicts is put back, and the act stays: it never
+    settles a conflict. Local: no fetch, no push."""
+    branch, tree = _join_local(p, "--drop-act")
+    wanted = sorted({i.strip() for i in ids if i and i.strip()})
+    threads_named = [i for i in wanted if i.startswith(p.prefix)]
+    if threads_named:
+        v.refuse(f"{', '.join(threads_named)}: a thread, not an act. `--drop-act` takes off an act "
+                 "of the join, its cascade and its corrections; a thread already merged is left "
+                 "by abandoning the join, `join --abandon`, and a join without it.")
+    if git(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        v.refuse(f"{tree} has changes not committed: `join --corrections --who \"{who}\"` "
+                 "commits them first, by owner, and the act is then taken off with its own.")
+    line = B.join_line(p.root, branch, p.base)
+    owners, removed, on_line = _join_owners(p, line)
+    mine = {c: owners[c] for c in line.commits if c in on_line and c in owners}
+    gone = [i for i in wanted if i in removed]
+    if gone:
+        v.refuse(f"{', '.join(gone)}: taken off already on {branch}, by a `{REMOVAL}...` commit.")
+    missing = [i for i in wanted if not any(i in o for o in mine.values())]
+    if missing:
+        v.refuse(f"no commit of {', '.join(missing)} on {branch}: no cascade, `{CASCADE}<ID>`, "
+                 "and no commit of corrections naming it. An act with no cascade of its own is "
+                 "taken at the acts of decision, and is left by not taking it there. `renumber` "
+                 "rewrites neither the subjects of the cascades nor the `corrects:` lines: an act "
+                 "renumbered is named as its commits name it.")
+    acts = set(wanted)
+    while True:
+        more = {o for o_ in mine.values() if o_ & acts for o in o_
+                if not o.startswith(p.prefix)} - acts
+        if not more:
+            break
+        acts |= more
+    subject = lambda c: line.graph[c][2].partition("\n")[0]
+    if acts != set(wanted):
+        say(f"Not taken off: an act is taken off only with every act it shares a commit with -- "
+            f"dividing a commit would be a correction -- and these commits of {branch} are shared "
+            "with an act not named:")
+        for c, o_ in mine.items():
+            if o_ & acts and {o for o in o_ if not o.startswith(p.prefix)} - set(wanted):
+                say(f"  - {c[:12]} {subject(c)}: {', '.join(sorted(o_))}")
+        say(f"Nothing was changed. To take them all off: `join "
+            + " ".join(f"--drop-act {a}" for a in sorted(acts)) + f" --who \"{who}\"`.")
+        return 1
+    every = set(line.commits)
+    order = {c: n for n, c in enumerate(git(tree, "rev-list", "--topo-order", "HEAD",
+                                            f"^{p.base}").stdout.split())}
+    commits = sorted((c for c, o_ in mine.items() if o_ & acts), key=lambda c: order.get(c, 0))
+    threads = sorted({o for c in commits for o in mine[c] if o.startswith(p.prefix)})
+    clash = sorted({path for c in commits for path in (
+        os.fsdecode(x) for x in _raw(tree, "diff", "--name-only", "-z", *DIFF_PLAIN,
+                                     "--diff-filter=DM", f"{c}^", c).stdout.split(b"\0") if x)
+        if ((tree / path).exists() or (tree / path).is_symlink())
+        and git(tree, "cat-file", "-e", f"HEAD:{path}", check=False).returncode})
+    if clash:
+        v.refuse(f"taking {', '.join(sorted(acts))} off writes {', '.join(clash)} back, and in "
+                 f"{tree} a file nobody added is there: move it away first. Nothing was changed.")
+    start = git(tree, "rev-parse", "HEAD").stdout.strip()
+    untracked = lambda: {os.fsdecode(x) for x in _raw(tree, "ls-files", "--others",
+                                                      "--exclude-standard", "-z").stdout.split(b"\0")
+                         if x}
+    stray = untracked()
+    r = git(tree, "-c", "rerere.enabled=false", "revert", "--no-commit", *commits, check=False)
+    if r.returncode:
+        conflicted = sorted({os.fsdecode(row.split(b"\t", 1)[1]) for row in
+                             _raw(tree, "ls-files", "-u", "-z").stdout.split(b"\0")
+                             if b"\t" in row})
+        said = (r.stderr or r.stdout).strip().splitlines()
+        _back(tree, start)
+        first = commits[-1]
+        say(f"Not taken off: reverting {', '.join(sorted(acts))} "
+            + (f"conflicts in {', '.join(conflicted)}." if conflicted else
+               f"stopped: {said[-1] if said else 'git said nothing'}."))
+        for path in conflicted:
+            later = [row.partition("\x00") for row in git(
+                tree, "--literal-pathspecs", "log", "--format=%H%x00%s", f"{first}..{start}",
+                "--", path, check=False).stdout.splitlines()]
+            later = [(c, s) for c, _, s in later if c in every and c not in commits]
+            say(f"  {path}, written after the first cascade by: "
+                + ("; ".join(f"{c[:12]} {s}" for c, s in later) or "no commit of the line"))
+        say(f"{', '.join(sorted(acts))} {'stays' if len(acts) == 1 else 'stay'}: "
+            "`join --drop-act` settles no conflict. Where a commit named above is an act's, take "
+            "that act off too, named together; with a pass of the review left, revert by hand, "
+            "from the latest, " + ", ".join(c[:12] for c in commits) + ", the lines it resolves "
+            "a correction -- a removal no command reads: the meeting cards still count it, the "
+            "parking line is yours to write, and it is not named to `join --drop-act` again --; "
+            "or abandon the join, `join --abandon`. "
+            f"{branch} is where it was, the copy clean.")
+        return 1
+    rows = [f"- {a}: taken off {branch[len(p.prefix):]} after its review, to take up again."
+            for a in sorted(acts)]
+    where = B.prefix(p.root)
+    root = tree / where if where else tree
+    try:
+        parked = _park(root / "OPEN.md", rows)
+        if parked:
+            git(tree, "add", "--", f"{where}OPEN.md")
+        _regenerate(root)
+        git(tree, "commit", "-q", "-m", f"{REMOVAL}{', '.join(sorted(acts))}\n\n"
+            + "".join(f"{REVERTS}{c}\n" for c in commits))
+    except (SystemExit, Exception):
+        _back(tree, start)
+        left = sorted(untracked() - stray)
+        if left:
+            say(f"Left in {tree} by this run, tracked by nobody: {', '.join(left)} -- what the "
+                "views began to write; remove them before running it again.")
+        raise
+    sha = git(tree, "rev-parse", "HEAD").stdout.strip()
+    say(f"Taken off on {branch}, in one commit, {sha[:12]} `{REMOVAL}{', '.join(sorted(acts))}`: "
+        f"reverted, from the most recent:")
+    for c in commits:
+        say(f"  - {c[:12]} {subject(c)}")
+    if threads:
+        say(f"Among them a correction of {', '.join(threads)} too: the whole pass reads its text "
+            "again.")
+    if parked:
+        say("Parked at the end of `# §3` in the root's OPEN.md:\n" + "\n".join(f"  {x}" for x in rows))
+    else:
+        say("No parking line: the root's OPEN.md has no level-one heading that starts with "
+            "`# §3`. Say there that the act was taken off, with a correction a whole pass reads.")
+    say("Nothing pushed, `join --finish` pushes. Now a whole pass of the review: the diff of the "
+        "whole join, with the inputs of the first pass, the rehearsal and the meetings' cards "
+        "made again (`meetings`), which no longer count it.")
+    return 0
+
+
 def cmd_join(p: Project, args) -> int:
+    # The two steps of the review that work on the join's copy alone: no fetch, no push, so that
+    # under the sandbox they are the session's (`v.PARTIAL_LANDING_SINCE`).
+    local = getattr(args, "corrections", False) or getattr(args, "drop_act", None)
+    if local and (args.threads or args.no_threads or getattr(args, "review", None)
+                  or getattr(args, "merged", None) or getattr(args, "merged_elsewhere", None)
+                  or getattr(args, "out", None)):
+        v.refuse("`--corrections` and `--drop-act` work on the join that is open; its threads were "
+                 "named when it was opened, and are not named here, nor `--review`, `--merged`, "
+                 "`--merged-elsewhere` or `--out`, which are of the other steps.")
     if getattr(args, "out", None):
         args.out = _outside(p, args.out, "the diffs of the commits after a delivery are")
-    roles, who = _joiner(p, args)
+    roles, who = _joiner(p, args, fetch=not local)
+    if getattr(args, "corrections", False):
+        return _join_corrections(p, who)
+    if getattr(args, "drop_act", None):
+        return _join_drop(p, who, args.drop_act)
     # The threads the answers of step 1 name, as `join` names them: with the prefix or without.
     for flag in ("merged", "merged_elsewhere"):
         setattr(args, flag, {x if x.startswith(p.prefix) else p.prefix + x
@@ -4207,6 +4859,17 @@ def main() -> int:
     step.add_argument("--merge", action="store_true", help="merge the join into the main line, push, close")
     step.add_argument("--close", action="store_true", help="release what a join landed")
     step.add_argument("--abandon", action="store_true", help="drop a join that did not land")
+    step.add_argument("--corrections", action="store_true",
+                      help="from 4.16.0 pinned on the join's branch, local, no push: commit the "
+                           "review's corrections in the join's copy, one commit for each act, "
+                           "thread or set of them whose lines they change, the rest apart and "
+                           "the review's log last")
+    step.add_argument("--drop-act", action="append", metavar="ID",
+                      help="from 4.16.0 pinned on the join's branch, local, no push: take an act "
+                           "off, its cascade and its corrections reverted in one commit with a "
+                           "parking line under `# §3` of the root's OPEN.md, where there is one; "
+                           "repeated for acts that share a commit; a conflict is "
+                           "never settled, and the act stays")
     j.add_argument("--review", choices=tuple(REVIEWS),
                    help="with --finish: the review the join had, `full`, or `one-pass` in a "
                         "lightning join for a hotfix; written as `Revisione:` beside its signature")

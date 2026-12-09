@@ -489,8 +489,11 @@ write beside the repository -- `join` and its `--finish`, `--merge`, `--close` a
 to say it ran
 (`references/workstation.md`); `reserve` and `renumber` stay yours, each run alone with the
 absolute path, where the settings let them out of the sandbox, and a line to paste where it
-stops one anyway; once the join is open, have the work go on in a session started
-in its worktree, as for a thread, since the views and an adoption are written there. Where the
+stops one anyway; from 4.16.0 pinned on the join's branch, or no version that reads,
+`join --corrections` and `join --drop-act` are yours too, run inside the sandbox in the join's
+worktree, since neither fetches nor pushes: `--finish` pushes what they commit; once the join
+is open, have the work go on in a session started in its worktree, as for a thread, since the
+views and an adoption are written there. Where the
 project pins a version before 4.12.0, the acts of step 5 are written at step 2 with the texts,
 step 3 is skipped, and the review reads them committed.
 
@@ -619,7 +622,9 @@ step 3 is skipped, and the review reads them committed.
    roadmaps as they were asks nothing. The cascade of each act of step 5 that obliges texts -- a
    decision to accept, a mandate whose delivery is carried -- is committed on its own, before the
    rest, its title `join: the cascade of <ID>`, so that leaving that act is the revert of that
-   commit, which gives back the text the review read (step 4). Then
+   commit -- from 4.16.0 pinned, or no version that reads, of that commit and of the corrections
+   `join --corrections` commits apart for that act, by `join --drop-act <ID>` --, which gives
+   back the text the review read (step 4). Then
    `python3 "$F/work.py" --root <join worktree> check`, which regenerates the views -- its exit
    1 read as in *Before each push* --, and commit the rest with them: the rehearsal starts from
    tracked files with no change, and the reading of what a join brought counts only what lies
@@ -652,16 +657,76 @@ step 3 is skipped, and the review reads them committed.
    is settled by whoever runs the join: the
    text corrected, or the act it concerns left for a later join -- the element in draft or
    proposed, or, for an act of step 5 on an element past them, as it stands --, with what step 2
-   wrote for it taken back: `git revert --no-edit` of its cascade's commit, which gives back
+   wrote for it taken back. Below 4.16.0 pinned, that is `git revert --no-edit` of its cascade's
+   commit, which gives back
    text the review has read and is not reviewed again -- write in the log the commit it
    reverted. A revert that conflicts is resolved, and the lines it resolves are a correction;
    with no pass left it is not resolved but dropped, `git revert --abort`: the act is taken as
    the review read it, or, where the review holds an objection on it, the join is abandoned
    (`join --abandon`) and opened again. The corrections go to the reviser again, relaunched
    with them, as `agents/reviser.md` says. The reviser's log goes to
-   `_filoni/ricongiungimento-<n>/revisione.md`; commit the corrections, the reviser's and those
-   of whoever runs the join, with the log, since the reviser runs no git -- in a join with no
-   thread the log is all `_filoni/` holds, and `--finish` removes only what is tracked.
+   `_filoni/ricongiungimento-<n>/revisione.md`; below 4.16.0 pinned, commit the corrections, the
+   reviser's and those of whoever runs the join, with the log -- from 4.16.0 pinned, with
+   `join --corrections`, below --, since the reviser runs no git -- in a join with no thread the
+   log is all `_filoni/` holds, and `--finish` removes only what is tracked.
+
+   From 4.16.0 pinned, or no version that reads -- the pin of the join's branch, which `join`
+   reads for what is left, so that the join that adopts 4.16.0 works this way already --, the
+   review goes by commits, and what is taken off goes by a command, as `agents/reviser.md` says:
+   - **before each relaunch of the reviser, and before step 5**, `git add` the files you
+     created, then `python3 "$F/work.py" --root <join worktree> join --corrections --who "<name>"`:
+     it regenerates the views and commits what the worktree changed, the reviser's fixes and
+     your corrections, each hunk to whoever wrote the lines it replaces, read by blame, the line
+     above it and the line below counting too -- `join: the corrections of <ID>` for an act,
+     `join: the corrections of thread <branch>` for a thread,
+     `join: the corrections shared by <A>, <B>` for a hunk of more than one,
+     `join: the corrections of the rest` for what is nobody's, and `join: the review's log` last,
+     to which it adds a `corrections:` line for each commit --; a file nobody added it names and
+     leaves. Then relaunch the reviser on your corrections with the diff from the commit the
+     log's last `read:` line names to HEAD, the log left out,
+     `git diff <commit> HEAD -- . ':(exclude)_filoni/ricongiungimento-<n>/revisione.md'`. At
+     every launch, the first included, give it HEAD as the commit read: each block of its log
+     begins `read: <commit> <whole|changed|fixes>`.
+   - **an act left** is
+     `python3 "$F/work.py" --root <join worktree> join --drop-act <ID> --who "<name>"`: one
+     commit, `join: the removal of <ID>`, that reverts its cascade and the corrections
+     `join --corrections` gave it, a `reverts:` line for each, and writes
+     `- <ID>: taken off ricongiungimento-<n> after its review, to take up again.` at the end of
+     the `# §3` section of the root `OPEN.md`, where there is one. An act that shares a commit
+     with another is taken off only with it: the command stops, names both and gives the line
+     that names them all, which you run on the person's yes. A commit an act shares with a
+     thread goes with the act, and the command names the thread. It refuses changes not
+     committed -- `join --corrections` first -- and a revert that would write over a file nobody
+     tracks, naming it; and it never resolves a conflict: it goes back to where it started,
+     names the files and the commits that wrote them after the act's cascade, and the act stays
+     -- ask the person whether to take off the act that conflicts too, or to abandon the join.
+     With a pass left this is the way to leave an act, so that the meeting cards stop counting
+     it; where it stops on a conflict there, the way above stays: the revert by hand of the
+     act's commits, from the latest, the lines it resolves a correction -- a removal no command
+     reads: the meeting cards made again still count the act, the parking line is yours to
+     write, in the form above, and the act is not named to `join --drop-act` afterwards, which
+     reads a removal only from its own commit and does not know the act is gone.
+   - **after every removal**, a whole pass: the rehearsal again (step 3), the meeting cards
+     again (`meetings`, as at step 2), and the reviser relaunched with the removal, the diff of
+     the whole join and every input of the first pass, those made again included; at most three
+     passes on the corrections follow it, on the reviser's fixes alone where the passes were
+     spent before it.
+   - **the passes are spent** when none is left to read a correction made now: the three after
+     the last whole pass and the one more on your corrections; spent before a removal, they stay
+     spent after it, the passes after its whole pass being on the reviser's fixes alone. From
+     then on you correct nothing, and the substance, the whole pass's after a removal included,
+     is only taken off: an act by `join --drop-act`, with any act it
+     shares a commit with; a thread by `join --abandon` and a join without it; the whole join,
+     abandoned and opened again, where the substance lies in what is no act's nor thread's: the
+     rest committed with the views, the corrections of the rest, the acts of step 5.
+
+   At every pin, a question the review puts to the person is written before the pass that reads
+   it: the advice, the costs and the sentences you propose to the person go in a file in your
+   scratchpad, which the reviser receives with your corrections and reads with the person's
+   answers, and after that pass nothing more is written on it. No answer is carried out before
+   that pass is back -- neither the acts of step 5 nor `--finish`. A sentence proposed for a
+   text is neutral -- "the join accepts it or leaves it" --, so that no text outside the
+   cascade gives the act as done.
 5. **The acts of decision**, committed with the views `check` regenerates: the changes in draft
    the person chooses approved, with their name in `approvers` -- those of the threads and those
    the to-do lists to approve --; the decisions proposed accepted, which `join` showed and the
@@ -679,7 +744,8 @@ step 3 is skipped, and the review reads them committed.
    texts they oblige were written at step 2 and the review read them, so this commit is not
    reviewed again. An act the
    person no longer takes here has its cascade taken back as at step 4, by the revert of its
-   commit, before this one.
+   commit, before this one -- from 4.16.0 pinned, or no version that reads, by
+   `join --drop-act`, a removal with the passes spent, and its whole pass (step 4) --.
 6. **The check, and the landing.** `check` once more; then `join --finish --who "<name>"
    --review full`, which removes `_filoni/`, signs the branch and writes beside the signature
    `Revisione: completa` -- the review it had, which tells the next join which hotfixes are still

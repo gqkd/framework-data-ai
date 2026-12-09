@@ -330,7 +330,12 @@ the substance left to whoever holds the thread or to the join --, and the join's
 three passes, before anybody decides: on everything the threads and parking branches bring and on
 the substance their logs left open, with the outcome of the join's rehearsal -- the acts of
 decision applied without a commit and checked -- and the corrections of whoever runs the join read
-again, an element still found wanting left in draft or proposed for a later join; a brief keeps up
+again, an element still found wanting left in draft or proposed for a later join -- from 4.16.0
+pinned on the join's branch, or no version that reads, a whole pass and three at most after it,
+each on what the one before changed, the corrections committed act by act and thread by thread by
+`join --corrections`, the log naming the commit each pass read, an act left by `join --drop-act`
+with its corrections, every removal followed by a whole pass, and once the passes are spent the
+substance only taken off (`agents/reviser.md`) --; a brief keeps up
 to three passes wherever it is written (`references/preamble.md`, the review) -- but a hotfix's,
 from 4.12.0 pinned, which has one, written in its lightning join, and from 4.13.0 pinned, or no
 version that reads, one too where it is written again on another machine that launches the

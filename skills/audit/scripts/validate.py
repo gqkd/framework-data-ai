@@ -251,6 +251,16 @@ PRODUCT_FOLDER_SINCE = "4.15.0"
 # a hotfix's, one merged at step 1, or one found at `--merge` merged at the delivery's commit
 # (h4, j) --: the join says so and counts it merged.
 CODE_REPOSITORY_SINCE = "4.16.0"
+# FROM 4.16.0 A JOIN'S REVIEW IS COMMITTED ACT BY ACT, AND AN ACT IS TAKEN OFF WHOLE
+# (`PARTIAL_LANDING_SINCE`). `work.py join --corrections` commits the corrections of the review
+# in one commit for each set of owners -- an act whose cascade wrote the lines a hunk replaces or
+# stands beside, a thread, several of them, nobody -- and the review's log last; `join
+# --drop-act <ID>` takes an act off with its cascade and its corrections in one commit, a parking
+# line in it where the root's `OPEN.md` has a `# §3` heading, and never settles a conflict. Each
+# pass after the first whole one reads only what changed. Read on the join's branch, as `work.py`
+# reads what is left of a join: the join that adopts it holds it. Below, both commands refuse,
+# and the skill and the reviser work as before.
+PARTIAL_LANDING_SINCE = "4.16.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:

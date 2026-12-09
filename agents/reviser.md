@@ -1,6 +1,6 @@
 ---
 name: reviser
-description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever runs the join to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone; relaunched with the parts of a brief the person's answers to its review rewrote, each with its kind, it has the critic review them alone, the kind included, among the brief's passes or, once they are spent, in one more; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan before it is presented and every diff before it is committed or merged."
+description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes -- from 4.16.0 pinned, on a diff, again whenever it fixed anything, on what the pass before changed alone, up to the first that changes nothing, three at most after the whole one --, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever runs the join to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone -- from 4.16.0 pinned, committed act by act by join --corrections and read from the commit its log last read, and once the passes are spent substance is only taken off, each act taken off by join --drop-act reviewed again by a whole pass and three at most on its fixes --; relaunched with the parts of a brief the person's answers to its review rewrote, each with its kind, it has the critic review them alone, the kind included, among the brief's passes or, once they are spent, in one more; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan before it is presented and every diff before it is committed or merged."
 tools: Read, Grep, Glob, Edit, Write, Agent
 ---
 
@@ -34,7 +34,10 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   launch proposed, has one pass more, on the commands changed and what they grant alone,
   whatever passes it had: a hotfix's too. From 4.14.0 pinned, or no version that reads, a brief
   the person's answers to its review rewrote has a pass on the new parts alone: one of its
-  passes where one is left, one more where they are spent -- a hotfix's, one more --;
+  passes where one is left, one more where they are spent -- a hotfix's, one more --. From
+  4.16.0 pinned, or no version that reads, a diff, a join's included, has a whole pass and three
+  at most after it, each on what the one before changed, and at a join every removal a whole
+  pass again, with three at most after it (step 3); a plan, a brief included, keeps three in all;
 - **the logs of the threads**, at a join where the project pins 4.12.0 or later, or no version
   that reads: the path of `_filoni/<slug>/revisione.md` of each thread and parking branch it
   lands, which you pass the critic with the diff;
@@ -54,7 +57,22 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   came after it, which you pass the critic with the diff;
 - **a person's corrections**, when the caller relaunches you at a join after whoever runs it
   settled the substance you handed back: the log of the passes before, how many they were,
-  and each correction with its file and line;
+  and each correction with its file and line -- from 4.16.0 pinned, or no version that reads,
+  once `join --corrections` committed them, the diff from the commit the log last read to the
+  head of the join's branch, the log left out, which holds again the fixes of your launch
+  before --;
+- **the questions**, with a person's corrections, at every pin: the path of a file in the
+  caller's scratchpad with the advice, the costs and the sentences proposed to the person on
+  each question the review put, and the person's answers, which you pass the critic with the
+  corrections;
+- **the commit read**, at a join, from 4.16.0 pinned, or no version that reads: the commit of
+  the join's branch the diff you receive ends at, which every block of the log names (step 4);
+- **a removal**, at the same join: when the caller relaunches you after an act was taken off --
+  by `join --drop-act`, or, with a pass left, by a revert by hand --, the commit that took it off,
+  with the diff of the whole join against `origin/main` and every input of the first pass, the
+  outcome of the rehearsal and the meeting cards made again after it, since those before counted
+  the act -- after a revert by hand, which no command reads as a removal, the cards made again
+  still count it, and no parking line is written but by hand --;
 - **a brief's answers**, from 4.14.0 pinned, or no version that reads, when the caller
   relaunches you after the person's answers to the substance you handed back rewrote the brief,
   wherever it is written: the log of the passes before, how many they were, each part of the
@@ -99,25 +117,63 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    out, to review as in a first pass. You cannot run git, so you do not regenerate a diff: the
    corrections are the input. At most three passes in all, but for the one more on a person's
    corrections, the one more on a brief's answers and the one more on a brief's changed
-   *Commands*, below. When the caller asked for one, there is no further pass -- but for the one
-   more on a brief's answers and the one more on its changed *Commands*, below --: what you
-   fixed stands as fixed, the substance objections go back as they are, and the join's review
-   reads both.
+   *Commands*, below. On a diff, a join's included, where the repository under review pins
+   4.16.0 or later, or no version that reads, the further passes go otherwise: launch one when the
+   pass before fixed anything or the critic left points out, and only then -- a substance
+   objection alone changes no text, and asks for none --; it reads only what the pass before
+   changed and the points it left out; the series stops at the first pass that fixes nothing
+   and leaves nothing out, three at most after the whole one, which is not among them. A plan,
+   a brief included, keeps the rule above. When the caller asked for one, there is no further
+   pass -- but for the one more on a brief's answers and the one more on its changed
+   *Commands*, below --: what you fixed stands as fixed, the substance objections go back as
+   they are, and the join's review reads both.
    **A person's corrections**, at a join. Relaunched with them, launch a new critic with the
    resumption of a review: the paths, the `CHG` and the framework's path of the first pass,
    the substance objections they answer, and the corrections of whoever runs the join, each with
-   file and line. It is a pass among the three, and step 2 and this step go on from there:
+   file and line -- from 4.16.0 pinned, or no version that reads, the diff the caller gave.
+   At every pin, pass the critic with them the file of the questions, which this pass reads with
+   the answers. It is a pass among the three, and step 2 and this step go on from there:
    what it finds of substance goes back as it is, and whoever runs the join fixes it again or
    leaves the element it concerns in draft or proposed for a later join. When the three are spent,
    the corrections have one pass more, on them alone, and no other after it: what that pass finds
    of substance goes back as it is, and the element it concerns stays in draft or proposed for a
-   later join, since a correction made after it would be reviewed by nobody. The cascade of an
-   act left, taken back by the revert of the commit that holds it alone, is not a correction:
-   it gives back what the passes read, and the caller does not relaunch you for it; a revert
-   that conflicts is one, with the lines it resolved. Relaunched again after that pass, launch
-   no critic, and say so in the first line of your answer. Where the
-   caller asked for one pass, a person's corrections are not read again here: they stay on the
-   branch, and the join's review reads them.
+   later join, since a correction made after it would be reviewed by nobody. Below 4.16.0
+   pinned, the cascade of an act left, taken back by the revert of the commit that holds it
+   alone, is not a correction: it gives back what the passes read, and the caller does not
+   relaunch you for it; a revert that conflicts is one, with the lines it resolved. Relaunched
+   again after that pass, launch no critic, and say so in the first line of your answer -- from
+   4.16.0 pinned, or no version that reads, but for the whole pass after a removal, below --.
+   Where the caller asked for one pass, a person's corrections are not read again here: they
+   stay on the branch, and the join's review reads them.
+   **At a join, from 4.16.0 pinned, or no version that reads.** After each of your launches the
+   caller commits the fixes and the corrections with `join --corrections`, act by act and
+   thread by thread, and relaunches you with the diff from the commit your log last read: a fix
+   of yours already read comes back in it, and is read again. The passes are spent when none is
+   left to read a correction made now: the three after the last whole pass and the one more on a
+   person's corrections; spent before a removal, they stay spent after it, the passes after its
+   whole pass being on your fixes alone. From then on substance is not corrected, only taken
+   off, and each substance objection you hand back says what would go: the act, by `join --drop-act`, with any
+   act it shares a commit with; a thread, by abandoning the join and opening it again without
+   it; the whole join, abandoned and opened again, where the substance lies in what is no act's
+   nor thread's: the rest committed with the views, the corrections of the rest, the commit of
+   the acts of decision. With a pass left, an act may be left too, and `join --drop-act` is
+   the way, which resolves no conflict; a revert that conflicts there, resolved by hand, is a
+   correction, with the lines it resolved, and a removal no command reads: the meeting cards
+   still count the act, no parking line is written but by hand, and the act is not named to
+   `join --drop-act` afterwards, which reads a removal only from its own commit and does not
+   know the act is gone.
+   **After a removal**, from 4.16.0 pinned, or no version that reads. Relaunched with a removal,
+   at any point of the passes, run a whole pass: a new critic as in step 1, on the diff of the
+   whole join with every input of the first pass, those made again included, and the removal's
+   commit -- where a commit it took off held corrections of a thread's text too, its message
+   names the thread, whose text the pass reads again with the rest. Fix the slips, then launch
+   passes on your new fixes alone, each time only the newest, until the first that fixes
+   nothing, three at most after the whole one; in the third fix nothing: a slip it finds stays
+   as it read it, and the log names it. What it finds of substance goes back as it is, on any
+   act, one the passes before let through too: where the passes were spent before the removal
+   it is only taken off, by another removal and another whole pass; where one was left, it is
+   settled as after the first whole pass. Each act taken off costs one whole pass and three at
+   most on the fixes after it.
    **A brief's answers**, from 4.14.0 pinned, or no version that reads. Relaunched with the parts
    of a brief the person's answers rewrote, launch a new critic with the resumption of a review:
    the paths, the `CHG` and the framework's path of the first pass, the substance objections the
@@ -149,15 +205,24 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    in one line (substance in full), what you did about it, the points the critic left out, on
    a plan its line of what the plan leaves incomplete, at a join its line of the substance of
    the threads' logs the diff answers and, for a diff that cites a `CHG`, the items it could
-   not judge.
+   not judge. At a join, from 4.16.0 pinned, or no version that reads, each block begins with
+   the line `read: <commit> <whole|changed|fixes>`, with the commit read the caller gave you:
+   `whole` for a whole pass, the first and each after a removal; `changed` for a pass on the
+   diff the caller made from the commit the log last read; `fixes` for a pass on your fixes,
+   not committed, above that commit. Each fix names the act or the thread whose text it corrects,
+   where the diff shows it: the split that counts is the one `join --corrections` makes, by
+   blame, which appends a `corrections:` line for each commit it made.
 5. **Your answer**, and nothing else, in this order: the passes, how many fixes and, for a
    diff, the files you changed, so that the caller regenerates the diff; each substance
    objection still open, in full -- what is wrong, why, and what the person has to decide, or,
    for one the pass more on a person's corrections found, that there is nothing left to
-   correct and the element it concerns stays in draft or proposed for a later join; then one
+   correct and the element it concerns stays in draft or proposed for a later join, or, at a
+   join from 4.16.0 pinned, or no version that reads, with the passes spent, what would be
+   taken off, as step 3 says; then one
    line each: the
    proposal objections you could not fix -- the file is not yours to write, or the edit was
-   refused -- and, in the pass on a brief's changed *Commands* and on a command among a brief's
+   refused --, the slips the third pass after a removal found and left, and, in the pass
+   on a brief's changed *Commands* and on a command among a brief's
    answers, those you left by rule, each a line the person sees again before "lancio?"; the points
    the critic left out after the last pass; for a plan, its line of
    what the plan leaves incomplete, for the review of the diff; at a join, its line of the

@@ -13157,7 +13157,7 @@ def _work_check():
     return problems
 
 
-@check("join says what is left in the order the pin reads: from 4.12.0 the review before anybody decides, before it the order it had")
+@check("join says what is left in the order the pin reads: from 4.12.0 the review before anybody decides, before it the order it had; from 4.16.0 the corrections committed by join --corrections and an act left by join --drop-act")
 def _join_what_is_left():
     # The closing message of `join` is the list a person follows. From the version that reviews
     # before anybody decides, the rehearsal and the review come before the acts of decision;
@@ -13180,6 +13180,19 @@ def _join_what_is_left():
         if not late and not (0 <= approve < reviser and review < 0):
             problems.append(f"pinned at {pin}: the order of the versions before is not kept: "
                             f"{said!r}")
+    # From the version that commits the review act by act, the two commands by name; before it,
+    # the revert of the cascade's commit, as it was.
+    partial = getattr(x.v, "PARTIAL_LANDING_SINCE", None)
+    if not partial:
+        return problems + ["validate.py has no PARTIAL_LANDING_SINCE"]
+    for pin, named in ((partial, True), (_previous_version(partial), False)):
+        said = x._what_is_left("work/ricongiungimento-1", Path("/docs--ricongiungimento-1"),
+                               {"framework_version": pin})
+        commands = "join --corrections" in said and "join --drop-act" in said
+        if named != commands or named == ("`git revert` of its cascade's commit" in said):
+            problems.append(f"pinned at {pin}: `join --corrections` and `join --drop-act` "
+                            f"{'not ' if named else ''}said, or the revert of the cascade "
+                            f"{'still ' if named else 'not '}said: {said!r}")
     return problems
 
 
@@ -18926,6 +18939,503 @@ def _join_lands_threads():
         if got != ["products/parcheggio-auto/product.yaml", "products/parcheggio/product.yaml"]:
             problems.append(f"XP009 at {got}: on `parcheggio` and `parcheggio-auto`, not on "
                             "`parcheggiometro`")
+    return problems
+
+
+# --- 4.16.0 passo 5, Q: join --corrections, join --drop-act and the rules of the passes ---
+
+def _partial_since() -> tuple[str | None, str | None]:
+    """The version from which a join's review is committed act by act, and the one before it,
+    from the validator and the registry's history: never typed."""
+    since = getattr(_load(VALIDATE, "validate_for_partial"), "PARTIAL_LANDING_SINCE", None)
+    return since, _previous_version(since) if since else None
+
+
+def _partial_register() -> str:
+    """A root register with the level-one heading `sync` keeps parking lines under, closed by a
+    rule, as the template writes it."""
+    return (_open_register({"OD-001": "open"}).replace("## Parking lot", "# §3 · Parking lot", 1)
+            .replace("\n## Union\n", "\n---\n\n# §5 · Union\n", 1))
+
+
+def _partial_lines(path: Path) -> list[str]:
+    return path.read_text(encoding="utf-8").splitlines()
+
+
+def _partial_put(path: Path, rows: list[str]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+
+def _partial_world(tmp: Path, main_pin: str, branch_pin: str,
+                   thread_subject: str = "the thread's line") -> tuple[Path, Path, str]:
+    """A remote and a clone, a join opened with `--no-threads`, the thread `work/t` merged in it
+    by hand as `join` merges one -- its `joined:` line -- with a line of its own in `notes/a.md`
+    and an effect on that document, and the views regenerated and committed: the ground of `join
+    --corrections` and `join --drop-act`. The main line pins `main_pin`, the join's branch
+    `branch_pin`, as at a join that adopts a version. The clone, the join's copy, the thread's
+    commit."""
+    env = {**os.environ, **_WORK_ENV}
+    origin = tmp / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+    seed = _Repo(tmp / "seed")
+    seed.write("framework.yaml", f"framework_version: {main_pin}\n")
+    seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+    seed.write("OPEN.md", _partial_register())
+    for name, n in (("a", 24), ("b", 14), ("c", 10), ("d", 14), ("e", 3)):
+        seed.write(f"notes/{name}.md", "".join(f"{name}{i}\n" for i in range(1, n + 1)))
+    seed.validate("--emit-index")
+    seed.commit("base", "2026-06-01T09:00:00+02:00")
+    seed.git("remote", "add", "origin", str(origin))
+    seed.git("push", "-q", "origin", "main")
+    a = tmp / "projects" / "docs"
+    a.parent.mkdir()
+    subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+    _g(a, "checkout", "-q", "-b", "work/t")
+    rows = _partial_lines(a / "notes" / "a.md")
+    rows[2] = "a3 by the thread"
+    _partial_put(a / "notes" / "a.md", rows)
+    _partial_put(a / "_filoni" / "t" / "effetti.md", [
+        "# Effetti", "", "## notes/a.md", "- Da: OD-001", "- Diventa vero: x", "- Perché: y"])
+    _commit_all(a, thread_subject)
+    sha = _g(a, "rev-parse", "HEAD").stdout.strip()
+    _g(a, "checkout", "-q", "main")
+    rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+    tree = tmp / "projects" / "docs--ricongiungimento-1"
+    if rc or not tree.is_dir():
+        raise RuntimeError(f"join --no-threads (exit {rc}): {out[-300:]}")
+    _g(tree, "merge", "--no-ff", "-q", "-m",
+       f"Join work/ricongiungimento-1: merge work/t\n\njoined: work/t {sha}\n", sha)
+    if branch_pin != main_pin:
+        (tree / "framework.yaml").write_text(f"framework_version: {branch_pin}\n", encoding="utf-8")
+        _commit_all(tree, "the adoption")
+    subprocess.run([sys.executable, str(VALIDATE), "--root", str(tree), "--emit-index", "--json",
+                    "--stale-days", "36500"], capture_output=True, text=True, env=env)
+    if _g(tree, "status", "--porcelain").stdout.strip():
+        _commit_all(tree, "the views")
+    return a, tree, sha
+
+
+def _partial_git_failing(tmp: Path, nth: int) -> dict:
+    """The environment of a run whose `git` on the `PATH` refuses its `nth` commit, as a hook
+    would, and hands every other call to the real git: what a command does when a commit fails
+    halfway through."""
+    folder, count = tmp / "git-failing", tmp / "git-failing.count"
+    folder.mkdir(exist_ok=True)
+    (folder / "git").write_text(
+        f"#!{sys.executable}\nimport os, sys\n"
+        f"real, count = {shutil.which('git')!r}, {str(count)!r}\n"
+        "if 'commit' in sys.argv[1:]:\n"
+        "    n = int(open(count).read()) + 1 if os.path.exists(count) else 1\n"
+        "    open(count, 'w').write(str(n))\n"
+        f"    if n == {nth}:\n"
+        "        sys.stderr.write('refused by a hook\\n')\n"
+        "        sys.exit(1)\n"
+        "os.execv(real, [real] + sys.argv[1:])\n")
+    (folder / "git").chmod(0o755)
+    return {"PATH": f"{folder}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+
+def _partial_commit(tree: Path, subject: str, edits: dict, body: str = "") -> str:
+    """A commit of the join's line written by hand: each file of `edits` rewritten by its
+    function over its lines, or removed where the function is None."""
+    for rel, edit in edits.items():
+        path = tree / rel
+        if edit is None:
+            _g(tree, "rm", "-q", "--", rel)
+        else:
+            _partial_put(path, edit(_partial_lines(path)))
+    _g(tree, "add", "-A")
+    _g(tree, "commit", "-q", "-m", subject + (f"\n\n{body}" if body else ""))
+    return _g(tree, "rev-parse", "HEAD").stdout.strip()
+
+
+def _partial_set(changes: dict):
+    """A function over a file's lines: `changes` maps a 1-based line number to its new text."""
+    def edit(rows: list[str]) -> list[str]:
+        for n, text in changes.items():
+            rows[n - 1] = text
+        return rows
+    return edit
+
+
+@check("from 4.16.0 pinned on the join's branch, join --corrections commits the review's corrections in the join's copy, locally: one commit for each act, thread or set of them whose lines a hunk replaces or stands beside -- a place where an act only removed lines counted --, the rest apart and the log last with a line for each; files nobody added left and named; below the pin, on the branch whatever the main line pins, refused")
+def _join_corrections_by_owner():
+    # The case of the plan: two cascades side by side, a correction on each, one across both, a
+    # line added under one and a line of the main line just above the other, a line of the
+    # thread under the subject of a cascade -- a thread's, not an act of the join --, a line of
+    # the main line, a cascade that only removes lines with a correction just above the place,
+    # and the log. Then that act taken off: its revert comes out clean, which is what the
+    # division is for. The main line pins the version before, the join's branch adopts it.
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which the review is committed act by act ({since}), or none "
+                f"before it ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _ = _partial_world(tmp, below, below,
+                                    thread_subject="join: the cascade of DEC-907")
+        notes = tree / "notes"
+        # Below the pin on the join's branch: refused, naming the version, nothing committed.
+        _partial_put(notes / "a.md", _partial_set({20: "a20 corrected"})(_partial_lines(notes / "a.md")))
+        head = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        for flags in (("--corrections",), ("--drop-act", "DEC-900")):
+            rc, out = _work(a, "join", "--who", "Owner", *flags)
+            if rc != 2 or since not in out or _g(tree, "rev-parse", "HEAD").stdout.strip() != head:
+                problems.append(f"join {flags[0]} below {since} on the join's branch: exit {rc}, "
+                                f"or a commit: {out[-300:]!r}")
+        _g(tree, "checkout", "-q", "--", "notes/a.md")
+        # The join adopts it: its branch pins it, the main line does not.
+        (tree / "framework.yaml").write_text(f"framework_version: {since}\n", encoding="utf-8")
+        _commit_all(tree, "the adoption")
+        c900 = _partial_commit(tree, "join: the cascade of DEC-900", {"notes/a.md": _partial_set(
+            {10: "a10 by DEC-900", 11: "a11 by DEC-900", 12: "a12 by DEC-900"})})
+        c901 = _partial_commit(tree, "join: the cascade of DEC-901", {
+            "notes/a.md": _partial_set({n: f"a{n} by DEC-901" for n in range(13, 17)}),
+            "notes/b.md": _partial_set({n: f"b{n} by DEC-901" for n in range(5, 8)})})
+        _partial_commit(tree, "join: the cascade of DEC-902",
+                        {"notes/d.md": lambda rows: rows[:4] + rows[6:]})
+        _partial_commit(tree, "the texts rewritten", {"notes/c.md": _partial_set({2: "c2 rewritten"})})
+        before_corrections = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        # The corrections, from the bottom so that the numbers hold.
+        rows = _partial_lines(notes / "a.md")
+        rows[19] = "a20 corrected"                      # the main line's
+        rows.insert(16, "added under a16")              # under DEC-901, above a line of the main line
+        rows[14] = "a15 corrected"                      # DEC-901
+        rows[11:13] = ["a12 corrected", "a13 corrected"]  # across DEC-900 and DEC-901
+        rows[9] = "a10 corrected"                       # DEC-900
+        rows[2] = "a3 corrected"                        # the thread's
+        _partial_put(notes / "a.md", rows)
+        want_a = rows
+        rows = _partial_lines(notes / "b.md")
+        rows[3] = "b4 corrected"                        # the main line's, just above DEC-901
+        _partial_put(notes / "b.md", rows)
+        want_b = rows
+        rows = _partial_lines(notes / "d.md")
+        rows[3] = "d4 corrected"                        # just above where DEC-902 removed d5-d6
+        rows[8] = "d11 corrected"                       # the main line's, away from it
+        _partial_put(notes / "d.md", rows)
+        log = tree / "_filoni" / "ricongiungimento-1" / "revisione.md"
+        _partial_put(log, ["read: 0000000 whole", "- a finding"])
+        (tree / "stray.txt").write_text("added by nobody\n", encoding="utf-8")
+        heads = _g(tmp / "origin.git", "for-each-ref", "refs/heads").stdout
+        url = _g(a, "remote", "get-url", "origin").stdout.strip()
+        _g(a, "remote", "set-url", "origin", str(tmp / "nowhere.git"))
+        # A commit refused halfway: back at the commit it started from, the index as it was,
+        # the copy as it was left, nothing committed, and said.
+        rc, out = _work(a, "join", "--who", "Owner", "--corrections",
+                        env=_partial_git_failing(tmp, 2))
+        if rc != 2 or "is back at" not in out or "refused by a hook" not in out \
+                or _g(tree, "rev-parse", "HEAD").stdout.strip() != before_corrections \
+                or _g(tree, "diff", "--cached", "--name-only").stdout.strip() \
+                or _partial_lines(notes / "a.md") != want_a or _partial_lines(notes / "b.md") != want_b \
+                or not log.is_file() or "stray.txt" in _g(tree, "ls-files").stdout:
+            problems.append(f"join --corrections with its second commit refused: exit {rc}, HEAD "
+                            f"moved, the index or the copy changed: {out[-400:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--corrections")
+        _g(a, "remote", "set-url", "origin", url)
+        made = [r.split("\x00") for r in _g(tree, "log", "--reverse", "--format=%H%x00%s%x00%b%x1e",
+                                           f"{before_corrections}..HEAD").stdout.split("\x1e")
+                if r.strip()]
+        made = [(sha.strip(), subject, body) for sha, subject, body in made]
+        want = [("join: the corrections of DEC-900", ["DEC-900"], {"a10 corrected"}),
+                ("join: the corrections of DEC-901", ["DEC-901"],
+                 {"a15 corrected", "added under a16", "b4 corrected"}),
+                ("join: the corrections of DEC-902", ["DEC-902"], {"d4 corrected"}),
+                ("join: the corrections of thread work/t", ["work/t"], {"a3 corrected"}),
+                ("join: the corrections shared by DEC-900, DEC-901", ["DEC-900", "DEC-901"],
+                 {"a12 corrected", "a13 corrected"}),
+                ("join: the corrections of the rest", [], {"a20 corrected", "d11 corrected"}),
+                ("join: the review's log", [], set())]
+        if rc or [s for _, s, _ in made] != [s for s, _, _ in want]:
+            problems.append(f"join --corrections (exit {rc}) made {[s for _, s, _ in made]}, "
+                            f"expected {[s for s, _, _ in want]}: {out[-500:]!r}")
+        else:
+            for (sha, subject, body), (_, owners, texts) in zip(made, want):
+                corrects = [x[len("corrects: "):] for x in body.splitlines()
+                            if x.startswith("corrects: ")]
+                added = {x[1:] for x in _g(tree, "show", "--format=", "-U0", sha).stdout.splitlines()
+                         if x.startswith("+") and not x.startswith("+++")}
+                if corrects != owners or (texts and added != texts):
+                    problems.append(f"{subject}: corrects {corrects}, adds {sorted(added)}; "
+                                    f"expected {owners}, {sorted(texts)}")
+                if subject.startswith("join: the cascade of "):
+                    problems.append(f"a commit of corrections has the subject of a cascade: {subject}")
+            lines = [x for x in log.read_text(encoding="utf-8").splitlines()
+                     if x.startswith("corrections: ")]
+            named = [f"corrections: {sha[:12]} {', '.join(o) or 'the rest'}"
+                     for (sha, _, _), (_, o, _) in zip(made[:-1], want[:-1])]
+            if lines != named:
+                problems.append(f"the log names {lines}, expected {named}")
+        if _g(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip() \
+                or _partial_lines(notes / "a.md") != want_a or _partial_lines(notes / "b.md") != want_b:
+            problems.append("after join --corrections the copy is not clean, or a file is not as "
+                            "it was left")
+        if not (tree / "stray.txt").is_file() or "stray.txt" not in out \
+                or "stray.txt" in _g(tree, "ls-files").stdout:
+            problems.append(f"a file nobody added was committed, removed or not named: {out[-300:]!r}")
+        if _g(tmp / "origin.git", "for-each-ref", "refs/heads").stdout != heads:
+            problems.append("join --corrections moved the remote branch")
+        head = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "--corrections")
+        if rc or "Nothing to commit" not in out or _g(tree, "rev-parse", "HEAD").stdout.strip() != head:
+            problems.append(f"join --corrections run again: exit {rc}, or a commit: {out[-300:]!r}")
+        # The act that removed lines, taken off: its correction just above the place goes with it,
+        # and the revert is clean -- d.md back as it was, but for the main line's correction.
+        rc, out = _work(a, "join", "--who", "Owner", "--drop-act", "DEC-902")
+        want_d = [f"d{n}" for n in range(1, 15)]
+        want_d[10] = "d11 corrected"
+        if rc or _partial_lines(notes / "d.md") != want_d:
+            problems.append(f"join --drop-act of the act that removed lines (exit {rc}): d.md is "
+                            f"{_partial_lines(notes / 'd.md')}: {out[-300:]!r}")
+        # The rest, whole: a file added to the index, a file removed, a binary changed -- all of
+        # nobody's lines. The log's commit refused first: back at the start, the log as it was,
+        # the file added still in the index, the file removed still away. Then through.
+        (tree / "blob.bin").write_bytes(b"\x00\x01\x02\n")
+        _g(tree, "add", "--", "blob.bin")
+        _g(tree, "commit", "-q", "-m", "a binary")
+        (tree / "blob.bin").write_bytes(b"\x00\x03\n")
+        (notes / "new.md").write_text("new1\n", encoding="utf-8")
+        _g(tree, "add", "--", "notes/new.md")
+        (notes / "e.md").unlink()
+        _partial_put(log, _partial_lines(log) + ["read: 1111111 changed"])
+        logged = log.read_text(encoding="utf-8")
+        start = _g(tree, "rev-parse", "HEAD").stdout.strip()
+        (tmp / "git-failing.count").unlink(missing_ok=True)
+        rc, out = _work(a, "join", "--who", "Owner", "--corrections",
+                        env=_partial_git_failing(tmp, 2))
+        if rc != 2 or "is back at" not in out or "refused by a hook" not in out \
+                or _g(tree, "rev-parse", "HEAD").stdout.strip() != start \
+                or log.read_text(encoding="utf-8") != logged \
+                or "notes/new.md" not in _g(tree, "diff", "--cached", "--name-only").stdout.split() \
+                or (notes / "e.md").exists():
+            problems.append(f"join --corrections with the log's commit refused: exit {rc}, HEAD "
+                            f"moved, the log not put back or the index not as it was: "
+                            f"{out[-400:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--corrections")
+        subjects = _g(tree, "log", "--reverse", "--format=%s", f"{start}..HEAD").stdout.splitlines()
+        tracked = _g(tree, "ls-files").stdout.split()
+        if rc or subjects != ["join: the corrections of the rest", "join: the review's log"] \
+                or "notes/new.md" not in tracked or "notes/e.md" in tracked \
+                or _g(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+            problems.append(f"join --corrections of a file added, a file removed and a binary "
+                            f"(exit {rc}): {subjects}, the copy not clean or the files not "
+                            f"committed: {out[-300:]!r}")
+    return problems
+
+
+@check("from 4.16.0 pinned on the join's branch, join --drop-act takes an act off with its corrections in one commit and a parking line, locally; an act sharing a commit with another only with it, the line naming them all given, the chain whole; a commit shared with a thread goes with it, named; a conflict is never settled and the act stays; meetings no longer counts it")
+def _join_drop_act():
+    # The commits of corrections are written by hand with the subjects and the `corrects:` lines
+    # the command reads, so that this case does not rest on `--corrections`. The main line and
+    # the join's branch pin the version; at the end the branch goes below it alone.
+    problems = []
+    since, below = _partial_since()
+    if not since or not below:
+        return [f"no version from which an act is taken off whole ({since}), or none before it "
+                f"({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _ = _partial_world(tmp, since, since,
+                                    thread_subject="join: the cascade of DEC-907")
+        notes = tree / "notes"
+        base_a = _partial_lines(notes / "a.md")
+        c900 = _partial_commit(tree, "join: the cascade of DEC-900", {"notes/a.md": _partial_set(
+            {10: "a10 by DEC-900", 11: "a11 by DEC-900", 12: "a12 by DEC-900"})})
+        c901 = _partial_commit(tree, "join: the cascade of DEC-901", {
+            "notes/a.md": _partial_set({n: f"a{n} by DEC-901" for n in range(13, 17)})})
+        _partial_commit(tree, "join: the cascade of DEC-902",
+                        {"notes/b.md": _partial_set({n: f"b{n} by DEC-902" for n in range(5, 8)})})
+        _partial_commit(tree, "join: the cascade of DEC-903",
+                        {"notes/c.md": _partial_set({3: "c3 by DEC-903", 4: "c4 by DEC-903"})})
+        for ident, n in (("DEC-904", 2), ("DEC-905", 6), ("DEC-906", 10)):
+            _partial_commit(tree, f"join: the cascade of {ident}",
+                            {"notes/d.md": _partial_set({n: f"d{n} by {ident}"})})
+        _partial_commit(tree, "join: the cascade of DEC-908", {"notes/e.md": None})
+        nobody = _partial_commit(tree, "the texts rewritten",
+                                 {"notes/b.md": _partial_set({6: "b6 rewritten"})})
+        k900 = _partial_commit(tree, "join: the corrections of DEC-900",
+                               {"notes/a.md": _partial_set({10: "a10 corrected"})},
+                               "corrects: DEC-900\nnotes/a.md:10-10 notes/a.md\n")
+        shared = _partial_commit(tree, "join: the corrections shared by DEC-900, DEC-901",
+                                 {"notes/a.md": _partial_set({12: "a12 corrected",
+                                                              13: "a13 corrected"})},
+                                 "corrects: DEC-900\ncorrects: DEC-901\n")
+        _partial_commit(tree, "join: the corrections of thread work/t",
+                        {"notes/a.md": _partial_set({3: "a3 corrected"})}, "corrects: work/t\n")
+        _partial_commit(tree, "join: the corrections shared by DEC-903, work/t",
+                        {"notes/c.md": _partial_set({4: "c4 corrected"})},
+                        "corrects: DEC-903\ncorrects: work/t\n")
+        _partial_commit(tree, "join: the corrections shared by DEC-904, DEC-905",
+                        {"notes/d.md": _partial_set({3: "d3 corrected"})},
+                        "corrects: DEC-904\ncorrects: DEC-905\n")
+        _partial_commit(tree, "join: the corrections shared by DEC-905, DEC-906",
+                        {"notes/d.md": _partial_set({7: "d7 corrected"})},
+                        "corrects: DEC-905\ncorrects: DEC-906\n")
+        _partial_commit(tree, "join: the corrections of the rest",
+                        {"notes/a.md": _partial_set({20: "a20 corrected"})})
+        heads = _g(tmp / "origin.git", "for-each-ref", "refs/heads").stdout
+        url = _g(a, "remote", "get-url", "origin").stdout.strip()
+        _g(a, "remote", "set-url", "origin", str(tmp / "nowhere.git"))
+        head = lambda: _g(tree, "rev-parse", "HEAD").stdout.strip()
+        clean = lambda: not _g(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip()
+
+        def drop_as(who: str, *ids: str) -> tuple[int, str]:
+            return _work(a, "join", "--who", who, *(x for i in ids for x in ("--drop-act", i)))
+
+        def drop(*ids: str) -> tuple[int, str]:
+            return drop_as("Owner", *ids)
+
+        # A commit shared with an act not named: nothing touched, the line naming both given.
+        at = head()
+        rc, out = drop("DEC-901")
+        if rc != 1 or shared[:12] not in out or "DEC-900" not in out \
+                or '`join --drop-act DEC-900 --drop-act DEC-901 --who "Owner"`' not in out \
+                or head() != at:
+            problems.append(f"--drop-act of an act sharing a commit: exit {rc}, {out[-400:]!r}")
+        # Shared along a chain: the line names them all.
+        rc, out = drop("DEC-904")
+        if rc != 1 or "--drop-act DEC-904 --drop-act DEC-905 --drop-act DEC-906 --who" not in out \
+                or head() != at:
+            problems.append(f"--drop-act of an act shared along a chain: exit {rc}, {out[-400:]!r}")
+        # Refused: no commit on the line -- a cascade's subject inside a thread is not one --, and
+        # changes not committed.
+        for ident in ("DEC-999", "DEC-907"):
+            rc, out = drop(ident)
+            if rc != 2 or "acts of decision" not in out or head() != at:
+                problems.append(f"--drop-act of {ident}, with no commit on the join's line: exit "
+                                f"{rc}, {out[-300:]!r}")
+        rc, out = drop("work/t")
+        if rc != 2 or "a thread, not an act" not in out or head() != at:
+            problems.append(f"--drop-act of a thread: exit {rc}, {out[-300:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "t", "--drop-act", "DEC-900")
+        if rc != 2 or "are not named here" not in out or head() != at:
+            problems.append(f"--drop-act with a thread named: exit {rc}, {out[-300:]!r}")
+        rc, out = drop_as("Junior", "DEC-900")
+        if rc != 2 or "does not hold `join`" not in out or head() != at:
+            problems.append(f"--drop-act by a person without `join`, the remote out of reach: exit "
+                            f"{rc}, {out[-300:]!r}")
+        _g(tree, "revert", "--no-commit", c900, ok=False)
+        rc, out = drop("DEC-900", "DEC-901")
+        if rc != 2 or "a revert is in progress" not in out or head() != at:
+            problems.append(f"--drop-act with a revert in progress: exit {rc}, {out[-300:]!r}")
+        _g(tree, "revert", "--abort", ok=False)
+        _g(tree, "reset", "-q", "--hard", at)
+        (notes / "a.md").write_text((notes / "a.md").read_text() + "x\n", encoding="utf-8")
+        rc, out = drop("DEC-900", "DEC-901")
+        if rc != 2 or "join --corrections" not in out or head() != at:
+            problems.append(f"--drop-act over changes not committed: exit {rc}, {out[-300:]!r}")
+        _g(tree, "checkout", "-q", "--", "notes/a.md")
+        # The meetings: the card where the two cascades meet the thread's effect, before.
+        cards = tmp / "cards"
+        rc, out = _work(tree, "meetings", "--out", str(cards))
+        said = "\n".join(c.read_text(encoding="utf-8") for c in sorted(cards.glob("incontro-*.md")))
+        if rc or "The cascade of DEC-900" not in said or "The cascade of DEC-901" not in said:
+            problems.append(f"before the removal, meetings did not write the card of the two "
+                            f"cascades (exit {rc}): {out[-300:]} {said[:500]!r}")
+        # The removal's commit refused, as a hook would: back where it was, the copy clean, the
+        # register and the file as they were.
+        was_at = head()
+        register_was = (tree / "OPEN.md").read_text(encoding="utf-8")
+        a_was = _partial_lines(notes / "a.md")
+        rc, out = _work(a, "join", "--who", "Owner", "--drop-act", "DEC-900", "--drop-act",
+                        "DEC-901", env=_partial_git_failing(tmp, 1))
+        if rc != 2 or "refused by a hook" not in out or head() != was_at or not clean() \
+                or (tree / "OPEN.md").read_text(encoding="utf-8") != register_was \
+                or _partial_lines(notes / "a.md") != a_was:
+            problems.append(f"--drop-act with the removal's commit refused: exit {rc}, HEAD moved "
+                            f"or the copy not put back: {out[-400:]!r}")
+        # Both together: one commit, a `reverts:` line for each of their commits, the file as
+        # before the cascades but for the thread's correction and the rest's, two parking lines.
+        rc, out = drop("DEC-900", "DEC-901")
+        subject, _, body = _g(tree, "log", "-1", "--format=%s%x00%b").stdout.partition("\x00")
+        reverts = sorted(x[len("reverts: "):].strip() for x in body.splitlines()
+                         if x.startswith("reverts: "))
+        want_a = list(base_a)
+        want_a[2], want_a[19] = "a3 corrected", "a20 corrected"
+        park = "".join(f"- {i}: taken off ricongiungimento-1 after its review, to take up again.\n"
+                       for i in ("DEC-900", "DEC-901"))
+        register = (tree / "OPEN.md").read_text(encoding="utf-8")
+        if rc or subject.strip() != "join: the removal of DEC-900, DEC-901" \
+                or reverts != sorted([c900, c901, k900, shared]) \
+                or _g(tree, "rev-list", "--count", f"{at}..HEAD").stdout.strip() != "1":
+            problems.append(f"--drop-act DEC-900 --drop-act DEC-901 (exit {rc}): {subject!r}, "
+                            f"reverts {reverts}: {out[-400:]!r}")
+        if _partial_lines(notes / "a.md") != want_a:
+            problems.append(f"after the removal a.md is {_partial_lines(notes / 'a.md')}")
+        if f"- first line\n{park}\n---\n\n# §5" not in register:
+            problems.append(f"the parking lines are not at the end of `# §3`, in their form: "
+                            f"{register[register.find('# §3'):][:400]!r}")
+        if not clean() or _g(tmp / "origin.git", "for-each-ref", "refs/heads").stdout != heads:
+            problems.append("after the removal the copy is not clean, or the remote branch moved")
+        rc, out = _work(tree, "meetings", "--out", str(cards))
+        said = "\n".join(c.read_text(encoding="utf-8") for c in sorted(cards.glob("incontro-*.md")))
+        if rc or "DEC-900" in said or "DEC-901" in said:
+            problems.append(f"after the removal, meetings still counts the acts taken off (exit "
+                            f"{rc}): {said[:500]!r}")
+        # Taken off already.
+        at = head()
+        rc, out = drop("DEC-900")
+        if rc != 2 or "taken off already" not in out or head() != at:
+            problems.append(f"--drop-act of an act taken off already: exit {rc}, {out[-300:]!r}")
+        # A cascade a commit of the line changed inside its lines afterwards: the revert
+        # conflicts, it is put back, and the act stays.
+        rc, out = drop("DEC-902")
+        if rc != 1 or "notes/b.md" not in out or nobody[:12] not in out or "stays" not in out \
+                or head() != at or not clean():
+            problems.append(f"--drop-act of an act whose revert conflicts: exit {rc}, HEAD moved "
+                            f"or the copy left dirty: {out[-400:]!r}")
+        # A commit shared with a thread goes with the act, and the thread is said.
+        rc, out = drop("DEC-903")
+        if rc or "a correction of work/t too" not in out \
+                or _partial_lines(notes / "c.md")[2:4] != ["c3", "c4"]:
+            problems.append(f"--drop-act of an act sharing a commit with a thread: exit {rc}, c.md "
+                            f"{_partial_lines(notes / 'c.md')[2:4]}: {out[-300:]!r}")
+        # A file nobody added where the revert writes one back: refused, named.
+        (notes / "e.md").write_text("mine\n", encoding="utf-8")
+        at = head()
+        rc, out = drop("DEC-908")
+        if rc != 2 or "notes/e.md" not in out or head() != at \
+                or (notes / "e.md").read_text(encoding="utf-8") != "mine\n":
+            problems.append(f"--drop-act over a file nobody added: exit {rc}, {out[-300:]!r}")
+        (notes / "e.md").unlink()
+        # With no `# §3`: taken off, said, no parking line.
+        (tree / "OPEN.md").write_text(register.replace("# §3 · Parking lot", "# Parking lot"),
+                                      encoding="utf-8")
+        _commit_all(tree, "the register without its numbers")
+        register = (tree / "OPEN.md").read_text(encoding="utf-8")
+        rc, out = drop("DEC-908")
+        if rc or "No parking line" not in out or (tree / "OPEN.md").read_text(encoding="utf-8") \
+                != register or not (notes / "e.md").is_file():
+            problems.append(f"--drop-act with no `# §3`: exit {rc}, {out[-300:]!r}")
+        # The join's branch below the pin, the main line at it: refused, naming the version.
+        (tree / "framework.yaml").write_text(f"framework_version: {below}\n", encoding="utf-8")
+        _commit_all(tree, "back below")
+        at = head()
+        rc, out = drop("DEC-904", "DEC-905", "DEC-906")
+        if rc != 2 or since not in out or head() != at:
+            problems.append(f"--drop-act with the join's branch below {since}: exit {rc}, "
+                            f"{out[-300:]!r}")
+        _g(a, "remote", "set-url", "origin", url)
+    return problems
+
+
+@check("the rules of the passes from 4.16.0 are written alike: the reviser, the preamble and the contribute skill name join --corrections and join --drop-act, and the reviser and the skill the read: line of the review's log")
+def _passes_from_partial_landing():
+    # The contract of the two builders of the step: the commands by their names, and the line
+    # each block of a pass opens the log with, `read: <commit> <whole|changed|fixes>`.
+    problems = []
+    texts = {"agents/reviser.md": True, "references/preamble.md": False,
+             "skills/contribute/SKILL.md": True}
+    for rel, log in texts.items():
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        for name in ("join --corrections", "join --drop-act"):
+            if name not in text:
+                problems.append(f"{rel} does not name `{name}`")
+        if log and not re.search(r"read: <commit> <?(whole|changed|fixes)", text):
+            problems.append(f"{rel} does not give the log's line `read: <commit> "
+                            "<whole|changed|fixes>`")
     return problems
 
 
