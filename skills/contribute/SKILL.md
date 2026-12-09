@@ -524,7 +524,9 @@ step 3 is skipped, and the review reads them committed.
    `gh` on GitHub, about the code of each thread with a change and of each hotfix's parking
    branch: a merge request of the branch with the thread's name, at the delivery's commit, that
    the forge lets merge now -- from the plugin of 4.16.0 not from a fork, and from a repository
-   the change's block in the contribution policy names; where the policy says nothing of the
+   the change's block in the contribution policy names -- at the root or, from 4.16.0 pinned on
+   the main line, or no version that reads, in `products/<p>/contribution-policy.json` of the
+   change's product --; where the policy says nothing of the
    change, from 4.16.0 pinned, or no version that reads, it waits, below it says so; one merged
    already, a hotfix's always, from a fork, from another repository or from one the policy says
    nothing of, is said and counted, and of another branch waits --, and the way to merge it --
@@ -635,14 +637,19 @@ step 3 is skipped, and the review reads them committed.
    (step 4). Confirm or change, with
    the person, the choices of form the threads took by default, which `join` showed -- a change
    is written here, as an edit of what the thread wrote --; carry a delivered contribution
-   policy into `.framework/`; sort the parking lot; write the text of a release, and the `EVR`
+   policy into `.framework/` -- from 4.16.0 pinned on the join's branch, or no version that
+   reads, its block for a change of `products/<p>/changes/` into
+   `products/<p>/contribution-policy.json`, unless that key is at the root already, where it is
+   updated, so that no key is written twice, and only what it adds to the keys of the
+   repositories, an address or a test, into `.framework/contribution-policy.json` --; sort the
+   parking lot; write the text of a release, and the `EVR`
    the freeze of the evaluation plan writes. Ask the person
    which approved mandates no thread holds have their code merged -- one that waited for
    another on the same code, one nobody opened --: the delivery of each is a text, written
    here -- `documentazione.md`, and a `contribution-policy.json` delivered, carried to
    `_filoni/ricongiungimento-<n>/consegne/<CHG>/`, what it says written in the living
    documents, a `verifica.md` written into the change's §Verification, the policy carried
-   into `.framework/` as above; its folder in the exchange is closed once the join has landed
+   as above; its folder in the exchange is closed once the join has landed
    (step 6) --; below 4.13.0 pinned, a delivery that is on the machine of whoever wrote the code
    comes as `references/contributions.md` says (*A delivery from another machine*), and one that
    has not arrived holds nothing back: the mandate lands, and its delivery comes at a later join.
@@ -880,6 +887,14 @@ When it goes wrong:
 - **the main checkout has changes**, or files nobody tracks that the join would bring:
   `--merge` refuses before any merge, on the forge or here; the person commits them on a branch
   of their own, or moves them, then `--merge` again;
+- **a block of the contribution policy out of its place**, from 4.16.0 pinned on the join's
+  branch, or no version that reads: `--finish` and `--merge` refuse, naming the file and the
+  key, a block in `products/<p>/contribution-policy.json` whose key is not
+  `products/<p>/changes/<file>` of that product, a key written both there and at the root, a key other than `schema` and `mandates`
+  in a product's file, or a product's file that does not read -- read on the whole tree at the
+  tip, so that one already on the main line stops the first join that finds it (`CHG006`).
+  Write each block once, at the root or in the file of its change's product, a product's file
+  holding `schema` and `mandates` alone, as a correction of step 4, then `--finish` again;
 - **a signature of a plugin before 4.16.0 that names a thread, or a merge request, no merge of
   the join brought** -- a line written in a thread, copied into it --: `--merge` refuses, and
   `join --finish` signs it again with what the join merged; landed, `--close` leaves that

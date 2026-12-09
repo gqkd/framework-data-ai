@@ -1423,6 +1423,32 @@ checks:
       moved nothing, is not said. Reported too: `hotfix` on a document that is not a change,
       where it says nothing anybody reads. From 4.12.0 pinned, or no version that reads, in any
       mode.
+  CHG006:
+    level: warn
+    title: a block of the contribution policy nobody reads, out of its place or written twice
+    prevents: >
+      A mandate whose block is there and binds nothing. From 4.16.0 pinned, or no version that
+      reads, in any mode, the block of a change of `products/<p>/changes/` may be kept in
+      `products/<p>/contribution-policy.json`, which holds `schema` and `mandates` alone, or,
+      as before, in `.framework/contribution-policy.json`, which keeps the keys of the
+      repositories and, no longer required, `mandates`: each block once, in one of the two.
+      Four things the readers -- the to-do, `work.py`, the strict profile -- do not read as
+      written: a block in a product's file whose key is not `products/<p>/changes/<file>` of
+      that product; a key written both at the root and in its product's file, read in neither,
+      since nothing can choose between two copies; a key other than `schema` and `mandates` in
+      a product's file, whose blocks the to-do and `work.py` read all the same and whose file
+      the strict profile, which validates it whole, does not read; a product's file that does
+      not read. A block nobody reads closes and says nothing: its thread waits at a join's step
+      1, and the strict profile gives `AUT004` to a request citing its change -- `AUT001` where
+      the file of that change's product holds another key or does not read. Each is reported
+      on the file that carries it, a key written twice on the product's file. What stops a join
+      is `work.py`, not this check: `join --finish` and `--merge` refuse the same four, from
+      4.16.0 pinned on the join's branch, or no version that reads. Not reported: a block of
+      one product naming a repository of another, a mandate of one product on the code of
+      another, which is legitimate -- the strict profile writes it in its `limitations` where
+      the block is in its product's file. Below
+      4.16.0 pinned a `contribution-policy.json` under `products/` is not read, and nothing is
+      said of it.
 
   # ── The pull request ───────────────────────────────────────────────────────
   #

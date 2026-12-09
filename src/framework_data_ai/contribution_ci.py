@@ -11,6 +11,7 @@ import tempfile
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
+from .branches import product_policy
 from .git_snapshot import GitSnapshot, git, commit
 from .memory.models import canonical, FRAMEWORK
 from .workspace import MemoryInputError
@@ -25,9 +26,11 @@ def prepare(repository, info, pull, branch, project, framework_commit):
         raise MemoryInputError("PR is not against the current protected default branch")
     before = GitSnapshot.open(project, pull["base"]["sha"])
     after = GitSnapshot.open(project, pull["head"]["sha"])
-    # This example has no code/evidence collector. Never silently interpret code as docs.
+    # This example has no code/evidence collector. Never silently interpret code as docs. The
+    # policy is documentation: the root's file, and a product's (4.16.0).
     for path in before.changed(after):
-        if Path(path).suffix not in (".md", ".yaml", ".yml") and path != ".framework/contribution-policy.json":
+        if (Path(path).suffix not in (".md", ".yaml", ".yml") and path != ".framework/contribution-policy.json"
+                and product_policy(path) is None):
             raise MemoryInputError("the supplied GitHub example is documentary-only")
     text = pull["title"] + "\n" + (pull.get("body") or "")
     if len(text.encode("utf-8")) > 1_000_000:

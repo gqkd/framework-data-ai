@@ -64,6 +64,25 @@ commit it **before** the implementation it governs. The strict profile reads the
 from the mandate commit and checks that it still agrees with the approved tip. A policy
 introduced or broadened only by a PR cannot authorize that PR.
 
+From 4.16.0 pinned -- or no version that reads, for the to-do, `work.py` and the validator;
+the strict profile runs only with the runtime of the version pinned -- the policy may be split
+by product. `.framework/contribution-policy.json` keeps the keys of the repositories --
+`schema`, `document_repository`, `classifications`, `exclude`, `repositories`, `tests`,
+`exception_reviewers`, `exception_tests` -- and, no longer required, `mandates`;
+`products/<p>/contribution-policy.json` holds `schema` and `mandates` alone, the blocks of the
+changes of `products/<p>/changes/`. Each block is written once, at the root or in its product's
+file, and every reader reads the two as one -- the strict profile only the files of the products
+of the changes a request cites, each validated whole (below); `work.py join`, for the repository
+of a change named by its bare identifier, a product's file only where the main line holds that
+change in that product's `changes/` alone. None reads a block in a product's
+file whose key is not `products/<p>/changes/<file>` of that product, or a key written both at the
+root and in its product's file; a key other than `schema` and `mandates` in a product's file is
+not read, the to-do and `work.py` reading its blocks all the same and the strict profile not
+reading the file; a product's file that does not read is read by none: `CHG006` says them, and
+in the additive mode `work.py join --finish` and `--merge` refuse them.
+Nothing has to move: a project splits when it wants, and a block at the root stays there. Below
+4.16.0 pinned only `.framework/contribution-policy.json` is read.
+
 The policy binds existing CHG paths to machine-readable path prefixes, required repository
 sets, specifically affected artifacts and mandatory test IDs. These are operational
 selectors that the prose cannot supply deterministically, not copies of What changes,
@@ -77,7 +96,8 @@ Each binding contains:
   declared unchanged consumers when the mandate needs them.
 - `paths`: exact relative file/directory prefixes per repository ID; `documents` denotes
   the documentary repository. No globs, absolute paths, parent traversal or empty root.
-  Files other than Markdown/YAML or the policy JSON need a matching explicit code-repository
+  Files other than Markdown/YAML or the policy JSON -- from 4.16.0 pinned a product's
+  `products/<p>/contribution-policy.json` too -- need a matching explicit code-repository
   observation of the same base/head; co-located code is not silently treated as documentation.
   This conservative file filter is not semantic classification of YAML or embedded code.
 - `obligations`: impact plus exact authoritative artifact path. Data impact needs the
@@ -102,13 +122,28 @@ with the runtime of the version pinned. Status regression, rollback, withdrawal 
 current approval cannot authorize work.
 The policy and rules must remain consistent with the approved tip; linked mandates and
 classifications are rechecked there. A superseding document is not an edit of history.
+From 4.16.0 pinned the policy compared is the root and the file of the product of each change
+the request cites, each with the approved tip, one present on one side only counting as
+changed; the file of a product no cited change belongs to is not read, so a policy changed for
+one product does not invalidate a request of another. A key of a cited change written at the
+root and in its product's file is `AUT004`, as is a cited change with no block; the file of a
+cited change's product that does not read, or holds a key other than `schema` and `mandates`, is
+`AUT001`; a root with no `mandates` passes a `no-chg` request. A block of a cited change written
+in its product's file that names a repository of another product -- `repository:product:<q>:…`,
+`<q>` read as the folder whose manifest declares it, or as a folder where none does -- is
+written in the output's `limitations` and does not stop the gate: a mandate of one product on
+the code of another is legitimate.
 
 ## Receipts and fast-cycle versus mandatory tests
 
 `schemas/memory/execution-receipt.v1.json` carries producer/run/test, command array,
-documentary repository+commit, canonical policy hash, **the whole exact code set**, result
-and exit code. The controller authenticates its source and supplies a separate witness
-digest; `sha256(canonical_JSON)` is integrity, never the signature of a test execution.
+documentary repository+commit, canonical policy hash -- from 4.16.0 pinned, where the file of
+the product of a cited change is read, the digest of the canonical JSON of
+`{"policy": <the root's>, "products": {"<p>": <that file>, …}}`, each file as the trusted base
+holds it; with none, the root's as before --, **the whole exact code set**, result and exit
+code. The controller authenticates its
+source and supplies a separate witness digest; `sha256(canonical_JSON)` is integrity, never
+the signature of a test execution.
 
 Run test code only in a separate unprivileged, disposable job, against the exact declared
 checkouts. Verify checkout cleanliness/contents and environment before execution; bind
@@ -287,7 +322,7 @@ parts:                        # every delivered name in the folder, and where it
   verifica.md: CHG-021 §Verification
   evidenze/: CHG-021 §Verification, cited
   mr-link.txt: CHG-021 §Verification
-  contribution-policy.json: .framework/contribution-policy.json
+  contribution-policy.json: products/<p>/contribution-policy.json   # below 4.16.0: .framework/
 ```
 
 `brief.md`, `risorse.md`, `domande.md`, `sessione-codice.json` and `sessioni/` are not parts:
@@ -337,7 +372,14 @@ delivery of a `no-chg` waits for its change to be written, then is integrated as
 
 A delivery is a proposal, never an input of the strict profile: a `contribution-policy.json`
 in the exchange governs nothing until the documentation session has reviewed it and
-committed it at `.framework/contribution-policy.json`, before the implementation it governs.
+committed it, before the implementation it governs. From 4.16.0 pinned, or no version that
+reads, its block for a change of `products/<p>/changes/` goes to
+`products/<p>/contribution-policy.json`, unless that key is at the root already, where it is
+updated, so that no key is written twice; what it adds to the keys of the repositories -- an
+address in `repositories`, a test -- goes to `.framework/contribution-policy.json`, since a
+block's `tests` are keys of the root's. Below, all of it goes to
+`.framework/contribution-policy.json`. In the additive mode whoever runs a join carries it, by
+the same rule (`references/additive.md`).
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/exchange.py" --root <documentation>

@@ -21541,6 +21541,519 @@ def _drop_written_alike():
     return problems
 
 
+# --- 4.16.0 passo 8, S: areas_of e la policy divisa (S1), il codice ---
+
+
+def _area_fixture_files() -> dict[str, str]:
+    """The tree the areas are read on: two products, `p`, whose manifest declares the name
+    `alpha`, and `q`, with an API repository; a decision, the root's register with the region the
+    validator writes, an `AGENTS.md` with a framework section and a free one, and a root policy
+    that gives the API's address."""
+    man = lambda name, code="": ("schema: framework/product-manifest/v1\n"
+                                 "artifact_type: product-manifest\nlifecycle: living\n"
+                                 f"status: active\nproducts: [{name}]\nname: {name}\n"
+                                 "owners: [o]\ncreated: 2026-01-01 09:00\n"
+                                 f"last_review: 2026-01-01 09:10\n{code}")
+    return {
+        "products/p/product.yaml": man("alpha"),
+        # The API in both places; `worker` in the manifest alone, `core` in the policy alone.
+        "products/q/product.yaml": man("q", "code:\n  api: https://github.com/acme/api\n"
+                                            "  worker: https://github.com/acme/worker\n"),
+        "products/p/a.md": "a\n", "products/q/b.md": "b\n", "products/q/contracts/c.md": "c\n",
+        "decisions/DEC-001-x.md": _area_decision("DEC-001", "[all]"),
+        "OPEN.md": ("# Open\n\nThe root's register.\n\n<!-- generated: open-union -->\n"
+                    "- OD-001, of q\n<!-- /generated -->\n"),
+        "AGENTS.md": ("# Agents\n\nThe rules.\n\n<!-- framework-section: review -->\n## Review\n\n"
+                      "The framework's text.\n\n## Our rules\n\nThe project's text.\n"),
+        ".framework/contribution-policy.json": json.dumps(
+            {"repositories": {"repository:product:q:api": "https://github.com/acme/api",
+                              "repository:platform:core": "https://github.com/acme/core"}}),
+    }
+
+
+def _area_decision(ident: str, products: str | None, scope: str | None = None) -> str:
+    fields = dict(schema="framework/decision-record/v1", artifact_type="decision-record",
+                  lifecycle="immutable", status="accepted", id=ident, owners="[o]",
+                  created="2026-06-01")
+    if products is not None:
+        fields["products"] = products
+    if scope is not None:
+        fields["scope"] = scope
+    return _fm(**fields) + f"# {ident}\n"
+
+
+@check("from 4.16.0 areas_of gives the areas a set of changes writes, read at both trees: a product by its folder, the platform, the root, a code repository, everything; a decision and an initiative by their products, wherever filed; a folder .claude and a .mcp.json at any depth everything, a CLAUDE.md the root; the root's OPEN.md without its region, the root's AGENTS.md by its framework sections, a block of the policy by its key, its repositories and its documents; a request merged on the forge already nothing; the copies of what other modules define agree")
+def _areas_of_both_trees():
+    # The rules of §2, each on the commit of its case from one base: the value is the invariant,
+    # read with the reasons it gives. No consumer reads it in this version, so no pin.
+    problems = []
+    v = _load(VALIDATE, "validate_for_areas")
+    B = v._branches
+    migrate = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_for_areas")
+    if not all(hasattr(B, n) for n in ("areas_of", "path_areas", "changed", "product_folders",
+                                       "framework_sections", "side_at", "BOUND_TYPES")):
+        return ["branches.py has no areas_of, path_areas, changed, product_folders, "
+                "framework_sections, side_at or BOUND_TYPES"]
+    P, Q = B.AREA_PRODUCT + "p", B.AREA_PRODUCT + "q"
+    PL, R, ALL = B.AREA_PLATFORM, B.AREA_ROOT, B.AREA_ALL
+    if (B.AREA_PRODUCT, PL, R, ALL, B.AREA_CODE) != ("prodotto:", "piattaforma", "radice",
+                                                    "tutto", "codice:"):
+        problems.append("the five values are not those of the locks' namespace")
+    scan = v.load_scan(REGISTRY, {})
+    api = "repository:product:q:api"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        repo = _Repo(tmp / "docs")
+        for rel, text in _area_fixture_files().items():
+            repo.write(rel, text)
+        base = repo.commit("base", "2026-06-01T09:00:00+02:00")
+
+        def tip(files: dict, at: str = base, moves=()) -> str:
+            repo.git("checkout", "-q", "--detach", at)
+            for old, new in moves:
+                (repo.path / new).parent.mkdir(parents=True, exist_ok=True)
+                repo.git("mv", old, new)
+            for rel, text in files.items():
+                if text is None:
+                    (repo.path / rel).unlink()
+                else:
+                    repo.write(rel, text)
+            return repo.commit("case", "2026-06-02T09:00:00+02:00", allow_empty=True)
+
+        def areas(head: str, at: str = base, requests=(), paths=None, root: Path | None = None):
+            where = root or repo.path
+            arts = lambda ref: B.snapshot(where, ref, REGISTRY, scan)
+            return B.areas_of(where, at, head, arts(at), arts(head), requests, paths)
+
+        def want(what: str, got, expected: set) -> None:
+            if set(got.values) != expected:
+                problems.append(f"{what}: {sorted(got.values)}, {sorted(expected)} expected "
+                                f"({got.why})")
+
+        # The paths, one commit holding every file, each read alone.
+        head = tip({"products/p/a.md": "a, changed\n", "products/p/product.index.yaml": "x\n",
+                    "decisions/INDEX.md": "x\n", "TRACEABILITY.md": "x\n",
+                    "_filoni/t/x.md": "x\n", "platform/x.md": "x\n",
+                    "_meta/corpus/p/a.md": "x\n", "STACK.md": "x\n",
+                    "framework.yaml": f"framework_version: {REGISTRY['version']}\nx: 1\n",
+                    ".framework/sessions.yaml": "x: 1\n", ".github/workflows/b.yml": "x: 1\n"})
+        for paths, expected in ((["products/p/a.md"], {P}),
+                                (["products/p/product.index.yaml", "decisions/INDEX.md",
+                                  "TRACEABILITY.md", "_filoni/t/x.md"], set()),
+                                (["platform/x.md"], {PL}), (["_meta/corpus/p/a.md"], {P}),
+                                (["STACK.md"], {R}), (["framework.yaml"], {ALL}),
+                                ([".framework/sessions.yaml"], {ALL}),
+                                ([".github/workflows/b.yml"], {ALL})):
+            want(f"the path {paths}", areas(head, paths=paths), expected)
+        got = areas(tip({}, moves=[("products/q/b.md", "products/p/b.md")]))
+        want("a file moved from q to p", got, {P, Q})
+        if got.why.get(P) != ("products/p/b.md",) or got.why.get(Q) != ("products/q/b.md",):
+            problems.append(f"a file moved: the reasons are {got.why}")
+        want("views and _filoni/ alone", areas(tip({"TRACEABILITY.md": "y\n",
+                                                    "_filoni/t/y.md": "y\n"})), set())
+
+        # A decision and an initiative, by their fields at each tree, summed.
+        every = {P, Q, PL}
+        for given, expected in (((None, None, "[alpha]"), {P}),
+                                (("DEC-001-x.md", None, "[alpha]"), every),
+                                ((None, None, None), every),
+                                ((None, "platform", "[alpha]"), every),
+                                ((None, None, "[none]"), {R}),
+                                ((None, "platform", "[none]"), every | {R})):
+            name, scope, products = given
+            rel = f"decisions/{name or 'DEC-002-y.md'}"
+            ident = "DEC-001" if name else "DEC-002"
+            want(f"a decision {given}", areas(tip({rel: _area_decision(ident, products, scope)})),
+                 expected)
+        want("a decision whose front matter does not read",
+             areas(tip({"decisions/DEC-002-y.md": "---\nproducts: [alpha\n---\n# x\n"})), every)
+        want("a decision whose products are a mapping",
+             areas(tip({"decisions/DEC-002-y.md": _area_decision("DEC-002", "{alpha: 1}")})),
+             every)
+        prb = _fm(schema="framework/problem-brief/v1", artifact_type="problem-brief",
+                  lifecycle="living", status="active", products="[q]", owners="[o]",
+                  created="2026-06-01 09:00", last_review="2026-06-01 09:00") + "# A problem\n"
+        want("an initiative of q", areas(tip({"initiatives/i/PRB-001-x.md": prb})), {Q})
+        # Filed anywhere else, a decision by its type: its fields summed with its path's.
+        want("a decision of every product filed in p's folder", areas(tip(
+            {"products/p/DEC-099-x.md": _area_decision("DEC-099", "[all]")})), every)
+
+        # The root's OPEN.md and AGENTS.md, by the part that changed.
+        text = _area_fixture_files()["OPEN.md"]
+        want("OPEN.md changed in its region", areas(tip({"OPEN.md": text.replace(
+            "- OD-001, of q", "- OD-001, of q\n- OD-002, of p")})), set())
+        want("OPEN.md changed outside its region", areas(tip({"OPEN.md": text.replace(
+            "The root's register.", "The root's register, again.")})), {R})
+        text = _area_fixture_files()["AGENTS.md"]
+        want("AGENTS.md, a framework section", areas(tip({"AGENTS.md": text.replace(
+            "The framework's text.", "The framework's text, changed.")})), {ALL})
+        want("AGENTS.md, a free section", areas(tip({"AGENTS.md": text.replace(
+            "The project's text.", "The project's text, changed.")})), {R})
+        section = "<!-- framework-section: review -->\n## Review\n\nThe framework's text.\n"
+        want("AGENTS.md, a framework section moved after a free one", areas(tip({
+            "AGENTS.md": text.replace(section + "\n", "") + "\n" + section})), {R})
+
+        # What Claude Code loads by name: a folder `.claude` and a `.mcp.json` at any depth,
+        # case-blind, everything; a `CLAUDE.md` or `CLAUDE.local.md` the root, with its path's.
+        claude = {".claude/settings.json": {ALL}, "products/p/.Claude/skills/x/SKILL.md": {ALL},
+                  "_filoni/t/.claude/settings.json": {ALL}, "products/q/.mcp.json": {ALL},
+                  "products/p/CLAUDE.md": {P, R}, "_filoni/t/CLAUDE.local.md": {R},
+                  "CLAUDE.md": {R}}
+        loaded = tip({rel: "x\n" for rel in claude})
+        for rel, expected in claude.items():
+            want(f"the path {rel}", areas(loaded, paths=[rel]), expected)
+
+        # The policy: a block's key, the repositories it names, the files its documents cover,
+        # at each tree that holds it; the path of the file summed.
+        block = {"repositories": [api], "paths": {"documents": ["products/q/contracts"]},
+                 "obligations": [], "tests": []}
+        key = "products/p/changes/CHG-001-x.md"
+        policy = lambda blocks: json.dumps({"schema": "framework-memory/contribution-policy/v1",
+                                            "mandates": blocks})
+        with_block = tip({"products/p/contribution-policy.json": policy({key: block})})
+        want("a block of p naming q's repository and documents", areas(with_block), {P, Q})
+        want("the same block taken off", areas(
+            tip({"products/p/contribution-policy.json": policy({})}, at=with_block),
+            at=with_block), {P, Q})
+        want("a block of p whose documents cover the policy file itself", areas(tip(
+            {"products/p/contribution-policy.json": policy({key: {"paths": {
+                "documents": ["products/p"]}}})})), {P})
+        want("a block naming a repository by the name p's manifest declares", areas(tip(
+            {"products/p/contribution-policy.json": policy({key: {
+                "repositories": ["repository:product:alpha:web"]}})})), {P})
+        want("a block naming the platform's repository as a key of its paths", areas(tip(
+            {"products/p/contribution-policy.json": policy({key: {"paths": {
+                "repository:platform:core": ["src"]}}})})), {P, PL})
+        want("a block whose documents cover nothing yet, a product's folder", areas(tip(
+            {"products/p/contribution-policy.json": policy({key: {"paths": {
+                "documents": ["products/z"]}}})})), {P, R, B.AREA_PRODUCT + "z"})
+        want("a block whose key walks out of its folder", areas(tip(
+            {"products/p/contribution-policy.json": policy({
+                "products/p/changes/../../q/changes/CHG-001-x.md": {}})})), {P, ALL})
+        want("a block naming a repository id that does not read", areas(tip(
+            {"products/p/contribution-policy.json": policy({key: {
+                "repositories": ["repository:Q!:api"]}})})), {P, ALL})
+        root_policy = json.loads(_area_fixture_files()[".framework/contribution-policy.json"])
+        root_policy["mandates"] = {"products/q/changes/CHG-002-x.md": {"repositories": []}}
+        want("a block in the root's file", areas(tip(
+            {".framework/contribution-policy.json": json.dumps(root_policy)})), {ALL, Q})
+
+        # The merge requests: a repository declared, read case-blind on GitHub; one merged on
+        # the forge already; one nobody declares; a forge `join` does not call.
+        sha = "a" * 40
+        for line, expected in (
+                (("work/t", "CHG-001", "https://github.com/ACME/Api/pull/3", sha, "squash"),
+                 {B.AREA_CODE + api}),
+                (("work/t", "CHG-001", "https://github.com/acme/worker/pull/4", sha, "merge"),
+                 {B.AREA_CODE + "repository:product:q:worker"}),
+                (("work/t", "CHG-001", "https://github.com/acme/core/pull/5", sha, "merge"),
+                 {B.AREA_CODE + "repository:platform:core"}),
+                (("work/t", "CHG-001", "https://github.com/acme/api/pull/3", sha, "merged"), set()),
+                (("work/t", "CHG-001", "https://github.com/acme/other/pull/3", sha, "merge"), {ALL}),
+                (("work/t", "CHG-001", "https://gitlab.example/acme/api/-/merge_requests/3", sha,
+                  "rebase"), {ALL})):
+            got = areas(base, requests=[line], paths=[])
+            want(f"the request {line[2]} ({line[4]})", got, expected)
+            if expected and got.why.get(next(iter(expected))) != (line[2],):
+                problems.append(f"the request {line[2]}: the reasons are {got.why}")
+
+        # One tree alone, for the three files compared: the most they give.
+        side = B.side_at(repo.path, with_block, B.snapshot(repo.path, with_block, REGISTRY, scan))
+        for rel, expected in (("OPEN.md", {R}), ("AGENTS.md", {R, ALL}),
+                              ("products/p/contribution-policy.json", {P, Q}),
+                              (".framework/contribution-policy.json", {ALL})):
+            if set(B.path_areas(rel, side)) != expected:
+                problems.append(f"path_areas({rel!r}): {sorted(B.path_areas(rel, side))}, "
+                                f"{sorted(expected)} expected")
+        arts = B.snapshot(repo.path, base, REGISTRY, scan)
+        if B.product_folders("alpha", arts) != {"p"} or B.product_folders("zeta", arts) != {"zeta"}:
+            problems.append(f"product_folders: alpha {B.product_folders('alpha', arts)}, zeta "
+                            f"{B.product_folders('zeta', arts)}")
+
+        # The documentation in `docs/`: its paths read inside it, `.github/` outside it.
+        other = _Repo(tmp / "nested")
+        (other.path / "framework.yaml").unlink()
+        for rel, text in _area_fixture_files().items():
+            other.write(f"docs/{rel}", text)
+        other.write("docs/framework.yaml", f"framework_version: {REGISTRY['version']}\n")
+        start = other.commit("base", "2026-06-01T09:00:00+02:00")
+        other.write("docs/products/p/a.md", "a, changed\n")
+        other.write(".github/workflows/b.yml", "x: 1\n")
+        end = other.commit("case", "2026-06-02T09:00:00+02:00")
+        got = areas(end, at=start, root=other.path / "docs")
+        want("docs/ with .github/ beside it", got, {P, ALL})
+        if got.why.get(P) != ("docs/products/p/a.md",) \
+                or got.why.get(ALL) != (".github/workflows/b.yml",):
+            problems.append(f"docs/: the reasons are {got.why}")
+
+    # The copies of what other modules define, held to them.
+    if B.SECTION_MARK.pattern != migrate.SECTION_MARK.pattern:
+        problems.append("branches.SECTION_MARK is not migrate.SECTION_MARK")
+    template = (ROOT / "templates" / "AGENTS.md").read_text(encoding="utf-8")
+    ids = {s["id"] for s in migrate.sections(template) if s["id"]}
+    if not ids or set(B.framework_sections(template)) != ids:
+        problems.append(f"framework_sections gives {sorted(B.framework_sections(template))} on "
+                        f"templates/AGENTS.md, migrate.sections {sorted(ids)}")
+    if v.REGION is not B.REGION or v.ALL_PRODUCTS != B.ALL_PRODUCTS \
+            or v.NO_PRODUCTS != B.NO_PRODUCTS:
+        problems.append("validate.py does not take REGION, ALL_PRODUCTS and NO_PRODUCTS from "
+                        "branches.py")
+    filed = {kind for kind, t in REGISTRY["types"].items()
+             if any(str(x).startswith(("decisions/DEC-", "initiatives/"))
+                    for x in (t.get("path") or []))}
+    if not filed or set(B.BOUND_TYPES) != filed:
+        problems.append(f"branches.BOUND_TYPES is {sorted(B.BOUND_TYPES)}, the registry files "
+                        f"{sorted(filed)} under decisions/DEC- and initiatives/")
+    contract = yaml.safe_load((ROOT / "schemas" / "memory-contracts.yaml").read_text())
+    if contract["definitions"]["repository-id"]["pattern"] != f"^{B.REPOSITORY_ID.pattern}$":
+        problems.append("branches.REPOSITORY_ID is not the contract's repository-id")
+    return problems
+
+
+def _split_policy(root: Path, files: dict) -> None:
+    """Writes the policy files of a case: `None` deletes one."""
+    for rel, data in files.items():
+        path = root / rel
+        if data is None:
+            path.unlink(missing_ok=True)
+        else:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(data if isinstance(data, str) else json.dumps(data), encoding="utf-8")
+
+
+_SPLIT_KEY = "products/q/changes/CHG-007-x.md"
+_SPLIT_BLOCK = {"repositories": ["repository:product:q:app"],
+                "paths": {"repository:product:q:app": ["src/billing"]},
+                "obligations": [], "tests": []}
+_SPLIT_ROOT = {"schema": "framework-memory/contribution-policy/v1",
+               "repositories": {"repository:product:q:app": "https://github.com/acme/app"}}
+
+
+@check("from 4.16.0 pinned a change's block is read from its product's products/<p>/contribution-policy.json too, by the to-do and by join: not a block of another product's change there, nor a key written there and in the root, which branches.policy_at names with file and key; a key a product's file does not hold is named and its blocks read; join takes a product's file's block for a change named bare only where the main line holds the change in that product; below the pin only the root's")
+def _split_policy_read():
+    problems = []
+    todo = _load(TODO, "todo_for_split")
+    v, B = todo.v, todo.v._branches
+    since = getattr(v, "POLICY_SPLIT_SINCE", None)
+    if since is None or not hasattr(B, "policy_at"):
+        return ["validate.py has no POLICY_SPLIT_SINCE, or branches.py no policy_at"]
+    before = _previous_version(since)
+    q_file = "products/q/contribution-policy.json"
+    own = {"schema": _SPLIT_ROOT["schema"], "mandates": {_SPLIT_KEY: _SPLIT_BLOCK}}
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+
+        def at(pin: str, files: dict) -> str:
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            _split_policy(repo.path, files)
+            return repo.commit("policy", "2026-06-02T09:00:00+02:00", allow_empty=True)
+        ref = at(since, {".framework/contribution-policy.json": _SPLIT_ROOT, q_file: own})
+        policy = todo.policy_at(repo.path, ref)
+        if (policy.get("mandates") or {}).get(_SPLIT_KEY) != _SPLIT_BLOCK \
+                or todo.code_prefixes(policy, _SPLIT_KEY) != {"code:repository:product:q:app:src/billing"} \
+                or policy.get("repositories") != _SPLIT_ROOT["repositories"]:
+            problems.append(f"at {since}, the block in q's file: {policy}")
+        if B.policy_at(repo.path, ref, True)[1]:
+            problems.append(f"at {since}, the block in its place said: "
+                            f"{B.policy_at(repo.path, ref, True)[1]}")
+        ref = at(before, {})
+        if (todo.policy_at(repo.path, ref).get("mandates") or {}).get(_SPLIT_KEY) \
+                or todo.code_prefixes(todo.policy_at(repo.path, ref), _SPLIT_KEY):
+            problems.append(f"at {before}, the block in q's file is read")
+        # Not read, each named with its file and key.
+        p_file = "products/p/contribution-policy.json"
+        doubled = {**_SPLIT_ROOT, "mandates": {_SPLIT_KEY: _SPLIT_BLOCK}}
+        for files, place, key, read in (
+                ({q_file: None, p_file: own}, p_file, _SPLIT_KEY, False),
+                ({q_file: own, p_file: None, ".framework/contribution-policy.json": doubled},
+                 q_file, _SPLIT_KEY, False),
+                ({q_file: {**own, "repositories": _SPLIT_ROOT["repositories"]},
+                  ".framework/contribution-policy.json": _SPLIT_ROOT}, q_file, "repositories", True),
+                ({q_file: "{\"mandates\": {}, \"mandates\": {}}"}, q_file, "", False),
+                # A key that walks out of `changes/` would bind another product's change.
+                ({q_file: {**own, "mandates": {"products/q/changes/../../p/changes/CHG-007-x.md":
+                                               _SPLIT_BLOCK}}},
+                 q_file, "products/q/changes/../../p/changes/CHG-007-x.md", False)):
+            ref = at(since, files)
+            got = todo.policy_at(repo.path, ref)
+            said = B.policy_at(repo.path, ref, True)[1]
+            if bool((got.get("mandates") or {}).get(_SPLIT_KEY)) != read \
+                    or not any(f == place and k == key for f, k, _ in said):
+                problems.append(f"{place}, {key or 'the file'}: read {got.get('mandates')}, "
+                                f"said {said}")
+        # The repositories join takes for a change named bare, as a thread holds it (h2): a
+        # block of a product's file only where the main line holds the change in that
+        # product's `changes/` -- here q's --, the root's in any product.
+        work = _load(WORK, "work_for_split")
+        repo.write("products/q/changes/CHG-007-x.md", "x\n")
+        app = {work._repo_key(_SPLIT_ROOT["repositories"]["repository:product:q:app"])}
+        p_key = "products/p/changes/CHG-007-y.md"
+        root = ".framework/contribution-policy.json"
+        for files, expected in (
+                ({root: _SPLIT_ROOT, q_file: own, p_file: None}, app),
+                ({root: _SPLIT_ROOT, q_file: None,
+                  p_file: {**own, "mandates": {p_key: _SPLIT_BLOCK}}}, None),
+                ({root: {**_SPLIT_ROOT, "mandates": {p_key: _SPLIT_BLOCK}}, q_file: None,
+                  p_file: None}, app),
+                # A file of p named for the change too, which whoever writes p alone can add:
+                # two homes of one sequence, and no product's file is taken.
+                ({root: _SPLIT_ROOT, q_file: None, p_key: "x\n",
+                  p_file: {**own, "mandates": {p_key: _SPLIT_BLOCK}}}, None)):
+            ref = at(since, files)
+            got = work._change_repositories(types.SimpleNamespace(root=repo.path, base=ref),
+                                            "CHG-007")
+            if got != expected:
+                problems.append(f"join's repositories of CHG-007, a change of q, with "
+                                f"{ {k: bool(d) for k, d in files.items()} }: {got}, "
+                                f"{expected} expected")
+    # What join says before it merges a thread that changes a product's file, or delivers a
+    # policy: from the pin, the product's file is said, and a delivered block goes to it.
+    changed = {"docs/products/q/contribution-policy.json",
+               "docs/_filoni/t/consegne/CHG-007/contribution-policy.json"}
+    for split, says, never in ((True, ("the contribution policy of products/q changes",
+                                       "into `products/<p>/contribution-policy.json`"), ()),
+                               (False, ("it into `.framework/`",),
+                                ("products/q changes", "products/<p>/"))):
+        said = " ".join(work._policy_notes(changed, "docs/", split)) \
+            if hasattr(work, "_policy_notes") else ""
+        if any(x not in said for x in says) or any(x in said for x in never):
+            problems.append(f"join's notes on the policy, split {split}: {said!r}")
+    return problems
+
+
+def _split_join_world(tmp: Path, pin: str) -> tuple[Path, Path]:
+    """A project in the additive mode pinned at `pin`, with a join open with no thread: the
+    clone and the join's copy."""
+    origin = tmp / "origin.git"
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                   env={**os.environ, **_WORK_ENV})
+    repo = _Repo(tmp / "docs")
+    repo.write("framework.yaml", f"framework_version: {pin}\n")
+    repo.write(".framework/work.yaml", "mode: additive\npeople: [Owner]\nadmins: [Owner]\n")
+    repo.write(".framework/contribution-policy.json", json.dumps(_SPLIT_ROOT))
+    repo.commit("base", "2026-06-01T09:00:00+02:00")
+    repo.git("remote", "add", "origin", str(origin))
+    repo.git("push", "-q", "origin", "main")
+    _work(repo.path, "join", "--who", "Owner", "--no-threads")
+    return repo.path, tmp / "docs--ricongiungimento-1"
+
+
+@check("from 4.16.0 pinned on the join's branch join --finish and --merge refuse a contribution policy no reader reads -- a block in another product's file, a key a product's file does not hold, a key in the root and in its product's file --, naming file and key, before signing or merging anything; in its place it signs; below the pin it signs")
+def _split_policy_refused_at_the_join():
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_split_join"), "POLICY_SPLIT_SINCE", None)
+    if since is None:
+        return ["validate.py has no POLICY_SPLIT_SINCE"]
+    before = _previous_version(since)
+    p_file, q_file = "products/p/contribution-policy.json", "products/q/contribution-policy.json"
+    own = {"schema": _SPLIT_ROOT["schema"], "mandates": {_SPLIT_KEY: _SPLIT_BLOCK}}
+    branch = "work/ricongiungimento-1"
+
+    def signed(a: Path) -> list[str]:
+        return [c for c in _g(a, "log", branch, "--format=%H%x00%(trailers:key=Ricongiungimento-di,"
+                                                 "valueonly)%x1e").stdout.split("\x1e")
+                if c.strip() and c.split("\x00")[1].strip()]
+
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree = _split_join_world(Path(tmp), since)
+        if not tree.is_dir():
+            return [f"join --no-threads at {since} opened no copy"]
+        for files, says, want_rc in (
+                ({p_file: own}, [p_file, _SPLIT_KEY, "Nothing was signed."], 2),
+                ({p_file: None, q_file: own}, [], 0),
+                ({q_file: {**own, "repositories": _SPLIT_ROOT["repositories"]}},
+                 [q_file, "`repositories`", "Nothing was signed."], 2),
+                ({q_file: "{not json"}, [q_file, "does not read", "Nothing was signed."], 2),
+                ({q_file: own, ".framework/contribution-policy.json":
+                  {**_SPLIT_ROOT, "mandates": {_SPLIT_KEY: _SPLIT_BLOCK}}},
+                 [q_file, _SPLIT_KEY, "too", "Nothing was signed."], 2)):
+            _split_policy(tree, files)
+            _commit_all(tree, "the policy")
+            count = len(signed(a))
+            rc, out = _work(a, "join", "--who", "Owner", "--finish")
+            grew = len(signed(a)) - count
+            if rc != want_rc or any(s not in out for s in says) or grew != (0 if rc else 1):
+                problems.append(f"--finish on {sorted(files)}: exit {rc}, {grew} signature(s) "
+                                f"more, {out[-400:]!r}")
+        # Signed by hand over the key written twice, and pushed: `--merge` merges nothing.
+        _g(tree, "commit", "-q", "--allow-empty", "-m",
+           f"Join {branch} finished: no thread\n\nRicongiungimento-di: Owner\n")
+        _g(tree, "push", "-q", "origin", branch)
+        main = _g(Path(tmp) / "origin.git", "rev-parse", "main").stdout.strip()
+        here = _g(a, "rev-parse", "main").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "--merge")
+        if rc != 2 or q_file not in out or "Nothing was merged." not in out \
+                or _g(Path(tmp) / "origin.git", "rev-parse", "main").stdout.strip() != main \
+                or _g(a, "rev-parse", "main").stdout.strip() != here:
+            problems.append(f"--merge over a key written twice: exit {rc}, {out[-400:]!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        a, tree = _split_join_world(Path(tmp), before)
+        _split_policy(tree, {p_file: own})
+        _commit_all(tree, "the policy")
+        rc, out = _work(a, "join", "--who", "Owner", "--finish")
+        if rc or len(signed(a)) != 1:
+            problems.append(f"--finish at {before} over a block in another product's file: exit "
+                            f"{rc}, {out[-400:]!r}")
+    return problems
+
+
+@check("from 4.16.0 pinned CHG006 says, at warn and on the product's file that carries it, what of the contribution policy no reader reads -- a block of another product's change, a key in the root too, a key other than schema and mandates, a file that does not read --; not a block naming another product's or the platform's repository; nothing below the pin")
+def _split_policy_chg006():
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_chg006"), "POLICY_SPLIT_SINCE", None)
+    if since is None:
+        return ["validate.py has no POLICY_SPLIT_SINCE"]
+    before = _previous_version(since)
+    p_file, q_file = "products/p/contribution-policy.json", "products/q/contribution-policy.json"
+    own = {"schema": _SPLIT_ROOT["schema"], "mandates": {_SPLIT_KEY: _SPLIT_BLOCK}}
+
+    def found(pin: str, files: dict) -> list[tuple[str, str]]:
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _Repo(Path(tmp) / "docs")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            _split_policy(repo.path, {".framework/contribution-policy.json": _SPLIT_ROOT, **files})
+            repo.commit("policy", "2026-06-02T09:00:00+02:00")
+            return sorted((f["path"], f["level"]) for f in repo.findings("CHG006"))
+    for files, expected in (
+            ({p_file: own}, [(p_file, "warn")]),
+            ({q_file: own, ".framework/contribution-policy.json":
+              {**_SPLIT_ROOT, "mandates": {_SPLIT_KEY: _SPLIT_BLOCK}}}, [(q_file, "warn")]),
+            ({q_file: {**own, "tests": {}}}, [(q_file, "warn")]),
+            ({q_file: "{not json"}, [(q_file, "warn")])):
+        for pin, want in ((since, expected), (before, [])):
+            got = found(pin, files)
+            if got != want:
+                problems.append(f"{sorted(files)} at {pin}: {got}, {want} expected")
+    named = {**_SPLIT_BLOCK, "repositories": ["repository:product:q:app",
+                                              "repository:product:alpha:app",
+                                              "repository:platform:core"]}
+    got = found(since, {p_file: {"schema": _SPLIT_ROOT["schema"],
+                                 "mandates": {"products/p/changes/CHG-001-x.md": named}}})
+    if got:
+        problems.append(f"a block of p naming other products' and the platform's repositories: {got}")
+    return problems
+
+
+@check("the split policy is written alike: contributions.md, adoption.md, additive.md and the contribute skill name products/<p>/contribution-policy.json and 4.16.0, and checks.yaml has CHG006 at warn")
+def _split_policy_written_alike():
+    # The contract with the texts of the step: what the code does, said where it is read.
+    problems = []
+    since = getattr(_load(VALIDATE, "validate_for_split_texts"), "POLICY_SPLIT_SINCE", None)
+    if since is None:
+        return ["validate.py has no POLICY_SPLIT_SINCE"]
+    for rel in ("references/contributions.md", "references/adoption.md", "references/additive.md",
+                "skills/contribute/SKILL.md"):
+        # In one paragraph: the version was in these texts before this step.
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        if not any("products/<p>/contribution-policy.json" in part and since in part
+                   for part in re.split(r"\n[ \t]*\n", text)):
+            problems.append(f"{rel} does not name `products/<p>/contribution-policy.json` "
+                            f"with {since} in one paragraph")
+    if (CHECKS["checks"].get("CHG006") or {}).get("level") != "warn":
+        problems.append("checks.yaml has no CHG006 at warn")
+    return problems
+
+
 @check("work.py calls the gh FRAMEWORK_DATA_AI_GH names, over the one on the PATH, at a join and in doctor: the behaviour runner's fake reaches it whatever PATH the shell of a run takes from the person's profile")
 def _work_gh_by_its_variable():
     # The `PATH` of a run's shell is the person's profile's, where the real `gh` may come first:
@@ -22357,6 +22870,9 @@ def _join_code_on_github():
         since, below = work.v.CODE_REPOSITORY_SINCE, "4.15.0"
         docs = _Repo(tmp / "docs")
         docs.write("framework.yaml", f"framework_version: {below}\n")
+        # The change the thread holds, on the main line in q's folder: from 4.16.0 a block in
+        # q's own policy file is taken for it there alone (S1).
+        docs.write("products/q/changes/CHG-007-x.md", "x\n")
         docs.commit("base", "2026-06-01T09:00:00+02:00")
         p = types.SimpleNamespace(prefix="work/", remote="origin", root=docs.path, base="HEAD")
         args = types.SimpleNamespace(merged=set(), merged_elsewhere=set(), merge_method=None)
@@ -22492,16 +23008,27 @@ def _join_code_on_github():
             # `--merge` before any merge; of one merged on the forge already, which `join` merges
             # nothing of, the fork and the repository are said and it is counted (h4), at step 1
             # and when merged since at the delivery's commit (j); its branch stops it.
-            def policy(repos, pin=None, block="products/q/changes/CHG-007-x.md"):
+            # `where`, from 4.16.0 (S1): the block in `products/<where>/contribution-policy.json`,
+            # the root's with no `mandates`.
+            def policy(repos, pin=None, block="products/q/changes/CHG-007-x.md", where=None):
                 rel = docs.path / ".framework" / "contribution-policy.json"
+                own = docs.path / "products" / "q" / "contribution-policy.json"
+                own.unlink(missing_ok=True)
                 if repos is None:
                     rel.unlink(missing_ok=True)
                 else:
                     rel.parent.mkdir(parents=True, exist_ok=True)
-                    rel.write_text(json.dumps({
-                        "repositories": {"repository:product:q:app": "https://github.com/ACME/App.git",
-                                         "repository:product:q:lib": "https://github.com/acme/lib"},
-                        "mandates": {block: {"repositories": repos, "paths": {}}}}))
+                    blocks = {block: {"repositories": repos, "paths": {}}}
+                    data = {"repositories": {"repository:product:q:app": "https://github.com/ACME/App.git",
+                                             "repository:product:q:lib": "https://github.com/acme/lib"}}
+                    if where:
+                        (docs.path / "products" / where).mkdir(parents=True, exist_ok=True)
+                        (docs.path / "products" / where / "contribution-policy.json").write_text(
+                            json.dumps({"schema": "framework-memory/contribution-policy/v1",
+                                        "mandates": blocks}))
+                    else:
+                        data["mandates"] = blocks
+                    rel.write_text(json.dumps(data))
                 docs.write("framework.yaml", f"framework_version: {pin or below}\n")
                 docs.commit("policy", "2026-06-02T09:00:00+02:00", allow_empty=True)
 
@@ -22528,7 +23055,10 @@ def _join_code_on_github():
                     (dict(repos=None, pin=since), "wait", "names no repository of CHG-007"),
                     (dict(repos=[app_id], pin=since, block="products/q/changes/CHG-008-x.md"),
                      "wait", "names no repository of CHG-007"),
-                    (dict(repos=[], pin=since), "wait", "names no repository of CHG-007")):
+                    (dict(repos=[], pin=since), "wait", "names no repository of CHG-007"),
+                    (dict(repos=[app_id], pin=since, where="q"), "how", None),
+                    (dict(repos=[app_id], where="q"), "how", "no block of the contribution policy "
+                                                           "names a repository of CHG-007")):
                 policy(**given)
                 play()
                 got = take()

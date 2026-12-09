@@ -50,7 +50,8 @@ writes the line of its merge request instead (*What a code session delivers*). W
 `BR005` reports, on the branch of a thread or of parking, a living document changed in a way
 that is not additive. Never on those branches, and only on the branch of a join, with no thread
 if need be: `.framework/work.yaml`, the adoption of a framework version -- `migrate.py --adopt`
-run in the join's worktree --, `.framework/contribution-policy.json`, the annotations in
+run in the join's worktree --, `.framework/contribution-policy.json` and, from 4.16.0 pinned,
+or no version that reads, `products/<p>/contribution-policy.json`, the annotations in
 `.framework/expected-findings.yaml`, a `CHG` moving to `approved`, a `CHG` moving to
 `withdrawn` or a new `withdrawn_by` on one, and the `affects` of an approved `CHG` -- from 4.15.0
 pinned, or no version that reads, its `depends_on` too. The one exception is the
@@ -239,7 +240,12 @@ followed the code to correct by a commit on the branch, pushed with the checks a
 of any push (`contribute`), before the join, a row of substance still a question --, touching
 no living document. The check that holds is the join's, whose review
 reads them beside the delivery. A `contribution-policy.json`
-delivered goes to the same folder, not into `.framework/`: whoever runs a join carries it there.
+delivered goes to the same folder, not into the policy: whoever runs a join carries it there --
+below 4.16.0 pinned on the join's branch into `.framework/`; from 4.16.0 pinned there, or no
+version that reads, its block for a change of `products/<p>/changes/` into
+`products/<p>/contribution-policy.json`, unless that key is at the root already, where it is
+updated, and what it adds to the keys of the repositories, an address or a test, into
+`.framework/contribution-policy.json` (`references/contributions.md`) --.
 The delivery is copied and not moved, so the folder goes to `integrati/`: once the copy is
 committed, and a `verifica.md` delivered written into the change's §Verification, which the
 thread writes, `exchange.py --root <thread worktree> integrate <CHG>` moves it and writes its
@@ -310,7 +316,10 @@ not by joining the base into it (`contribute`, *The code behind its base*).
 **Which merge request a join merges.** From the plugin of 4.16.0, whatever the pin, a join takes
 and merges only a merge request of the thread's branch, not from a fork, and from a repository
 the change's block in the contribution policy of the main line names -- `repositories` of the
-block, each with its address in the policy's `repositories` --: one that is not waits at step 1,
+block, read at the root or, from 4.16.0 pinned on the main line, or no version that reads, in
+`products/<p>/contribution-policy.json` of the change's product, the one whose folder alone
+holds the change on the main line, even where a thread names it by its bare identifier, each
+with its address in the root's `repositories` --: one that is not waits at step 1,
 which says why, and `join --merge`, which checks every request again before it merges the first,
 refuses it, the way out `join --abandon` -- from 4.16.0 pinned on the join's branch, or no
 version that reads, `join --drop <thread>`, which keeps the rest of the join --. Where the

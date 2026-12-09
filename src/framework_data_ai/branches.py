@@ -13,20 +13,30 @@ tree, so an artifact means the same thing on both sides.
 
 NOTHING HERE WRITES TO THE REPOSITORY, fetches or pushes. Those are `work.py`'s, and they are
 the person's to approve.
+
+FROM 4.16.0, TWO READINGS MORE HAVE THEIR HOME HERE. The contribution policy, split between the
+root's `.framework/contribution-policy.json` and each `products/<p>/contribution-policy.json`
+(`policy_at`, `merge_policy`): the to-do, `work.py`, the validator and the strict profile read
+one block in one place, and none of them reads what it would have to guess. And the areas a
+set of changes writes -- a product's folder, the platform, the root, a code repository, or
+everything (`areas_of`, `path_areas`) --, read at both trees, which the roles by product and the
+locks of the joins compare: nothing reads them in 4.16.0 yet, and whoever does says the pin.
 """
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Callable
 
 import yaml
 
 from .artifacts import Artifact, as_list, as_map, discover
-from .references import ReferenceIndex
+from .references import ReferenceIndex, canonical_repo, product_dirs
 
 # Where a project says that its documentation is written on branches. Its presence is the
 # switch: `BR003` asks for reservations only where it exists, and `work.py` refuses to work
@@ -627,3 +637,581 @@ def message_fields(text: str) -> dict:
         if sep and key in ("who", "branch", "when", "to"):
             out[key] = value.strip()
     return out
+
+
+# THE CONTRIBUTION POLICY, SPLIT BY PRODUCT (4.16.0, S1). `.framework/contribution-policy.json`
+# holds the repository's keys -- `document_repository`, `classifications`, `exclude`,
+# `repositories`, `tests`, `exception_*` -- and, optional, `mandates`; from 4.16.0 pinned
+# (`validate.POLICY_SPLIT_SINCE`) a product's `products/<p>/contribution-policy.json` holds
+# `schema` and `mandates` too, the blocks of the changes of `products/<p>/changes/` alone. The
+# reader is one, here: the to-do, `join` and the validator read a block where it is, and none of
+# them reads what it could only guess at -- a block in the file of a product that is not its
+# change's, a key in the root and in its product's file, a key a product's file does not hold,
+# a product's file that does not read. Each is a problem, which `work.py` refuses at `join
+# --finish` and `--merge` and the validator says (`CHG006`); unread, a block closes, since its
+# thread waits and the strict profile gives `AUT004` -- `AUT001` where the file of a cited
+# change's product holds another key or does not read, since it validates that file whole. The
+# pin is said by whoever calls, from the commit whose policy is read, as for the roles.
+POLICY = ".framework/contribution-policy.json"
+PRODUCT_POLICY = "contribution-policy.json"
+# What a product's file holds; any other key is a problem, and its blocks are read all the same.
+PRODUCT_POLICY_KEYS = ("schema", "mandates")
+# Why a block, a key or a file is not read: the third member of each problem.
+MISPLACED = "a block of a change that is not of this product's `changes/`"
+DOUBLED = "a block written in `.framework/contribution-policy.json` too"
+EXTRA = "a key a product's policy does not hold: it holds `schema` and `mandates` alone"
+UNREADABLE = "the file does not read as a JSON object whose `mandates` is a mapping"
+
+
+def product_policy(path: str) -> str | None:
+    """The folder of a `products/<p>/contribution-policy.json`, relative to the documentation's
+    folder; None for any other path."""
+    parts = str(path).replace("\\", "/").split("/")
+    if len(parts) == 3 and parts[0] == "products" and parts[2] == PRODUCT_POLICY \
+            and parts[1] not in ("", ".", ".."):
+        return parts[1]
+    return None
+
+
+def _change_folder(key) -> str | None:
+    """The product's folder of a block's key in the place of a change,
+    `products/<p>/changes/<file>`; None for any other key -- one in a folder under `changes/`,
+    or with an empty, `.` or `..` segment, which would bind another product's change."""
+    parts = str(key).split("/")
+    if (len(parts) == 4 and parts[0] == "products" and parts[2] == "changes"
+            and not {parts[1], parts[3]} & {"", ".", ".."} and "\\" not in str(key)):
+        return parts[1]
+    return None
+
+
+def read_json(text: str):
+    """JSON whose objects carry each key once: a key written twice is a file that does not read,
+    as the strict profile reads the policy."""
+    def pairs(items):
+        out = {}
+        for key, value in items:
+            if key in out:
+                raise ValueError(f"the key {key!r} twice")
+            out[key] = value
+        return out
+    return json.loads(text, object_pairs_hook=pairs)
+
+
+def merge_policy(root: dict, files: dict) -> tuple[dict, list[tuple[str, str, str]]]:
+    """The contribution policy as its readers read it: the keys of the root's, `mandates` made
+    of the root's blocks and of each product's file's blocks that are of one of its changes.
+    `files` gives, by folder, the product's file read, or None where it does not read. Pure.
+
+    What is not read is a problem, `(file, key, why)`: a block of a change of another product,
+    or of none, in a product's file -- its key not `products/<p>/changes/<file>` of that
+    product, a folder under `changes/` and a `.` or `..` segment included -- (`MISPLACED`); a
+    key written in the root and in its
+    product's file, read from neither, since no reader can choose between two copies, said on
+    the product's file (`DOUBLED`); a key of a product's file other than `schema` and
+    `mandates` (`EXTRA`), whose blocks are read all the same; a product's file that does not
+    read (`UNREADABLE`), with no key."""
+    root = root if isinstance(root, dict) else {}
+    own = root.get("mandates") if isinstance(root.get("mandates"), dict) else {}
+    problems: list[tuple[str, str, str]] = []
+    taken: dict = {}
+    for folder in sorted(files):
+        rel = f"products/{folder}/{PRODUCT_POLICY}"
+        data = files[folder]
+        if not isinstance(data, dict) or not isinstance(data.get("mandates", {}), dict):
+            problems.append((rel, "", UNREADABLE))
+            continue
+        problems += [(rel, str(key), EXTRA) for key in sorted(map(str, data))
+                     if key not in PRODUCT_POLICY_KEYS]
+        for key, block in (data.get("mandates") or {}).items():
+            if _change_folder(key) != folder:
+                problems.append((rel, str(key), MISPLACED))
+            elif key in own:
+                problems.append((rel, str(key), DOUBLED))
+            else:
+                taken[key] = block
+    doubled = {key for _, key, why in problems if why == DOUBLED}
+    mandates = {key: block for key, block in own.items() if key not in doubled}
+    mandates.update(taken)
+    return {**root, "mandates": mandates}, problems
+
+
+def policy_at(root: Path, ref: str, split: bool) -> tuple[dict, list[tuple[str, str, str]]]:
+    """The contribution policy `ref` holds, and what of it is not read (`merge_policy`): the
+    root's, `{}` where it does not read, and with `split` -- the pin of `ref` at
+    `validate.POLICY_SPLIT_SINCE` or later, as whoever calls reads it -- each
+    `products/<p>/contribution-policy.json` too. Without `split` the root's as it reads, and no
+    problem."""
+    try:
+        where = prefix(root)
+    except BranchError:
+        return {}, []
+    try:
+        data = json.loads(str(git(root, "show", f"{ref}:{where}{POLICY}")) or "{}")
+    except (BranchError, ValueError):
+        data = {}
+    policy = data if isinstance(data, dict) else {}
+    if not split:
+        return policy, []
+    files: dict = {}
+    try:
+        listing = str(git(root, "ls-tree", "-r", "-z", "--name-only", "--full-tree", ref, "--",
+                          f"{where}products"))
+    except BranchError:
+        listing = ""
+    for name in listing.split("\0"):
+        folder = product_policy(name[len(where):]) if name and name.startswith(where) else None
+        if folder is None:
+            continue
+        try:
+            files[folder] = read_json(str(git(root, "show", f"{ref}:{name}")))
+        except (BranchError, ValueError):
+            files[folder] = None
+    return merge_policy(policy, files)
+
+
+# THE AREAS A JOIN WRITES (4.16.0, §2): what a set of changes touches, in the namespace of the
+# locks -- a product, the platform, the root, a code repository, or everything. Read by nobody
+# in this version: the roles by product and the locks of the joins read them, each by its own
+# pin, as `read_roles` is said by whoever calls. A PRODUCT IS ITS FOLDER, `products/<p>/`, never
+# the name its manifest declares: the two may differ, and the rule of the paths knows the folder
+# alone. A name read in a field -- a `products:`, the `<q>` of `repository:product:<q>:…` --
+# becomes the folder of the manifest that declares it, read at both trees (`product_folders`):
+# a name two manifests declare gives both folders, one no manifest declares stays as it is.
+# WHERE IN DOUBT, WIDER: an area wider than the truth costs a lock or a signature more, a
+# narrower one lets land who should not -- so a decision gives its fields' areas wherever it is
+# filed, and a file Claude Code loads by name what its sessions reach (`BOUND_TYPES`,
+# `CLAUDE_FOLDER`).
+AREA_PRODUCT = "prodotto:"        # followed by the product's folder
+AREA_PLATFORM = "piattaforma"
+AREA_ROOT = "radice"
+AREA_ALL = "tutto"
+AREA_CODE = "codice:"             # followed by the repository's id, `repository:product:q:app`
+
+# The value of `products:` that says every product, including those that do not exist yet; and
+# the one that says none, an entry whose subject is the repository itself. Defined here and
+# taken by `validate.py` by the same names, which says what each means; `schemas/generate.py`
+# keeps its own.
+ALL_PRODUCTS = "all"
+NO_PRODUCTS = "none"
+# A region a generator writes inside a document somebody else writes: its markers are the
+# boundary and the permission. Defined here, taken by `validate.py`; `schemas/generate.py`
+# reads the same shape.
+REGION = re.compile(r"(?P<open><!-- generated: (?P<name>[a-z-]+) -->\n)"
+                    r".*?"
+                    r"(?P<close>\n<!-- /generated -->)", re.S)
+# The region of the root's `OPEN.md` the validator rewrites at every open entry of any register:
+# read from the paths alone, almost every join would write the root.
+OPEN_UNION = "open-union"
+# The types whose fields give their areas wherever they are filed: a decision and the six
+# documents of an initiative, which the readers take by their type on any path (`View.decisions`,
+# `closers`), their `products:` summed with the path's. Held by the selfcheck to the types the
+# registry files under `decisions/DEC-` and `initiatives/`.
+BOUND_TYPES = frozenset({"decision-record", "problem-statement", "hypothesis", "evidence-brief",
+                         "competitor-comparison", "data-feasibility", "solution-design"})
+# What Claude Code loads by name from a checkout: a folder `.claude` and a `.mcp.json`, at any
+# depth, run commands -- a hook, a server -- in the sessions of every product, and give
+# everything, as `.github/` does; a `CLAUDE.md` or `CLAUDE.local.md` is read as the free part of
+# the root's `AGENTS.md`, the root, summed with its path's -- under `products/<p>/` the product
+# too. Compared case-blind, as a case-blind file system loads them.
+CLAUDE_FOLDER = ".claude"
+CLAUDE_CONFIG = ".mcp.json"
+CLAUDE_TEXTS = ("claude.md", "claude.local.md")
+# A merge request on GitHub, the one forge `join` calls: its link names the host, the repository
+# and the number. Taken by `work.py`.
+GITHUB_PR = re.compile(r"https://([^/\s]+)/([^/\s]+)/([^/\s]+)/pull/(\d+)/?")
+# A repository's id, as the contract of the policy writes it (`repository-id`,
+# `schemas/memory-contracts.yaml`): of a product by its name, or of the platform.
+REPOSITORY_ID = re.compile(r"repository:(?:product:[a-z0-9][a-z0-9-]*|platform):[a-z][a-z0-9._-]*")
+# The line above a heading of `templates/AGENTS.md` that makes the section the framework's, and
+# the fence of a code block: copied from `migrate.py`, which loads on purpose the modules of the
+# framework it adopts, and held to it by the selfcheck.
+SECTION_MARK = re.compile(r"^<!--\s*framework-section:\s*([a-z][a-z0-9-]*)"
+                          r"((?:\s+requires=[a-z-]+)*)\s*-->\s*$")
+_FENCE = re.compile(r"^\s*(```|~~~)")
+
+
+def repo_key(url: str) -> str:
+    """A repository as `canonical_repo` writes it, and on github.com its owner and name in lower
+    case too, as GitHub reads them."""
+    key = canonical_repo(url)
+    return key.lower() if key.split("/", 1)[0] == "github.com" else key
+
+
+def _sections(text: str) -> list[dict]:
+    """The `## ` sections of a Markdown file, as `migrate.sections` reads them: each with its
+    framework id or None, and the lines it spans, from its marker where the line above its
+    heading is one. The front matter and fenced code are not read for headings."""
+    lines = text.split("\n")
+    i = 0
+    if lines and lines[0].strip() == "---":
+        for j in range(1, len(lines)):
+            if lines[j].strip() == "---":
+                i = j + 1
+                break
+    out: list[dict] = []
+    fence = None
+    for n in range(i, len(lines)):
+        line = lines[n]
+        f = _FENCE.match(line)
+        if f and (fence is None or f.group(1) == fence):
+            fence = None if fence else f.group(1)
+            continue
+        if fence or not line.startswith("## "):
+            continue
+        mark = SECTION_MARK.match(lines[n - 1].strip()) if n > i else None
+        begin = n - 1 if mark else n
+        if out:
+            out[-1]["end"] = begin
+        out.append({"id": mark.group(1) if mark else None, "start": begin, "end": len(lines)})
+    for s in out:
+        body = lines[s["start"]:s["end"]]
+        while body and not body[-1].strip():
+            body.pop()
+        s["text"] = "\n".join(body)
+    return out
+
+
+def framework_sections(text: str) -> dict[str, str]:
+    """The framework's sections of an `AGENTS.md`, by id, each with its text; two with one id
+    are one entry, their texts in order."""
+    out: dict[str, str] = {}
+    for s in _sections(text):
+        if s["id"]:
+            out[s["id"]] = out[s["id"]] + "\n" + s["text"] if s["id"] in out else s["text"]
+    return out
+
+
+def _outside_sections(text: str) -> str:
+    """An `AGENTS.md` without the framework's sections: what the project writes."""
+    lines = text.split("\n")
+    inside: set[int] = set()
+    for s in _sections(text):
+        if s["id"]:
+            inside.update(range(s["start"], s["end"]))
+    return "\n".join(line for n, line in enumerate(lines) if n not in inside)
+
+
+def _without_union(text: str) -> str:
+    """The root's `OPEN.md` with the `open-union` region emptied, its markers kept."""
+    return REGION.sub(lambda m: m.group("open") + m.group("close")
+                      if m.group("name") == OPEN_UNION else m.group(0), text)
+
+
+@dataclass
+class Side:
+    """One tree, read: `files`, the paths of its files under the documentation's folder,
+    relative to it, as `git ls-tree -r` lists them; `arts`, its artifacts as `snapshot` gives
+    them; `read(rel)`, the text of a file, None where it does not read."""
+    files: frozenset
+    arts: tuple
+    read: Callable[[str], "str | None"]
+    _by_rel: dict = field(default_factory=dict, init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.files = frozenset(self.files)
+        self.arts = tuple(self.arts)
+        self._by_rel = {a.rel.replace("\\", "/"): a for a in self.arts}
+
+    def art(self, rel: str) -> Artifact | None:
+        return self._by_rel.get(rel)
+
+
+def side_at(root: Path, ref: str, arts) -> Side:
+    """The tree of `ref` under the documentation's folder, with the artifacts the caller read
+    of it (`snapshot`); a file read when asked, once."""
+    where = prefix(root)
+    listing = str(git(root, "ls-tree", "-r", "-z", "--name-only", "--full-tree", ref,
+                      *(["--", where] if where else [])))
+    files = frozenset(n[len(where):] for n in listing.split("\0") if n and n.startswith(where))
+    read: dict[str, str | None] = {}
+
+    def text(rel: str) -> str | None:
+        if rel not in read:
+            try:
+                read[rel] = str(git(root, "show", f"{ref}:{where}{rel}")) if rel in files else None
+            except BranchError:
+                read[rel] = None
+        return read[rel]
+    return Side(files, tuple(arts), text)
+
+
+@dataclass(frozen=True)
+class Areas:
+    """The areas of a set of changes, `values`, and, by area, the paths or the links of the
+    merge requests that gave it (`why`), for whoever says which area stops what."""
+    values: frozenset
+    why: dict
+
+
+def product_folders(name: str, *trees) -> set[str]:
+    """The folders of `products/` whose manifest declares the product `name`, in any of `trees`,
+    each the artifacts of one tree: both where two declare it, and `name` itself where none
+    does -- a name nobody declares stays a product, so that what it binds is not lost. The
+    conversion every reader of an area from a name makes: a `products:` field, the `<q>` of a
+    `repository:product:<q>:…`."""
+    found = _folder_map(*trees).get(str(name))
+    return set(found) if found else {str(name)}
+
+
+def _folder_map(*trees) -> dict[str, set[str]]:
+    out: dict[str, set[str]] = {}
+    for arts in trees:
+        for name, rel in product_dirs(list(arts)).values():
+            parts = rel.replace("\\", "/").split("/")
+            if len(parts) >= 2 and parts[0] == "products" and parts[1]:
+                out.setdefault(str(name), set()).add(parts[1])
+    return out
+
+
+class _Both:
+    """What the rules read at both trees at once: every product -- the first-level folders of
+    `products/` holding a file in either tree --, the folders each name gives, and the
+    repositories each address is declared as, by `repo_key`."""
+
+    def __init__(self, *sides: Side):
+        self.every = {f.split("/")[1] for s in sides for f in s.files
+                      if f.startswith("products/") and f.count("/") >= 2 and f.split("/")[1]}
+        self.names = _folder_map(*(s.arts for s in sides))
+        self.declared: dict[str, set[str]] = {}
+        for s in sides:
+            try:
+                data = json.loads(s.read(POLICY) or "{}")
+            except ValueError:
+                data = {}
+            repos = data.get("repositories") if isinstance(data, dict) else None
+            for rid, url in (repos.items() if isinstance(repos, dict) else ()):
+                if isinstance(url, str) and url.strip():
+                    self.declared.setdefault(repo_key(url), set()).add(str(rid))
+            for a in s.arts:
+                if a.type not in ("product-manifest", "platform-architecture"):
+                    continue
+                owners = (["platform"] if a.type == "platform-architecture" else
+                          [f"product:{n}" for n in as_list(a.meta.get("products"))
+                           if isinstance(n, str)])
+                for key, value in as_map(a.meta.get("code")).items():
+                    url = value.get("url") if isinstance(value, dict) else value
+                    if isinstance(key, str) and isinstance(url, str) and url.strip():
+                        for owner in owners:
+                            self.declared.setdefault(repo_key(url), set()).add(
+                                f"repository:{owner}:{key}")
+
+    def folders(self, name: str) -> set[str]:
+        return set(self.names.get(str(name)) or {str(name)})
+
+    def products(self, names) -> set[str]:
+        return {AREA_PRODUCT + f for n in names for f in self.folders(n)}
+
+
+def _bound(art: Artifact | None, both: _Both) -> set[str]:
+    """A decision's or an initiative's areas, by its fields: `scope: platform`, `[all]` or no
+    `products:` every product and the platform -- silence binds every product, as `binds`
+    reads it --; `[none]` the root; a list the folders of its names; the readings summed. A
+    file that does not read as an artifact is silent, and so is a `products:` that does not read
+    as names (`FM002`: a mapping, a list in the list, a number), whose names are summed."""
+    meta = art.meta if art is not None else {}
+    given = as_list(meta.get("products"))
+    named = [n for n in given if isinstance(n, str)]
+    out: set[str] = set()
+    if meta.get("scope") == "platform" or ALL_PRODUCTS in named or not named \
+            or len(named) != len(given):
+        out |= {AREA_PRODUCT + f for f in both.every} | {AREA_PLATFORM}
+    if NO_PRODUCTS in named:
+        out.add(AREA_ROOT)
+    return out | both.products(n for n in named if n not in (ALL_PRODUCTS, NO_PRODUCTS))
+
+
+def repository_product(rid) -> str | None:
+    """The product's name of a `repository:product:<name>:<key>`; None for the platform's, or an
+    id that does not read as a repository's."""
+    if not isinstance(rid, str) or not REPOSITORY_ID.fullmatch(rid):
+        return None
+    family, _, rest = rid[len("repository:"):].partition(":")
+    return rest.partition(":")[0] if family == "product" else None
+
+
+def _repository(rid, both: _Both) -> set[str]:
+    """The area of a repository a block names: its product's folders, the platform; everything
+    for an id that does not read as one, which closes."""
+    if not isinstance(rid, str) or not REPOSITORY_ID.fullmatch(rid):
+        return {AREA_ALL}
+    name = repository_product(rid)
+    return both.products([name]) if name else {AREA_PLATFORM}
+
+
+def _mandates(text: str | None) -> dict:
+    """The blocks of a policy file as written, out of place too; none where it does not read."""
+    try:
+        data = json.loads(text) if text is not None else {}
+    except ValueError:
+        return {}
+    blocks = data.get("mandates") if isinstance(data, dict) else None
+    return blocks if isinstance(blocks, dict) else {}
+
+
+def _block(key, block, side: Side, both: _Both) -> set[str]:
+    """A block's areas on one tree: the product of its key -- `products/<q>/changes/…` its
+    folder, any other key the root --, the repositories it names in `repositories` and as keys
+    of `paths`, and the areas of the files each prefix of `paths.documents` covers in that tree,
+    a policy file covered by its path alone, so that the reading ends; a prefix that covers
+    nothing by its own path, read as the file of its name and as a folder, both of which it
+    authorizes. A key with an empty, `.` or `..` segment, which may walk to any folder, gives
+    everything."""
+    parts = str(key).replace("\\", "/").split("/")
+    out = ({AREA_ALL} if {"", ".", ".."} & set(parts) else
+           {AREA_PRODUCT + parts[1]} if len(parts) >= 4 and parts[0] == "products"
+           and parts[2] == "changes" else {AREA_ROOT})
+    block = block if isinstance(block, dict) else {}
+    paths = block.get("paths") if isinstance(block.get("paths"), dict) else {}
+    for rid in [*as_list(block.get("repositories")), *(k for k in paths if k != "documents")]:
+        out |= _repository(rid, both)
+    for given in as_list(paths.get("documents")):
+        start = str(given).rstrip("/")
+        covered = [f for f in side.files if f == start or f.startswith(start + "/")]
+        for rel in covered or [start, start + "/-"]:
+            out |= _one(rel, side, both, blocks=False)
+    return out
+
+
+def _one(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
+    """The areas of a path, relative to the documentation's folder, on one tree: what holds on
+    any path, then the table of §2 (`_by_path`), summed. A folder `.claude` or a `.mcp.json` at
+    any depth everything; a `CLAUDE.md` or `CLAUDE.local.md` the root; a decision or a document
+    of an initiative, by its type, the areas of its fields (`_bound`)."""
+    folded = [s.casefold() for s in rel.split("/")]
+    if CLAUDE_FOLDER in folded or folded[-1] == CLAUDE_CONFIG:
+        return {AREA_ALL}
+    art = side.art(rel)
+    out = _bound(art, both) if art is not None and art.type in BOUND_TYPES else set()
+    if folded[-1] in CLAUDE_TEXTS:
+        out.add(AREA_ROOT)
+    return out | _by_path(rel, side, both, blocks)
+
+
+def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
+    """The table of §2, by the path alone. A policy file, with `blocks`, with the areas of every
+    block it holds."""
+    parts = rel.split("/")
+    if rel in ("decisions/INDEX.md", "TRACEABILITY.md") or (parts[0] == "_filoni" and len(parts) > 1) \
+            or (len(parts) == 3 and parts[0] == "products" and parts[2] == "product.index.yaml"):
+        return set()
+    folder = product_policy(rel)
+    if rel == POLICY or folder is not None:
+        out = {AREA_ALL} if folder is None else {AREA_PRODUCT + folder}
+        for key, block in (_mandates(side.read(rel)).items() if blocks else ()):
+            out |= _block(key, block, side, both)
+        return out
+    if len(parts) >= 3 and parts[0] == "products" and parts[1]:
+        return {AREA_PRODUCT + parts[1]}
+    if len(parts) >= 4 and parts[0] == "_meta" and parts[1] == "corpus" and parts[2]:
+        return {AREA_PRODUCT + parts[2]}
+    if len(parts) >= 2 and parts[0] == "platform":
+        return {AREA_PLATFORM}
+    if (len(parts) == 2 and parts[0] == "decisions" and parts[1].startswith("DEC-")
+            and parts[1].endswith(".md")) or (len(parts) >= 2 and parts[0] == "initiatives"):
+        return _bound(side.art(rel), both)
+    if rel == "framework.yaml" or (len(parts) >= 2 and parts[0] in (".framework", ".github")):
+        return {AREA_ALL}
+    if rel == "AGENTS.md" and framework_sections(side.read(rel) or ""):
+        return {AREA_ROOT, AREA_ALL}
+    return {AREA_ROOT}
+
+
+def path_areas(rel: str, side: Side) -> frozenset:
+    """The areas of a path, relative to the documentation's folder, on one tree -- a forecast,
+    where there is no diff yet: the root's `OPEN.md` the root, the root's `AGENTS.md` the root and
+    everything where it has the framework's sections, a policy file its path and all its
+    blocks, the most that `areas` would give them; any other path as `areas` reads it, a file
+    Claude Code loads and a decision anywhere included."""
+    return frozenset(_one(rel, side, _Both(side)))
+
+
+def _compared(rel: str, before: Side, after: Side, both: _Both) -> set[str]:
+    """The areas of a path changed between two trees: read at each tree where it is, and
+    summed. Three files are compared, and count only where the part that gives the area
+    changed: the root's `OPEN.md` without its `open-union` region; the root's `AGENTS.md`, the
+    framework's sections (everything) apart from the rest (the root); a policy file, its path
+    and the blocks added, taken off or changed, each at the tree that holds it."""
+    if rel == "OPEN.md":
+        old, new = before.read(rel), after.read(rel)
+        same = old is not None and new is not None and _without_union(old) == _without_union(new)
+        return set() if same else {AREA_ROOT}
+    if rel == "AGENTS.md":
+        old, new = before.read(rel), after.read(rel)
+        out = set()
+        if framework_sections(old or "") != framework_sections(new or ""):
+            out.add(AREA_ALL)
+        # Changed where neither part did -- a section of the framework moved among the free
+        # ones -- the file is the root's still: a changed path never gives nothing.
+        if old is None or new is None or _outside_sections(old) != _outside_sections(new) \
+                or (not out and old != new):
+            out.add(AREA_ROOT)
+        return out
+    if rel == POLICY or product_policy(rel) is not None:
+        out = _one(rel, after, both, blocks=False)
+        old, new = _mandates(before.read(rel)), _mandates(after.read(rel))
+        for key in old.keys() | new.keys():
+            if key in old and key in new and old[key] == new[key]:
+                continue
+            if key in old:
+                out |= _block(key, old[key], before, both)
+            if key in new:
+                out |= _block(key, new[key], after, both)
+        return out
+    out: set[str] = set()
+    for side in [s for s in (before, after) if rel in s.files] or [after]:
+        out |= _one(rel, side, both)
+    return out
+
+
+def areas(paths, before: Side, after: Side, requests=(), where: str = "") -> Areas:
+    """The areas of the changes between two trees: of each path changed, as `changed` gives it
+    -- relative to the top of the repository, `where` the documentation's folder in it --, read
+    at both trees and summed, a path outside the folder everything; and of each merge request
+    the join merges (`requests`, `merge-request:` lines read as `marked_lines` reads them),
+    `codice:<id>` for each id that declares its repository at either tree -- the root policy's
+    `repositories`, the `code:` of a manifest or of the platform's architecture -- and
+    everything for a repository nobody declares, or a link that is not GitHub's. A request
+    merged on the forge already takes no turn and gives nothing. Pure; nothing for no change
+    but views and `_filoni/`."""
+    both = _Both(before, after)
+    found: dict[str, set[str]] = {}
+
+    def add(values: set[str], reason: str) -> None:
+        for value in values:
+            found.setdefault(value, set()).add(reason)
+    for path in paths:
+        if where and not path.startswith(where):
+            add({AREA_ALL}, path)
+        else:
+            add(_compared(path[len(where):], before, after, both), path)
+    for line in requests:
+        if len(line) < 5 or line[4] not in MERGE_METHODS:
+            continue
+        m = GITHUB_PR.fullmatch(line[2])
+        ids = both.declared.get(repo_key(f"https://{m.group(1)}/{m.group(2)}/{m.group(3)}"),
+                                set()) if m else set()
+        add({AREA_CODE + i for i in ids} or {AREA_ALL}, line[2])
+    return Areas(frozenset(found), {a: tuple(sorted(r)) for a, r in sorted(found.items())})
+
+
+def changed(root: Path, base: str, tip: str) -> list[str]:
+    """The paths that differ between two commits, relative to the top of the repository, each
+    name as it is and a move under its two names, whatever the configuration says of renames,
+    of relative paths (`diff.relative`, which would drop what lies outside the documentation's
+    folder) and of submodules (`diff.ignoreSubmodules`, `.gitmodules`), which would hide a
+    gitlink."""
+    out = str(git(root, "diff", "--name-only", "--no-renames", "--no-ext-diff", "--no-relative",
+                  "--ignore-submodules=none", "-z", base, tip, "--"))
+    return [n for n in out.split("\0") if n]
+
+
+def areas_of(root: Path, base: str, tip: str, base_arts, tip_arts, requests=(),
+             paths=None) -> Areas:
+    """The areas a join writes from `base`, its common base with the main line, to `tip`, on
+    the true diff (`changed`) where no `paths` are given: `areas` on the two trees, read with the
+    artifacts the caller has of each. No pin is read: whoever calls says which version reads
+    them."""
+    where = prefix(root)
+    before, after = side_at(root, base, base_arts), side_at(root, tip, tip_arts)
+    return areas(changed(root, base, tip) if paths is None else paths, before, after, requests,
+                 where)

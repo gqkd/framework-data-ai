@@ -44,10 +44,13 @@ documentation at that commit, `_filoni/<slug>/consegne/<ID>/`. A change `withdra
 nothing: each part is said dropped, and the commit named holds the withdrawal, as the commit
 that withdrew it does. Left for a person to place, with `EXC003` saying so until
 `parts` does: `mr.md`; what a verification cites for an entry, which has no verification
-section; and a policy outside the additive mode, which goes to `.framework/`, where nothing
-here can tell the one delivered from one already there. Since 4.13.0 it also places
-`documentazione.md` outside the additive mode, written into the documents by the commit it
-names; on the parking branch of a hotfix it takes the verification, `mr-link.txt` and
+section; and a policy outside the additive mode, which goes to `.framework/` -- from 4.16.0
+pinned, or no version that reads, its block for a change of `products/<p>/changes/` to
+`products/<p>/contribution-policy.json`, unless that key is in `.framework/` already, where it
+is updated, and what it adds to the keys of the repositories, an address or a test, to
+`.framework/` --, where nothing here can tell the one delivered from one already there. Since
+4.13.0 it also places `documentazione.md` outside the additive mode, written into the documents
+by the commit it names; on the parking branch of a hotfix it takes the verification, `mr-link.txt` and
 `evidenze/` where the branch's delivery folder holds them, while the change has no verification
 yet or is not written; and an element already in `integrati/` -- a change asked for after a
 launch closed is a new launch -- is joined there, one block more in `INTEGRATO`, a part
@@ -405,9 +408,12 @@ def integrate(root: Path, path: Path, shown: str, ident: str, commit: str | None
                  "integration nobody reading this branch can find.")
     listed = v._git(["ls-tree", "-r", "--name-only", sha_full], root)
     tracked = set(listed.stdout.split("\n")) if listed is not None else set()
-    # A policy outside the additive mode goes to `.framework/`, where an older one may already
-    # be, and the committed policy may rightly differ from the one delivered: nothing here can
-    # tell that it was carried, so a person places it. In the mode it is in the `consegne/` of
+    # A policy outside the additive mode goes to `.framework/` -- from 4.16.0 pinned, or no
+    # version that reads, a new block of a change of `products/<p>/changes/` to
+    # `products/<p>/contribution-policy.json`, a key `.framework/` holds already updated there,
+    # addresses and tests to `.framework/` --, where an older one may already be, and the
+    # committed policy may rightly differ from the one delivered: nothing here can tell that it
+    # was carried, so a person places it. In the mode it is in the `consegne/` of
     # the thread or of the join. A `work.yaml` that does not read is a refusal, exit 2.
     # Since 4.13.0 `documentazione.md` is read the same way: outside the mode the documentation
     # session writes it into the documents (R-4). Elsewhere the mode is read only for the

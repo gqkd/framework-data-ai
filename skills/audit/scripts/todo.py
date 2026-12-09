@@ -358,12 +358,11 @@ def listing_of(tree: Tree, change: str) -> set[str]:
 
 
 def policy_at(root: Path, ref: str) -> dict:
-    """The contribution policy `ref` holds, or none when it has none that reads."""
-    try:
-        return json.loads(git(root, "show", f"{ref}:{B.prefix(root)}.framework/contribution-policy.json")
-                          or "{}")
-    except ValueError:
-        return {}
+    """The contribution policy `ref` holds, or none when it has none that reads. From
+    `v.POLICY_SPLIT_SINCE` pinned at `ref`, a change's block is read from the root's file and
+    from its product's `products/<p>/contribution-policy.json` (`B.policy_at`), and what no
+    reader reads -- a block in another product's file, a key in both -- is not here."""
+    return B.policy_at(root, ref, v.rules_hold(B.project_at(root, ref), v.POLICY_SPLIT_SINCE))[0]
 
 
 def code_prefixes(policy: dict, rel: str) -> set[str]:
@@ -1313,6 +1312,9 @@ def lost_waits(root: Path, ref: str, declared: str, arrival: str | None = None) 
     scan = v.load_scan(registry, v.load_project(root))
     if B.work_at(root, ref).get("mode") != "additive":
         return {}
+    # The policy as `ref` pins it, whichever side of `v.POLICY_SPLIT_SINCE` the move crosses: it
+    # gives a mandate its anchors alone, and the waits and the repairs compared here do not
+    # read it.
     policy = policy_at(root, ref)
     tree = Tree(B.snapshot(root, ref, registry, scan), registry)
 

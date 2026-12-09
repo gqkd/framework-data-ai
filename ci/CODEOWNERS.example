@@ -1,7 +1,9 @@
 # Optional asset. Replace the team before adopting; this file configures nothing here.
 # Protect CODEOWNERS itself and require code-owner approval through repository rules.
+# A product's contribution policy (4.16.0) authorizes mandates as the root's does.
 /.github/ @YOUR-ORG/framework-maintainers
 /.framework/contribution-policy.json @YOUR-ORG/framework-maintainers
+/products/*/contribution-policy.json @YOUR-ORG/framework-maintainers
 /framework.yaml @YOUR-ORG/framework-maintainers
 /AGENTS.md @YOUR-ORG/framework-maintainers
 /products/*/changes/ @YOUR-ORG/framework-maintainers

@@ -22,6 +22,7 @@ API = "repository:product:alpha:api"
 HELPER = "repository:product:alpha:helper"
 DC = "products/alpha/contracts/DC-001-input.md"
 OTHER_DC = "products/alpha/contracts/DC-002-other.md"
+PRODUCT_POLICY = "products/alpha/contribution-policy.json"
 
 
 class ContributionAuthority(unittest.TestCase):
@@ -358,6 +359,13 @@ class ContributionAuthority(unittest.TestCase):
         with self.assertRaises(authority.MemoryInputError):
             controller.prepare("synthetic/documents", info, pull, branch, self.docs, self.pin)
 
+    def test_documentary_controller_takes_a_product_policy_as_documentation(self):
+        fixture.write(self.docs, PRODUCT_POLICY, json.dumps(dict(schema=self.policy["schema"], mandates={})))
+        self.control["documents"]["proposed"] = self.commit_docs()
+        info, pull, branch = self.api_inputs()
+        control, _ = controller.prepare("synthetic/documents", info, pull, branch, self.docs, self.pin)
+        self.assertEqual(control["documents"]["proposed"], self.control["documents"]["proposed"])
+
     def test_fetch_uses_fixed_base_ref_no_shell_and_no_token_in_command(self):
         with patch.object(controller.subprocess, "run") as run, patch.object(controller, "git") as read:
             run.return_value.returncode = 0
@@ -433,6 +441,105 @@ class ContributionAuthority(unittest.TestCase):
         self.base_change(lambda: (self.docs / authority.POLICY).write_text(
             original[:-1] + ', "document_repository": "forged"}'))
         self.assertIn("AUT001", self.codes())
+
+    # From 4.16.0 the block of a change of `products/<p>/changes/` may sit in
+    # `products/<p>/contribution-policy.json`: read with the root's, compared with the approved
+    # tip as the root is, and hashed with it in the receipts.
+    def split(self, keep_root=False, extra=None):
+        def move():
+            product = dict(schema=self.policy["schema"], mandates=deepcopy(self.policy["mandates"]))
+            if not keep_root:
+                del self.policy["mandates"]
+            if extra:
+                extra(product)
+            fixture.write(self.docs, authority.POLICY, json.dumps(self.policy))
+            fixture.write(self.docs, PRODUCT_POLICY, json.dumps(product))
+        self.base_change(move)
+        product = json.loads((self.docs / PRODUCT_POLICY).read_text())
+        self.split_hash = models.digest(models.canonical(dict(policy=self.policy, products={"alpha": product})))
+        self.receipt(lambda r: r.update(policy_hash=self.split_hash))
+
+    def test_a_product_file_holds_the_block_of_its_change(self):
+        self.split()
+        result = self.run_gate()
+        self.assertEqual(result["findings"], [], result)
+        self.assertEqual(result["gate"], "passed")
+        self.assertEqual(result["policy_hash"], self.split_hash)
+        self.assertEqual(len(result["limitations"]), 3, result["limitations"])
+
+    def test_a_product_file_changed_or_added_on_the_approved_tip_is_not_authority(self):
+        self.split()
+        product = json.loads((self.docs / PRODUCT_POLICY).read_text())
+        product["mandates"][fixture.CHG]["tests"] = []
+        fixture.write(self.docs, PRODUCT_POLICY, json.dumps(product))
+        self.control["documents"]["approved_tip"] = self.commit_docs("Product policy changed on approved branch")
+        self.control["documents"]["proposed"] = self.control["documents"]["approved_tip"]
+        self.assertIn("AUT001", self.codes())
+
+    def test_a_product_file_only_on_the_approved_tip_is_not_authority(self):
+        fixture.write(self.docs, PRODUCT_POLICY, json.dumps(dict(schema=self.policy["schema"], mandates={})))
+        self.control["documents"]["approved_tip"] = self.commit_docs("Product policy added on approved branch")
+        self.control["documents"]["proposed"] = self.control["documents"]["approved_tip"]
+        self.assertIn("AUT001", self.codes())
+
+    def test_another_products_file_changed_does_not_count(self):
+        self.split()
+        fixture.write(self.docs, "products/beta/contribution-policy.json",
+                      json.dumps(dict(schema=self.policy["schema"], mandates={})))
+        self.control["documents"]["approved_tip"] = self.commit_docs("Another product's policy")
+        self.control["documents"]["proposed"] = self.control["documents"]["approved_tip"]
+        self.propose_contract()
+        self.receipt(lambda r: r.update(policy_hash=self.split_hash))
+        self.assertNotIn("AUT001", self.codes())
+
+    def test_a_key_in_the_root_and_in_its_product_file_is_bound_twice(self):
+        self.split(keep_root=True)
+        found = [f for f in self.run_gate()["findings"] if f["code"] == "AUT004"]
+        self.assertTrue(any("bound twice" in f["message"] for f in found), found)
+
+    def test_a_key_written_twice_in_a_product_file_is_refused(self):
+        # Read with the last `mandates` the file would bind nothing (`AUT004`); refused, `AUT001`.
+        self.split()
+        text = (self.docs / PRODUCT_POLICY).read_text().rstrip()
+        self.base_change(lambda: fixture.write(self.docs, PRODUCT_POLICY, text[:-1] + ', "mandates": {}}'))
+        self.assertIn("AUT001", self.codes())
+
+    def test_a_change_to_a_product_file_is_documentation(self):
+        def add():
+            self.allow_documents(PRODUCT_POLICY)
+            fixture.write(self.docs, PRODUCT_POLICY, json.dumps(dict(schema=self.policy["schema"], mandates={})))
+        self.base_change(add)
+        product = {"mandates": {}, "schema": self.policy["schema"]}
+        fixture.write(self.docs, PRODUCT_POLICY, json.dumps(product, indent=1))
+        self.control["documents"]["proposed"] = self.commit_docs("Product policy reformatted")
+        self.receipt(lambda r: r.update(policy_hash=models.digest(models.canonical(
+            dict(policy=self.policy, products={"alpha": product})))))
+        result = self.run_gate()
+        self.assertEqual(result["findings"], [], result)
+        self.assertEqual(result["gate"], "passed")
+
+    def test_a_root_without_mandates_binds_no_change_and_lets_an_exception_pass(self):
+        def drop():
+            del self.policy["mandates"]
+            fixture.write(self.docs, authority.POLICY, json.dumps(self.policy))
+        self.base_change(drop)
+        found = self.codes()
+        self.assertIn("AUT004", found)
+        self.assertNotIn("AUT001", found)
+        reason = "Synthetic maintenance with reviewed scope."
+        request_hash = models.digest(models.canonical(dict(document=self.document(),
+                    proposed=self.control["documents"]["proposed"], code_set=self.code_set(), reason=reason)))
+        self.control["exception_review"] = dict(reviewer="independent-reviewer", request_hash=request_hash)
+        self.assertEqual(self.run_gate("no-chg: " + reason)["gate"], "passed")
+
+    def test_a_block_naming_another_products_repository_is_said_not_stopped(self):
+        other = "repository:product:beta:worker"
+        self.split(extra=lambda product: product["mandates"][fixture.CHG]["paths"].update({other: []}))
+        result = self.run_gate()
+        self.assertEqual(result["gate"], "passed", result)
+        said = [line for line in result["limitations"] if other in line]
+        self.assertEqual(len(said), 1, result["limitations"])
+        self.assertIn(fixture.CHG, said[0])
 
     def test_multiple_changes_keep_obligations_and_repository_sets_separate(self):
         other = "products/alpha/changes/CHG-002-other.md"

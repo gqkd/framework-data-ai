@@ -1677,6 +1677,34 @@ def _untied(p: Project, ref: str, threads: bool = False) -> list[str]:
                    if states.get(dec) != "accepted"})
 
 
+def _misplaced_policy(p: Project, ref: str) -> list[tuple[str, str, str]]:
+    """From `v.POLICY_SPLIT_SINCE` pinned at `ref`, what of the contribution policy the whole
+    tree of `ref` holds no reader reads (`B.merge_policy`): a block in the file of a product
+    that is not its change's, a key in the root and in its product's file, a key a product's
+    file does not hold, a product's file that does not read. Below the pin, nothing: a
+    product's file is not read there."""
+    if not v.rules_hold(B.project_at(p.root, ref), v.POLICY_SPLIT_SINCE):
+        return []
+    return B.policy_at(p.root, ref, True)[1]
+
+
+def _policy_in_place(p: Project, ref: str, branch: str, merging: bool = False) -> None:
+    """Refuses, exit 2, a join whose tip holds a contribution policy no reader reads
+    (`_misplaced_policy`): unread, a block lands and its thread waits at the join after with
+    nothing saying why. The tree is read whole, so that one the main line holds already is
+    corrected by the first join that finds it."""
+    found = _misplaced_policy(p, ref)
+    if not found:
+        return
+    v.refuse(f"the contribution policy on {branch} holds what no reader reads: "
+             + "; ".join(f"{rel}{f', `{key}`' if key else ''}: {why}" for rel, key, why in found)
+             + ". A change's block is written once, in `.framework/contribution-policy.json` or "
+             "in the `products/<p>/contribution-policy.json` of its change's product, which holds "
+             "`schema` and `mandates` alone. Correct it on the join's branch and commit, then "
+             + ("`join --finish` and `--merge` again. Nothing was merged." if merging else
+                "`join --finish` again. Nothing was signed."))
+
+
 def _signed_tip(p: Project, ref: str) -> bool:
     """Whether the last commit of the join's branch carries its trailer: what lands is signed
     whole, a `sync` or a correction after `--finish` included."""
@@ -1760,8 +1788,31 @@ def _branch_findings(p: Project, name: str, ref: str) -> list[str]:
     return said + ([f"and {len(found) - 10} more findings of the branches"] if len(found) > 10 else [])
 
 
+def _policy_notes(changed: set[str], where: str, split: bool) -> list[str]:
+    """What `_before_merging` says of the contribution policy a thread's branch changes: the
+    root's file and, with `split` -- `v.POLICY_SPLIT_SINCE` pinned on the join's branch, or no
+    version that reads --, a product's file too; and a policy delivered, which whoever runs the
+    join carries where its blocks belong: below the pin into `.framework/`."""
+    said = []
+    if f"{where}{B.POLICY}" in changed:
+        said.append("the contribution policy changes on the thread's branch")
+    if split:
+        said += [f"the contribution policy of products/{B.product_policy(c[len(where):])} "
+                 "changes on the thread's branch" for c in sorted(changed)
+                 if c.startswith(where) and B.product_policy(c[len(where):])]
+    for path in sorted(c for c in changed if c.endswith(f"/{B.PRODUCT_POLICY}")
+                       and f"/{E_THREADS}/" in f"/{c}"):
+        said.append(f"a contribution policy delivered, {path}: whoever runs the join carries "
+                    + ("each block of a change of `products/<p>/changes/` into "
+                       "`products/<p>/contribution-policy.json`, unless "
+                       "`.framework/contribution-policy.json` holds its key already, where it is "
+                       "updated, and an address or a test it adds into `.framework/`, after "
+                       "reading it" if split else "it into `.framework/`, after reading it"))
+    return said
+
+
 def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
-                    roles: dict | None = None) -> None:
+                    roles: dict | None = None, branch: str | None = None) -> None:
     """What the threads bring that the roles keep to whoever holds `join` (§10), the effects each
     wrote outside what it forecast -- first those another thread of this join forecast --, what
     it brought with no anchor, the choices of form it took by default in its `scelte.md`, with
@@ -1780,11 +1831,9 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
     apart = roles_on(p)
     joiners = B.holders(roles, delegated(p), "join", True) if apart else set()
     tie_on = v.rules_hold(B.project_at(p.root, p.base), v.DECISIONS_SINCE)
-    try:
-        policy = json.loads(git(p.root, "show", f"{p.base}:{where}.framework/contribution-policy.json",
-                                check=False).stdout or "{}")
-    except ValueError:
-        policy = {}
+    policy = T.policy_at(p.root, p.base)
+    # Where a delivered policy goes, by the pin of the join's branch (`v.POLICY_SPLIT_SINCE`).
+    split = v.rules_hold(B.project_at(p.root, branch or p.base), v.POLICY_SPLIT_SINCE)
     declared: dict[str, set[str]] = {}
     for name in every:
         anchors: set[str] = set()
@@ -1809,12 +1858,7 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
         said, taken = [], []
         out = git(p.root, "diff", "--name-only", f"{p.base}...{ref}", plain=names_on(p)).stdout
         changed = set(filter(None, out.split("\n")) if names_on(p) else out.split())
-        if f"{where}.framework/contribution-policy.json" in changed:
-            said.append("the contribution policy changes on the thread's branch")
-        for path in sorted(c for c in changed if c.endswith("/contribution-policy.json")
-                           and f"/{E_THREADS}/" in f"/{c}"):
-            said.append(f"a contribution policy delivered, {path}: whoever runs the join "
-                        "carries it into `.framework/`, after reading it")
+        said += _policy_notes(changed, where, split)
         before = {a.rel.replace("\\", "/"): a for a in p.view(p.base).arts}
         for a in p.view(ref).arts:
             rel = a.rel.replace("\\", "/")
@@ -1920,7 +1964,7 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
 # A merge request on GitHub, the one forge `join` calls, through `gh`: its link names the host,
 # the repository and the number. Any other link is a forge `join` does not call, where whoever
 # runs the join says whether the code is merged, and at which commit.
-GITHUB_PR = re.compile(r"https://([^/\s]+)/([^/\s]+)/([^/\s]+)/pull/(\d+)/?")
+GITHUB_PR = B.GITHUB_PR
 # Who brings a code branch up to date with its base (V-5): the documentation session, joining
 # the base into it on the person's yes, and the code session verifying it again. The delivery
 # was integrated, and its launch closed with it: the first call of a new one writes the brief
@@ -2020,27 +2064,24 @@ def _codes_of(p: Project, r: dict, name: str) -> tuple[list[tuple[str, str, str]
     return found, None
 
 
-def _repo_key(url: str) -> str:
-    """A repository as `canonical_repo` writes it, and on github.com its owner and name in lower
-    case too, as GitHub reads them."""
-    key = v.canonical_repo(url)
-    return key.lower() if key.split("/", 1)[0] == "github.com" else key
+# A repository as `canonical_repo` writes it, and on github.com in lower case: `branches.py`'s.
+_repo_key = B.repo_key
 
 
 def _change_repositories(p: Project, element: str) -> set[str] | None:
     """The repositories the contribution policy of the main line gives a change (4.16.0, h2): the
     address of each identifier its block names (`mandates.<rel>.repositories`, `repositories`),
-    read at `p.base`, so that a join does not authorize itself. None where the policy says
-    nothing of it: no policy, no block, a block with no repository with an address. A change
-    named by its bare identifier is looked for in every product; its blocks together."""
-    where = B.prefix(p.root)
-    try:
-        policy = json.loads(git(p.root, "show", f"{p.base}:{where}.framework/contribution-policy.json",
-                                check=False).stdout or "{}")
-    except ValueError:
-        policy = {}
-    if not isinstance(policy, dict):
-        return None
+    read at `p.base`, so that a join does not authorize itself -- the block, from
+    `v.POLICY_SPLIT_SINCE` pinned there, from the root's file or its product's, `repositories`
+    from the root's (`T.policy_at`). None where the policy says nothing of it: no policy, no
+    block, a block with no repository with an address. A change named by its bare identifier is
+    looked for in every product, its blocks together: the root's in any, a product's file's only
+    where the main line holds the change under that product's `changes/` and no other's
+    (`_change_products`), since a block read from `products/<q>/contribution-policy.json` binds
+    the changes of `q` alone, and a file named for the change in a second product -- one
+    sequence across the repository -- leaves its product unsaid, which closes. Below
+    `v.POLICY_SPLIT_SINCE` no product's file is read, and nothing changes."""
+    policy = T.policy_at(p.root, p.base)
     mandates, repos = policy.get("mandates") or {}, policy.get("repositories") or {}
     if not isinstance(mandates, dict) or not isinstance(repos, dict):
         return None
@@ -2049,10 +2090,39 @@ def _change_repositories(p: Project, element: str) -> set[str] | None:
             or PurePosixPath(k).name == f"{bare}.md"]
     if product:
         keys = [k for k in keys if f"/{product}/" in f"/{k}"]
+    else:
+        # A key of the joined policy that is not the root's is a product's file's: a key written
+        # in both is read from neither (`B.merge_policy`).
+        own = B.policy_at(p.root, p.base, False)[0].get("mandates")
+        own = own if isinstance(own, dict) else {}
+        if any(k not in own for k in keys):
+            homes = _change_products(p, bare)
+            keys = [k for k in keys if k in own or homes == {B._change_folder(k)}]
     ids = {str(i) for k in keys if isinstance(mandates[k], dict)
            for i in v.as_list(mandates[k].get("repositories"))}
     found = {_repo_key(repos[i]) for i in ids if isinstance(repos.get(i), str) and repos[i].strip()}
     return found or None
+
+
+def _change_products(p: Project, bare: str) -> set[str]:
+    """The folders of `products/` whose `changes/` holds, on the main line (`p.base`), a file
+    named for the change `bare` -- `<bare>-<slug>.md` or `<bare>.md`, as the keys of the policy
+    are matched --: the products a change named bare is of. The thread's own branch is not read,
+    so that a join does not authorize itself; none where git does not answer."""
+    try:
+        where = B.prefix(p.root)
+        listing = str(B.git(p.root, "ls-tree", "-r", "-z", "--name-only", "--full-tree", p.base,
+                            "--", f"{where}products"))
+    except B.BranchError:
+        return set()
+    homes = set()
+    for name in listing.split("\0"):
+        rel = name[len(where):] if name and name.startswith(where) else ""
+        leaf = PurePosixPath(rel).name
+        folder = B._change_folder(rel) if rel else None
+        if folder and (leaf.startswith(f"{bare}-") or leaf == f"{bare}.md"):
+            homes.add(folder)
+    return homes
 
 
 def _code_refusal(p: Project, element: str | None, link: str, pr: dict,
@@ -2570,7 +2640,7 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
             "by the full review with the diff (`contribute`, the join).")
         for change, by in hot:
             say(f"  - {change}, approved by {by}")
-    _before_merging(p, r, todo_now, sorted(done | set(todo_now)), roles)
+    _before_merging(p, r, todo_now, sorted(done | set(todo_now)), roles, branch)
     if v.rules_hold(B.project_at(p.root, branch), v.PARTIAL_LANDING_SINCE):
         brought = done | set(wanted)
         reserved = {tag.rsplit("/", 1)[-1]: c.get("branch", "")
@@ -2820,6 +2890,7 @@ def _join_finish(p: Project, who: str, review: str | None = None) -> int:
                     "`join --abandon` and a join without the mandate's thread, which waits")
                  + " for that decision -- taken again, and different, it wants "
                  "a new launch on a brief that cites it. Nothing was signed.")
+    _policy_in_place(p, branch, branch)
     # Signed again too where the review given is not the one the last signature says: what lands
     # carries the review it had; and where the last signature lacks a `merge-request:` line the
     # join's merges carry -- made by a plugin older than 4.13.0 --, which `--merge` reads.
@@ -2907,6 +2978,7 @@ def _join_merge(p: Project, who: str) -> int:
     if git(tree, "rev-parse", "HEAD").stdout.strip() != tip or \
             git(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip():
         v.refuse(f"{tree} is not {branch} as {p.remote} holds it, clean: push or pull it first.")
+    _policy_in_place(p, remote_branch, branch, merging=True)
     main = _main_checkout(p)
     if git(main, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip() != p.main:
         v.refuse(f"{main} is not on {p.main}: the merge is made there.")

@@ -661,10 +661,35 @@ definitions:
         properties:
           reviewer: {$ref: '#/$defs/nonempty'}
           request_hash: {$ref: '#/$defs/sha256'}
+  # The blocks of the changes, by the change's path: in the root's policy, optional from
+  # 4.16.0, and in a product's `products/<p>/contribution-policy.json`.
+  contribution-mandates:
+    type: object
+    propertyNames: {$ref: '#/$defs/relative-path'}
+    additionalProperties:
+      type: object
+      additionalProperties: false
+      required: [repositories, paths, obligations, tests]
+      properties:
+        repositories: {type: array, uniqueItems: true, items: {$ref: '#/$defs/repository-id'}}
+        paths:
+          type: object
+          additionalProperties: {type: array, uniqueItems: true, items: {$ref: '#/$defs/relative-path'}}
+        obligations:
+          type: array
+          uniqueItems: true
+          items:
+            type: object
+            additionalProperties: false
+            required: [impact, path]
+            properties:
+              impact: {enum: [architecture, data, risk-compliance]}
+              path: {$ref: '#/$defs/relative-path'}
+        tests: {type: array, uniqueItems: true, items: {$ref: '#/$defs/nonempty'}}
   contribution-policy:
     type: object
     additionalProperties: false
-    required: [schema, document_repository, classifications, exclude, repositories, mandates, tests, exception_reviewers, exception_tests]
+    required: [schema, document_repository, classifications, exclude, repositories, tests, exception_reviewers, exception_tests]
     properties:
       schema: {const: framework-memory/contribution-policy/v1}
       document_repository: {$ref: '#/$defs/nonempty'}
@@ -674,29 +699,7 @@ definitions:
         type: object
         propertyNames: {$ref: '#/$defs/repository-id'}
         additionalProperties: {$ref: '#/$defs/nonempty'}
-      mandates:
-        type: object
-        propertyNames: {$ref: '#/$defs/relative-path'}
-        additionalProperties:
-          type: object
-          additionalProperties: false
-          required: [repositories, paths, obligations, tests]
-          properties:
-            repositories: {type: array, uniqueItems: true, items: {$ref: '#/$defs/repository-id'}}
-            paths:
-              type: object
-              additionalProperties: {type: array, uniqueItems: true, items: {$ref: '#/$defs/relative-path'}}
-            obligations:
-              type: array
-              uniqueItems: true
-              items:
-                type: object
-                additionalProperties: false
-                required: [impact, path]
-                properties:
-                  impact: {enum: [architecture, data, risk-compliance]}
-                  path: {$ref: '#/$defs/relative-path'}
-            tests: {type: array, uniqueItems: true, items: {$ref: '#/$defs/nonempty'}}
+      mandates: {$ref: '#/$defs/contribution-mandates'}
       tests:
         type: object
         additionalProperties:
@@ -708,6 +711,15 @@ definitions:
             producer: {$ref: '#/$defs/nonempty'}
       exception_reviewers: {type: array, uniqueItems: true, items: {$ref: '#/$defs/nonempty'}}
       exception_tests: {type: array, uniqueItems: true, items: {$ref: '#/$defs/nonempty'}}
+  # From 4.16.0 a product's `products/<p>/contribution-policy.json`: the blocks of the changes
+  # of `products/<p>/changes/` alone, the keys of the repositories staying in the root's.
+  contribution-product-policy:
+    type: object
+    additionalProperties: false
+    required: [schema, mandates]
+    properties:
+      schema: {const: framework-memory/contribution-policy/v1}
+      mandates: {$ref: '#/$defs/contribution-mandates'}
   execution-receipt:
     type: object
     additionalProperties: false
@@ -884,4 +896,4 @@ definitions:
       issues: {type: array, items: {type: object}}
       filtered_sources: {type: integer, minimum: 0}
       limitations: {type: array, items: {type: string}}
-outputs: [config, local, provenance, graph, manifest, documentary-query, code-graph, hypotheses, context, reading-claims, reading-report, impact, contribution-input, contribution-policy, execution-receipt, contribution-report, release-set, release-input, release-receipt, release-report, adoption-report, viewer-data, viewer-inputs]
+outputs: [config, local, provenance, graph, manifest, documentary-query, code-graph, hypotheses, context, reading-claims, reading-report, impact, contribution-input, contribution-policy, contribution-product-policy, execution-receipt, contribution-report, release-set, release-input, release-receipt, release-report, adoption-report, viewer-data, viewer-inputs]

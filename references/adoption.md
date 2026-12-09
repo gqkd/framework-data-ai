@@ -91,7 +91,13 @@ project must, in this order:
    `CHG` to the repositories, paths, documentary obligations and tests it authorizes. The
    strict profile reads it from the mandate commit and checks that it still agrees with the
    approved tip, so it has to be committed **before** the work it governs. A policy written
-   after the fact governs nothing.
+   after the fact governs nothing. From 4.16.0 pinned the block of a change of
+   `products/<p>/changes/` may sit in `products/<p>/contribution-policy.json` instead, which
+   holds `schema` and `mandates` alone, the keys of the repositories staying in
+   `.framework/contribution-policy.json`, where `mandates` is no longer required: each block
+   once, in one of the two, and the file of the product of each change a request cites
+   compared with the approved tip as the root is. Nothing has to move to adopt 4.16.0
+   (`references/contributions.md`, *The approved policy*).
 2. **Decide who produces the receipts.** The gate **compares** the declared test commands,
    it never executes them, and it requires the execution witness to be authenticated by
    whoever controls CI. Without an authenticated producer the gate fails closed, which is

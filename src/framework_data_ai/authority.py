@@ -1,4 +1,13 @@
-"""Opt-in contribution checks against caller-trusted Git history; no network or execution."""
+"""Opt-in contribution checks against caller-trusted Git history; no network or execution.
+
+The policy is `.framework/contribution-policy.json`, read at the trusted base and compared with
+the approved tip, and, for each change the request cites, its product's
+`products/<p>/contribution-policy.json` where either commit holds one: read, validated, compared
+the same way, and merged with the root's as every reader merges it (`branches.merge_policy`). A
+product's file another change's request does not cite does not count, so that a policy changed
+for one product does not invalidate a request of another. This profile runs only with the
+runtime of the version pinned, so it has no version constant.
+"""
 from pathlib import Path
 import json
 import re
@@ -7,6 +16,7 @@ import jsonschema
 import yaml
 
 from .artifacts import Artifact, as_list, document_selected, load_scan, locate_sections
+from .branches import DOUBLED, merge_policy, product_folders, product_policy, repository_product
 from .git_snapshot import GitSnapshot, ancestor, commit, relative, MAX_TOTAL, git
 from .memory.models import FRAMEWORK, canonical, digest, validate, _read_contract
 from .memory.operational_io import read_json
@@ -81,6 +91,70 @@ def normative(art):
                           body=art.body))
 
 
+def product_policies(before, tip, index, ids):
+    """The files of the products of the changes `ids` names, by folder, and the paths of those
+    changes: each `products/<p>/contribution-policy.json` a cited change's product has at the
+    trusted base or at the approved tip -- the same at both, or the policy changed on the
+    approved branch --, validated by its contract. Another product's file is not read."""
+    folders, cited = set(), set()
+    for cid in ids:
+        found = index.artifact(cid, kind="change-contract")
+        parts = found.target.artifact.rel.split("/") if found.target else []
+        if len(parts) >= 4 and parts[0] == "products" and parts[2] == "changes":
+            folders.add(parts[1])
+            cited.add(found.target.artifact.rel)
+    files = {}
+    for folder in sorted(folders):
+        path = f"products/{folder}/contribution-policy.json"
+        old, new = before.entries.get(path), tip.entries.get(path)
+        if old is None and new is None:
+            continue
+        if old != new:
+            raise MemoryInputError("selected policy has changed on the approved branch")
+        data = json.loads(before.read(path), object_pairs_hook=unique_pairs)
+        validate("contribution-product-policy", data)
+        files[folder] = data
+    return files, cited
+
+
+def manifests(tree):
+    """The products' manifests a tree holds, `products/<p>/product.yaml`, whether the
+    classifications select them or not: a name becomes its folder whatever the filter keeps. One
+    that does not read is left out, and its name stays as it is."""
+    out = []
+    for path in sorted(tree.entries):
+        parts = path.split("/")
+        if len(parts) != 3 or parts[0] != "products" or parts[2] != "product.yaml":
+            continue
+        try:
+            art = artifact(tree, path)
+        except (MemoryInputError, ValueError, TypeError, RecursionError, yaml.YAMLError):
+            continue
+        if art is not None:
+            out.append(art)
+    return out
+
+
+def other_products(files, arts, cited):
+    """A repository of another product named by the block of a cited change its product's file
+    holds: legitimate -- a product's mandate may change another's code --, said in the
+    limitations and not a finding, which would stop the gate. Of another product where `<q>` of
+    `repository:product:<q>:…`, read as a folder as the areas read it, gives another folder."""
+    out = []
+    for folder, data in sorted(files.items()):
+        for key, block in sorted(data["mandates"].items()):
+            if key not in cited or not key.startswith(f"products/{folder}/changes/"):
+                continue
+            named = list(block["repositories"]) + [r for r in block["paths"] if r != "documents"]
+            for rid in sorted(set(named)):
+                name = repository_product(rid)
+                if name and product_folders(name, arts) - {folder}:
+                    out.append(f"the block of {key}, in products/{folder}/contribution-policy.json, "
+                               f"names {rid}, a repository of another product: authorized by "
+                               "that product's mandate, reviewed as such")
+    return out
+
+
 def permits(path, prefixes):
     return any(path == prefix or path.startswith(prefix + "/") for prefix in prefixes)
 
@@ -117,6 +191,7 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
                       "EVI001", "EVI002", "EVI003", "FM001", "FM002")}
     details = dict(profile="strict-contribution", authorization="not-verified",
                    review_required=True, deployment="not-assessed", checks="bounded-structural-and-receipt-checks")
+    limits = []
     try:
         validate("contribution-input", control)
         docs = control["documents"]
@@ -187,7 +262,8 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
             if any(entry and entry[0] not in ("100644", "100755")
                    for entry in (before.entries.get(path), after.entries.get(path))):
                 report.add("AUT004", "documentary scope", "changed links/submodules require separate assessment")
-            if (Path(path).suffix not in (".md", ".yaml", ".yml") and path != POLICY and not co_located):
+            if (Path(path).suffix not in (".md", ".yaml", ".yml") and path != POLICY
+                    and product_policy(path) is None and not co_located):
                 report.add("AUT004", "documentary scope", "non-documentary files require an explicit matching code observation")
         blocked = base_blocked | head_blocked
         if blocked.intersection(changes["documents"]):
@@ -214,6 +290,15 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
                 report.add("EVI003", "evidence", "a code exception has no mandatory test binding")
         else:
             required, allowed, required_repositories = set(), {}, set()
+            files, cited = product_policies(before, tip, index, ids)
+            merged, problems = merge_policy(policy, files)
+            twice = {key for _, key, why in problems if why == DOUBLED}
+            if files:
+                # The hash of the files read together; with the root's alone, as before, so
+                # that the receipts of a project that does not split do not change.
+                policy_hash = digest(canonical(dict(policy=policy, products=files)))
+                details["policy_hash"] = policy_hash
+                limits += other_products(files, manifests(before), cited)
             for cid in ids:
                 found = index.artifact(cid, kind="change-contract")
                 change = found.target.artifact if found.target else None
@@ -256,7 +341,10 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
                                  for ref in as_list(change.meta.get("derives_from"))]
                     if not any(d and d.artifact.meta.get("status") == "accepted" for d in decisions):
                         report.add("AUT002", cid, "architecture mandate lacks an accepted decision in the trusted base")
-                binding = policy["mandates"].get(change.rel)
+                if change.rel in twice:
+                    report.add("AUT004", cid, "mandate bound twice, in the root's policy and in its product's; scope is not inferred")
+                    continue
+                binding = merged["mandates"].get(change.rel)
                 if not binding:
                     report.add("AUT004", cid, "no approved machine-readable path/obligation/test binding; scope is not inferred")
                     continue
@@ -311,7 +399,8 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
                 gate="failed" if report.findings else "passed", findings=[f.as_json() for f in report.findings],
                 limitations=["caller must authenticate repository identities, approved tips, runtime and receipt witnesses",
                              "path scope and artifact updates do not prove semantic preservation or complete impact",
-                             "human review and repository protections remain required; no merge or deployment was performed"])
+                             "human review and repository protections remain required; no merge or deployment was performed",
+                             *limits])
 
 
 def unique_pairs(pairs):

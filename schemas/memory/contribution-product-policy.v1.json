@@ -1,0 +1,102 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "framework-memory/contribution-product-policy/v1",
+  "$ref": "#/$defs/contribution-product-policy",
+  "$defs": {
+    "contribution-mandates": {
+      "type": "object",
+      "propertyNames": {
+        "$ref": "#/$defs/relative-path"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "repositories",
+          "paths",
+          "obligations",
+          "tests"
+        ],
+        "properties": {
+          "repositories": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/repository-id"
+            }
+          },
+          "paths": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "uniqueItems": true,
+              "items": {
+                "$ref": "#/$defs/relative-path"
+              }
+            }
+          },
+          "obligations": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "impact",
+                "path"
+              ],
+              "properties": {
+                "impact": {
+                  "enum": [
+                    "architecture",
+                    "data",
+                    "risk-compliance"
+                  ]
+                },
+                "path": {
+                  "$ref": "#/$defs/relative-path"
+                }
+              }
+            }
+          },
+          "tests": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "$ref": "#/$defs/nonempty"
+            }
+          }
+        }
+      }
+    },
+    "contribution-product-policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "schema",
+        "mandates"
+      ],
+      "properties": {
+        "schema": {
+          "const": "framework-memory/contribution-policy/v1"
+        },
+        "mandates": {
+          "$ref": "#/$defs/contribution-mandates"
+        }
+      }
+    },
+    "nonempty": {
+      "type": "string",
+      "minLength": 1
+    },
+    "relative-path": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "^(?!/)(?!.*\\\\)(?!.*:)(?!.*(?:^|/)\\.\\.(?:/|$))(?!.*//).+$"
+    },
+    "repository-id": {
+      "type": "string",
+      "pattern": "^repository:(?:product:[a-z0-9][a-z0-9-]*|platform):[a-z][a-z0-9._-]*$"
+    }
+  }
+}
