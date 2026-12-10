@@ -3562,7 +3562,319 @@
 # note says; from this version, a check of the cycles the `depends_on` of entries and of mandates
 # can make, and the case of the attestation among the behaviour cases, with a fixture that has a
 # history.
-version: "4.15.0"
+#
+# 4.15.0 -> 4.16.0. Joins of different products are open together, each holding the locks of the
+# areas it writes; a role, `join` among them, may be held on one product alone; what the shared
+# files hold of one product may live in its folder; a join's review is committed act by act, so that
+# an act or a thread comes off, and a join abandoned is resumed, without starting over; and what a
+# launched code session may write, what a launch compares between its runs and what a join reads as
+# its own are drawn closer.
+#
+# A RULE FOLLOWS THE VERSION PINNED, AND SOME THINGS DO NOT. What this version changes in what a
+# command does, a check reports, a skill does or the to-do computes holds where the project pins
+# 4.16.0 or later, or no version that reads, by eight constants of `validate.py` read through
+# `rules_hold`, each where its comment says: `AREA_LOCKS_SINCE`, for the locks by area, read on the
+# main line when a join opens and kept for that join's life, on the main line of now for the to-do,
+# `list`, `check`, the digest and the merge requests `--merge` reads again, and on the first parent
+# of a landing for the hotfixes it covers; `PRODUCT_ROLES_SINCE`, with the pin of the commit whose
+# `.framework/work.yaml` is read -- the main line's for the commands --, for `product_roles`, every
+# refusal and check of a role on areas, and the `area:` lines of a landing; `PARTIAL_LANDING_SINCE`,
+# on the join's branch -- on the main line for the heads a join fixes when it opens --, for a review
+# committed act by act, an act or a thread taken off, a join saved and resumed, the heads it merges
+# and the threads ready too late, and for the passes that read only what changed, which the reviser
+# reads with the pin of the repository it reviews; `POLICY_SPLIT_SINCE`, at the commit whose policy
+# is read, `ANNOTATIONS_SPLIT_SINCE`, `ROWS_SPLIT_SINCE`, with the registry's `path_since`, and
+# `UNREGISTERED_REASON_SINCE`, for the files and the field by product; `CODE_REPOSITORY_SINCE`, for
+# the repository a change's code is merged from. Below, everything stays as it was, and the commands
+# this version brings -- `join --corrections`, `--drop-act`, `--from`, `--drop`, `--without`,
+# `--join` and `--widen`, `migrate.py --split` -- refuse and say to pin 4.16.0. These hold at every
+# pin, and why: what bounds the launched code session, the launch and what a join reads as its own,
+# below -- but the wait of a change whose repository the policy does not name --, which are tools
+# and not rules of a document, and follow the plugin; `release` of a join's lock, a repair of a line
+# that did not work (*Joins side by side*); what the main-line job and `ci/refs.yml` do, which
+# follows the copy of the CI a project made; the stretch of history that is a join's, which with one
+# join open is the one of before; a join opened by an earlier plugin, read as holding every area;
+# `migrate.py`, the tool of the version of arrival, which reads the products' files; the hotfixes a
+# join lists to be read again, read by area, and the person the digest gives a join to, read from
+# its reservation, both as before below the pin, where one lock holds every area and no landing
+# writes `area:`; the key `unused_locks` of `list --json`, empty below; how the skill and the
+# reviser write a review -- nothing written on a question after its last pass, no answer carried out
+# before its review returns, the sentences it proposes neutral --, which changes no outcome; and the
+# texts, the two refusals of `open` for a hotfix among them, which say «from 4.16.0 pinned, the
+# first on its areas» of the join that writes it `implemented`.
+#
+# JOINS SIDE BY SIDE. Up to 4.15.0 one join was open at a time, under one tag,
+# `claim/ricongiungimento`, whatever it wrote. From 4.16.0 pinned on the main line when it opens, a
+# join takes, in the atomic push that opens it, a lock for each area its threads forecast --
+# `claim/ricongiungimento/prodotto/<p>`, `.../piattaforma`, `.../radice` and `.../codice/<id>`, each
+# `:` of the id written `/` --, so that a join of `alpha` and one of `beta` are open together, each
+# in its worktree, each run by whoever holds `join` on it. One that writes `tutto` -- the
+# configuration, a repository nobody declares, an area whose lock would be no name git takes -- or
+# that declares nothing takes the single lock of before, which holds every area and keeps every
+# other join out, and is taken only when a join opens. The forecast reads what the threads write --
+# their diffs, their effects, their merge requests but a hotfix's, merged already -- and what the
+# join writes for them: the change of a mandate's thread or of a hotfix's parking branch written
+# `implemented`, and each `KI` that change alone repairs closed, so that a `KI` of the root's
+# `OPEN.md` takes `radice`. Of two openings at once, on one number the second takes the next, three
+# times at most; on one area the second is refused, told which join holds it; two resumes of one
+# saved join are not open together. A step finds its join by `--join <n>`, by the worktree it runs
+# in, or as the only one open, and with several open and no sign it refuses, listing them. `join
+# <threads>` continues the one join that holds all their areas, and opens one otherwise; a thread
+# ready on the areas of a join open waits for it, or enters it before its review has spent a pass,
+# `join --join <n> <thread>`; `join` with no names opens a join for the ready threads whose areas
+# are free, and says which wait, and for which join. A join anchors only the entries of its areas:
+# the others wait for a join on theirs. A join with no threads -- a lightning join, an approval, a
+# release -- declares its areas, `join --no-threads --widen <area>`, and without takes the single
+# lock. At `--finish` and at `--merge` the areas of the true diff must lie inside the locks the join
+# holds: otherwise `join --widen <area>` takes one more where it is free, or the change comes off; a
+# join by area that comes to write `tutto` takes it off, or is abandoned and resumed with `--from`,
+# which takes the single lock, once no other join is open. `--finish` lets go, in the push that
+# signs, the locks of the areas its true diff does not write, which `check` and `list` say before.
+# The second to land finds the main line moved and goes the way it always went: `sync`, `check`,
+# `--finish`, and the yes asked again. `--abandon` and `--close` let every lock of the join go and
+# read the locks again after the push, taking off one taken meanwhile; a join saved keeps a `lock:`
+# line for each, and `--from` takes them again in their form. A join whose branch is gone from the
+# remote, its locks left, is abandoned with the line `list` and the to-do give, `join --abandon
+# --join <n>`, which keeps this clone's tip in `salvataggio/` where the clone has the branch and
+# none is saved, and takes the locks off. At every pin `release <lock>` takes off a join's lock
+# whose branch is not on the remote, a name it refused before as no identifier -- the line `list`
+# gives for the single lock left so below 4.16.0 pinned, and the one `list` and the to-do give for
+# the locks of a branch that is no join's --; it refuses one whose branch is there, which goes with
+# its join, and, from 4.16.0 pinned on the main line, one of a numbered join whose branch this
+# clone keeps with commits no remote branch has and no `salvataggio/` saves, which `join --abandon`
+# takes off, saving that tip first (`references/additive.md`, *Joins side by side*).
+#
+# WHAT READS SEVERAL JOINS. From 4.16.0 pinned on the main line the to-do says the joins open, under
+# *Joins open*, with their areas and what each merged; each ready thread `in ricongiungimento-<n>`
+# where a join merged it, or `after ricongiungimento-<n>` where a join open holds an area it
+# forecasts, with the line that brings it in where this clone has that join's branch; and the state
+# of the join area by area -- in its JSON `joins`, `join_areas`, and a thread's `forecast` and
+# `join`. `list` says each join open with its areas, a join's branch with its `locks:`, and the
+# locks a join holds and does not write -- in its JSON `joins`, each with its `locks`, and
+# `unused_locks`. The digest proposes for hours the commits of every join the person opened, under
+# `joins` beside `join`, and never for a lock another person took with `--widen`. A hotfix's parking
+# branch forecasts the areas of its change and of each `KI` that change alone repairs, and lands in
+# a join on them; a hotfix a lightning join approved is listed, `- <CHG>, approved by <join>,
+# <areas>`, to every join with the whole review on an area of the file of its `CHG`, until a join
+# signed `Revisione: completa` lands whose `area:` lines name its areas -- where the main line it
+# lands onto pins 4.16.0, neither `area: tutto`, which a join of views alone writes, nor a landing
+# with no `area:` line covers one: a reading more, never one less. `--merge` reads each merge
+# request again before it merges the first, and one behind a base that wants it up to date, or in
+# conflict with it, stops it: `Nothing was merged on the forge`.
+#
+# THE AREAS OF WHAT AN ACT WRITES. The locks and the roles by product read one rule,
+# `branches.areas_of`, each path at the two trees where the act starts and where it arrives, summed:
+# `prodotto:<p>`, what is under `products/<p>/`, by the folder, or under `_meta/corpus/<p>/`;
+# `piattaforma`, under `platform/`; `radice`, every other file of the root, `OPEN.md` outside its
+# generated region and `AGENTS.md` outside the framework's sections; `codice:<id>`, a code
+# repository whose merge request a join merges; `tutto`, `framework.yaml`, `.framework/`,
+# `.github/`, the framework's sections of `AGENTS.md`, a `.claude` folder or a `.mcp.json` at any
+# depth, a path outside the documentation's folder, a repository nobody declares and a merge request
+# whose link is not GitHub's. A `CLAUDE.md` or a `CLAUDE.local.md` at any depth gives `radice` too;
+# a product's policy file, `STACK.md` and `COMMITMENTS.md` give too the areas of the blocks and the
+# rows they change. A decision under `decisions/` and a document under `initiatives/` give instead
+# the areas their fields bind -- the folders `products:` names, `radice` for `[none]`, every product
+# and `piattaforma` for `[all]`, for no name or for `scope: platform` --, and a decision or an
+# initiative elsewhere counts for them too; the generated views and `_filoni/` give none; in doubt
+# an area widens (`references/additive.md`, *Roles by product*).
+#
+# A ROLE ON ONE PRODUCT. From 4.16.0 pinned `.framework/work.yaml` may write `product_roles`, keyed
+# by the folder of `products/<p>/`, each role by its name with its people: the actions of that role,
+# `join` included, held on that product alone, and never `administer`, which stays the repository's.
+# It gives its action on a set of areas only where every one is that product's, the code of its
+# repositories included; `radice`, `piattaforma`, `tutto`, or two products of which it holds one,
+# want the action for the repository. The commands read it from the main line, on the areas of what
+# an act writes: a thread by its elements, an approved hotfix's parking branch by its change, a join
+# by its forecast when it opens and when threads are added and by its true diff at `--finish` and at
+# `--merge`, for whoever lands it and every name that signed it, at a resume, at `sync --who` and at
+# `--abandon`. `BR004` reads an approval by product on the areas of the file it is written in;
+# `WK003`, at `warn`, says what in `product_roles` does not read, and so gives nothing; `WK002`
+# counts `join` and `administer` for the repository, and names who `product_roles` names and the
+# people do not. A delegation stays the repository's. From the pin, whether or not `product_roles`
+# is written, `join --merge` writes in the merge that lands a join an `area:` line for each area of
+# its true diff, `area: tutto` where there is none, which `read_joins` reads, so that `LC006`,
+# `PR005`, `LC001`, `LC009` and the to-do's texts not read count as a join's a landing signed by
+# whoever holds `join` by product on every area those lines name; and `--merge` refuses a signature
+# by somebody who does not hold `join` on what the join writes, which `--finish` signs again. As for
+# the roles of the repository, `work.py` refuses before the act, and the main-line job reports after
+# the landing: a copy of `ci/branches.yml` from 4.16.0 asks `validate.py --landing` the areas a
+# landing writes, from its first parent, and who holds `join` by product on them, and reports one
+# signed by nobody who holds them; at every pin of the project it reports too a landing that changes
+# what is under `.github/`, or a product's annotations, signed by somebody who does not hold
+# `administer`, as it did for `work.yaml`, `framework.yaml` and the root's annotations.
+#
+# THE SHARED FILES, BY PRODUCT. From 4.16.0 pinned what is one product's may live in its folder, so
+# that a join of that product writes nothing of the root's: the blocks of its changes in
+# `products/<p>/contribution-policy.json`, `schema` and `mandates` alone, each key in one file, read
+# merged by `join`, the to-do and the strict profile -- a bare identifier takes a product's block
+# only where the main line holds the change in that product alone; `CHG006`, at `warn`, says a block
+# in another product's file, a key twice, a key that does not read and a file that does not, which
+# `--finish` and `--merge` refuse --; its annotations in `products/<p>/expected-findings.yaml`,
+# `expected` alone, for what is under `products/<p>/` and the decisions of that product alone -- a
+# row there on anything else is not applied and is an `AN001` on that file, and `require_all` stays
+# at the root --; a parking line about it alone, in the `§3` of `products/<p>/OPEN.md`, where `join
+# --drop-act` writes its own when what it takes off writes that product alone; its rows in
+# `products/<p>/STACK.md` and `products/<p>/COMMITMENTS.md`, effects as the root's are, each still
+# naming the products it binds -- `REG017`, at `warn`, says a commitment in two files, or a key of
+# `stack:` in a product's file and in the root's, where the root's row binds that product too. A
+# decision says itself why it leaves something `[unregistered]`, in `unregistered_reason`, and
+# `REG014` speaks only where the reason is missing; an accepted one does not change, and keeps its
+# annotation. Nothing has to move: `migrate.py --split` says what the root holds of one product
+# alone and would move, and why the rest stays, and `--split --apply` writes it, all or nothing
+# (`references/adoption.md`, *Splitting the shared files by product*).
+#
+# A JOIN TAKEN APART, NOT DONE AGAIN. From 4.16.0 pinned on the join's branch, `join --corrections`
+# commits a pass's corrections one commit for each act or thread whose lines they change or stand
+# beside, those of several apart and the review's log last; `join --drop-act <ID>` takes an act off
+# -- its cascade and its corrections, reverted in one commit with a parking line that says so --,
+# and settles no conflict. Once the passes are spent, substance is only taken off, each removal read
+# again by a whole pass, and what that pass finds corrected and read again by passes on the
+# corrections alone, three at most; on a diff and at a join, every pass after the first whole one
+# reads only what changed, and the passes stop at the first that changes nothing, three at most. A
+# thread ready after the first pass of a join's review does not enter that join. `join --abandon`
+# keeps the join's tip in a tag, `salvataggio/ricongiungimento-<n>`, pushed in the push that deletes
+# the branch and the locks, with the texts of its review, which live on the branch; `join --from
+# <n>` resumes it on a new branch, commit by commit from where it started, the main line merged at
+# the end where it moved, the signatures and the acts of decision left to be done again, with a new
+# review from a whole pass -- with `--drop-act`, without an act --; `join --drop <thread>` builds an
+# open join again without a thread, its merge, its acts and the corrections to them, and `join
+# --from <n> --without <thread>` a saved one; none of them settles a conflict, and one that stops
+# leaves nothing. A join merges each thread at the head it read when it opened, written in its
+# reservation; a thread moved since waits for the next join, or is taken at its new head by a resume
+# after a new delivery. `BR003` lets a resumed join carry the reservations of the one it resumes, so
+# the identifiers it reserved no longer change from one attempt to the next; `sync` on a join's
+# branch wants `--who`, somebody who holds `join` (`references/additive.md`, *A join abandoned, and
+# resumed*).
+#
+# WHAT A JOIN READS AS ITS OWN, AT EVERY PIN. The `joined:` and `merge-request:` lines and the
+# signature count only where `join` wrote them, on the line of the join's branch -- never in a merge
+# or a commit inside a thread, nor in another join's landing that a `sync` brings --, for `join`,
+# `sync`, `list`, `read_joins`, `BR003` and `BR006`: a thread only such a line gave as merged is
+# merged by `join`, with its code. A signature of an earlier plugin that carries lines the join's
+# merges do not makes `--finish` sign again and `--merge` refuse, and `--close` leaves the threads
+# of those lines. `--merge` reads and checks every merge request before it merges one, and refuses,
+# before it merges any code, a main checkout with tracked changes or with untracked files the
+# landing would overwrite. A merge request `join` merges comes in only from the thread's branch, not
+# from a fork, and from a repository the change's block in the contribution policy names, where it
+# names any; from 4.16.0 pinned, where the policy says nothing of the change's repositories, the
+# thread waits at the join's step 1 and `--merge` refuses, until the block names it.
+#
+# THE LAUNCHED CODE SESSION, AND THE LAUNCH, AT EVERY PIN. With Write, Edit and NotebookEdit the
+# code session `exchange.py code` launches writes in its worktree, its element's folder in the
+# exchange, its scratchpad and the `allowed_dirs` its launch grants, which the launch filters and
+# says -- never the main checkout of the code, the documentation and its worktrees, the exchange,
+# Claude Code's folder, the state folder or the plugin --; never in a `.claude` folder at any depth,
+# a `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` or `.mcp.json`, nor in Claude Code's memory or
+# plans. A command written with `$'...'`, `$"..."` or a brace expansion is asked to be written
+# again, and a `test:` of a brief written so stops the first call. For every session the guard
+# judges, the shape of a repository is read from its files, names are compared regardless of case,
+# and a session not launched writes `.claude/skills/` and `.claude/rules/` only in its own
+# repository and its worktrees; the git the guard and the session-start hook start runs with no hook
+# and no fsmonitor, and the hook does nothing in the launched session and reads as documentation
+# only a main checkout, or a true worktree, of one. The launch keeps in the state folder an
+# inventory of the files Claude Code loads from the worktree by name -- the two settings files,
+# everything under a `.claude` folder, every `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md` and
+# `.mcp.json`, and the files of the worktree they name -- and compares them at `--launch`, at
+# `--resume` and at a first call made again: a difference is an alarm that names them. Every first
+# call puts the two settings files back to the base whole; an `env` that sets the framework's
+# variables is refused; a code repository whose `.git` is a file is refused, and its `.git` and
+# `config.worktree` are read before any git runs in it; the launch's git refuses the `ext` protocol;
+# a launch with no state is not resumed, and asks for a first call; a force push stops on a key that
+# differs from the state's; a stop proposes no rule with `*`, `?` or `[`; `integrate` follows no
+# link in the exchange, refuses on an alarm saved, and takes a run as ended only from the stop the
+# command wrote.
+#
+# THE LEVEL. MINOR. Something arrives -- an optional key, `product_roles`, and an optional field,
+# `unregistered_reason`; four files of a product, `contribution-policy.json`,
+# `expected-findings.yaml`, `STACK.md` and `COMMITMENTS.md` under `products/<p>/`; the locks by
+# area, the saved tips, the `area:` lines; commands and options of `work.py`, `validate.py
+# --landing` and `migrate.py --split` --; three checks are new, `CHG006`, `REG017` and `WK003`, all
+# at `warn` and from the pin, and none moves to `error`. No document stops validating under the
+# version it pins, but for two exceptions, declared as 4.15.0 declared its own. At every pin,
+# repairs of a tool that reads the history, which follow the plugin: `BR003`, an `error`, speaks
+# where it was silent on a number reserved for a thread that only a `joined:` line written inside
+# another thread gave as merged, and `BR006` on a change a join withdraws while such a thread holds
+# it, and no longer on one such a thread carried out; `LC006`, `PR005` and `LC001` speak, and
+# `LC009` no longer counts, on the commits of a thread that only a signature written inside it made
+# read as a join's. `BR006` and these are `warn`, but with `require_all: true` a new one without
+# its annotation is an `AN003`, and an annotation left without its finding an `AN001`, both
+# `error`, which stop `--merge`. From the pin, as a `depends_on` written before was in 4.15.0: a
+# `contribution-policy.json` or an `expected-findings.yaml` written under `products/<p>/` before
+# this version starts to be read -- what of the first no reader reads is a `CHG006`, which
+# `--finish` and `--merge` refuse; a row of the second out of place, or on nothing, is an `AN001`,
+# and a file of the second that does not parse, holds more than `expected` -- `require_all` too --
+# or holds it not as a list of whole rows, stops the validator, which `migrate.py` says --; a
+# `STACK.md` or a `COMMITMENTS.md` there is no longer a `LOC001`, and is read; a `product_roles`
+# written before, a `WK001` below, is read and gives its roles; an `unregistered_reason` written
+# before silences its decision's `REG014`; in the strict profile, `policy_hash` changes for a
+# request citing a change with a product's policy file, which is an `AUT001` where it does not
+# validate and an `AUT004` where the change's key is at the root too, and a root policy with no
+# `mandates` is no longer an `AUT001` -- a `no-chg` request is not refused for it, and one citing a
+# change with no block is an `AUT004`. STRICTLY BOTH ARE A MAJOR'S, AND THEY SHIP IN A MINOR: each
+# falls only on
+# what no command, template or skill of the framework wrote before this version -- a line or a
+# signature inside a thread, a file at a path nothing read, a field nothing wrote. Beside the
+# refusals of the two sections AT EVERY PIN above -- a main checkout not clean at `--merge`, a merge
+# request from a fork or from a repository the change's block does not name, a launch's alarms --
+# and `release` of a join's lock whose branch is there, a name it refused before as no
+# identifier, what refuses is `work.py`, from the pin, as the roles refused
+# in 4.14.0: a signature by somebody who does not hold `join` on what the join writes; a thread
+# whose change's block names no repository; a thread ready too late; several joins open and no sign;
+# an area another join holds; a true diff outside the locks held; a merge request behind its base or
+# in conflict with it; a contribution policy no reader reads, at `--finish` and at `--merge`;
+# `release` of a numbered join's lock, its branch kept here with commits the remote lacks, unsaved;
+# `sync` on a join's branch without `--who`. From the pin too, whether or not
+# `product_roles` is written, a refusal and `BR004` say beside the action the areas and the roles by
+# product that hold it there, none where none does, and the to-do's JSON carries the areas: the
+# outcomes stay the same.
+#
+# ADOPTION: each person updates the plugin first. An earlier plugin does not open a join while one
+# holds locks by area -- its fetch brings the locks, and git does not create the single lock beside
+# them --, and reads every step as «no join is open»; its `list` calls the branch of a join by area
+# kept in the clone closed; its hook says at every session that it is older than the pin. Then
+# `migrate.py --root <project>` and `--adopt`, in the additive mode on the branch of a join, which
+# takes the single lock, as before; it brings the sections `additive` -- the roles by product, joins
+# side by side, a parking branch landed by the next join on its areas -- and `review` -- a hotfix
+# read again by the next join on its areas -- of `AGENTS.md`, where they are still the template's
+# text. Rule 4 of `AGENTS.md`, the parking lot by product, and the two rows of its table of sources
+# on `STACK.md` and `COMMITMENTS.md` are no framework sections: where they are still the template's
+# text a person replaces them, on the same branch, committed before `--adopt`, and no check sees
+# them; once the adoption is committed `AGENTS.md` is reread and attested, as any living document.
+# `ci/branches.yml` and `ci/refs.yml` are copied again whole, by whoever holds `administer` -- the
+# first reads the areas of a landing and counts `.github/` and the products' annotations among what
+# wants `administer`, the second watches `salvataggio/` --, and a copy taken again is filled again:
+# its `OWNER`, its `ref:` and the project's own edits; copies of `ci/pull-request.yml` move `ref:`
+# to `v4.16.0`, and a copy of `ci/contribution.yml` its sha to the `framework_commit` `--adopt`
+# wrote; a `CODEOWNERS` copied from `ci/CODEOWNERS.example` gains
+# `/products/*/contribution-policy.json`. `work.py doctor` says a copy of `ci/branches.yml` or of
+# `ci/refs.yml` that differs from the pin's. A copy of `ci/branches.yml` from before reads a landing
+# by a role by product as a commit outside a join, opens its issue and validates it without the
+# join's branch: so `product_roles` is written only once the copies are those of 4.16.0, by whoever
+# holds `administer`, on the join that brings the version or a later one; one written before is read
+# as soon as the pin moves, and there too the copies come first. From the pin each change whose code
+# a join merges wants its block in
+# the contribution policy, naming its repository -- a project with no policy writes one --, or its
+# thread waits at the join's step 1: the join that adopts, or one before it, writes the blocks that
+# miss. Where a project runs the strict profiles, a code request opened before that join fails after
+# it with an `AUT001` and is rebased, as after any adoption. The split comes after, when the project
+# wants it, and never with `--adopt`: `migrate.py --split` on the branch of a join, its report shown
+# whole, and `--split --apply` by whoever holds `administer`; each file it creates carries an
+# `LC001`, and each root file it changes an `LC006`, until a person rereads and attests it. What the
+# move makes speak lands under «NEW», and `--adopt` waits until it is repaired or annotated -- an
+# `AN001` and a `CHG006`, which `--finish` refuses annotated or not, only repaired --: an `LC006` or
+# an `LC001` on the commits of a thread a signature written inside it made read as a join's; on a
+# file written under `products/<p>/` before, by one of the four names, an `AN001` on a row out of
+# place, a `CHG006`, a `REG017`. The annotations a move leaves with nothing to annotate go: those on
+# the `LOC001` of such a file, on an `LC009` only that signature made, on a `REG014` an
+# `unregistered_reason` silences, on the `WK001` of a `product_roles` written before; each is an
+# `AN001` under «NEW» until it goes.
+#
+# WHAT IS NOT HERE. Not done, by choice: an `AGENTS.md`, a glossary and an `ING` by product, one of
+# each staying at the root; a delegation by product, delegations staying the repository's; and a
+# join opened by itself for each product, whoever holds `join` on a product opening their own. For
+# later, from 4.15.0 and still open: a check of the cycles the `depends_on` of entries and of
+# mandates can make, and the case of the attestation among the behaviour cases.
+version: "4.16.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

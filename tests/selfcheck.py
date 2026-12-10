@@ -18863,7 +18863,9 @@ def _join_lands_threads():
                     "--format=%(trailers:key=Ricongiungimento-di,valueonly)").stdout.split()
         if len(signed) != 1:
             problems.append(f"join --finish run again signed the join {len(signed)} times")
-        (join / "fix.txt").write_text("a correction after the signature\n")
+        # On the product's area: from 4.16.0 pinned a join of `a` holds `prodotto:a` alone, and a
+        # correction at the root would be outside its locks, refused at `--finish`.
+        (join / "products" / "a" / "fix.txt").write_text("a correction after the signature\n")
         _commit_all(join, "a correction after --finish")
         _g(join, "push", "-q", "origin", "work/ricongiungimento-1")
         rc, out = _work(a, "join", "--who", "Owner", "--merge")
@@ -25895,7 +25897,7 @@ def _p14_hotfixes_by_area():
                 problems.append(f"after a whole landing with no `area:` line from the pin, at "
                                 f"{sorted(areas)}: {listed(p, areas)}, not {want}")
         # One onto a main line below the pin covers everything, as before 4.16.0.
-        (root / "framework.yaml").write_text(f"framework_version: {_previous_version()}\n",
+        (root / "framework.yaml").write_text(f"framework_version: {_previous_version(since)}\n",
                                              encoding="utf-8")
         _commit_all(root, "pin below 4.16.0")
         _p14_land(root, 13, {"products/q/again.md": "q\n"}, "completa")
@@ -27609,6 +27611,13 @@ def _join_unreserved_thread():
     # branch could correct. The join goes on without it; a thread merged keeps its numbers, and
     # `renumber` on the join's branch sends that case to whoever decides.
     problems = []
+    # The world pins the registry's version, and the lines `join` gives follow it: from 4.16.0
+    # pinned they carry the join's `--join <n>`, and a merged thread is left out by `join --drop`.
+    val = _load(VALIDATE, "validate_for_unreserved")
+    pin = {"framework_version": REGISTRY["version"]}
+    flag = " --join 1" if val.rules_hold(pin, val.AREA_LOCKS_SINCE) else ""
+    leave = (f"`join{flag} --drop a-ki-005`" if val.rules_hold(pin, val.PARTIAL_LANDING_SINCE)
+             else "`join --abandon`")
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         origin = tmp / "origin.git"
@@ -27664,7 +27673,7 @@ def _join_unreserved_thread():
                     ok=False).stdout
         if rc != 1 or "Not merged: work/a-ki-002 created KI-009 with no reservation of its " \
                 "own" not in out or "waits for a later join" not in out \
-                or "`join --who \"Owner\" a-ki-005`" not in out \
+                or f"`join --who \"Owner\"{flag} a-ki-005`" not in out \
                 or "joined: work/a-ki-002" in merged:
             problems.append(f"a thread with a number nobody reserved for it was not left out "
                             f"before merging (exit {rc}): {out[-500:]!r}")
@@ -27680,7 +27689,7 @@ def _join_unreserved_thread():
             return problems
         rc, out = _work(join, "renumber", reserved, "--who", "Owner")
         if rc != 2 or f"{reserved} comes from work/a-ki-005, which this join merged" not in out \
-                or "never renumbered at the join" not in out or "`join --abandon`" not in out:
+                or "never renumbered at the join" not in out or leave not in out:
             problems.append(f"renumber on the join's branch, of a number a merged thread "
                             f"created: exit {rc}: {out[-400:]!r}")
         if _g(a, "ls-remote", "--tags", "--refs", "origin", "refs/tags/id/KI-*",
