@@ -56,8 +56,9 @@ the main line pins is 4.12.0 or later, or none that reads: the registers are the
 working tree, which nobody brings forward there; with neither, the digest refuses, as the to-do
 does, and so does `--inventory` when a register's front matter does not parse there. The work
 proposed for hours in the documents is that of the threads the person named by `--who` holds,
-from when they took them, read from the claim tags, and, for whoever holds the join's claim, the
-join branch's own commits: the main line's history is nobody's work, and the code repositories
+from when they took them, read from the claim tags, and, on each join they opened -- the
+reservation of its number names them; from 4.16.0 pinned, possibly several --, its branch's own
+commits: the main line's history is nobody's work, and the code repositories
 are read as before. An item is closed when it lands, and the closing day proposed is the day the
 main line's first-parent commit that brought it was made.
 From the same version, in every mode, a change is an item of the product of its folder, and a
@@ -773,6 +774,7 @@ class Context:
     prefix: str = "work/"                # the main line's `branch_prefix`, where `base` is set
     people: set = field(default_factory=set)   # the main line's `people`, where it names any
     refreshed: dict | None = None        # whether the store was brought up to date, and why not
+    joins_by_area: bool = False          # the main line pins `AREA_LOCKS_SINCE`: several joins
 
 
 def prepare(root: Path, product: str | None, when: date, baseline: bool,
@@ -820,6 +822,7 @@ def prepare(root: Path, product: str | None, when: date, baseline: bool,
         ctx.base = line[0]
         ctx.people = v._branches.names(line[1].get("people"))
         ctx.prefix = str(line[1].get("branch_prefix") or "work/")
+        ctx.joins_by_area = v.rules_hold(pinned, v.AREA_LOCKS_SINCE)
     ctx.who = (who or "").strip() or None
     if ctx.who and ctx.people and ctx.who not in ctx.people:
         raise Refusal([f"`--who {ctx.who}` is not among the people .framework/work.yaml names "
@@ -2383,28 +2386,60 @@ def changed_text(repo: Path, sha: str, diff: str, skip: set[str]) -> str:
     return "\n".join(out)
 
 
+def _tags(ctx: Context, namespace: str) -> dict[str, dict]:
+    """The tags of one namespace this clone holds, each with the fields of its message and its
+    date as a Unix time (`at`)."""
+    B = load_validator()._branches
+    listed = git("for-each-ref", "--format=%(refname)%00%(taggerdate:unix)%00%(contents)%00%00",
+                 namespace.rstrip("/"), cwd=ctx.root).stdout
+    out: dict[str, dict] = {}
+    for record in listed.split("\x00\x00"):
+        name, _, rest = record.strip("\n").partition("\x00")
+        if not name:
+            continue
+        when, _, body = rest.partition("\x00")
+        out[name[len(namespace):]] = {**B.message_fields(body),
+                                      "at": int(when) if when.strip().isdigit() else 0}
+    return out
+
+
 def held_threads(ctx: Context) -> list[tuple[str, list[str], int, bool]]:
     """The branches `ctx.who` holds, read from the claim tags this clone has -- never from git's
     configuration --, each with the references that hold it here (the local branch, where this
-    machine has one, and the remote's), the moment the person took it, and whether it is the
+    machine has one, and the remote's), the moment the person took it, and whether it is a
     join's. A parking branch, which no claim names, is not read.
 
     The moment is the claim's own date, the earliest of the person's claims on that branch, as
     a Unix time: a thread taken again after it was abandoned goes on on its branch with the
     earlier holder's commits, and a claim points at the main line as it was when it was taken,
-    which holds none of them, so its target cannot tell them apart and its date can."""
+    which holds none of them, so its target cannot tell them apart and its date can.
+
+    A join's branch is the person's who opened it, as `list` and the to-do say it
+    (`branches.open_joins`): the reservation `id/ricongiungimento-<n>` names them, from that
+    tag's date, or, with no reservation, the oldest of its locks. Not by a lock alone: from
+    4.16.0 a `--widen` of another person writes a lock with that person's name, which would give
+    them the join's commits. With one lock, written by whoever opened it, as before 4.16.0, the
+    same as before."""
     B = load_validator()._branches
-    listed = git("for-each-ref", "--format=%(refname)%00%(taggerdate:unix)%00%(contents)%00%00",
-                 B.CLAIM_REF.rstrip("/"), cwd=ctx.root).stdout
+    claims = _tags(ctx, B.CLAIM_REF)
     taken: dict[str, int] = {}
-    for record in listed.split("\x00\x00"):
-        _, _, rest = record.strip("\n").partition("\x00")
-        when, _, body = rest.partition("\x00")
-        f = B.message_fields(body)
-        if f.get("who") == ctx.who and f.get("branch"):
-            t = int(when) if when.strip().isdigit() else 0
-            taken[f["branch"]] = min(taken.get(f["branch"], t), t)
+    for name, f in claims.items():
+        if B.lock_area(name) is None and f.get("who") == ctx.who and f.get("branch"):
+            taken[f["branch"]] = min(taken.get(f["branch"], f["at"]), f["at"])
     remote = ctx.base.split("/", 1)[0] if ctx.base and "/" in ctx.base else None
+    if any(B.lock_area(name) is not None for name in claims):
+        reserved = _tags(ctx, B.RESERVED_REF)
+        there = set()
+        if remote:
+            for ref in git("for-each-ref", "--format=%(refname)", f"refs/remotes/{remote}/",
+                           cwd=ctx.root).stdout.split():
+                there.add(ref[len(f"refs/remotes/{remote}/"):])
+        for branch, j in B.open_joins(claims, reserved, there, ctx.prefix).items():
+            if j.who != ctx.who:
+                continue
+            mark = reserved.get(f"{B.JOIN}{j.number}") if j.number is not None else None
+            at = mark["at"] if mark else min(c["at"] for c in j.locks.values())
+            taken[branch] = min(taken.get(branch, at), at)
     out = []
     for b in sorted(taken):
         refs = [r for r in (f"refs/heads/{b}", f"refs/remotes/{remote}/{b}" if remote else None)
@@ -2430,8 +2465,9 @@ def worked(ctx: Context, since: str) -> tuple[dict, list, list, dict, dict]:
 
     Where the registers are the main line's (`ctx.base`), the work proposed in the documents is
     the person's alone: on each thread they hold, what it has that the main line has not, from
-    the moment they took it, on the day each commit was written; on the join's branch, where
-    they hold the join's claim, its own commits, never those of the threads it merged. The main
+    the moment they took it, on the day each commit was written; on each join's branch they
+    opened -- from 4.16.0 pinned, possibly several (`read["joins"]`) --, its own commits, never
+    those of the threads it merged. The main
     line's history is nobody's work: read on its first parents, each with what it brought --
     the join's merge, with the messages of the commits it lands --, it gives the day an item
     landed, which is the day it closed. Elsewhere every reference, as before, and the day an
@@ -2446,7 +2482,11 @@ def worked(ctx: Context, since: str) -> tuple[dict, list, list, dict, dict]:
     landed: dict[str, dict[str, list]] = {}
     loose, repos = [], repositories(ctx)
     threads = held_threads(ctx) if ctx.base and ctx.who else []
-    joins = [b for b, _, _, join in threads if join]
+    # By number, as the to-do and `list` say them: the branches' order puts ricongiungimento-10
+    # before ricongiungimento-2.
+    joins = sorted((b for b, _, _, join in threads if join),
+                   key=lambda b: (int(re.search(r"(\d+)$", b).group(1))
+                                  if re.search(r"\d+$", b) else 0, b))
     read = ({"read": False, "why": "the registers are the working tree's: every reference is read"}
             if not ctx.base else
             {"read": False, "why": "no `--who`: the skill asks the name, never git's, and no "
@@ -2454,7 +2494,10 @@ def worked(ctx: Context, since: str) -> tuple[dict, list, list, dict, dict]:
             if not ctx.who else
             {"read": True, "main_line": ctx.base, "who": ctx.who,
              "branches": [b for b, _, _, join in threads if not join],
-             **({"join": joins[0]} if joins else {})})
+             **({"join": joins[0]} if joins else {}),
+             # From `AREA_LOCKS_SINCE` pinned on the main line, every join the person opened,
+             # the first of them `join` as before.
+             **({"joins": joins} if ctx.joins_by_area else {})})
     for repo in repos:
         if not repo.get("read"):
             continue

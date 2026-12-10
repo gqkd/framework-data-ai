@@ -339,7 +339,7 @@ A project is in the additive mode when `.framework/work.yaml` on its main line d
 rewritten on two branches would be a conflict only a person can settle. So during a thread
 nobody rewrites one: new files, new entries, lines in the logs and changes of state are
 written directly on the branch, and what a living document should say waits, as an effect in
-`_filoni/<slug>/effetti.md`, for the one moment shared documents change.
+`_filoni/<slug>/effetti.md`, for a join.
 
 The threads are computed, never drawn. `todo.py` reads the registers of the main line and
 puts in one thread what has to be written together: the work whose forecasts in `affects`
@@ -367,7 +367,9 @@ The join is run by whoever holds `join`: `work.py join` merges the ready threads
 its own, the living documents are rewritten there from the effects, the whole is reviewed before
 anybody decides, the changes are approved after the review, and `join --merge` lands it on the
 main line by a merge of its own, the one push of the main line the tooling makes, on the person's
-yes. The `contribute` skill carries all of it, commands included;
+yes. From 4.16.0 pinned, joins whose areas do not meet, two products for example, are open
+together, each on a branch of its own, and land one after the other; below, one join at a time.
+The `contribute` skill carries all of it, commands included;
 [`references/additive.md`](references/additive.md) is the rule, with what may still reach the main
 line outside a join and the actions and roles of who may do what.
 

@@ -153,7 +153,9 @@ is carried by hand (the framework's `cycle`, Step 6, *The launch*).
 > adds it.
 
 This project writes its documentation in threads that a script computes, each on a branch of
-its own, and lands them on the main line together, at a join. What each person may do is an
+its own, and lands them on the main line together, at a join -- where this project pins 4.16.0
+or later, or no version that reads, joins on areas that do not meet side by side, those of two
+products open together, each landing on its own. What each person may do is an
 action of the roles of `.framework/work.yaml` -- `write`, `implement`, `decide`, `join`,
 `administer` --, for the repository or, where this project pins 4.16.0 or later, or no version
 that reads, by product, on what the act writes, which the commands ask: take a decision only
@@ -167,7 +169,8 @@ mandatory updates below ask for, a step of a cascade -- is a pending effect in
 `_filoni/<thread>/effetti.md`. What belongs to no thread goes on a parking branch, which the
 person opens; the parking line of rule 4 too, which here waits for that branch: say it in the
 answer, and write it there. A parking branch is pushed only when what it carries is complete:
-from its first commit pushed, the next join lands it whole. Rule 5 for a living document, the mandatory
+from its first commit pushed, the next join lands it whole -- where this project pins 4.16.0 or
+later, or no version that reads, the next on its areas. Rule 5 for a living document, the mandatory
 updates and the Definition of Done below hold here as effects: a change is done on a thread
 when its effects are written, and `verified` is for whoever runs a join, there. Where this
 project pins 4.13.0 or later, or no version that reads, a thread does not write its change
@@ -209,7 +212,8 @@ fix or to bring to the join, whose review is whole and comes before anybody deci
 keeps up to three passes: it reaches no join. A hotfix's brief, written in its lightning join,
 has one, and keeps it -- where this project pins 4.13.0 or later, or no version that reads, also
 one written again on another machine that launches an approved hotfix, and one with `no-chg`,
-whose change is written later --: the next join with the whole review reads the `CHG` again, and its
+whose change is written later --: the next join with the whole review -- where this project pins
+4.16.0 or later, or no version that reads, the next on its areas -- reads the `CHG` again, and its
 delivery when it comes (the framework's `cycle`, *A hotfix*). Where this project pins 4.13.0 or
 later, or no version that reads, a brief whose *Commands* the person changes at the launch
 proposed has one pass more, on the commands changed and what they grant alone, whatever passes it

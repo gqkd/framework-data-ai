@@ -250,7 +250,8 @@ def landed_areas(body: str) -> frozenset | None:
     """The areas the `area:` lines of a landing's message say, each the rest of its line -- not
     split as `marked_lines` splits, since a folder's name may hold a space --; None where the
     message has none: a landing before 4.16.0, by hand, or by an older plugin, read as
-    everything."""
+    everything by who signed it -- and by `work.py`'s walk of the hotfixes to review as
+    reviewing everything below 4.16.0 pinned on its first parent, nothing from it."""
     found = [line[len(AREA_LINE):] for line in body.splitlines() if line.startswith(AREA_LINE)]
     return frozenset(found) if found else None
 
@@ -1652,3 +1653,72 @@ def read_area(text) -> str | None:
     if t.startswith(AREA_CODE):
         return t if REPOSITORY_ID.fullmatch(t[len(AREA_CODE):]) else None
     return None
+
+
+@dataclass(eq=False)
+class Join:
+    """A join open, as the locks the last fetch brought say it (`open_joins`): its branch, its
+    number -- None where the `branch:` of its locks is not a join's, which holds and is never
+    chosen --, its locks by name, each with its message, who opened it and since when -- the
+    reservation `id/ricongiungimento-<n>`'s, or the oldest lock's where it has none --, and
+    whether its branch is on the remote (`remote`): one that is not, left by a race (`work.py`'s
+    `_join_abandon`), holds its areas until `join --abandon --join <n>` takes its locks off."""
+    branch: str
+    number: int | None
+    locks: dict
+    who: str
+    when: str
+    remote: bool
+
+    @property
+    def single(self) -> bool:
+        """It holds the single lock, every area: a join of before 4.16.0, or one opened with
+        nothing declared, or what writes the configuration."""
+        return JOIN_LOCK in self.locks
+
+    @property
+    def areas(self) -> frozenset:
+        return frozenset({AREA_ALL}) if self.single else \
+            frozenset(a for a in map(lock_area, self.locks) if a)
+
+    def holds(self, area: str) -> bool:
+        """Whether it holds `area`: every one with the single lock; else the area's own lock, and
+        never everything nor an area with no name of ref."""
+        name = lock_name(area)
+        return self.single or (name is not None and name != JOIN_LOCK and name in self.locks)
+
+    def flag(self) -> str:
+        return f" --join {self.number}" if self.number is not None else ""
+
+    def said(self) -> str:
+        return (f"{self.branch}" + (f" (`--join {self.number}`)" if self.number is not None else "")
+                + f", by {self.who} since {self.when}, holding "
+                + (f"every area (`{CLAIM_REF[len('refs/tags/'):]}{JOIN_LOCK}`)" if self.single
+                   else ", ".join(f"`{a}`" for a in sorted(self.areas)) or "nothing")
+                + ("" if self.remote else " -- its branch is not on the remote"))
+
+
+def open_joins(claims: dict, reserved: dict, on_remote, branch_prefix: str) -> dict[str, Join]:
+    """The joins open, by branch, from the claims and the reservations as the last fetch left
+    them, each `{name under claim/ or id/: the fields of its message}` (`message_fields`): every
+    lock (`lock_area`), grouped by the `branch:` of its message; `on_remote`, the branches the
+    remote has. Its number is read from the branch, `<branch_prefix>ricongiungimento-<n>`, and
+    who opened it and since when from the reservation of that number, or the oldest lock where
+    there is none. Both forms are read whatever the pin: a join opened by a plugin before 4.16.0
+    holds the single lock, every area. Pure: `work.py`'s `list` and steps, the to-do and the
+    digest name the same person for the same join."""
+    groups: dict[str, dict] = {}
+    for name, c in claims.items():
+        if lock_area(name) is not None:
+            groups.setdefault(str(c.get("branch", "")), {})[name] = c
+    remote = set(on_remote)
+    out: dict[str, Join] = {}
+    for branch, locks in sorted(groups.items()):
+        short = branch[len(branch_prefix):] if branch.startswith(branch_prefix) else ""
+        m = re.fullmatch(rf"{re.escape(JOIN)}(\d+)", short)
+        mark = reserved.get(short) if m else None
+        first = mark or min(locks.values(), key=lambda c: str(c.get("when", "")))
+        out[branch] = Join(branch, int(m.group(1)) if m else None, dict(sorted(locks.items())),
+                           str(first.get("who", "?")), str(first.get("when", "?")),
+                           branch in remote)
+    return out

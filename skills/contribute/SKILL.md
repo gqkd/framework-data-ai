@@ -59,6 +59,20 @@ clears --; the effects waiting, per document; what a join brought and nobody has
 branches without claims, abandoned; from 4.12.0 the hotfixes approved, which are no thread to take
 -- from 4.13.0 each with the name of its parking branch and whether it is open: whoever launches
 its code opens it, and it is the claim (*The hotfix*).
+From 4.16.0 pinned on the main line, or no version that reads, the to-do also shows the joins
+open side by side (*The join*, *Joins side by side*), under *Joins open*: each with its branch,
+who opened it, since when, its areas -- `every area` for the single lock -- and the threads it
+merged; one whose branch the remote no longer has with the line that lets its locks go; and,
+beside a thread or a parking branch ready, where it stands: `in ricongiungimento-<n>`, where that
+join merged it, or `after ricongiungimento-<n>`, with who opened it, where a join open holds an
+area it forecasts -- it waits for that join to land, or enters it before that join's review has
+spent a pass, `join --join <n> --who "<name>" <thread>` by whoever runs that join, which the
+to-do gives only in the clone that has that join's branch, since another clone does not see what
+the join merged before `--finish` pushes it --; with neither, `join` would open a new join for it.
+The join's state is by area, a line for each under `Join:`, and what waits after a join names
+the joins, or the areas, that release it; a hotfix approved has beside it the areas of its
+`CHG`. `list` says the same joins, the branch of each with its `locks:`. Recommend a join by
+area, to whoever holds `join` on it: say which areas, and which threads it lands.
 Recommend one thread, and say why: the oldest decision first when the person holds `decide`,
 otherwise the thread whose work unblocks the most -- the to-do, with `--who`, says beside each
 thread to take whether it is theirs. Taking a thread wants an action of the main line's roles
@@ -97,12 +111,13 @@ thread abandoned -- its branch there, its claims gone -- is taken again on its b
 work half done that `open` lists. For what belongs to no thread -- new information, a new
 entry, a line in `LOG`, parking lines -- `open --who "<name>" --branch <slug>` with no element
 opens a parking branch, written and checked as a thread is. It is one short piece of work:
-`open` pushes it empty, and from its first commit pushed it is ready and the next join lands it
-whole -- but, from 4.13.0, a hotfix's, `hotfix-...`, which is ready with the line of its merge
-request and lands once its code is merged (*The hotfix*). So commit, and bring the main line in
-with `sync --no-push`, until it is complete, and push then. Given up, delete it on the remote
-(`git push origin --delete <branch>`) and here. It forecasts nothing, so the join shows every
-effect it wrote as outside the forecast.
+`open` pushes it empty, and from its first commit pushed it is ready and the next join -- from
+4.16.0 pinned on the main line, or no version that reads, the next on its areas (*When the thread
+is done*) -- lands it whole -- but, from 4.13.0, a hotfix's, `hotfix-...`, which is ready with
+the line of its merge request and lands once its code is merged (*The hotfix*). So commit, and
+bring the main line in with `sync --no-push`, until it is complete, and push then. Given up,
+delete it on the remote (`git push origin --delete <branch>`) and here. It forecasts nothing, so
+the join shows every effect it wrote as outside the forecast.
 
 **A thread with a change, and its code.** Below 4.13.0 pinned, the usual way is that whoever
 takes a thread with a `CHG` also runs its code session, on the same machine: the exchange is
@@ -450,7 +465,17 @@ computes only below 4.11.0, when its entries are closed, and the change goes bac
 line for the next round. The to-do then lists it as ready. A mandate's thread is the mandate
 alone, from 4.11.0 pinned, and once it is ready and pushed the next join opened on the threads
 ready lands it, whatever else is open; one already open, or one that names its threads without
-it, does not. Below 4.13.0 pinned it is ready once its code is merged: write it `implemented`
+it, does not. From 4.16.0 pinned on the main line, or no version that reads, a join open on its
+areas takes it too, before that join's review has spent a pass, by whoever runs that join:
+`join --who "<name>" <thread>` where that join holds every area of the thread, or
+`join --join <n> --who "<name>" <thread>` where it holds part of them, which takes the locks of
+the rest first. Otherwise the thread waits for that join, which the to-do says,
+`after ricongiungimento-<n>`: the next join opened on the threads ready leaves it out, and once
+that join has landed the next on its areas lands it. Its areas are those its diff, its effects
+and its merge request write, with those of its change and of each `KI` that change alone
+repairs, which the join writes at step 5 -- a `KI` of the root's `OPEN.md` is the root's, which wants `join` for the
+repository --; a parking branch's, those its diff and its effects write. Below 4.13.0 pinned it
+is ready once its code is merged: write it `implemented`
 on the branch, close each `KI` the to-do says it repairs -- `status: decided`, `closed_by` the
 change --, and push, at once. Those `KI` are not claimed, so `list` says your branch changes
 them without a claim. Close one only when the to-do lists your mandate alone
@@ -490,12 +515,13 @@ propose to leave out the threads that write them, naming the others, or to ask w
 `join` there to run the join; a join open whose real diff writes outside the person's areas is
 signed, taken a thread off or abandoned only by whoever holds `join` there. One join at a time, on
 a branch of its own -- from 4.16.0 pinned on the main line, or no version that reads, one at a
-time on each area, the joins of different products open together (*Joins side by side*, below)
---. You run it, commands included: the person says "let's run the join" and
-answers only what is theirs -- the approvals, a conflict, the choices of form, the list to anchor,
-which mandates no thread holds have their code merged, the stages of a roadmap, and from 4.13.0
-whether code on a forge `join` does not call is merged and how to merge where the project does not
-say -- and gives the yes that lands it. Without the sandbox you run every command below, `--merge`
+time on each area: joins whose areas do not meet, those of different products, are open
+together, each in its own worktree and its own session (*Joins side by side*, below) --. You run
+it, commands included: the person says "let's run the join" and answers only what is theirs --
+the approvals, a conflict, the choices of form, the list to anchor, which mandates no thread
+holds have their code merged, the stages of a roadmap, and from 4.13.0 whether code on a forge
+`join` does not call is merged and how to merge where the project does not say -- and gives the
+yes that lands it. Without the sandbox you run every command below, `--merge`
 only after that yes. With it, the commands that reach the remote or write beside the repository --
 `join` and its `--finish`, `--merge`, `--close` and `--abandon`, `sync` and, from 4.16.0 pinned,
 or no version that reads, `join --from <n>`, the resumption of a join abandoned,
@@ -527,8 +553,11 @@ takes them when it opens the join, all or none, as locks: tags on the remote at 
 join's reservation `id/ricongiungimento-<n>`, `claim/ricongiungimento/prodotto/<folder>`,
 `claim/ricongiungimento/piattaforma`, `claim/ricongiungimento/radice` and
 `claim/ricongiungimento/codice/<id>`, each `:` of the id written `/`. It takes those its threads
-will write, forecast from their diffs, their effects and their merge requests, and those each
-`--widen <area>` adds. A join that writes several products holds each of them, and keeps out only
+will write, forecast from their diffs, their effects and their merge requests -- but a hotfix's,
+whose code comes in merged already -- and from what it writes for them at step 5: the change of a
+mandate's thread or of a hotfix's parking branch written `implemented`, and each `KI` that change
+alone repairs closed, in the register that declares it; and those each `--widen <area>` adds. A
+join that writes several products holds each of them, and keeps out only
 the joins on those. A join that writes the configuration -- `framework.yaml`, `.framework/`,
 `.github/` and the framework's sections of the root's `AGENTS.md` among it --, a code repository
 nobody declares or an area whose lock would be no name git takes, and a join with no thread that
@@ -580,9 +609,14 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    the main line, or no version that reads, in a join by area the entries inside its areas, the
    rest named in one line, left for a join that holds theirs -- and the hotfixes the whole
    review reads outside the diff -- approved by a join with one pass since the last one signed
-   `Revisione: completa` --, then merges the threads one by one, in the same run. From 4.14.0
-   pinned, or no version that reads, it shows first and apart the decisions a thread brings to
-   `accepted` whose `approvers` names nobody who holds `join`: taken by a role that holds
+   `Revisione: completa`; from 4.16.0 pinned on the main line, or no version that reads, those of
+   its areas, the areas of the file of each `CHG`, until a join signed so lands whose `area:`
+   lines name them -- neither `area: tutto`, which a join of views alone writes, nor a landing
+   with no `area:` line covers one there --, each `- <CHG>, approved by <join>, <areas>`, and
+   `join --widen <area>` lists
+   those of the area it adds --, then merges the threads one by one, in the same run. From
+   4.14.0 pinned, or no version that reads, it shows first and apart the decisions a thread
+   brings to `accepted` whose `approvers` names nobody who holds `join`: taken by a role that holds
    `decide` alone, they come in without a yes -- where the person does not agree, or the review
    finds substance on one, that thread stays out until it is talked over, taken off by
    `join --drop <thread>` from 4.16.0 pinned on the join's branch, or no version that reads,
@@ -929,15 +963,16 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
 6. **The check, and the landing.** `check` once more; then `join --finish --who "<name>"
    --review full`, which removes `_filoni/`, signs the branch and writes beside the signature
    `Revisione: completa` -- the review it had, which tells the next join which hotfixes are still
-   to read whole; `--review one-pass` in a lightning join, and with no `--review` the mark of the
-   last signature -- one pass where the join approved a hotfix after it --, or one pass where
-   there is none. From 4.16.0 pinned on the main line when the join opened, or no version that
-   reads, `--finish` signs nothing, and `--merge` lands nothing, while the join writes an area
-   whose lock it does not hold: `check` says so before (*a join grown past its areas*, below).
-   From that pin `--finish` also lets go, in the same push that signs, the locks of the areas its
-   true diff does not write -- a `--widen` of more than it wrote, a thread left out once its
-   areas were taken -- so that another join may take them, and `check` and `list` name them
-   before; a join that writes no area keeps its locks.
+   to read whole, from 4.16.0 pinned on the main line, or no version that reads, on the areas
+   the `area:` lines of its landing name; `--review one-pass` in a lightning join, and with no
+   `--review` the mark of the last signature -- one pass where the join approved a hotfix after
+   it --, or one pass where there is none. From 4.16.0 pinned on the main line when the join
+   opened, or no version that reads, `--finish` signs nothing, and `--merge` lands nothing, while
+   the join writes an area whose lock it does not hold: `check` says so before (*a join grown
+   past its areas*, below). From that pin `--finish` also lets go, in the same push that signs,
+   the locks of the areas its true diff does not write -- a `--widen` of more than it wrote, a
+   thread left out once its areas were taken -- so that another join may take them, and `check`
+   and `list` name them before; a join that writes no area keeps its locks.
    Read the `BR` findings it prints back to the
    person, in plain words, and ask "procedo?". The person's yes in the chat is the gesture that
    lands the join, with their name, and you never give it in their place: then `join --merge
@@ -962,11 +997,14 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    `in-arrivo/`. A join abandoned has moved nothing out of `in-arrivo/`.
 
 When it goes wrong:
-- **the main line moved before `--merge`**, which refuses: `sync` in the join's worktree -- from
+- **the main line moved before `--merge`**, which refuses -- from 4.16.0 pinned on the main line,
+  or no version that reads, the usual case of the second of two joins open side by side, once the
+  other has landed --: `sync` in the join's worktree -- from
   4.16.0 pinned on the join's branch, or no version that reads, `sync --who "<name>"`, which
   wants `join`, `--no-push` too, since only whoever runs the join works its branch --, `check`,
-  `--finish` again with the same `--review`, the `BR` read back and "procedo?", and after the yes
-  `--merge` again;
+  `--finish` again with the same `--review`, the `BR` read back and "procedo?" again, even where
+  what the join lands has not changed: the yes the person gave was for the signature they saw,
+  and `--finish` has made another. After the yes, `--merge` again;
 - **the main line moved while `--merge` pushed**: first `git -C <main checkout> reset --keep
   HEAD~1`, as `--merge` says -- with the sandbox it writes outside the session's worktree, and is
   the person's --, then as above;
@@ -983,6 +1021,21 @@ When it goes wrong:
   since step 1, or closed: `join --drop <thread>`, from 4.16.0 pinned on the join's branch, or no
   version that reads (*a thread to take off the join open*, below), and below `join --abandon`;
   the next join reads its commits, or the thread waits for its new delivery;
+- **a merge request behind its base at `--merge`** -- something merged into that base since step
+  1, a hotfix's code, say, and the base wants its merge requests up to date --: from 4.16.0
+  pinned on the main line, or no version that reads, `--merge` reads each merge request again
+  before it merges any, and one behind its base, or in conflict with it, stops it, saying the
+  link `is behind its base`, or `is in conflict with its base`, and
+  `Nothing was merged on the forge, and the documentation did not land.` The way out is a new
+  delivery: whoever holds the thread brings the code up to date (*The code behind its base*),
+  then the join is abandoned, `join --abandon --join <n> --who "<name>"` (*a join that will not
+  land*, below), and resumed, `join --from <n> --who "<name>"`, which merges the thread at the
+  head of its new delivery, with a review of its own -- the lines it gives, the person's. A
+  state the forge has not worked out yet it leaves to the forge, as before; and what it reads is
+  the forge before the first merge: a merge request that a merge of the same `--merge` puts
+  behind, on the same base, the forge refuses at its merge, as above, what was merged staying
+  merged and said. Below that pin the
+  forge refuses it at its merge, as above, after the merge requests merged before it;
 - **a merge request `join` does not merge**, from the plugin of 4.16.0, found at `--merge`
   before any merge -- of another branch, from a fork, from a repository the change's block does
   not name or, from 4.16.0 pinned, or no version that reads, one the policy says nothing of, a
@@ -1044,10 +1097,15 @@ When it goes wrong:
   the branch and the lock and keeps nothing. From 4.16.0 pinned on the main line, or no version
   that reads, `--abandon` and `--close` read the locks again after their push, and take off a
   lock another clone took for the join meanwhile with `join --widen <area>`; where that second
-  push does not go, or a join's locks stay on the remote with its branch gone -- `list` says it
-  --, `join --abandon --join <n> --who "<name>"` takes off its locks alone where its tip is kept
-  already or this clone has no branch of it, and otherwise keeps this clone's branch in
-  `salvataggio/ricongiungimento-<n>` first, as every abandon, which `join --from <n>` resumes;
+  push does not go, or a join's locks stay on the remote with its branch gone -- `list` says the
+  join `has no branch on` the remote, and gives the line --, `join --abandon --join <n> --who
+  "<name>"`, the person's, takes off its locks alone where its tip is kept already or this clone
+  has no branch of it, and otherwise keeps this clone's branch in `salvataggio/ricongiungimento-<n>` first, as
+  every abandon, which `join --from <n>` resumes. At every pin, `work.py release <lock> --who
+  "<name>"` -- `ricongiungimento`, `ricongiungimento/prodotto/<folder>` and the like, `--theirs`
+  for somebody else's -- takes off a join's lock whose branch is not on the remote, the line
+  `list` gives, with the names, below that pin and for the locks of a branch that is no join's,
+  and refuses one whose branch is there;
 - **a join abandoned, to take up again**, where the person wants it: from 4.16.0 pinned, or no
   version that reads -- read on the saved tip --,
   `python3 "$F/work.py" --root <documentation> join --from <n> --who "<name>"`, the person's under
@@ -1218,9 +1276,10 @@ hotfix", and you carry the lightning join, with the commands as for any join
    for `repository:platform:…`, so that the lightning join keeps no other product waiting and
    whoever holds `join` on those areas opens it; where the block goes in the root's
    `.framework/contribution-policy.json`, no `--widen <area>`, and it holds every area
-   (*Joins side by side*, above) --; the hotfixes it lists to review in full are not this
+   (*Joins side by side*, above) --; the hotfixes it lists to review in full -- from 4.16.0
+   pinned on the main line, or no version that reads, those of its areas -- are not this
    join's, whose one pass reads the hotfix alone: they wait for the next join with the whole
-   review;
+   review, from that pin the next on their areas;
 2. in its worktree, the `SIG` in the `LOG` where the signal is not there yet, the `ICG` with its
    true classification and a short `CHG` deriving from the signal, with its three
    sections, `hotfix: true` and its `affects`, each number reserved as you reserve any; where the
@@ -1254,16 +1313,23 @@ hotfix", and you carry the lightning join, with the commands as for any join
    citing the `CHG`. The join's worktree, which `--merge` says to remove, is removed once the
    session started in it is closed, since the guard reads its folder from there.
 
-The next join with the whole review reads its `CHG` again, and its delivery when it comes; the
-brief keeps its one pass, but for the one more on its *Commands* where the person changes them at
-the launch proposed and, from 4.14.0 pinned, or no version that reads, the one on what the
-person's answers to its review rewrote (`cycle`, Step 6). `join` lists the `CHG`, from the
-`Revisione:` line `--finish` writes, until a join signed `Revisione: completa` lands. After the
-lightning join a hotfix is no thread to take: the to-do lists it apart, `open` refuses it -- from
-4.13.0 naming its parking branch, the claim of whoever launches its code --, a mandate on the same
-code prefixes waits for it, and whoever runs the first join after its code is merged writes it
-`implemented` there, at step 5, with the known issues it repairs; the to-do says the days since
-each was approved. An objection on a hotfix already in production is a new `CHG` deriving from it,
+The next join with the whole review reads its `CHG` again, and its delivery when it comes -- from
+4.16.0 pinned on the main line, or no version that reads, the next join with the whole review on
+its areas, the areas of the file of its `CHG`, `prodotto:<p>` for one in `products/<p>/changes/`,
+read whole by whoever runs that join, even where they ran the lightning join too, as when one
+person runs every join --; the brief keeps its one pass, but for the one more on its *Commands*
+where the person changes them at the launch proposed and, from 4.14.0 pinned, or no version that
+reads, the one on what the person's answers to its review rewrote (`cycle`, Step 6). `join`
+lists the `CHG`, from the `Revisione:` line `--finish` writes, until a join signed
+`Revisione: completa` lands -- from that
+pin, one whose `area:` lines name the hotfix's areas: a join with the whole review on other areas
+leaves it listed, and so do `area: tutto` and a landing with no `area:` line --. After the
+lightning join a hotfix is no thread to take: the to-do lists it apart, `open` refuses it -- from 4.13.0 naming its parking branch, the claim of whoever launches
+its code --, a mandate on the same code prefixes waits for it, and whoever runs the first join
+after its code is merged -- from 4.16.0 pinned on the main line, or no version that reads, the
+first on its areas -- writes it `implemented` there, at step 5, with the known issues it
+repairs; the to-do says the days since each was approved. An objection on a hotfix already in
+production is a new `CHG` deriving from it,
 never a withdrawal; one whose code will not reach production whoever runs a join withdraws there,
 `withdrawn_by` the `DEC` that says so, and the mandates it held stop waiting, the known issues it
 repairs threads to take again; its parking branch, which lands only once the code is merged,
@@ -1285,9 +1351,12 @@ and `integrate` would find it delivered and not on the branch --, and only then 
 brought onto the branch. An image is not read:
 what a screenshot shows enters as it is. Then commit, close the launch with `integrate <CHG>` on
 the branch, and push. The branch lands at the first join after its code
-is merged, whoever runs it -- merged at another head, its commits read as a thread's --, and until
-then it waits; there whoever runs it carries the verification and the link from the delivery
-folder into the change's §Verification at step 2, a text the review reads, and writes the change
+is merged -- from 4.16.0 pinned on the main line, or no version that reads, the first on its
+areas: those of its `CHG` and of the known issues it repairs, which that join writes, so that a
+`KI` of the root's `OPEN.md` makes it a join of the root's too --, whoever runs it -- merged at
+another head, its commits read as a thread's --, and until then it waits; there whoever runs it
+carries the verification and the link from the delivery folder into the change's §Verification
+at step 2, a text the review reads, and writes the change
 `implemented` at step 5, with the known issues it repairs. A parking branch named `hotfix-...` is
 read as a hotfix's, landing only
 with that line: open no other one so, and work on one opened so before the adoption goes on a
@@ -1307,16 +1376,24 @@ delivered, which `EXC002` reports once the hotfix is `implemented`. They close i
 to-do shows its parking branch taken and this machine has no worktree of that branch beside the
 documentation -- somebody else opened it, elsewhere.
 
-With a join already open: where its whole review is done -- step 4, the corrections read again
-included --, the hotfix is written on it, reviewed in one pass on the hotfix alone, and the join
-closed at once, `--review one-pass`. Where it is not, the hotfix goes the way of the next
+With a join already open -- from 4.16.0 pinned on the main line, or no version that reads, only
+a join open on the hotfix's areas: where the change's block goes in its product's
+`products/<p>/contribution-policy.json`, a join that holds that product, or every area, while
+beside a join open on other areas the lightning join, `--widen prodotto:<p>` (step 1), opens on
+its own and goes as above; where the block goes in the root's
+`.framework/contribution-policy.json`, any join open, since the lightning join then holds every
+area, which it takes only with no other join open --: where its whole review is done -- step 4,
+the corrections read again included --, the hotfix is written on it, reviewed in one pass on the
+hotfix alone, and the join closed at once, `--review one-pass`. Where it is not, the hotfix goes
+the way of the next
 paragraph; where that way is closed -- a contribution policy for the code with no
 `exception_reviewers`, where `no-chg` never passes (`AUT006`) --, say how far the review is, and
 whoever runs the join chooses: finish it, where it is near the end, and the hotfix enters there;
 or `join --abandon` and the lightning join, the threads staying ready for the join after, what was
 rewritten written again.
 
-When nobody who holds `join` can be reached, or the join open is not reviewed whole, the code goes
+When nobody who holds `join` can be reached, or the join open -- from 4.16.0 pinned on the main
+line, or no version that reads, the join open on its areas -- is not reviewed whole, the code goes
 with `no-chg: hotfix <reference>` in its merge request; below 4.13.0 pinned, at the first join
 whoever runs it writes, at step 2, the `SIG`, the `ICG` and a `CHG` with `hotfix: true` that says
 it was authorized after, approved and written `implemented` at step 5. From 4.13.0 pinned, or no
@@ -1384,4 +1461,6 @@ also the merge requests merged on the forge, and those that wait, each with its 
 abandoned, from 4.16.0 pinned on its branch, or no version that reads, its saved tip and the line
 `join --from <n>` that resumes it.
 Then the two closing blocks the preamble describes, last. The next steps are derived: the to-do's
-threads to take, the thread that waits for this one, the join when the to-do suggests one.
+threads to take, the thread that waits for this one, the join when the to-do suggests one -- from
+4.16.0 pinned on the main line, or no version that reads, on which areas, and the joins open
+beside it.

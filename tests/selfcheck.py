@@ -24471,14 +24471,15 @@ def _p13_safe(fn):
 
 
 def _p13_world(tmp: Path, pinned: str, sara: bool = False, anchor: bool = False,
-               root_entry: bool = False) -> tuple[Path, Path, Path]:
+               root_entry: bool = False, extra: dict | None = None) -> tuple[Path, Path, Path]:
     """A remote and two clones of it, `a` for Owner and `b` for Bea, in the additive mode pinned at
     `pinned`, both holding `join` for the repository; with `sara`, sara product owner of `p` alone.
     The products `p` and `q`, each with its manifest; four threads ready, `p-ki-001`, `p-ki-003`
     and `p-ki-007` on `products/p/OPEN.md`, the last writing the root's `STACK.md` too, and
     `q-ki-002` on `products/q/OPEN.md`; with `anchor`, `KI-009` of `q` with no `affects` too, which
     the to-do keeps to be anchored at a join; with `root_entry`, `KI-020` in the root's `OPEN.md`,
-    `products: [p]` and no `affects`, kept the same way."""
+    `products: [p]` and no `affects`, kept the same way. `extra`, files written on the main line
+    before the threads open, over those above (step 14)."""
     origin = tmp / "origin.git"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
                    env={**os.environ, **_WORK_ENV})
@@ -24501,6 +24502,8 @@ def _p13_world(tmp: Path, pinned: str, sara: bool = False, anchor: bool = False,
     seed.write("STACK.md", _p10_stack({"query-engine": ("DuckDB", "[all]")}))
     if root_entry:
         seed.write("OPEN.md", _register({"KI-020": {"status": "open", "products": "[p]"}}))
+    for rel, text in (extra or {}).items():
+        seed.write(rel, text)
     seed.validate("--emit-index")
     seed.commit("base", "2026-06-01T09:00:00+02:00")
     seed.git("remote", "add", "origin", str(origin))
@@ -25531,6 +25534,904 @@ def _p13_texts():
                      station):
         problems.append("references/workstation.md does not count `join --widen` among the "
                         "steps of `join` that reach the remote")
+    return problems
+
+
+# --- 4.16.0 passo 14, P4-P6: il to-do, list e il digest con più ricongiungimenti, la hotfix per area ---
+
+
+def _p14_change(i: str, products: str = "[p]", hotfix: bool = False, derives: str = "") -> str:
+    """A change approved, of `products`, with `hotfix: true` where asked."""
+    meta = dict(schema="framework/change-contract/v1", artifact_type="change-contract",
+                lifecycle="immutable", status="approved", id=i, products=products, owners="[o]",
+                created="2026-06-01", approvers="[Owner]")
+    if hotfix:
+        meta["hotfix"] = "true"
+    if derives:
+        meta["derives_from"] = derives
+    return _fm(**meta) + f"# {i} title\n"
+
+
+def _p14_root_register(entries: dict) -> str:
+    """The root's `OPEN.md`: its entries, each with the fields given, and the union."""
+    rows = "".join(f"  {k}:\n" + "".join(f"    {f}: {val}\n" for f, val in fields.items())
+                   for k, fields in entries.items())
+    return ("---\nschema: framework/open-register/v1\nartifact_type: open-register\n"
+            "lifecycle: living\nstatus: active\nproducts: [all]\nowners: [o]\n"
+            "created: 2026-06-01 09:00\nlast_review: 2026-06-01 09:00\n"
+            + ("entries:\n" + rows if rows else "entries: {}\n")
+            + "---\n\n# Open\n\n" + "".join(f"### {k} · {k.lower()} title\n\n" for k in entries)
+            + "## Union\n\n<!-- generated: open-union -->\nold union\n<!-- /generated -->\n")
+
+
+def _p14_on_main(clone: Path, files: dict, msg: str, gone=()) -> None:
+    """`files` written and `gone` removed on the main line of `clone`, the views regenerated,
+    committed and pushed."""
+    for rel, text in files.items():
+        (clone / rel).parent.mkdir(parents=True, exist_ok=True)
+        (clone / rel).write_text(text, encoding="utf-8")
+    for rel in gone:
+        (clone / rel).unlink()
+    subprocess.run([sys.executable, str(VALIDATE), "--root", str(clone), "--emit-index"],
+                   capture_output=True, env={**os.environ, **_WORK_ENV})
+    _commit_all(clone, msg)
+    _g(clone, "push", "-q", "origin", "main")
+
+
+def _p14_todo(where: Path, *extra: str) -> str:
+    r = subprocess.run([sys.executable, str(TODO), "--root", str(where), *extra],
+                       capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+    return r.stdout + ("" if r.returncode == 0 else f"\n(exit {r.returncode}) {r.stderr[-600:]}")
+
+
+def _p14_todo_json(where: Path) -> dict:
+    try:
+        return json.loads(_p14_todo(where, "--json"))
+    except ValueError:
+        return {}
+
+
+def _p14_runner(problems: list):
+    """`work.py` run in a clone, its exit and what it says compared with what is wanted."""
+    def run(where, args, want, says=(), absent=(), why="", env=None):
+        rc, out = _work(where, *args, env=env)
+        if rc != want or not all(s in out for s in says) or any(s in out for s in absent):
+            problems.append(f"{why}: exit {rc}, expected {want}, saying {list(says)}"
+                            + (f" and not {list(absent)}" if absent else "")
+                            + f": {out[-900:]!r}")
+        return out
+    return run
+
+
+@check("from 4.16.0 the to-do knows the joins open: a thread merged in one is in it, one ready on its areas is after it, and the join's state is by area")
+@_p13_safe
+def _p14_todo_knows_the_joins():
+    # P5: the to-do says each join open with its areas, where each thread ready stands -- in the
+    # join that merged it, after one whose areas its forecast meets, which is where `join`
+    # refuses a new one --, and the state of a new join by area. A clone without the join's
+    # local branch reads its merges on the remote's, which `--finish` pushes. Below the pin, as
+    # before.
+    problems = []
+    T = _load(TODO, "todo_for_p14_joins")
+    since = getattr(T.v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(T, "forecast") or not hasattr(T.v._branches, "open_joins"):
+        return ["todo.py has no forecast, branches.py no open_joins, or validate.py no "
+                "AREA_LOCKS_SINCE"]
+    run = _p14_runner(problems)
+    q = _register({"KI-002": {"status": "open", "affects": "[products/q/OPEN.md#KI-002]"},
+                   "OD-008": {"status": "open", "depends_on": "[KI-002]",
+                              "affects": "[products/q/OPEN.md#OD-008]"}})
+    line = lambda page, name: next((x for x in page.splitlines()
+                                    if x.startswith(f"- work/{name}:")), "")
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since, extra={"products/q/OPEN.md": q})
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        got = _p14_todo_json(a)
+        opened = got.get("open", {})
+        keys = ("number", "branch", "areas", "who", "merged", "on_remote")
+        joins = [{k: j.get(k) for k in keys} for j in got.get("joins") or []]
+        if joins != [{"number": 1, "branch": "work/ricongiungimento-1", "areas": ["prodotto:p"],
+                      "who": "Owner", "merged": ["work/p-ki-001"], "on_remote": True}]:
+            problems.append(f"the joins open, in the copy of the join: {got.get('joins')}")
+        for name, want in (("p-ki-001", {"in": 1}), ("p-ki-003", {"after": [1]}),
+                           ("p-ki-007", {"after": [1]}), ("q-ki-002", None)):
+            if opened.get(f"work/{name}", {}).get("join") != want:
+                problems.append(f"{name} stands {opened.get(f'work/{name}', {}).get('join')}, "
+                                f"not {want}")
+        for name, want in (("p-ki-007", ["prodotto:p", "radice"]), ("q-ki-002", ["prodotto:q"])):
+            if opened.get(f"work/{name}", {}).get("forecast") != want:
+                problems.append(f"the forecast of {name}: "
+                                f"{opened.get(f'work/{name}', {}).get('forecast')}, not {want}")
+        areas = got.get("join_areas") or {}
+        if (areas.get("prodotto:q") or {}).get("state") != "needed" \
+                or (areas.get("prodotto:q") or {}).get("ready") != ["work/q-ki-002"] \
+                or "prodotto:p" in areas or got.get("join") != "needed":
+            problems.append(f"the state by area: {areas}, join {got.get('join')!r}; expected "
+                            "prodotto:q needed for OD-008, and no prodotto:p")
+        page = _p14_todo(a)
+        if "## Joins open" not in page or not re.search(
+                r"^- work/ricongiungimento-1, by Owner since [^\n]+?: prodotto:p -- merged: "
+                r"work/p-ki-001$", page, re.M):
+            problems.append(f"the page does not say the join open: {page[:1500]!r}")
+        if "after ricongiungimento-1 (Owner), or into it with `join --join 1 p-ki-003`" \
+                not in line(page, "p-ki-003") or "-- in ricongiungimento-1" \
+                not in line(page, "p-ki-001") or "- prodotto:q: **needed**" not in page:
+            problems.append(f"the page of the copy of the join: {page[:2500]!r}")
+        summary = _p14_todo(a, "--summary")
+        if "- join open: ricongiungimento-1 (Owner): prodotto:p" not in summary \
+                or "prodotto:q needed; prodotto:p in ricongiungimento-1" not in summary:
+            problems.append(f"the summary: {summary!r}")
+        # Another clone has no local branch of the join: its merges reach the remote with
+        # `--finish`, and until then the thread is after it, with no line into it.
+        _work(b, "list")
+        mine = _p14_todo_json(b).get("open", {}).get("work/p-ki-001", {}).get("join")
+        there = line(_p14_todo(b), "p-ki-001")
+        if mine != {"after": [1]} or "after ricongiungimento-1 (Owner)" not in there \
+                or "join --join 1" in there:
+            problems.append(f"in a clone without the join's branch, p-ki-001 is {mine}: {there!r}")
+        # What the to-do says is what `join` does: after the join of p, a new join on its areas
+        # is refused; in no join, a new one opens.
+        before = _p13_refs(origin)
+        run(b, ("join", "--who", "Bea", "p-ki-007"), 2,
+            ["ricongiungimento-1", "Nothing was opened."],
+            why="a join of a thread the to-do says after ricongiungimento-1")
+        if _p13_refs(origin) != before:
+            problems.append("a refused join changed the remote")
+        # And one it says after the join, whose areas that join holds, goes on with it: in it, and
+        # no join opened.
+        run(a, ("join", "--who", "Owner", "p-ki-003"), 0, ["It goes on from where it is"],
+            why="a join of a thread the to-do says after ricongiungimento-1, which holds its areas")
+        mine = _p14_todo_json(a).get("open", {}).get("work/p-ki-003", {}).get("join")
+        if mine != {"in": 1} or "refs/tags/id/ricongiungimento-2" in _p13_refs(origin):
+            problems.append(f"join p-ki-003 did not go on with ricongiungimento-1: it stands {mine}")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 0,
+            why="--finish of the join of p")
+        _work(b, "list")
+        mine = _p14_todo_json(b).get("open", {}).get("work/p-ki-001", {}).get("join")
+        if mine != {"in": 1}:
+            problems.append(f"after --finish and a fetch, p-ki-001 is {mine} in the other clone")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="a join of a thread in no join")
+        got = _p13_refs(origin)
+        if got.get("refs/tags/claim/ricongiungimento/prodotto/q") \
+                != got.get("refs/tags/id/ricongiungimento-2"):
+            problems.append("the thread in no join did not open a new join on its product")
+    # Below the pin, as before.
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), "4.15.0", extra={"products/q/OPEN.md": q})
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="pinned at 4.15.0, a join")
+        got = _p14_todo_json(a)
+        new = sorted({k for k in ("joins", "join_areas") if k in got}
+                     | {k for t in got.get("open", {}).values() for k in ("forecast", "join")
+                        if k in t})
+        page = _p14_todo(a)
+        if not got or new or "## Joins open" in page \
+                or re.search(r"^- (prodotto|radice|piattaforma|tutto|codice)\S*: \*\*", page, re.M) \
+                or not re.search(r"^Join: \*\*needed\*\* -- ready: ", page, re.M):
+            problems.append(f"pinned at 4.15.0, the to-do says {new}: {page[:1200]!r}")
+    return problems
+
+
+@check("from 4.16.0 the forecast holds what a join writes at its step 5: a hotfix's parking branch lands in a join on its product")
+@_p13_safe
+def _p14_forecast_of_step_5():
+    # §1.3.1: the change a hotfix's parking branch carries, or a mandate's thread claims, and the
+    # known issues it alone repairs, are written by the join: their files are in the forecast,
+    # which the roles by product and the locks read. A hotfix's merge request gives no `codice:`,
+    # not even with no question to the forge: its code comes in merged.
+    problems = []
+    T = _load(TODO, "todo_for_p14_step5")
+    since = getattr(T.v, "AREA_LOCKS_SINCE", None)
+    if not since or not hasattr(T, "forecast"):
+        return ["todo.py has no forecast, or validate.py no AREA_LOCKS_SINCE"]
+    B = T.v._branches
+    run = _p14_runner(problems)
+    entries = {k: {"status": "open", "affects": f"[products/p/OPEN.md#{k}]"}
+               for k in ("KI-001", "KI-003", "KI-007")}
+    link, sha = "https://github.com/acme/elsewhere/pull/4", "4" * 40
+    branch = "work/parcheggio-hotfix-p-chg-004"
+    world = {"products/p/changes/CHG-004-x.md": _p14_change("CHG-004", hotfix=True,
+                                                            derives="[KI-005]"),
+             "products/p/changes/CHG-006-x.md": _p14_change("CHG-006", derives="[KI-010]"),
+             "products/p/OPEN.md": _register({**entries, "KI-005": {"status": "open"}}),
+             "OPEN.md": _p14_root_register({"KI-010": {"status": "open", "products": "[p]"}})}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        origin, a, b = _p13_world(tmp, since, sara=True, extra=world)
+        gh = _fake_gh(tmp / "bin")
+        scene = tmp / "scena-gh.json"
+        scene.write_text(json.dumps({"prs": {link: {
+            "state": "MERGED", "mergeable": "UNKNOWN", "mergeStateStatus": "UNKNOWN",
+            "headRefName": branch, "headRefOid": sha, "isCrossRepository": False}}}))
+        env = {"FRAMEWORK_DATA_AI_GH": str(gh), "FINTO_GH": str(scene)}
+        run(a, ("open", "--who", "Owner", "--branch", "hotfix-p-chg-004"), 0,
+            why="the parking branch of the hotfix")
+        park = a.parent / "docs--parcheggio-hotfix-p-chg-004"
+        delivery = park / "_filoni" / "parcheggio-hotfix-p-chg-004" / "consegne" / "CHG-004"
+        delivery.mkdir(parents=True, exist_ok=True)
+        (delivery / "mr-link.txt").write_text(f"Merge request: {link} @ {sha}\n")
+        _commit_all(park, "the delivery of CHG-004")
+        _g(park, "push", "-q", "origin", branch)
+        run(a, ("open", "--who", "Owner", "--thread", "p-chg-006"), 0, why="the thread of CHG-006")
+        _work(a, "list")
+        got = _p14_todo_json(a).get("open", {}).get(branch, {})
+        if got.get("ready") is not True or got.get("forecast") != ["prodotto:p"]:
+            problems.append(f"the forecast of the hotfix's parking branch: {got}")
+        # The mandate's thread, not ready: its forecast holds the root, where its issue is.
+        r = T.compute(a, "origin", "main")
+        side = B.side_at(a, r["base"], r["tree"].view.arts)
+        mandate = T.forecast(a, r, "work/p-chg-006", side)
+        if not {"prodotto:p", "radice"} <= set(mandate):
+            problems.append(f"the forecast of the thread of CHG-006, which repairs KI-010 of the "
+                            f"root: {sorted(mandate)}")
+        # sara holds `join` on p alone: the join of the hotfix opens, holding p alone.
+        run(a, ("join", "--who", "sara", "parcheggio-hotfix-p-chg-004"), 0,
+            why="sara's join of the hotfix of p", env=env)
+        locks = sorted(k for k in _p13_refs(origin) if k.startswith("refs/tags/claim/ricong"))
+        if locks != ["refs/tags/claim/ricongiungimento/prodotto/p"]:
+            problems.append(f"the join of the hotfix of p holds {locks}")
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "1"), 0, why="abandoned")
+        # KI-005 moved to the root's register: the join writes the root too.
+        _p14_on_main(a, {"products/p/OPEN.md": _register(entries),
+                         "OPEN.md": _p14_root_register({
+                             "KI-005": {"status": "open", "products": "[p]"},
+                             "KI-010": {"status": "open", "products": "[p]"}})},
+                     "KI-005 at the root")
+        got = _p14_todo_json(a).get("open", {}).get(branch, {})
+        if got.get("forecast") != ["prodotto:p", "radice"]:
+            problems.append(f"with KI-005 at the root, the forecast of the hotfix: {got}")
+        before = _p13_refs(origin)
+        run(a, ("join", "--who", "sara", "parcheggio-hotfix-p-chg-004"), 2,
+            ["for the repository", "radice"], why="sara's join of a hotfix that writes the root",
+            env=env)
+        if _p13_refs(origin) != before:
+            problems.append("a refused join changed the remote")
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), "4.15.0")
+        opened = _p14_todo_json(a).get("open", {})
+        if not opened or any("forecast" in t for t in opened.values()):
+            problems.append(f"pinned at 4.15.0, the to-do gives a forecast: {opened}")
+    return problems
+
+
+def _p14_land(repo: Path, n: int, files: dict, mark: str | None, areas=()) -> None:
+    """A join landed by hand on the main line of `repo`, as `join --merge` lands one: its tip,
+    signed with `Revisione: <mark>` where given, second parent of a merge named after it, whose
+    message carries an `area:` line for each of `areas`; pushed where there is a remote."""
+    branch = f"work/ricongiungimento-{n}"
+    _g(repo, "checkout", "-q", "-b", branch, "main")
+    for rel, text in files.items():
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text(text, encoding="utf-8")
+    _commit_all(repo, f"texts of {n}")
+    _g(repo, "commit", "-q", "--allow-empty", "-m",
+       f"Join {branch} finished: no thread\n\nRicongiungimento-di: Owner\n"
+       + (f"Revisione: {mark}\n" if mark else ""))
+    _g(repo, "checkout", "-q", "main")
+    _g(repo, "merge", "--no-ff", "-q", "-m", f"Merge {branch} into main",
+       *(["-m", "\n".join(f"area: {a}" for a in areas)] if areas else []), branch)
+    _g(repo, "branch", "-q", "-D", branch)
+    if _g(repo, "remote", ok=False).stdout.strip():
+        _g(repo, "push", "-q", "origin", "main")
+
+
+@check("from 4.16.0 the whole review reads the hotfixes of its areas: a lightning join on one product is read again by the next whole join on that product, not by one on another")
+@_p13_safe
+def _p14_hotfixes_by_area():
+    # §1.3.2: a hotfix's areas are those of the file of its change; a full landing covers the
+    # areas its `area:` lines say, and where its first parent pins 4.16.0 an `area: tutto`
+    # covers nothing -- a landing of views alone writes it with nothing reviewed --, nor does a
+    # landing with no `area:` line; below that pin one with none covers everything. A hotfix
+    # leaves the list only for a full landing on its areas: a reading more, never one less.
+    problems = []
+    x = _load(WORK, "work_for_p14_hotfixes")
+    since = getattr(x.v, "AREA_LOCKS_SINCE", None)
+    if not since:
+        return ["validate.py has no AREA_LOCKS_SINCE"]
+    B = x.v._branches
+    manifest = lambda name: (
+        "schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+        f"lifecycle: living\nstatus: active\nproducts: [{name}]\nname: {name}\nowners: [o]\n"
+        "created: 2026-01-01 09:00\nlast_review: 2026-01-01 09:00\n")
+    hot = lambda i, product: {f"products/{product}/changes/{i}-x.md":
+                              _p14_change(i, f"[{product}]", hotfix=True)}
+
+    def listed(p, areas) -> list:
+        try:
+            return [(c, by, sorted(a)) for c, by, a in x._hotfixes_to_review(p, areas)]
+        except Exception as e:                     # the signature of before: `(p)`
+            return [f"{type(e).__name__}: {e}"]
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        repo.write("framework.yaml", f"framework_version: {since}\n")
+        repo.write(".framework/work.yaml", "mode: additive\npeople: [Owner]\nadmins: [Owner]\n")
+        repo.write("products/p/product.yaml", manifest("p"))
+        repo.write("products/q/product.yaml", manifest("q"))
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        root = repo.path
+        registry = x.v.yaml.safe_load(x.v.REGISTRY.read_text(encoding="utf-8"))
+        scan = x.v.load_scan(registry, x.v.load_project(root))
+        p = types.SimpleNamespace(root=root, base="main", prefix="work/", remote="origin",
+                                  view=lambda ref: B.View.of(B.snapshot(root, ref, registry,
+                                                                        scan), registry))
+        P, Q, ALL = {"prodotto:p"}, {"prodotto:q"}, {"tutto"}
+        ten = [("CHG-010", "ricongiungimento-7", ["prodotto:p"])]
+        eleven = [("CHG-011", "ricongiungimento-10", ["prodotto:q"])]
+        _p14_land(root, 7, hot("CHG-010", "p"), "una passata", ["prodotto:p"])
+        _p14_land(root, 8, {"products/q/notes.md": "q\n"}, "completa", ["prodotto:q"])
+        for areas, want in ((P, ten), (Q, []), (ALL, ten)):
+            if listed(p, areas) != want:
+                problems.append(f"after a lightning join on p and a whole one on q, at "
+                                f"{sorted(areas)}: {listed(p, areas)}, not {want}")
+        _p14_land(root, 9, {"products/p/notes.md": "p\n"}, "completa", ["prodotto:p"])
+        for areas in (P, Q, ALL):
+            if listed(p, areas):
+                problems.append(f"after a whole join on p, at {sorted(areas)}: "
+                                f"{listed(p, areas)}")
+        # A lightning join whose block is the root's lands everything: its hotfix is q's.
+        _p14_land(root, 10, hot("CHG-011", "q"), "una passata", ["tutto"])
+        for areas, want in ((Q, eleven), (ALL, eleven), (P, [])):
+            if listed(p, areas) != want:
+                problems.append(f"after a lightning join landed on every area with a hotfix of "
+                                f"q, at {sorted(areas)}: {listed(p, areas)}, not {want}")
+        # The vocabulary of `join`: a lock on the code of q's repository lists q's hotfixes.
+        try:
+            code = x._review_areas(p, ["ricongiungimento/codice/repository/product/q/app"])
+        except Exception as e:
+            code = frozenset({f"{type(e).__name__}: {e}"})
+        if code != frozenset(Q) or listed(p, code) != eleven:
+            problems.append(f"a join on the code of q's repository reviews {sorted(code)} and "
+                            f"lists {listed(p, code)}")
+        # A whole landing of views alone writes `area: tutto`: it covers no hotfix.
+        _p14_land(root, 11, {"decisions/INDEX.md": "# Decisions\n"}, "completa", ["tutto"])
+        for areas, want in ((Q, eleven), (ALL, eleven)):
+            if listed(p, areas) != want:
+                problems.append(f"after a whole landing of views alone, `area: tutto`, at "
+                                f"{sorted(areas)}: {listed(p, areas)}, not {want}")
+        # A whole landing with no `area:` line onto a main line that pins 4.16.0, by hand or by
+        # an older plugin: it covers nothing, as `area: tutto`.
+        _p14_land(root, 12, {"products/q/more.md": "q\n"}, "completa")
+        for areas, want in ((Q, eleven), (ALL, eleven), (P, [])):
+            if listed(p, areas) != want:
+                problems.append(f"after a whole landing with no `area:` line from the pin, at "
+                                f"{sorted(areas)}: {listed(p, areas)}, not {want}")
+        # One onto a main line below the pin covers everything, as before 4.16.0.
+        (root / "framework.yaml").write_text(f"framework_version: {_previous_version()}\n",
+                                             encoding="utf-8")
+        _commit_all(root, "pin below 4.16.0")
+        _p14_land(root, 13, {"products/q/again.md": "q\n"}, "completa")
+        for areas in (P, Q, ALL):
+            if listed(p, areas):
+                problems.append(f"after a whole landing with no `area:` line below the pin, at "
+                                f"{sorted(areas)}: {listed(p, areas)}")
+        # The pin read is that of each landing's first parent, not the main line's now: with
+        # 4.16.0 pinned again, the landing made below it still covers everything.
+        (root / "framework.yaml").write_text(f"framework_version: {since}\n", encoding="utf-8")
+        _commit_all(root, "pin 4.16.0 again")
+        for areas in (P, Q, ALL):
+            if listed(p, areas):
+                problems.append(f"with the pin raised again, a whole landing with no `area:` line "
+                                f"made below it, at {sorted(areas)}: {listed(p, areas)}")
+    # With `join`: a lightning join on p landed, a join of p lists its hotfix, one of q does not.
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        _p14_land(a, 7, hot("CHG-010", "p"), "una passata", ["prodotto:p"])
+        rc, out = _work(a, "join", "--who", "Owner", "p-ki-001")
+        if rc or "  - CHG-010, approved by ricongiungimento-7, prodotto:p" not in out:
+            problems.append(f"the join of p does not list the hotfix of p: exit {rc}: "
+                            f"{out[-900:]!r}")
+        rc, out = _work(b, "join", "--who", "Bea", "q-ki-002")
+        if rc or "CHG-010" in out:
+            problems.append(f"the join of q lists the hotfix of p, or did not open: exit {rc}: "
+                            f"{out[-900:]!r}")
+    return problems
+
+
+@check("from 4.16.0 `list` says the joins open with their areas, and a lock left without its branch with the line that lets it go")
+@_p13_safe
+def _p14_list_says_the_joins():
+    # §1.5: from the pin the locks are the joins', not claims to release: `list` says each join
+    # with its areas, `check` the locks of its branch by area, and a join whose branch is gone the
+    # line that lets its locks go. Below the pin, `list` as the plugin of that version said it.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p14_list")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since:
+        return ["validate.py has no AREA_LOCKS_SINCE"]
+    run = _p14_runner(problems)
+    lock = "refs/tags/claim/ricongiungimento"
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="a join of q")
+        out = run(a, ("list",), 0, why="list")
+        for n, area in ((1, "prodotto:p"), (2, "prodotto:q")):
+            if not re.search(rf"^join open: work/ricongiungimento-{n} by \w+ since [^\n]+?, "
+                             rf"holding {area}\b", out, re.M):
+                problems.append(f"list does not say ricongiungimento-{n} with {area}: "
+                                f"{out[-900:]!r}")
+        data = json.loads(_work(a, "list", "--json")[1] or "{}")
+        if sorted((j.get("number"), j.get("areas")) for j in data.get("joins") or []) \
+                != [(1, ["prodotto:p"]), (2, ["prodotto:q"])] \
+                or any("ricongiungimento" in k for k in data.get("claims_without_branch", {})):
+            problems.append(f"list --json: joins {data.get('joins')}, claims without a branch "
+                            f"{sorted(data.get('claims_without_branch', {}))}")
+        rc, out = _work(a.parent / "docs--ricongiungimento-1", "check")
+        if "  locks: prodotto:p" not in out or "  claims: ricongiungimento" in out:
+            problems.append(f"check in the copy of the join of p: {out[-600:]!r}")
+        # The branch of the join of q gone from the remote: its locks hold, and the line said
+        # lets them go.
+        _g(origin, "update-ref", "-d", "refs/heads/work/ricongiungimento-2")
+        out = run(a, ("list",), 0, why="list with a join without its branch")
+        said = re.search(r"work/ricongiungimento-2 [^\n]*has no branch on origin[^\n]*"
+                         r"`(join --abandon --join 2 --who \"<name>\")`", out)
+        if not said:
+            problems.append(f"list does not give the line that lets the locks of 2 go: "
+                            f"{out[-900:]!r}")
+        else:
+            run(a, tuple(shlex.split(said.group(1).replace("<name>", "Owner"))), 0,
+                why="the line list gave")
+            got = _p13_refs(origin)
+            if f"{lock}/prodotto/q" in got or f"{lock}/prodotto/p" not in got:
+                problems.append(f"the line list gave left {sorted(k for k in got if 'claim' in k)}")
+    # Below the pin: the single lock without its branch is a claim without a branch, as before,
+    # and `release ricongiungimento`, the line `list` gives, takes it off; while the join's branch
+    # is there, refused, with the line of that pin.
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), "4.15.0")
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="pinned at 4.15.0, a join")
+        out = run(a, ("list",), 0, why="pinned at 4.15.0, list")
+        if "  claims: ricongiungimento" not in out or "locks:" in out or "join open:" in out:
+            problems.append(f"pinned at 4.15.0, the row of the join's branch: {out[-600:]!r}")
+        run(a, ("release", "ricongiungimento", "--who", "Owner"), 2,
+            ["which is on origin", "`join --abandon --who \"Owner\"`", "Nothing was released."],
+            absent=["--join"], why="pinned at 4.15.0, release of the lock of a join open")
+        if lock not in _p13_refs(origin):
+            problems.append("pinned at 4.15.0, a refused release took the lock off")
+        _g(origin, "update-ref", "-d", "refs/heads/work/ricongiungimento-1")
+        out = run(a, ("list",), 0, why="pinned at 4.15.0, list with the lock without its branch")
+        data = json.loads(_work(a, "list", "--json")[1] or "{}")
+        orphan = next((x for x in out.splitlines() if "ricongiungimento" in x
+                       and "without a branch" in x), "")
+        if "joins" in data or "ricongiungimento" not in data.get("claims_without_branch", {}) \
+                or not orphan.startswith("claim without a branch: ricongiungimento ") \
+                or "--join" in orphan:
+            problems.append(f"pinned at 4.15.0, the lock without its branch: {orphan!r}, "
+                            f"JSON keys {sorted(data)}")
+        if "`release` it" in orphan:
+            run(a, ("release", "ricongiungimento", "--who", "Owner"), 0,
+                ["Released: ricongiungimento"], why="pinned at 4.15.0, the line list gave")
+            if lock in _p13_refs(origin):
+                problems.append("pinned at 4.15.0, `release ricongiungimento` left the lock")
+    return problems
+
+
+@check("from 4.16.0 a join without its branch on the remote merged nothing more, a lock of a branch that is no join's holds by its branch, the joins go by number, and `release` takes off a join's lock whose branch is not on the remote")
+@_p13_safe
+def _p14_joins_without_their_branch():
+    # After the review of the diff of step 14 (points 2 and 5): a join whose branch the remote no
+    # longer has merged nothing the to-do and `list` read -- its branch left in this clone
+    # included --, and its threads stand after it; a lock that names a branch that is no join's
+    # stands in `after` by that branch; `list` says the joins by number, ricongiungimento-2 before
+    # ricongiungimento-10; and `release <lock>`, the line `list` and the to-do give, takes off a
+    # lock whose branch is not on the remote, and refuses one whose branch is there.
+    # Whoever holds `join` on one product alone, sara on p, releases somebody else's lock of that
+    # product and not one of another.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p14_gone")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since:
+        return ["validate.py has no AREA_LOCKS_SINCE"]
+    run = _p14_runner(problems)
+    lock = "refs/tags/claim/ricongiungimento"
+    line = lambda page, name: next((x for x in page.splitlines()
+                                    if x.startswith(f"- work/{name}:")), "")
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since, sara=True)
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="a join of p")
+        run(a, ("release", "ricongiungimento/prodotto/p", "--who", "Owner"), 2,
+            ["which is on origin", "`join --abandon --join 1 --who \"Owner\"`",
+             "Nothing was released."], why="release of a lock of a join open")
+        if f"{lock}/prodotto/p" not in _p13_refs(origin):
+            problems.append("a refused release took the lock of the join open off")
+        # The join's branch gone from the remote, left in this clone with p-ki-001 merged.
+        _g(origin, "update-ref", "-d", "refs/heads/work/ricongiungimento-1")
+        _work(a, "list")
+        got = _p14_todo_json(a)
+        joins = [{k: j.get(k) for k in ("number", "merged", "on_remote")}
+                 for j in got.get("joins") or []]
+        mine = got.get("open", {}).get("work/p-ki-001", {}).get("join")
+        there = line(_p14_todo(a), "p-ki-001")
+        if joins != [{"number": 1, "merged": [], "on_remote": False}] \
+                or mine != {"after": [1]} or "after ricongiungimento-1 (Owner)" not in there \
+                or "join --join 1" in there:
+            problems.append(f"the to-do of a join without its branch on the remote: joins {joins}, "
+                            f"p-ki-001 stands {mine}: {there!r}")
+        data = json.loads(_work(a, "list", "--json")[1] or "{}")
+        if [(j.get("merged"), j.get("on_remote")) for j in data.get("joins") or []] \
+                != [([], False)]:
+            problems.append(f"list --json of a join without its branch: {data.get('joins')}")
+        # A lock whose branch is no join's: it holds, by its branch.
+        _g(b, "tag", "-a", "claim/ricongiungimento/prodotto/q", "-m",
+           "claim ricongiungimento/prodotto/q\n\nwho: Bea\nbranch: work/qualcosa\n")
+        _g(b, "push", "-q", "origin", "refs/tags/claim/ricongiungimento/prodotto/q")
+        out = run(a, ("list",), 0, why="list with a lock of a branch that is no join's")
+        got = _p14_todo_json(a)
+        mine = got.get("open", {}).get("work/q-ki-002", {}).get("join")
+        page = _p14_todo(a)
+        there = line(page, "q-ki-002")
+        said = re.search(r"Its branch is no join's: `(release [^`]+)` lets them go", out)
+        given = re.search(r"no join's: `(release [^`]+)` lets them go", page)
+        if mine != {"after": ["work/qualcosa"]} or "after work/qualcosa (Bea)" not in there \
+                or "--join" in there or not said or not given \
+                or said.group(1) != given.group(1):
+            problems.append(f"a lock of a branch that is no join's: q-ki-002 stands {mine}: "
+                            f"{there!r}; list {out[-600:]!r}; to-do {page[:1200]!r}")
+        command = tuple(shlex.split(said.group(1).replace("<name>", "Owner"))) if said \
+            else ("release", "ricongiungimento/prodotto/q", "--who", "Owner", "--theirs")
+        _g(b, "push", "-q", "origin", "main:refs/heads/work/qualcosa")
+        run(a, command, 2, ["which is on origin", "Nothing was released."], absent=["--join"],
+            why="the line list gave, for a lock whose branch is on the remote")
+        _g(origin, "update-ref", "-d", "refs/heads/work/qualcosa")
+        run(a, ("release", "ricongiungimento/prodotto/q", "--who", "sara", "--theirs"), 2,
+            ["sara does not hold `join`", "for `prodotto:q`"],
+            why="release by sara, who holds join on p alone, of a lock of q")
+        if f"{lock}/prodotto/q" not in _p13_refs(origin):
+            problems.append("a refused release took the lock of q off")
+        run(a, command, 0, ["Released: ricongiungimento/prodotto/q"],
+            why="the line list gave, for q")
+        # The join's branch kept in this clone with a commit nothing on the remote holds, its
+        # tip not saved: `release` refuses and gives `join --abandon`, which saves it first.
+        local = "refs/heads/work/ricongiungimento-1"
+        kept = _g(a, "rev-parse", local).stdout.strip()
+        tree = _g(a, "rev-parse", f"{kept}^{{tree}}").stdout.strip()
+        extra = _g(a, "commit-tree", tree, "-p", kept, "-m", "unsaved").stdout.strip()
+        _g(a, "update-ref", local, extra)
+        run(a, ("release", "ricongiungimento/prodotto/p", "--who", "sara", "--theirs"), 2,
+            ["gone from origin but kept in this clone", "join --abandon --join 1",
+             "Nothing was released."],
+            why="release of the lock of a join whose tip this clone holds unsaved")
+        if f"{lock}/prodotto/p" not in _p13_refs(origin):
+            problems.append("a release refused for an unsaved tip took the lock of p off")
+        # The join's own commits too are on no remote ref once its branch is gone: a clone that
+        # has not the branch -- nothing of it to lose there -- releases the lock.
+        _g(a, "update-ref", "-d", local)
+        run(a, ("release", "ricongiungimento/prodotto/p", "--who", "sara", "--theirs"), 0,
+            ["Released: ricongiungimento/prodotto/p"],
+            why="release by sara, who holds join on p, of the lock of the join gone")
+        got = _p13_refs(origin)
+        if f"{lock}/prodotto/q" in got or f"{lock}/prodotto/p" in got:
+            problems.append(f"release left {sorted(k for k in got if 'claim' in k)}")
+        # The joins by number: ricongiungimento-2 before ricongiungimento-10.
+        for n, kind in ((10, "piattaforma"), (2, "radice")):
+            _g(b, "tag", "-a", f"claim/ricongiungimento/{kind}", "-m",
+               f"claim ricongiungimento/{kind}\n\nwho: Bea\nbranch: work/ricongiungimento-{n}\n")
+            _g(b, "push", "-q", "origin", f"refs/tags/claim/ricongiungimento/{kind}")
+        out = run(a, ("list",), 0, why="list with joins 2 and 10")
+        said = re.findall(r"^join open: work/ricongiungimento-(\d+) ", out, re.M)
+        data = json.loads(_work(a, "list", "--json")[1] or "{}")
+        if said != ["2", "10"] or [j.get("number") for j in data.get("joins") or []] != [2, 10]:
+            problems.append(f"list does not say the joins by number: {said}, "
+                            f"{[j.get('number') for j in data.get('joins') or []]}")
+    return problems
+
+
+@check("from 4.16.0 the second join to land goes the way there is, and the views hold both")
+@_p13_safe
+def _p14_second_join_lands():
+    # P4, nothing built: the second join to land is refused at `--merge` as the main line moved,
+    # `sync`, `--finish` and `--merge` land it, and the views of the main line -- the index of the
+    # decisions, each product's index, the root's union -- hold what both joins brought.
+    problems = []
+    v = _load(VALIDATE, "validate_for_p14_second")
+    since = getattr(v, "AREA_LOCKS_SINCE", None)
+    if not since:
+        return ["validate.py has no AREA_LOCKS_SINCE"]
+    run = _p14_runner(problems)
+
+    def findings(where: Path) -> set:
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(where), "--json",
+                            "--stale-days", "36500"], capture_output=True, text=True,
+                           env={**os.environ, **_WORK_ENV})
+        try:
+            return {(f["code"], f.get("path")) for f in json.loads(r.stdout)["findings"]}
+        except (ValueError, KeyError):
+            return {("unreadable", r.stderr[-300:])}
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since,
+                                  extra={"OPEN.md": _p14_root_register({})})
+        before = findings(a)
+        made: dict[str, tuple[str, str]] = {}
+        for thread, product, closed, rest in (("p-ki-001", "p", "KI-001", ("KI-003", "KI-007")),
+                                              ("q-ki-002", "q", "KI-002", ())):
+            tree = a.parent / f"docs--{thread}"
+            ids = []
+            for family in ("DEC", "OD"):
+                rc, out = _work(tree, "reserve", family, "--who", "Owner")
+                got = re.search(rf"Reserved: ({family}-\d+)", out)
+                if rc or not got:
+                    return problems + [f"{thread}: no {family} reserved: {out[-300:]!r}"]
+                ids.append(got.group(1))
+            dec, od = ids
+            (tree / "decisions").mkdir(exist_ok=True)
+            (tree / "decisions" / f"{dec}-{product}.md").write_text(
+                _decision(dec, closed, products=f"[{product}]", leaves_open="[]"))
+            (tree / "products" / product / "OPEN.md").write_text(_register({
+                closed: {"status": "decided", "closed_by": dec,
+                         "affects": f"[products/{product}/OPEN.md#{closed}]"},
+                **{k: {"status": "open", "affects": f"[products/{product}/OPEN.md#{k}]"}
+                   for k in rest},
+                od: {"status": "open", "default_in_force": "none", "cost_to_reverse": "low",
+                     "affects": f"[products/{product}/OPEN.md#{od}]"}}))
+            _commit_all(tree, f"{dec} and {od}")
+            _g(tree, "push", "-q", "origin", f"work/{thread}")
+            made[product] = (dec, od)
+        run(a, ("join", "--who", "Owner", "p-ki-001"), 0, why="the join of p")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0, why="the join of q")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 0,
+            why="--finish of the join of p")
+        run(b, ("join", "--who", "Bea", "--finish", "--join", "2", "--review", "full"), 0,
+            why="--finish of the join of q")
+        run(a, ("join", "--who", "Owner", "--merge", "--join", "1"), 0, why="the join of p lands")
+        main = _p13_refs(origin).get("refs/heads/main")
+        run(b, ("join", "--who", "Bea", "--merge", "--join", "2"), 2, ["moved past"],
+            why="the second join to land, after the main line moved")
+        if _p13_refs(origin).get("refs/heads/main") != main:
+            problems.append("a refused landing moved the main line")
+        two = b.parent / "docs--ricongiungimento-2"
+        run(two, ("sync", "--who", "Bea"), 0, why="sync in the join of q")
+        run(b, ("join", "--who", "Bea", "--finish", "--join", "2", "--review", "full"), 0,
+            why="--finish of the join of q after the sync")
+        run(b, ("join", "--who", "Bea", "--merge", "--join", "2"), 0, why="the join of q lands")
+        _g(a, "pull", "-q", "--ff-only", "origin", "main")
+        text = lambda rel: (a / rel).read_text(encoding="utf-8") if (a / rel).is_file() else ""
+        index = text("decisions/INDEX.md")
+        union = text("OPEN.md").partition("<!-- generated: open-union -->")[2]
+        for product, (dec, od) in made.items():
+            if dec not in index:
+                problems.append(f"decisions/INDEX.md does not list {dec} of {product}")
+            if od not in text(f"products/{product}/product.index.yaml"):
+                problems.append(f"products/{product}/product.index.yaml does not hold {od}")
+            if od not in union:
+                problems.append(f"the root's union does not hold {od} of {product}")
+        new = findings(a) - before
+        if new:
+            problems.append(f"the main line with both joins has findings its base had not: "
+                            f"{sorted(new)}")
+    return problems
+
+
+@check("from 4.16.0 `--merge` stops on a merge request behind its base before it merges any")
+def _p14_merge_stops_behind():
+    # f4 a: every request is read again before the first is merged; one behind a base that wants
+    # it up to date, or in conflict with it, stops the landing with nothing merged and says the
+    # new delivery, the abandon and the resume. What the forge has not said yet, or does not say,
+    # is the forge's to refuse at the merge; below the pin, as before.
+    problems = []
+    work = _load(WORK, "work_for_p14_behind")
+    since = getattr(work.v, "AREA_LOCKS_SINCE", None)
+    if not since:
+        return ["validate.py has no AREA_LOCKS_SINCE"]
+    one, two, sha = "https://github.com/acme/app/pull/1", "https://github.com/acme/app/pull/2", \
+        "a" * 40
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        gh = _fake_gh(tmp / "bin")
+        scene = tmp / "scena-gh.json"
+        docs = _Repo(tmp / "docs")
+        docs.write(".framework/contribution-policy.json", json.dumps({
+            "repositories": {"repository:product:q:app": "https://github.com/acme/app"},
+            "mandates": {f"products/q/changes/{c}-x.md": {
+                "repositories": ["repository:product:q:app"], "paths": {}}
+                for c in ("CHG-001", "CHG-002")}}))
+        docs.commit("base", "2026-06-01T09:00:00+02:00")
+        docs.git("checkout", "-q", "-b", "work/ricongiungimento-3")
+        p = types.SimpleNamespace(prefix="work/", remote="origin", root=docs.path, base="HEAD")
+        work._merge_requests = lambda *_, **__: [("work/q-a", "CHG-001", one, sha, "squash"),
+                                                 ("work/q-b", "CHG-002", two, sha, "squash")]
+
+        def play(pin: str, **second) -> None:
+            docs.write("framework.yaml", f"framework_version: {pin}\n")
+            docs.commit(f"pin {pin}", "2026-06-02T09:00:00+02:00", allow_empty=True)
+            pr = lambda branch: {"state": "OPEN", "mergeable": "MERGEABLE",
+                                 "mergeStateStatus": "CLEAN", "headRefName": branch,
+                                 "headRefOid": sha, "isCrossRepository": False}
+            last = {**pr("work/q-b"), **second}
+            scene.write_text(json.dumps({"prs": {one: pr("work/q-a"), two: {
+                k: x for k, x in last.items() if x is not None}}}))
+
+        def merge() -> tuple[int, str, list]:
+            head = docs.git("rev-parse", "HEAD")
+            said, code = io.StringIO(), 0
+            with contextlib.redirect_stderr(said), contextlib.redirect_stdout(said):
+                try:
+                    work._merge_code(p, "Owner", "HEAD")
+                except SystemExit as e:
+                    code = e.code
+            if docs.git("rev-parse", "HEAD") != head:
+                problems.append("--merge moved the join's branch")
+            log = json.loads(scene.read_text()).get("log", [])
+            return code, said.getvalue(), [x[2] for x in log if x[:2] == ["pr", "merge"]]
+
+        saved = {k: os.environ.get(k) for k in ("FRAMEWORK_DATA_AI_GH", "FINTO_GH")}
+        os.environ.update({"FRAMEWORK_DATA_AI_GH": str(gh), "FINTO_GH": str(scene)})
+        try:
+            for given, says in (({"mergeStateStatus": "BEHIND"}, "is behind its base"),
+                                ({"mergeable": "CONFLICTING", "mergeStateStatus": "DIRTY"},
+                                 "is in conflict with its base")):
+                play(since, **given)
+                rc, said, merged = merge()
+                words = (f"{two} {says}", "Nothing was merged on the forge, and the "
+                         "documentation did not land", "--join-base",
+                         'join --abandon --join 3 --who "Owner"', 'join --from 3 --who "Owner"')
+                if rc != 2 or merged or not all(w in said for w in words):
+                    problems.append(f"pinned at {since}, {given}: exit {rc}, merged {merged}: "
+                                    f"{said[-900:]!r}")
+            for given in ({"mergeStateStatus": "UNKNOWN", "mergeable": "UNKNOWN"},
+                          {"mergeStateStatus": None, "mergeable": None}):
+                play(since, **given)
+                rc, said, merged = merge()
+                if rc or merged != [one, two]:
+                    problems.append(f"pinned at {since}, {given}: exit {rc}, merged {merged}: "
+                                    f"{said[-600:]!r}")
+            play("4.15.0", mergeStateStatus="BEHIND")
+            rc, said, merged = merge()
+            if rc or merged != [one, two]:
+                problems.append(f"pinned at 4.15.0, BEHIND: exit {rc}, merged {merged}: "
+                                f"{said[-600:]!r}")
+        finally:
+            for k, x in saved.items():
+                if x is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = x
+    return problems
+
+
+@check("from 4.16.0 the digest reads every join its person opened, and a lock another took with `--widen` does not make them its holder")
+def _p14_digest_reads_the_joins():
+    # §1.6: a join's branch is the person's whom its reservation names, from that tag's date --
+    # not of whoever took a lock more with `--widen`, which names them --; from the pin the read
+    # says every join, `joins`, beside the first, `join`. Below the pin, one lock, as before.
+    problems = []
+    dg = _load(DIGEST, "digest_for_p14")
+    since = getattr(dg.load_validator(), "AREA_LOCKS_SINCE", None)
+    if not since:
+        return ["validate.py has no AREA_LOCKS_SINCE"]
+    manifest = ("schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+                "lifecycle: living\nstatus: active\nproducts: [a]\nname: a\n"
+                "one_liner: A thing.\nowners: [o]\ncreated: 2026-06-01 09:00\n"
+                "last_review: 2026-06-01 09:00\nstage:\n  phase: F5\n  block: A\n")
+    entries = {"KI-001": {"status": "open"}, "KI-002": {"status": "open"}}
+    at = lambda day, hour: f"2026-06-{day}T{hour}:00:00+02:00"
+    for pin in (since, "4.15.0"):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            origin = tmp / "origin.git"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)],
+                           check=True, env={**os.environ, **_WORK_ENV})
+            repo = _Repo(tmp / "docs")
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            repo.write(".framework/work.yaml",
+                       "mode: additive\npeople: [Owner, Lead]\nadmins: [Lead, Owner]\n")
+            repo.write("products/a/product.yaml", manifest)
+            repo.write("products/a/OPEN.md", _register(entries))
+            repo.commit("base", at("01", "09"))
+            repo.git("remote", "add", "origin", str(origin))
+            repo.git("push", "-q", "origin", "main")
+
+            def tag(name: str, who: str, branch: str, when: str) -> None:
+                repo.git("tag", "-a", name, "-m", f"{name}\n\nwho: {who}\nbranch: {branch}\n",
+                         env={"GIT_COMMITTER_DATE": when})
+
+            def join(n: int, ident: str, day: str) -> str:
+                branch = f"work/ricongiungimento-{n}"
+                repo.git("checkout", "-q", "-b", branch, "main")
+                repo.write("products/a/OPEN.md", _register(
+                    {**entries, ident: {"status": "open", "owner": "Lead"}}))
+                repo.commit(f"{ident}: the join's cascade", at(day, "10"))
+                repo.git("push", "-q", "origin", branch)
+                repo.git("checkout", "-q", "main")
+                repo.git("branch", "-q", "-D", branch)
+                return branch
+
+            def read(who: str):
+                repo.git("fetch", "-q", "origin")
+                ctx = dg.prepare(repo.path, "a", date(2026, 6, 8), False, who)
+                found, _, _, _, threads = dg.worked(ctx, at("01", "18"))
+                return {d: sorted(x) for d, x in found.items()}, threads
+
+            first = "work/ricongiungimento-1"
+            if pin == since:
+                tag("claim/ricongiungimento/prodotto/a", "Lead", first, at("03", "07"))
+                tag("id/ricongiungimento-1", "Lead", first, at("03", "07"))
+                tag("claim/ricongiungimento/radice", "Owner", first, at("04", "08"))
+            else:
+                tag("claim/ricongiungimento", "Lead", first, at("03", "07"))
+            join(1, "KI-002", "04")
+            try:
+                lead, lead_read = read("Lead")
+                owner, owner_read = read("Owner")
+            except dg.Refusal as r:
+                problems.append(f"pinned at {pin}, the digest refused: {r.problems}")
+                continue
+            want = {"join": first, **({"joins": [first]} if pin == since else {})}
+            if lead != {"2026-06-04": ["KI-002"]} \
+                    or {k: lead_read.get(k) for k in ("join", "joins") if k in lead_read} != want:
+                problems.append(f"pinned at {pin}, Lead's: worked {lead}, read {lead_read}")
+            if owner or "join" in owner_read or owner_read.get("joins"):
+                problems.append(f"pinned at {pin}, Owner's, who took a lock with --widen: "
+                                f"worked {owner}, read {owner_read}")
+            if pin != since:
+                continue
+            second = "work/ricongiungimento-2"
+            tag("claim/ricongiungimento/piattaforma", "Lead", second, at("05", "07"))
+            tag("id/ricongiungimento-2", "Lead", second, at("05", "07"))
+            join(2, "KI-001", "05")
+            lead, lead_read = read("Lead")
+            if lead_read.get("joins") != [first, second] or lead_read.get("join") != first \
+                    or lead != {"2026-06-04": ["KI-002"], "2026-06-05": ["KI-001"]}:
+                problems.append(f"Lead with two joins: worked {lead}, read {lead_read}")
+            # By number, as the to-do and `list` say them: ricongiungimento-10 after the 2.
+            tenth = "work/ricongiungimento-10"
+            tag("claim/ricongiungimento/prodotto/b", "Lead", tenth, at("06", "07"))
+            tag("id/ricongiungimento-10", "Lead", tenth, at("06", "07"))
+            join(10, "KI-003", "06")
+            lead, lead_read = read("Lead")
+            if lead_read.get("joins") != [first, second, tenth] or lead_read.get("join") != first:
+                problems.append(f"Lead with joins 1, 2 and 10: read {lead_read}")
+    return problems
+
+
+@check("from 4.16.0 the texts say joins side by side")
+def _p14_texts():
+    # §3 and the contract of §8: the words of the to-do, `list` and `--merge` in the skill, and
+    # each text that said one join at a time says from when several are open, side by side.
+    problems = []
+    flat = lambda rel: " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    want = {
+        "skills/contribute/SKILL.md": ("Joins open", "in ricongiungimento-<n>",
+                                       "after ricongiungimento-<n>", "join --join <n>",
+                                       "approved by", "has no branch on", "behind its base",
+                                       "Nothing was merged on the forge",
+                                       # D-1 (a): the yes is for the signature the person saw.
+                                       "the yes the person gave was for the signature they saw",
+                                       "and so do `area: tutto` and a landing with no `area:` "
+                                       "line"),
+        "references/additive.md": ("one per area at a time", "at the first join on its areas",
+                                   "Joins side by side."),
+        "templates/AGENTS.md": ("joins on areas that do not meet side by side",),
+        "PROCESSES.md": ("by the next join with the whole review on its areas",),
+        "skills/digest/SKILL.md": ("on each join they opened", "possibly several"),
+        "references/contributions.md": (),
+        "README.md": (),
+    }
+    for rel, words in want.items():
+        text = flat(rel)
+        if "4.16.0" not in text:
+            problems.append(f"{rel} does not say 4.16.0")
+        for word in words:
+            if word not in text:
+                problems.append(f"{rel} does not say {word!r}")
+    for rel in ("README.md", "references/additive.md"):
+        if "for the one moment shared documents change" in flat(rel):
+            problems.append(f"{rel} still says the one moment shared documents change")
+    readme = flat("README.md")
+    if not re.search(r"4\.16\.0[^.]{0,400}(side by side|open together|at the same time)"
+                     r"|(side by side|open together|at the same time)[^.]{0,400}4\.16\.0", readme):
+        problems.append("README.md does not say that from 4.16.0 joins on areas that do not meet "
+                        "are open together")
+    hotfix = flat("references/contributions.md")
+    if not re.search(r"lightning join[^.]{0,600}4\.16\.0[^.]{0,400}areas", hotfix):
+        problems.append("references/contributions.md does not say that from 4.16.0 only a join "
+                        "open on the hotfix's areas stops its lightning join")
+    br005 = " ".join(str((yaml.safe_load((ROOT / "skills/audit/checks.yaml").read_text(
+        encoding="utf-8")).get("checks") or {}).get("BR005", {}).get("prevents", "")).split())
+    if not br005:
+        br005 = flat("skills/audit/checks.yaml").partition("BR005:")[2].partition("BR006:")[0]
+    for word in ("a join is where living documents are rewritten", "4.16.0",
+                 "several side by side", "on areas that do not meet"):
+        if word not in br005:
+            problems.append(f"BR005 in skills/audit/checks.yaml does not say {word!r}")
     return problems
 
 

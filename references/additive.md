@@ -9,8 +9,9 @@ into the documents it obliges in the same pass. Here those become pending effect
 Why the mode exists: several people work on the documentation at once, each on a thread the
 to-do computes, and a living document rewritten on two branches is a conflict that only a person
 can settle. So during a thread nobody rewrites a living document: what it should say waits, as
-an effect, for the one moment shared documents change -- the join, which whoever holds `join`
-runs (*Who may do what*).
+an effect, for a join -- from 4.16.0 pinned, or no version that reads, one per area at a time,
+those whose areas do not meet side by side (*Joins side by side*) --, where shared documents
+change, run by whoever holds `join` (*Who may do what*).
 
 ## Where you write
 
@@ -20,7 +21,8 @@ decision or issue, a line in `LOG`, a parking line --, on a parking branch, open
 `work.py open --branch <slug>` and no element, and checked as a thread's is. Opening a branch
 takes the person's name: a session with nothing open asks them first, and the `contribute`
 skill does the rest. A parking branch is one short piece of work: `open` pushes it empty, and
-from its first commit pushed it is ready and the next join lands it whole -- but, where the
+from its first commit pushed it is ready and the next join -- from 4.16.0 pinned, or no version
+that reads, the next on its areas (*Joins side by side*) -- lands it whole -- but, where the
 project pins 4.13.0 or later, or no version that reads, a hotfix's, named `hotfix-...`, ready
 with the line of its merge request and landed once its code is merged (*What a code session
 delivers*) --, so its commits are pushed -- and the main line brought in with `sync --no-push` --
@@ -34,7 +36,8 @@ plan, an approval, a mandate withdrawn, the forecast of an approved one -- from 
 no version that reads, what it waits for, its `depends_on`, too --, and from 4.11.0 a mandate
 no thread held written `implemented` once its code is merged; from 4.12.0, a hotfix, in a
 lightning join (`contribute`, *The hotfix*), and written `implemented` at the first join after its
-code is merged, since no thread takes it; and, where the project pins 4.13.0 or later, or no
+code is merged -- from 4.16.0 pinned, or no version that reads, at the first join on its areas
+after it --, since no thread takes it; and, where the project pins 4.13.0 or later, or no
 version that reads, the mandate of each thread the join brings in with its code, written
 `implemented` with the `KI` it repairs closed, since the join merges that code -- the thread
 writes the line of its merge request instead (*What a code session delivers*). Whoever holds
@@ -150,9 +153,11 @@ pinned, for what its increments require -- and, from 4.15.0 pinned, or no versio
 its `depends_on`, which is not read while an open thread holds it.
 So a mandate whose code is merged, and whose closing is pushed on its branch, is ready -- from 4.13.0, one whose verification carries the line of its merge request,
 pushed, its code merged by the join --, and the next join that lands the ready threads lands
-it; one whose code was merged while no thread held it -- it waited for another on the same
-code, or nobody opened it -- is written `implemented` by whoever runs the first join after
-the merge. The other nodes meet only nodes of their kind -- decisions with decisions, the rest
+it -- from 4.16.0 pinned, or no version that reads, the next on its areas, or the join open on
+them, which takes it too (*Joins side by side*) --; one whose code was merged while no thread
+held it -- it waited for another on the same code, or nobody opened it -- is written
+`implemented` by whoever runs the first join after the merge, from that pin the first on its
+areas. The other nodes meet only nodes of their kind -- decisions with decisions, the rest
 with the rest --, and an entry with no `affects` is out of the threads, listed to be anchored: an
 exception the next join clears, by writing its anchor, and that a skill writing an entry does not
 leave behind. Below 4.11.0 the threads are computed as they were: a node with no `affects`
@@ -372,13 +377,15 @@ outcome of its rehearsal in `prova.md`, the questions its review put to whoever 
 answers in `domande.md`, and the meeting cards in `incontri/`, which `join --corrections` commits
 after each launch of the reviser; the diffs of the code `join` writes stay outside the
 repository. `join --abandon` keeps the join: it saves its tip in an annotated tag,
-`salvataggio/ricongiungimento-<n>`, whose message names the tip and the lock (`tip:`, `lock:`),
-pushed with the branch and the lock deleted, so that the commits made in one clone alone and the
-texts reach the remote; what the worktree had not committed it names and does not carry. No
-command deletes a saved tip, as none deletes a reservation, and the copy of `ci/refs.yml` from
-4.16.0 opens an issue for one deleted or moved. `join --from <n>` resumes it, whoever holds
+`salvataggio/ricongiungimento-<n>`, whose message names the tip and the lock (`tip:`, `lock:` --
+a `lock:` line for each of its locks, from 4.16.0 pinned on the main line when the join opened,
+or no version that reads, *Joins side by side*, below --), pushed with the branch and its locks
+deleted, so that the commits made in one clone alone and the texts reach the remote; what the
+worktree had not committed it names and does not carry. No command deletes a saved tip, as none
+deletes a reservation, and the copy of `ci/refs.yml` from 4.16.0 opens an issue for one
+deleted or moved. `join --from <n>` resumes it, whoever holds
 `join`, on a new branch with a new number, from the commit it started from -- read on the
-reservation `id/ricongiungimento-<n>`, which the `lock:` line has to match --: the merges of the
+reservation `id/ricongiungimento-<n>`, which each `lock:` line has to match --: the merges of the
 threads at the commits of then -- but a thread whose merge request now waits at the head of a
 new delivery, the delivery read at the thread's head of now naming it: merged at that head,
 which its `joined:` line says and the new review reads whole, once what `join` reads before a
@@ -439,6 +446,57 @@ that left a thread out by abandoning the join say `join --drop`. Below 4.16.0 pi
 `join --drop` and `join --from <n> --without` refuse, saying to pin it, and the rest goes as
 before: no `head:` line, a thread merged at the head read at each run, after a pass too, and
 `join --abandon` the way to leave a thread out.
+
+**Joins side by side.** From 4.16.0 pinned on the main line when a join opens, or no version that
+reads -- read then, and kept for the whole life of that join --, a join holds only the areas it
+writes (*Roles by product*): a product by its folder, `prodotto:<p>`, the platform, the root, and
+each code repository whose merge request it merges, `codice:<id>`. Joins whose areas do not meet,
+those of two products, are open together, each on its branch, in its own worktree and its own
+session, and each lands on its own; below that pin, one join at a time. `join` takes the areas of a
+join when it opens it, all or none, as locks: tags on the remote at the commit of its reservation,
+`claim/ricongiungimento/prodotto/<p>`, `claim/ricongiungimento/piattaforma`,
+`claim/ricongiungimento/radice` and `claim/ricongiungimento/codice/<id>`, each `:` of the id written
+`/`. It forecasts them from what its threads write -- their diffs, their effects, their merge
+requests but a hotfix's, which comes in merged already, and what the join writes for them with the
+acts of decision: the change of a mandate's thread or of a hotfix's parking branch written
+`implemented` and each `KI` that change alone repairs closed, so that a `KI` of the root's
+`OPEN.md` takes `radice`
+--; a join with no thread declares them, `join --no-threads --widen <area>`. A join that writes
+`tutto` -- the configuration, a code repository nobody declares, an area whose lock would be no name
+git takes, a join with no thread that declares nothing -- takes the single lock,
+`claim/ricongiungimento`, the one every join takes below the pin, which keeps out every other join
+and is taken only when the join opens, with no other open. A join on an area another holds is not
+opened, and `join` names the join that holds it. A thread ready whose areas a join open holds waits
+for that join, or enters it before its review has spent a pass, `join --join <n> <thread>`, the
+locks of its areas taken before it is merged; with more than one join open every step names its own,
+`--join <n>`, or runs in its worktree. What a join really writes is held to its locks at `--finish`
+and at `--merge`, and `join --widen <area>` takes the lock of an area more where it is free. The
+first join to land moves the main line, and the second finds it moved: `--merge` refuses, as for any
+join behind the main line, and the second goes the way there is, `sync`, `check`, `--finish` and the
+yes of whoever runs it asked again, `sync` making the views again. From 4.16.0 pinned on the main
+line, or no version that reads, the to-do says the joins open, under *Joins open*, each thread ready
+`in ricongiungimento-<n>` where a join merged it or `after ricongiungimento-<n>` where a join open
+holds an area it forecasts, and the state of the join by area; `list` says each join with its areas,
+its branch with its `locks:`, and a join that `has no branch on` the remote with the line that lets
+its locks go, `join --abandon --join <n>`; at every pin `release <lock>` takes off a join's lock
+whose branch is not on the remote -- the line `list` gives below 4.16.0 pinned, and for the locks
+of a branch that is no join's -- and refuses one whose branch is there. From 4.16.0 pinned on the main line, or no version that
+reads, the whole review reads the hotfixes of its areas: one approved by a lightning join with one
+pass is listed, `- <CHG>, approved by <join>, <areas>`, to every join with the whole review on an
+area of the file of its `CHG`, until a join signed `Revisione: completa` lands whose `area:` lines
+name its areas -- where the main line it lands onto pins 4.16.0, or no version that reads, neither
+`area: tutto`, which a join of views alone writes, nor a landing with no `area:` line covers one:
+a reading more, never one less --. A join abandoned saves a `lock:` line for each lock, and `join --from <n>` takes
+them again in their form, one another join holds stopping it. And, from 4.16.0 pinned on the main
+line, or no version that reads, `join --merge` reads each merge request again before it merges any:
+one behind its base, which wants it up to date, or in conflict with it, stops it --
+`Nothing was merged on the forge` --, and the way out is a new delivery, the join abandoned and
+resumed, `join --from <n>`, which merges the thread at the head of the new delivery with a review of
+its own (`contribute`, *When it goes wrong*). What it reads is the forge before the first merge: a
+request that a merge of the same `--merge` puts behind, on the same base, is refused by the forge
+at its merge, as below the pin, and what was merged stays merged and is said. Below the pin `--join <n>` and `--widen <area>` are
+refused, every join holds every area, and a merge request behind its base is refused by the forge at
+its merge.
 
 ## A decision a launch waits for
 

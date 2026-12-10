@@ -1992,7 +1992,8 @@ checks:
       mode a thread writes new files, new entries in a register, parking lines and states -- not a
       mandate withdrawn, which is a join's, as `BR006` says --, and everything a living document
       should say becomes an effect in `_filoni/<thread>/effetti.md`;
-      the join is the one moment living documents are rewritten. Measured on lines: in the
+      a join is where living documents are rewritten -- from 4.16.0 pinned, several side by
+      side, on areas that do not meet. Measured on lines: in the
       body only lines added, outside the regions the generator owns; in the front matter only
       new `entries` of a register, the `status` and `closed_by` of an entry, and the two fields
       an attestation writes. From 4.16.0 pinned on the branch, or no version that reads there, a

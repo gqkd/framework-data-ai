@@ -51,7 +51,9 @@ the same atomic push as the claims, with a lease that requires it not to exist y
 thread taken again, whose branch exists and whose claims alone are pushed. Reservations
 are never deleted, and a number reserved and not used stays burned, nor are the saved tips;
 claims are removed by `release`, when a person says so, and by `join --close`, by role, for what
-a join landed.
+a join landed. At every pin `release` takes off, by its name -- `ricongiungimento`,
+`ricongiungimento/prodotto/<folder>` --, a join's lock whose branch is not on the remote, and
+refuses one whose branch is there: that lock goes with its join.
 
 A DELEGATION IS A TAG TOO. `delega/<slug of the name>`, annotated with who gave it, to whom and
 when: in the additive mode the person it names holds `write`, `implement`, `decide` and `join`,
@@ -486,7 +488,7 @@ def remote_work_branches(p: Project) -> dict[str, str]:
 def _computed_thread(p: Project, name: str) -> dict:
     """The thread the to-do computes now, by its name, after the fetch: two clones that had not
     fetched would see different threads."""
-    r = T.compute(p.root, p.remote, p.main)
+    r = T.compute(p.root, p.remote, p.main, forecasts=False)
     found = next((t for t in r.get("threads", []) if t["name"] == name), None)
     if found is None:
         if f"{p.prefix}{name}" in r.get("open", {}):
@@ -499,13 +501,15 @@ def _computed_thread(p: Project, name: str) -> dict:
                      "whoever launches its code opens its parking branch, `open --branch "
                      f"{T.hotfix_branch(hotfix)}`, which is its claim and where its delivery "
                      "goes, and launches from that worktree. Whoever runs the first join after "
-                     "its code is merged writes it `implemented`, with the known "
+                     "its code is merged -- from 4.16.0 pinned, the first on its areas -- writes "
+                     "it `implemented`, with the known "
                      "issues it repairs; until then a mandate on the same code waits for it.")
         if hotfix is not None:
             v.refuse(f"{name} is the hotfix {T.bare(hotfix.key)}, which is no thread to take: its "
                      "brief was written by the lightning join that approved it, and its code is "
-                     "under way. Whoever runs the first join after its code is merged writes it "
-                     "`implemented`, with the known issues it repairs; until then a mandate "
+                     "under way. Whoever runs the first join after its code is merged -- from "
+                     "4.16.0 pinned, the first on its areas -- writes it `implemented`, with the "
+                     "known issues it repairs; until then a mandate "
                      "on the same code waits for it.")
         v.refuse(f"{name} is not a thread the to-do computes now. The threads to take: "
                  f"{', '.join(t['name'] for t in r.get('threads', [])) or 'none'}.")
@@ -520,7 +524,7 @@ def _hotfix_areas(p: Project, name: str) -> frozenset:
     emergency that has no change yet --, which wants `implement` for the repository: otherwise
     the name of any change of a product would open a parking branch free of the role it wants."""
     short = name[len(B.PARKING):] if name.startswith(B.PARKING) else name
-    r = T.compute(p.root, p.remote, p.main)
+    r = T.compute(p.root, p.remote, p.main, forecasts=False)
     for n in r.get("hotfixes", []):
         if T.hotfix_branch(n) == short:
             return T.element_areas(r["tree"], n.key,
@@ -757,7 +761,7 @@ def cmd_open(p: Project, args) -> int:
         if ours:
             with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
                 p.fetch()
-                r = T.compute(p.root, p.remote, p.main)
+                r = T.compute(p.root, p.remote, p.main, forecasts=False)
     except (SystemExit, Exception):
         ours = []
     if ours:
@@ -1125,7 +1129,12 @@ def cmd_list(p: Project, args) -> int:
 
 def _list_data(p: Project, stale_days: int, only: str | None = None) -> dict:
     """What `list` shows, read from the references the last fetch left: no network. With
-    `only`, that branch's row alone, which is what `check` prints, and nothing else is read."""
+    `only`, that branch's row alone, which is what `check` prints, and nothing else is read.
+    From `v.AREA_LOCKS_SINCE` pinned on the main line, the joins open (`joins`), each with its
+    areas, its locks, who opened it and since when, whether its branch is on the remote and the threads it
+    merged -- read on its local branch where this clone has one that holds the remote's --; their
+    locks are no claims to release, and are not among `claims_without_branch`; and the locks each
+    join by area with its branch on the remote holds and does not write (`unused_locks`)."""
     claims = p.held(B.CLAIM_REF)
     reserved = p.held(B.RESERVED_REF)
     now = datetime.now().astimezone()
@@ -1150,17 +1159,36 @@ def _list_data(p: Project, stale_days: int, only: str | None = None) -> dict:
     if only is not None:
         return {"base": p.base, "branches": rows}
     branches = {r["branch"] for r in rows}
-    orphans = {t: c for t, c in sorted(claims.items()) if c.get("branch") not in branches}
+    pinned = areas_locked(p)
+    orphans = {t: c for t, c in sorted(claims.items()) if c.get("branch") not in branches
+               and not (pinned and B.lock_area(t) is not None)}
     delegations = {c.get("to", t): c for t, c in sorted(p.held(B.DELEGATION_REF).items())}
     landed: dict[str, str] = {}
     unused: dict[str, list[str]] = {}
+    joins: list[dict] = []
+    if pinned:
+        for branch, j in _open_joins(p).items():
+            local = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                        check=False).stdout.strip()
+            there = f"refs/remotes/{p.remote}/{branch}"
+            # One whose branch the remote no longer has merges nothing more: what a branch left
+            # in this clone merged is not said, as the to-do does not.
+            ref = ((branch if local and git(p.root, "merge-base", "--is-ancestor", there, local,
+                                            check=False).returncode == 0 else there)
+                   if j.remote else None)
+            joins.append({"number": j.number, "branch": branch, "areas": sorted(j.areas),
+                          "locks": sorted(j.locks), "who": j.who, "when": j.when,
+                          "on_remote": j.remote,
+                          "merged": sorted({n for n, _ in _joined(p, ref)}) if ref else []})
+        # By number, as the to-do says them: the branches' order puts ricongiungimento-10 first.
+        joins.sort(key=lambda x: (x["number"] is None, x["number"] or 0, x["branch"]))
     if main_roles(p).get("mode") == "additive":
-        joins = _open_joins(p)
-        joining = set(joins)
+        opened = _open_joins(p)
+        joining = set(opened)
         # From `v.AREA_LOCKS_SINCE`: the locks each join by area holds and does not write, on its
         # true diff -- its branch here where this clone has one, the remote's otherwise --, which
         # `--finish` lets go.
-        for j in joins.values() if areas_locked(p) else ():
+        for j in opened.values() if pinned else ():
             if j.single or j.number is None or not j.remote:
                 continue
             here = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{j.branch}",
@@ -1179,7 +1207,8 @@ def _list_data(p: Project, stale_days: int, only: str | None = None) -> dict:
                 landed[name] = (f"{name} is the branch of a join closed or abandoned: remove it "
                                 f"here: {_remove_hint(p, name, force=True)}.")
     return {"base": p.base, "branches": rows, "claims_without_branch": orphans,
-            "delegations": delegations, "landed": landed, "unused_locks": unused}
+            "delegations": delegations, "landed": landed, "unused_locks": unused,
+            **({"joins": joins} if pinned else {})}
 
 
 def _say_list(p: Project, data: dict) -> None:
@@ -1192,15 +1221,21 @@ def _say_list(p: Project, data: dict) -> None:
         say(f"No work branch on {p.remote} under {p.prefix}.")
     for r in rows:
         _say_row(p, r)
+    # From `v.AREA_LOCKS_SINCE`: the joins open, each with its areas; one whose branch is not on
+    # the remote, left by a join closed or abandoned while it took an area more, with the line
+    # that lets its locks go. Below the pin a lock left so is a claim without a branch, as the
+    # plugin of that version said.
+    for j in data.get("joins", []):
+        what = "every area" if B.AREA_ALL in j["areas"] else ", ".join(j["areas"]) or "nothing"
+        say(f"join open: {j['branch']} by {j['who']} since {j['when']}, holding {what}"
+            + (f"; merged: {', '.join(j['merged'])}" if j["merged"] else "") + "."
+            + ("" if j["on_remote"] else
+               f" It has no branch on {p.remote}: its locks keep its areas from everybody. "
+               + (f"`join --abandon --join {j['number']} --who \"<name>\"` lets them go."
+                  if j["number"] is not None else
+                  "Its branch is no join's: `release " + " ".join(j["locks"])
+                  + " --who \"<name>\" --theirs` lets them go once their person agrees.")))
     for tag, c in orphans.items():
-        number = re.fullmatch(rf"{re.escape(p.prefix)}{re.escape(B.JOIN)}(\d+)",
-                              str(c.get("branch", "")))
-        if B.lock_area(tag) is not None and number:
-            say(f"lock without a branch: {tag} by {c.get('who', '?')} for {c.get('branch', '?')} "
-                f"since {c.get('when', '?')}, left by a join closed or abandoned while it took an "
-                f"area more: `join --abandon --join {number.group(1)} --who \"<name>\"` takes it "
-                "off.")
-            continue
         say(f"claim without a branch: {tag} by {c.get('who', '?')} for {c.get('branch', '?')} "
             f"since {c.get('when', '?')}. Landed or abandoned: `release` it once its person agrees.")
     for note in landed.values():
@@ -1217,11 +1252,16 @@ def _say_row(p: Project, r: dict) -> None:
     flag = "  STALE" if r["stale"] else ""
     say(f"{r['branch']}: {r['ahead']} ahead, {r['behind']} behind {p.base}; last commit by "
         f"{r['last_author']} {r['last_commit'] or ''}{flag}")
-    if r["claims"]:
+    joining = r["branch"][len(p.prefix):].startswith(B.JOIN)
+    locks = [B.lock_area(t) for t in r["claims"]]
+    if r["claims"] and joining and None not in locks and areas_locked(p):
+        # From `v.AREA_LOCKS_SINCE`: a join's claims are its locks, said by area; the JSON keeps
+        # the names of the tags.
+        say("  locks: " + ("every area" if B.AREA_ALL in locks else ", ".join(sorted(locks))))
+    elif r["claims"]:
         say(f"  claims: {', '.join(r['claims'])}")
     if r["reserved"]:
         say(f"  reserved: {', '.join(r['reserved'])}")
-    joining = r["branch"][len(p.prefix):].startswith(B.JOIN)
     for ident, what in r["touches"].items():
         mark = "" if ident in r["claims"] or joining else "  (not claimed)"
         say(f"  changes {ident}: {'; '.join(what)}{mark}")
@@ -1420,7 +1460,8 @@ def cmd_release(p: Project, args) -> int:
     who = p.who(args.who)
     p.fetch()
     claims = p.held(B.CLAIM_REF)
-    tags = [p.element(w, known=False)[1] for w in args.ids]
+    # A join's lock by its name (`B.lock_area`), at every pin: no identifier is one.
+    tags = [w if B.lock_area(w) is not None else p.element(w, known=False)[1] for w in args.ids]
     roles = main_roles(p)
     # In the additive mode, from `v.ROLES_SINCE` pinned on the main line: somebody else's claim
     # is released by whoever holds `join`, for a thread abandoned; from `v.DECISIONS_SINCE`
@@ -1432,6 +1473,37 @@ def cmd_release(p: Project, args) -> int:
     for tag in tags:
         if tag not in claims:
             v.refuse(f"{tag} has no claim on {p.remote}.")
+        if B.lock_area(tag) is not None:
+            # At every pin: a join's lock whose branch is not on the remote -- left by a join
+            # closed or abandoned while somebody took an area more, or naming a branch that is no
+            # join's -- goes as a claim without a branch, the line `list` and the to-do give; while
+            # that branch is there, the lock goes with its join.
+            branch = str(claims[tag].get("branch", ""))
+            if branch and git(p.root, "rev-parse", "--verify", "-q",
+                              f"refs/remotes/{p.remote}/{branch}", check=False).returncode == 0:
+                j = _open_joins(p).get(branch)
+                v.refuse(f"{tag} is a lock of {branch}, which is on {p.remote}: a join's locks go "
+                         "with the join"
+                         + (f", `join --abandon{j.flag() if areas_locked(p) else ''} --who "
+                            f"\"{who}\"` or its landing"
+                            if j is not None and j.number is not None else "")
+                         + ". Nothing was released.")
+            # From `v.AREA_LOCKS_SINCE` pinned on the main line: a numbered join's branch gone
+            # from the remote but kept in this clone with commits nothing on the remote holds, its
+            # tip not saved -- `join --abandon` saves it first (`salvataggio/`), which `--from`
+            # resumes. Below the pin no abandonment saves, and the lock goes as the line says.
+            name = branch[len(p.prefix):] if branch.startswith(p.prefix) else ""
+            if (areas_locked(p) and name.startswith(B.JOIN) and name[len(B.JOIN):].isdigit()
+                    and git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                            check=False).returncode == 0
+                    and git(p.root, "rev-parse", "--verify", "-q", f"{B.SAVED_REF}{name}",
+                            check=False).returncode != 0
+                    and git(p.root, "rev-list", "-n", "1", f"refs/heads/{branch}", "--not",
+                            f"--remotes={p.remote}", check=False).stdout.strip()):
+                v.refuse(f"{tag} is a lock of {branch}, gone from {p.remote} but kept in this "
+                         "clone with no `salvataggio/` of its tip: `join --abandon"
+                         f" --join {name[len(B.JOIN):]} --who \"{who}\"` saves it and takes the locks off. Nothing was "
+                         "released.")
         holder = claims[tag].get("who")
         if holder != who and not args.theirs:
             v.refuse(f"{tag} is claimed by {holder}, not by {who}. Releasing somebody else's "
@@ -1441,7 +1513,8 @@ def cmd_release(p: Project, args) -> int:
             # From `v.PRODUCT_ROLES_SINCE`, on the areas of the element, on the main line.
             needs(p, roles, who, "join", f"{tag} is claimed by {holder}: releasing somebody "
                   "else's claim, for a thread abandoned, is an act of `join`",
-                  lambda tag=tag: _main_areas(p, tag))
+                  lambda tag=tag: B.role_areas({B.lock_area(tag)}, p.view(p.base).arts)
+                  if B.lock_area(tag) is not None else _main_areas(p, tag))
     if together:
         # The decisions a person leaves of a thread they decide part of -- an open decision a
         # launch waits for, decided alone, the others of its thread tied to it only by an
@@ -1641,10 +1714,12 @@ def _front_at(p: Project, ref: str, name: str) -> dict | None:
     return meta if isinstance(meta, dict) else None
 
 
-def _approved_hotfixes(p: Project, before: str | None, after: str) -> list[str]:
+def _approved_hotfixes(p: Project, before: str | None, after: str,
+                       paths: bool = False) -> list:
     """The changes with `hotfix: true` that `after` holds approved, or past it, and `before` did
     not: those approved between the two commits, not those whose state only moved on. Read from
-    the files the two differ in, or every file where there is no `before`."""
+    the files the two differ in, or every file where there is no `before`. With `paths`, each
+    with the path of its file from the top of the repository."""
     if before:
         names = git(p.root, "diff", "--name-only", "-z", "--no-renames", before, after, "--", ".",
                     check=False).stdout.split("\0")
@@ -1663,7 +1738,7 @@ def _approved_hotfixes(p: Project, before: str | None, after: str) -> list[str]:
         was = _front_at(p, before, name) if before else None
         if was and was.get("status") in APPROVED_ON:
             continue
-        out.add(str(now.get("id") or name))
+        out.add((str(now.get("id") or name), name) if paths else str(now.get("id") or name))
     return sorted(out)
 
 
@@ -1675,29 +1750,96 @@ def _review_of(p: Project, sha: str) -> str:
     return mark if mark in REVIEWS.values() else REVIEWS["one-pass"]
 
 
-def _hotfixes_to_review(p: Project) -> list[tuple[str, str]]:
-    """The hotfixes a join's full review reads outside its diff, each with the join that approved
-    it: those the joins landed on the main line since the last one signed `Revisione: completa`
-    approved -- a lightning join's, signed with one pass, or an older join with no `Revisione:`
-    --, not those whose state a join only moved on. Up the whole main line, until that first
-    full one: the first join with the full review lists every hotfix of the history."""
-    log = git(p.root, "log", "--first-parent", "--merges", "--format=%H%x00%P%x00%s%x1e", p.base,
-              check=False).stdout
-    out: list[tuple[str, str]] = []
+def _hotfix_file_areas(p: Project, name: str) -> frozenset:
+    """The areas of the file of a hotfix's change, `name` from the top of the repository: its
+    product's, the platform's or the root's (`B.path_areas`); everything for a file outside the
+    documentation's folder, whose area does not read."""
+    where = B.prefix(p.root)
+    if not name.startswith(where):
+        return frozenset({B.AREA_ALL})
+    rel = name[len(where):]
+    return B.path_areas(rel, B.Side(frozenset({rel}), (), lambda _: None)) \
+        or frozenset({B.AREA_ALL})
+
+
+def _hotfixes_to_review(p: Project, areas) -> list[tuple[str, str, frozenset]]:
+    """The hotfixes a join's full review on `areas` reads outside its diff, each with the join
+    that approved it and its areas -- those of the file of its change (`_hotfix_file_areas`), not
+    the landing's, which for a lightning join whose block is in the root's policy is
+    everything --: those the joins landed on the main line with one pass -- a lightning join's,
+    or an older join with no `Revisione:` -- approved, not those whose state a join only moved
+    on, whose areas meet `areas` and that no full landing since covered.
+
+    Walked from the newest landing: a full one adds its areas to what is reviewed -- its `area:`
+    lines (`B.landed_areas`) --; one with one pass gives its hotfixes. A hotfix is listed where
+    the areas it meets are not all reviewed: everything reviewed covers every area, a hotfix of
+    everything meets every join and only everything covers it. Where the main line the landing
+    came onto, its first parent, pins `v.AREA_LOCKS_SINCE`, an `area: tutto` line covers no
+    hotfix -- a landing whose diff writes only views and `_filoni/` writes it with nothing
+    reviewed --, nor does a landing with no `area:` line, by hand or by an older plugin: the
+    error left is a reading more, never one less. Below that pin a landing with no `area:` line
+    covers everything, as before 4.16.0. The walk stops where what is reviewed covers `areas`.
+    Below the pin every join holds the single lock and no landing has `area:` lines: it stops at
+    the first full one, as before 4.16.0, and the list is that of before. `areas` are as the `area:` lines write them, the roles' (`B.role_areas`),
+    `tutto` for the single lock; none is everything."""
+    want = frozenset(areas) or frozenset({B.AREA_ALL})
+    every = B.AREA_ALL
+
+    def covered(met: frozenset, seen: set) -> bool:
+        return every in seen or (every not in met and met <= seen)
+
+    log = git(p.root, "log", "--first-parent", "--merges", "--format=%H%x00%P%x00%s%x00%b%x1e",
+              p.base, check=False).stdout
+    out: list[tuple[str, str, frozenset]] = []
+    reviewed: set[str] = set()
     for record in log.split("\x1e"):
         parts = record.strip("\n").split("\x00")
-        if len(parts) != 3:
+        if len(parts) != 4:
             continue
-        sha, parents, subject = parts[0], parts[1].split(), parts[2]
+        sha, parents, subject, body = parts[0], parts[1].split(), parts[2], parts[3]
         landed = B.landing(subject)
         if landed is None or len(parents) < 2:
             continue
         if _review_of(p, parents[1]) == REVIEWS["full"]:
-            break
+            said = B.landed_areas(body)
+            # The pin of the main line the landing came onto, its first parent: from it a landing
+            # with no `area:` line, by hand or by an older plugin, covers nothing, as `area:
+            # tutto`; below it, everything, as before 4.16.0.
+            pinned = v.rules_hold(B.project_at(p.root, parents[0]), v.AREA_LOCKS_SINCE)
+            reviewed |= (set() if pinned else {every}) if said is None else \
+                (set(said) - {every} if pinned else set(said))
+            if covered(want, reviewed):
+                break
+            continue
         name = re.search(rf"{re.escape(B.JOIN)}\d+", landed)
-        out += [(c, name.group(0) if name else sha[:12])
-                for c in _approved_hotfixes(p, parents[0], sha)]
+        for change, path in _approved_hotfixes(p, parents[0], sha, paths=True):
+            mine = _hotfix_file_areas(p, path)
+            met = mine if every in want else want if every in mine else mine & want
+            if met and not covered(met, reviewed):
+                out.append((change, name.group(0) if name else sha[:12], mine))
     return out
+
+
+def _review_areas(p: Project, locks) -> frozenset:
+    """The areas a join whose locks are `locks` reviews, as the `area:` lines of its landing write
+    them (`B.role_areas`, on the main line): those of its locks, everything with the single lock.
+    The vocabulary `_hotfixes_to_review` reads: a lock on the code of a product's repository lists
+    the hotfixes of that product, which its landing covers."""
+    areas = {B.lock_area(n) for n in locks} - {None}
+    if not areas or B.AREA_ALL in areas:
+        return frozenset({B.AREA_ALL})
+    return B.role_areas(areas, p.view(p.base).arts)
+
+
+def _say_hotfixes(p: Project, hot: list, head: str) -> None:
+    """The hotfixes to review in full, under `head`, whose `{}` is their number: each with the
+    join that approved it, and, from `v.AREA_LOCKS_SINCE` pinned on the main line, its areas."""
+    if not hot:
+        return
+    say(head.format(len(hot)))
+    pinned = areas_locked(p)
+    for change, by, areas in hot:
+        say(f"  - {change}, approved by {by}" + (f", {', '.join(sorted(areas))}" if pinned else ""))
 
 
 def _default_review(p: Project, branch: str) -> str:
@@ -1770,33 +1912,33 @@ def _join_areas(p: Project, ref: str, signed: bool, raw: bool = False) -> "B.Are
     return _AREAS_READ[key][0 if raw else 1]
 
 
-def _forecast(p: Project, r: dict, names: list[str], codes: dict[str, list[str]],
+def _forecast(p: Project, r: dict, names: list[str], codes: dict[str, list[str]] | None,
               raw: bool = False) -> "B.Areas":
     """From `v.PRODUCT_ROLES_SINCE`, the areas a join will write with the threads `names`,
-    before it merges them: for each, its true diff from its common base with the main line to its
-    head on the remote, with the code of the `merge-request:` lines step 1 gave it (`codes`) --
-    a hotfix's, merged on the forge already, gives none --, and the areas of the path of each
-    effect it wrote (`T.effects_on`), at its head, which the join rewrites; read as the roles
-    read them, on the manifests of the thread's common base alone (`B.roles_why`), each with what
+    before it merges them (`T.forecast_why`): for each, its true diff from its common base with
+    the main line to its head on the remote, with the code of the `merge-request:` lines step 1
+    gave it (`codes`) -- a hotfix's, merged on the forge already, gives none; None, the links the
+    to-do read, with no question to the forge, and none of a hotfix's --, the areas of the path of
+    each effect it wrote, at its head, which the join rewrites, and what the join writes at its
+    step 5 for it -- the change a hotfix's parking branch carries or a mandate's thread claims,
+    and the known issues that change alone repairs (`T.written_at_join`); read as the roles read
+    them, on the manifests of the thread's common base alone (`B.role_areas`), each with what
     gave it, or as they are, `raw`, which the locks of the joins read (`v.AREA_LOCKS_SINCE`). Each
     thread read once for its head, the main line and its code."""
     why: dict[str, set] = {}
+    main = git(p.root, "rev-parse", "--verify", "-q", p.base, check=False).stdout.strip()
     for name in names:
         head = f"refs/remotes/{p.remote}/{name}"
         base = B.merge_base(p.root, p.base, head)
-        lines = tuple(codes.get(name, []))
+        lines = None if codes is None else tuple(codes.get(name, []))
         key = (str(p.root), git(p.root, "rev-parse", "--verify", "-q", head,
-                                check=False).stdout.strip(), base, lines)
+                                check=False).stdout.strip(), base, main, lines)
         if key not in _FORECASTS:
             before, after = p.view(base).arts, p.view(head).arts
-            found = B.areas_of(p.root, base, head, before, after,
-                               B.marked_lines("\n".join(lines), B.MERGE_REQUEST, (5, 6)))
-            side = B.side_at(p.root, head, after)
-            effects: dict[str, set] = {}
-            for e in T.effects_on(p.root, head, names_on(p)):
-                for area in B.path_areas(e.path, side):
-                    effects.setdefault(area, set()).add(f"{e.target} (an effect of {name})")
-            pairs = [*found.why.items(), *effects.items()]
+            found = T.forecast_why(p.root, r, name, _main_side(p, main),
+                                   None if lines is None else list(lines),
+                                   arts_at=lambda ref: p.view(ref).arts)
+            pairs = list(found.why.items())
             _FORECASTS[key] = ([(a, set(x)) for a, x in pairs],
                                [(new, set(x)) for a, x in pairs
                                 for new in B.role_areas({a}, before)])
@@ -1806,19 +1948,15 @@ def _forecast(p: Project, r: dict, names: list[str], codes: dict[str, list[str]]
 
 
 _FORECASTS: dict = {}
+_MAIN_SIDES: dict = {}
 
 
-def _unforged(p: Project, r: dict, names) -> dict[str, list[str]]:
-    """The code of each thread as the to-do read it, with no question to the forge: a
-    `merge-request:` line for each link `_codes_of` gives it, taken as merged by `merge`, so that
-    the forecast says the `codice:` of its repository. What the choice of the join reads before
-    step 1 (`_choose_join`): it holds more than after the forge, where a request merged already
-    gives none."""
-    out: dict[str, list[str]] = {}
-    for name in names:
-        for element, link, sha in _codes_of(p, r, name)[0]:
-            out.setdefault(name, []).append(f"{B.MERGE_REQUEST}{name} {element} {link} {sha} merge")
-    return out
+def _main_side(p: Project, main: str) -> "B.Side":
+    """The main line's tree, at `main`, read once a commit."""
+    key = (str(p.root), main)
+    if key not in _MAIN_SIDES:
+        _MAIN_SIDES[key] = B.side_at(p.root, main or p.base, p.view(p.base).arts)
+    return _MAIN_SIDES[key]
 
 
 def _summed(*found: "B.Areas") -> "B.Areas":
@@ -1880,72 +2018,20 @@ def areas_locked(p: Project) -> bool:
     return v.rules_hold(B.project_at(p.root, p.base), v.AREA_LOCKS_SINCE)
 
 
-@dataclass(eq=False)
-class Join:
-    """A join open, as the locks the last fetch brought say it (`_open_joins`): its branch, its
-    number -- None where the `branch:` of its locks is not a join's, which holds and is never
-    chosen --, its locks by name, each with its message, who opened it and since when -- the
-    reservation `id/ricongiungimento-<n>`'s, or the oldest lock's where it has none --, and
-    whether its branch is on the remote: one that is not, left by a race (`_join_abandon`), holds
-    its areas until `join --abandon --join <n>` takes its locks off."""
-    branch: str
-    number: int | None
-    locks: dict
-    who: str
-    when: str
-    remote: bool
-
-    @property
-    def single(self) -> bool:
-        """It holds the single lock, every area: a join of before 4.16.0, or one opened with
-        nothing declared, or what writes the configuration."""
-        return JOIN_CLAIM in self.locks
-
-    @property
-    def areas(self) -> frozenset:
-        return frozenset({B.AREA_ALL}) if self.single else \
-            frozenset(a for a in map(B.lock_area, self.locks) if a)
-
-    def holds(self, area: str) -> bool:
-        """Whether it holds `area`: every one with the single lock; else the area's own lock, and
-        never everything nor an area with no name of ref."""
-        name = B.lock_name(area)
-        return self.single or (name is not None and name != JOIN_CLAIM and name in self.locks)
-
-    def flag(self) -> str:
-        return f" --join {self.number}" if self.number is not None else ""
-
-    def said(self) -> str:
-        return (f"{self.branch}" + (f" (`--join {self.number}`)" if self.number is not None else "")
-                + f", by {self.who} since {self.when}, holding "
-                + (f"every area (`{B.CLAIM_REF[len('refs/tags/'):]}{JOIN_CLAIM}`)" if self.single
-                   else ", ".join(f"`{a}`" for a in sorted(self.areas)) or "nothing")
-                + ("" if self.remote else " -- its branch is not on the remote"))
+# A join open (`B.Join`), as `B.open_joins` reads the locks: `list`, the to-do and the digest read it
+# the same way.
+Join = B.Join
 
 
 def _open_joins(p: Project) -> dict[str, Join]:
-    """The joins open, by branch, as the last fetch left the claims: every lock (`B.lock_area`),
-    grouped by the `branch:` of its message. Both forms are read whatever the pin: a join opened
-    by a plugin before 4.16.0 holds the single lock, every area."""
+    """The joins open, by branch, as the last fetch left the claims (`B.open_joins`): every lock
+    (`B.lock_area`), grouped by the `branch:` of its message. Both forms are read whatever the
+    pin: a join opened by a plugin before 4.16.0 holds the single lock, every area."""
     claims = p.held(B.CLAIM_REF)
-    groups: dict[str, dict] = {}
-    for name, c in claims.items():
-        if B.lock_area(name) is not None:
-            groups.setdefault(str(c.get("branch", "")), {})[name] = c
-    if not groups:
+    if not any(B.lock_area(name) is not None for name in claims):
         return {}
-    reserved = p.held(B.RESERVED_REF)
-    remote = set(remote_work_branches(p).values())
-    out: dict[str, Join] = {}
-    for branch, locks in sorted(groups.items()):
-        short = branch[len(p.prefix):] if branch.startswith(p.prefix) else ""
-        m = re.fullmatch(rf"{re.escape(B.JOIN)}(\d+)", short)
-        mark = reserved.get(short) if m else None
-        first = mark or min(locks.values(), key=lambda c: str(c.get("when", "")))
-        out[branch] = Join(branch, int(m.group(1)) if m else None, dict(sorted(locks.items())),
-                           str(first.get("who", "?")), str(first.get("when", "?")),
-                           branch in remote)
-    return out
+    return B.open_joins(claims, p.held(B.RESERVED_REF), set(remote_work_branches(p).values()),
+                        p.prefix)
 
 
 def _joins_said(joins) -> str:
@@ -3131,10 +3217,10 @@ def _choose_join(p: Project, r: dict, who: str, args, joins: dict, wanted: list[
     """The join `join` goes on with, or None to open one, and the threads it merges. Below
     `v.AREA_LOCKS_SINCE` pinned on the main line, the one open, as before. From it, read before
     anything else: `--join <n>`; the join whose branch `--root` is on; the one open join that holds
-    every area the threads and `--widen` write -- on the forecast with no question to the forge
-    (`_unforged`), nothing written being everything --; else a new one. With no thread named and no
-    `--no-threads`, the threads ready whose areas no join holds open a new one, and each other is
-    said with the join that holds what it writes (D-1)."""
+    every area the threads and `--widen` write -- on the forecast the to-do read, with no
+    question to the forge (`T.forecast`), nothing written being everything --; else a new one.
+    With no thread named and no `--no-threads`, the threads ready whose areas no join holds open
+    a new one, and each other is said with the join that holds what it writes (D-1)."""
     chosen = _choosable(p, joins)
     if not areas_locked(p):
         return (chosen[0] if chosen else None), wanted
@@ -3147,7 +3233,10 @@ def _choose_join(p: Project, r: dict, who: str, args, joins: dict, wanted: list[
     chosen = [j for j in chosen if j.remote]
     if not joins:
         return None, wanted
-    per = {n: _forecast(p, r, [n], _unforged(p, r, [n]), raw=True).values or
+    # The forecast the to-do read for each thread ready (`T.forecast`), with no question to the
+    # forge: what the choice reads before step 1.
+    per = {n: frozenset(r["open"][n]["forecast"] if "forecast" in r.get("open", {}).get(n, {})
+                        else _forecast(p, r, [n], None, raw=True).values) or
            frozenset({B.AREA_ALL}) for n in wanted}
     need = frozenset().union(*per.values(), widen.values) or frozenset({B.AREA_ALL})
     holders = [j for j in chosen if all(j.holds(a) for a in need)]
@@ -3366,6 +3455,10 @@ def _join_widen(p: Project, who: str, args, roles: dict) -> int:
     if taken:
         v.refuse(_taken_said(p, taken, who) + " Nothing was taken.")
     _take_locks(p, who, join, new, "Nothing was taken.")
+    _say_hotfixes(p, _hotfixes_to_review(p, _review_areas(p, new)),
+                  "Hotfixes to review in full on the areas it took, outside its diff ({}): approved "
+                  f"by a join with one pass since the last `{REVIEW_TRAILER}: {REVIEWS['full']}` "
+                  "on those areas, read by the full review with the diff (`contribute`, the join).")
     return 0
 
 
@@ -3563,13 +3656,11 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
         say(f"Not anchored here, outside the areas this join holds ({len(elsewhere)}): "
             + "; ".join(T.describe(n, r["tree"]) for n in elsewhere)
             + ". They wait for a join that holds theirs.")
-    hot = _hotfixes_to_review(p)
-    if hot:
-        say(f"Hotfixes to review in full at this join, outside its diff ({len(hot)}): approved "
-            f"by a join with one pass since the last `{REVIEW_TRAILER}: {REVIEWS['full']}`, read "
-            "by the full review with the diff (`contribute`, the join).")
-        for change, by in hot:
-            say(f"  - {change}, approved by {by}")
+    _say_hotfixes(p, _hotfixes_to_review(p, _review_areas(p, locks)),
+                  f"Hotfixes to review in full at this join, outside its diff ({{}}): approved by a "
+                  f"join with one pass since the last `{REVIEW_TRAILER}: {REVIEWS['full']}`"
+                  + (" on its areas" if by_area else "")
+                  + ", read by the full review with the diff (`contribute`, the join).")
     _before_merging(p, r, todo_now, sorted(done | set(todo_now)), roles, branch)
     if v.rules_hold(B.project_at(p.root, branch), v.PARTIAL_LANDING_SINCE):
         brought = done | set(wanted)
@@ -4092,8 +4183,16 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
     before the documentation lands, at the delivery's commit and the way step 1 found; a merge
     request merged there already, at that commit, counts as merged. Refused, or not merged
     after the call, nothing of the documentation lands, and what was merged stays merged and is
-    said."""
+    said. From `v.AREA_LOCKS_SINCE` pinned on the main line, every request is read again before
+    the first is merged, and one behind a base that wants it up to date (`BEHIND`) -- something
+    merged into that base since step 1 --, or in conflict with it (`CONFLICTING`, `DIRTY`), stops
+    it with nothing merged: the thread's new delivery (`BASE_WAY`), then the join abandoned and
+    resumed, which takes the thread's new head with a new review. What the forge has not said
+    yet (`UNKNOWN`), or does not say, is the forge's to refuse at the merge, as below the pin; and
+    so is a request a merge of this same run puts behind on the same base, read before it: what
+    was merged stays merged, and `stop` says it."""
     J = _jflag(p, ref)
+    behind_stops = areas_locked(p)
     merged: list[str] = []
     # From `v.PARTIAL_LANDING_SINCE` pinned on the join's branch, a stop on one thread leaves that
     # thread out, `join --drop`, and keeps the rest of the join.
@@ -4118,7 +4217,8 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
     for name, element, link, sha, how, *_ in _merge_requests(p, ref, signed=True):
         if how not in B.MERGE_METHODS:
             continue
-        r = _gh("pr", "view", link, "--json", "state,headRefOid,headRefName,isCrossRepository")
+        r = _gh("pr", "view", link, "--json",
+                "state,headRefOid,headRefName,isCrossRepository,mergeStateStatus,mergeable")
         if r is None:
             stop(f"`gh` is not on the PATH: `join{J} --merge` merges {link}, the code of {name}, on "
                  "the forge before the documentation lands")
@@ -4152,6 +4252,20 @@ def _merge_code(p: Project, who: str, ref: str) -> None:
         if why:
             stop(why, one(name, "and at the next join the thread waits at step 1, which says "
                                 "why."))
+        status, mergeable = pr.get("mergeStateStatus"), pr.get("mergeable")
+        if behind_stops and (status in ("BEHIND", "DIRTY") or mergeable == "CONFLICTING"):
+            n = J.split()[-1] if J else "<n>"
+            v.refuse((f"{link} is behind its base, which wants it up to date -- something merged "
+                      "into that base since step 1, a hotfix's say --." if status == "BEHIND"
+                      else f"{link} is in conflict with its base.")
+                     + " Nothing was merged on the forge, and the documentation did not land. "
+                     # Merged before this run, by hand or by a `--merge` the forge stopped after
+                     # its first merge: said, since it stays merged.
+                     + "".join(f"{was} was merged there already, at {at[:12]}, and stays so. "
+                               for _, was, at, _, done in rows if done)
+                     + f"The code of {name} waits for its new delivery: {BASE_WAY}. Then "
+                     f"`join --abandon --join {n} --who \"{who}\"` and `join --from {n} --who "
+                     f"\"{who}\"`, which takes the thread's new head with a new review.")
         rows.append((name, link, sha, how, False))
     for name, link, sha, how, already in rows:
         if already:
@@ -5789,7 +5903,7 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
                 lines.setdefault(c, []).append(
                     f"{B.MERGE_REQUEST}{thread} {element} {link} {at} {got['how']}"
                     + (f" {got['head']}" if got.get("head") else ""))
-    todo = T.compute(p.root, p.remote, p.main) if newer else {}
+    todo = T.compute(p.root, p.remote, p.main, forecasts=False) if newer else {}
     renewed = _new_deliveries(p, todo, roles, args, out, joins, newer, lines, waits, told)
     # A merge request open at another head than its delivery's commit, among what waits
     # (`_code_check`'s words, which `_new_deliveries` keeps in the wait it says).
@@ -6063,11 +6177,8 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
     if merge:
         say(f"Merged {p.base} into {branch}.")
         _owed(top, merge)
-    hot = _hotfixes_to_review(p)
-    if hot:
-        say(f"Hotfixes to review in full at this join, outside its diff ({len(hot)}):")
-        for change, by in hot:
-            say(f"  - {change}, approved by {by}")
+    _say_hotfixes(p, _hotfixes_to_review(p, _review_areas(p, locks)),
+                  "Hotfixes to review in full at this join, outside its diff ({}):")
     say(f"What is left: `work.py meetings` and the rehearsal again, a new review from a whole "
         f"pass -- the passes of {old} do not count, its log is in `{shown}` --, then as at any "
         "join." + _what_is_left(branch, tree, v.load_project(top)))
@@ -7628,7 +7739,8 @@ def main() -> int:
                                       "what is new against the main line, this branch's row")
     ck.add_argument("--json", action="store_true")
 
-    rl = sub.add_parser("release", help="remove claims, never reservations; from 4.14.0, in the "
+    rl = sub.add_parser("release", help="remove claims, never reservations, and a join's lock "
+                                        "whose branch is not on the remote; from 4.14.0, in the "
                                         "additive mode, an open decision only with the entries "
                                         "it is decided with that its branch holds")
     rl.add_argument("ids", nargs="+")

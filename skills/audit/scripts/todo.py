@@ -102,6 +102,18 @@ effect on its anchor); in a thread with a decision and a change, all but its cha
 back to the main line for the next round -- and the branch carries a commit of its own past the
 main line.
 
+THE JOINS OPEN, where the main line pins 4.16.0 or later, or no version that reads
+(`v.AREA_LOCKS_SINCE`): several joins are open together, each holding the locks of its areas, and
+the to-do says each with its areas, who opened it and the threads it merged -- read on its local
+branch where this clone has one, since its merges reach the remote only with `--finish` --. Each
+thread ready has its forecast, the areas a join that merges it writes (`forecast`), what the join
+writes at its step 5 for it among them -- the change of a hotfix's parking branch or of a
+mandate's thread, and the known issues that change alone repairs --, and stands `in` the join that
+merged it, `after` each join whose areas its forecast meets -- where `work.py join` would not open
+a new one --, or in no join. The state of the join is by area, of the threads ready in no join:
+the highest of them is the state said, as before. A hotfix's areas are those of the file of its
+change: the next join with the whole review on those areas reads it again.
+
 THE CODE OF A THREAD, where the main line pins 4.13.0 or later, or no version that reads
 (`LINK_SINCE`). A mandate's thread no longer waits for its code to be merged: the join merges it,
 and writes the change `implemented`, closing the known issues it repairs, which the thread no
@@ -721,6 +733,20 @@ def claims(root: Path) -> dict[str, list[tuple[str, str]]]:
     return out
 
 
+def tags(root: Path, namespace: str) -> dict[str, dict]:
+    """The tags of one namespace this clone holds, `claim/` or `id/`, each with the fields of its
+    message (`B.message_fields`), as `work.py` reads them (`Project.held`)."""
+    out: dict[str, dict] = {}
+    listed = git(root, "for-each-ref", "--format=%(refname)%00%(contents)%00%00",
+                 namespace.rstrip("/"))
+    for record in listed.split("\x00\x00"):
+        record = record.strip("\n")
+        if record:
+            name, _, body = record.partition("\x00")
+            out[name[len(namespace):]] = B.message_fields(body)
+    return out
+
+
 def decisions_on(root: Path, ref: str, plain: bool = False) -> list[tuple[str, str]]:
     """The decisions a thread's branch says its code rests on, each `(DEC, thread)`, from the
     `_filoni/<slug>/decisioni.md` it holds (`DECISIONS_SINCE`); a line that does not read, or
@@ -781,6 +807,74 @@ def effects_on(root: Path, ref: str, plain: bool = False) -> list:
     return found
 
 
+def written_at_join(r: dict, name: str) -> list[tuple[str, str]]:
+    """What the join writes at its step 5 for the open thread `name`, each with why: the change a
+    hotfix's parking branch carries -- of each delivery it holds (`t["links"]`), and the hotfix
+    whose parking branch has that name (`hotfix_branch`) -- or the changes a mandate's thread
+    claims, which the join writes `implemented`; and each known issue the to-do gives repaired
+    by one of those changes alone (`r["repaired"]`), which it closes. None for a thread with a
+    decision and a change, whose changes go back to the main line, and for any other parking
+    branch: a hotfix of an emergency, with no change yet, among them."""
+    t = (r.get("open") or {}).get(name) or {}
+    prefix = r.get("prefix", "work/")
+    if t.get("hotfix"):
+        short = name[len(prefix) + len(B.PARKING):] if name.startswith(prefix) else ""
+        changes = set(t.get("links") or {}) | {n.key for n in r.get("hotfixes", [])
+                                               if hotfix_branch(n) == short}
+    elif t.get("parking") or t.get("mixed"):
+        changes = set()
+    else:
+        changes = {i for i, _ in t.get("claims", []) if bare(i).startswith("CHG-")}
+    out = [(c, f"{c} (written `implemented` by the join)") for c in sorted(changes, key=order)]
+    out += [(k, f"{k} (closed by the join, repaired by {by[0]})")
+            for k, by in (r.get("repaired") or {}).items() if len(by) == 1 and by[0] in changes]
+    return out
+
+
+def forecast_why(root: Path, r: dict, name: str, side, codes=None, arts_at=None) -> "B.Areas":
+    """The areas the open thread `name` makes a join write, as they are, each with what gave it
+    (`forecast`): its true diff from its common base with the main line to its head on the
+    remote, with the code of its merge requests; the areas of the path of each effect it wrote,
+    at its head, which the join rewrites; and what the join writes at its step 5
+    (`written_at_join`), the areas of each file on the main line, `side` (`B.side_at`). `codes`,
+    the `merge-request:` lines step 1 gave it; None, those of the links the to-do read
+    (`t["links"]`), taken as merged by `merge`, with no question to the forge -- none of a
+    hotfix's parking branch, whose code comes in merged already. `arts_at`, the artifacts of a
+    commit (`r["arts_at"]` where not given)."""
+    t = (r.get("open") or {}).get(name) or {"ref": f"refs/remotes/{r.get('remote', 'origin')}/{name}"}
+    head = t["ref"]
+    arts_at = arts_at or r["arts_at"]
+    base = B.merge_base(root, r["base"], head)
+    tree = (r.get("trees") or {}).get(name)
+    before = arts_at(base)
+    after = tree.view.arts if tree is not None else arts_at(head)
+    if codes is None:
+        codes = [] if t.get("hotfix") else [
+            f"{B.MERGE_REQUEST}{name} {c} {link} {sha} merge"
+            for c, (link, sha) in sorted((t.get("links") or {}).items())]
+    found = B.areas_of(root, base, head, before, after,
+                       B.marked_lines("\n".join(codes), B.MERGE_REQUEST, (5, 6)))
+    why = {a: set(x) for a, x in found.why.items()}
+    at_head = B.side_at(root, head, after)
+    for e in effects_on(root, head, r.get("plain", False)):
+        for area in B.path_areas(e.path, at_head):
+            why.setdefault(area, set()).add(f"{e.target} (an effect of {name})")
+    homes = r["tree"].homes
+    for ident, what in written_at_join(r, name):
+        if ident in homes:
+            for area in B.path_areas(homes[ident], side):
+                why.setdefault(area, set()).add(what)
+    return B.Areas(frozenset(why), {a: tuple(sorted(x)) for a, x in sorted(why.items())})
+
+
+def forecast(root: Path, r: dict, name: str, side, codes=None) -> frozenset[str]:
+    """The forecast of an open thread, raw (`forecast_why`): the areas a join that merges it
+    writes, read before it does -- what the choice of a join and its locks read
+    (`v.AREA_LOCKS_SINCE`), and, read as the roles read them, who may run it
+    (`v.PRODUCT_ROLES_SINCE`). Empty, nothing written, which reads as everything."""
+    return forecast_why(root, r, name, side, codes).values
+
+
 def join_state(after_join: bool, ready_ages: list[int], per_section: dict[str, int],
                limits: dict) -> str:
     """Needed when something waits on a thread that is ready; advised when the effects waiting
@@ -794,7 +888,15 @@ def join_state(after_join: bool, ready_ages: list[int], per_section: dict[str, i
     return "possible" if ready_ages else "not yet"
 
 
-def compute(root: Path, remote: str, main: str) -> dict:
+def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
+    """The to-do of the main line, `<remote>/<main>`, or `main` where this clone has no such
+    remote branch. From `v.AREA_LOCKS_SINCE` pinned there, and `forecasts`, also the joins open
+    (`joins`), the forecast of each thread ready (`forecast`), where each stands against those
+    joins (`join`: `in`, `after`, a number or, for a join whose locks name a branch that is no
+    join's, that branch), and the state of the join by area (`join_areas`); `forecasts` False,
+    for `work.py`'s readers that want none of it, reads them not: a forecast reads the tree of
+    each common base and the diff of each thread ready, a cost `todo.py --summary` pays too, at
+    the start of every session."""
     registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
     scan = v.load_scan(registry, v.load_project(root))
     base = f"{remote}/{main}"
@@ -864,12 +966,14 @@ def compute(root: Path, remote: str, main: str) -> dict:
     now = datetime.now(timezone.utc)
     effects: dict[str, list[str]] = {}
     per_section: dict[str, int] = {}
+    waiting_effects: list[tuple[str, str]] = []
     for name, t in sorted(open_threads.items()):
         tree = trees.get(name)
         found = effects_on(root, t["ref"], names)
         for eff in found:
             effects.setdefault(eff.path, []).append(f"{eff.target} ({name})")
             per_section[eff.target] = per_section.get(eff.target, 0) + 1
+            waiting_effects.append((eff.path, eff.target))
         own = int(git(root, "rev-list", "--count", "--no-merges", f"{base}..{t['ref']}").strip() or 0)
         anchored = {f"{e.path}#{e.anchor}" for e in found if e.anchor}
         ids = [i for i, _ in t["claims"]]
@@ -877,6 +981,7 @@ def compute(root: Path, remote: str, main: str) -> dict:
         # back to the main line for the next round.
         mixed = any(i.startswith("OD-") for i in ids) and any(i.startswith("CHG-") for i in ids)
         pending = [i for i in ids if not i.startswith("CHG-")] if mixed else ids
+        t["mixed"] = mixed
 
         # The merge request of each change claimed, where its verification on the branch has
         # the line (`LINK_SINCE`): what makes the change done, and what the join checks.
@@ -1012,7 +1117,15 @@ def compute(root: Path, remote: str, main: str) -> dict:
             t["areas"] = sorted(thread_areas(t, main_tree, side))
     join = join_state(bool(after_join), [open_threads[n]["age_days"] for n in ready],
                       per_section, limits)
-    return {"additive": True, "base": base, "prefix": prefix, "limits": limits,
+    # The artifacts of a commit, read once each: the common bases the forecasts compare with.
+    snaps: dict[str, list] = {}
+
+    def arts_at(ref: str) -> list:
+        sha = git(root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}").strip() or ref
+        if sha not in snaps:
+            snaps[sha] = B.snapshot(root, sha, registry, scan)
+        return snaps[sha]
+    r = {"additive": True, "base": base, "prefix": prefix, "limits": limits,
             "threads": free, "open": open_threads, "after_thread": after_thread,
             "after_join": after_join, "waiting": waiting, "drafts": drafts,
             "unanchored": unanchored, "abandoned": abandoned, "effects": effects,
@@ -1024,7 +1137,99 @@ def compute(root: Path, remote: str, main: str) -> dict:
             # A repaired issue a thread claimed before -- while its change waited, before the
             # change was approved, or before the adoption -- is said with that thread, which
             # releases its claim so that the mandate's thread closes it.
-            "repaired_held": {k: claimed[k] for k in repaired_by(nodes) if k in claimed}}
+            "repaired_held": {k: claimed[k] for k in repaired_by(nodes) if k in claimed},
+            "remote": remote, "plain": names, "arts_at": arts_at}
+    if forecasts and v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.AREA_LOCKS_SINCE):
+        _joins_open(root, r, set(branches), after_join, waiting_effects)
+    return r
+
+
+def _joins_open(root: Path, r: dict, on_remote: set[str], after_join: list,
+                waiting_effects: list[tuple[str, str]]) -> None:
+    """From `v.AREA_LOCKS_SINCE` pinned on the main line, into `r`: the joins open
+    (`B.open_joins`), each with the threads it merged -- read on its local branch where this
+    clone has one that holds the remote's, since its merges reach the remote only with
+    `--finish`, and on the remote's otherwise --; the forecast of each thread ready (`forecast`,
+    with no question to the forge); where each stands -- `in` the join that merged it, or
+    `after` each join open whose areas meet its forecast, as `work.py join` chooses a join and
+    refuses an opening: an empty forecast, and an area whose lock is no name of ref, are
+    everything, which meets every join open, and the single lock meets everything --; and, for
+    each area of the forecasts of the threads ready in no join, the state of a join on it
+    (`join_state`), `r["join"]` the highest of them, "not yet" with none."""
+    base, prefix, remote = r["base"], r["prefix"], r["remote"]
+    claimed = tags(root, B.CLAIM_REF)
+    joins = B.open_joins(claimed, tags(root, B.RESERVED_REF), on_remote, prefix) \
+        if any(B.lock_area(n) is not None for n in claimed) else {}
+    rows = []
+    for branch, j in joins.items():
+        local, there = f"refs/heads/{branch}", f"refs/remotes/{remote}/{branch}"
+        has_local = bool(git(root, "rev-parse", "--verify", "-q", f"{local}^{{commit}}").strip())
+        has_remote = bool(git(root, "rev-parse", "--verify", "-q", f"{there}^{{commit}}").strip())
+        # A join whose branch the remote no longer has is chosen by no step but `--abandon`
+        # (`work.py`'s `_the_join`): what a branch left in this clone merged is not read, and its
+        # threads stand `after` it, whose locks refuse a new join on their areas.
+        holds = has_local and has_remote and subprocess.run(
+            ["git", "-C", str(root), "merge-base", "--is-ancestor", there, local],
+            capture_output=True, env=B.ENV).returncode == 0
+        ref = (local if holds else there) if has_remote else None
+        merged = sorted({n for n, _ in B.join_line(root, ref, base).joined()}) if ref else []
+        rows.append({"number": j.number, "branch": branch, "areas": sorted(j.areas),
+                     "who": j.who, "when": j.when, "merged": merged, "on_remote": j.remote,
+                     "local": holds, "single": j.single, "locks": sorted(j.locks)})
+    r["joins"] = sorted(rows, key=lambda x: (x["number"] is None, x["number"] or 0, x["branch"]))
+    tree = r["tree"]
+    side = B.side_at(root, base, tree.view.arts)
+    for name in r["ready"]:
+        try:
+            r["open"][name]["forecast"] = sorted(forecast(root, r, name, side))
+        except B.BranchError:
+            r["open"][name]["forecast"] = [B.AREA_ALL]
+    numbered = [x for x in r["joins"] if x["number"] is not None]
+    for name in r["ready"]:
+        t = r["open"][name]
+        inside = [x["number"] for x in numbered if name in x["merged"]]
+        if inside:
+            t["join"] = {"in": inside[0]}
+            continue
+        need = {a if B.lock_name(a) not in (None, B.JOIN_LOCK) else B.AREA_ALL
+                for a in t["forecast"] or [B.AREA_ALL]}
+        # Every join open, numbered or not: the locks of one whose branch is no join's refuse a
+        # new join on their areas as well (`work.py`'s `_locks_taken`); it is named by its branch.
+        after = [x["number"] if x["number"] is not None else x["branch"] for x in r["joins"]
+                 if joins[x["branch"]].single or B.AREA_ALL in need
+                 or any(joins[x["branch"]].holds(a) for a in need)]
+        if after:
+            t["join"] = {"after": after}
+    # The state by area, of the threads ready that no join holds: what a new join would land.
+    by_area: dict[str, list[str]] = {}
+    for name in r["ready"]:
+        if "join" not in r["open"][name]:
+            for a in r["open"][name]["forecast"] or [B.AREA_ALL]:
+                by_area.setdefault(a, []).append(name)
+    trees = r.get("trees") or {}
+    unblocks: dict[str, list[str]] = {}
+    for n in after_join:
+        open_ = [x for x in n.preds if tree.known(x) and not tree.closed(x)]
+        unblocks[n.key] = sorted(name for name in r["ready"] if name in trees
+                                 and any(trees[name].closed(x) for x in open_))
+    r["after_join_by"] = unblocks
+    areas_of_effect = {path: B.path_areas(path, side) for path, _ in waiting_effects}
+    join_areas: dict[str, dict] = {}
+    for a, names in sorted(by_area.items()):
+        after_a = any(set(names) & set(by) for by in unblocks.values())
+        sections: dict[str, int] = {}
+        for path, target in waiting_effects:
+            if a in areas_of_effect[path] or a == B.AREA_ALL:
+                sections[target] = sections.get(target, 0) + 1
+        join_areas[a] = {"state": join_state(after_a, [r["open"][x]["age_days"] for x in names],
+                                             sections, r["limits"]),
+                         "ready": sorted(names)}
+    r["join_areas"] = join_areas
+    rank = ["not yet", "possible", "advised", "needed"]
+    r["join"] = max((x["state"] for x in join_areas.values()), key=rank.index,
+                    default="not yet")
+    r["hotfix_areas"] = {h.key: sorted(element_areas(tree, h.key, side))
+                         for h in r.get("hotfixes", [])}
 
 
 def repaired_by(nodes: list[Node]) -> dict[str, list[str]]:
@@ -1129,7 +1334,50 @@ def tied_said(r: dict, t: dict) -> str:
                "taken differently wants a new launch on a brief that cites it" if gone else ""))
 
 
+def join_name(row: dict) -> str:
+    """A join open as the to-do names it: `ricongiungimento-<n>`, or its branch where its locks
+    name a branch that is no join's."""
+    return f"{B.JOIN}{row['number']}" if row.get("number") is not None else row["branch"]
+
+
+def join_areas_said(row: dict) -> str:
+    return "every area" if row.get("single") else ", ".join(row["areas"]) or "nothing"
+
+
+def _and(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def where_said(r: dict, name: str, t: dict, page: bool) -> str:
+    """Where a thread ready stands against the joins open (`v.AREA_LOCKS_SINCE`): `in` the join
+    that merged it, or `after` those whose areas its forecast meets -- on the page, after one
+    alone, who runs it and, where this clone has that join's local branch, the line that merges
+    the thread into it, before that join's review has spent a pass (`work.py`'s `_join_takes`)
+    --; empty where `join` would open a new join for it. A join whose locks name a branch that is
+    no join's is in `after` by its branch."""
+    at = t.get("join") or {}
+    rows = {(x["number"] if x.get("number") is not None else x["branch"]): x
+            for x in r.get("joins") or []}
+    if "in" in at:
+        return f"in {B.JOIN}{at['in']}"
+    after = [rows[n] for n in at.get("after", []) if n in rows]
+    if not after:
+        return ""
+    if len(after) > 1 or not page:
+        return "after " + _and([join_name(x) for x in after])
+    x = after[0]
+    short = name[len(r.get("prefix", "work/")):]
+    return (f"after {join_name(x)} ({x['who']})"
+            + (f", or into it with `join --join {x['number']} {short}` by whoever runs it, "
+               "before its review has spent a pass"
+               if x.get("local") and x.get("number") is not None else ""))
+
+
 def markdown(r: dict) -> str:
+    """The to-do as a page. From `v.AREA_LOCKS_SINCE` pinned on the main line, read with `.get`
+    from what `compute` gives: the state of the join by area under `Join:`, the joins open, where
+    each thread ready stands against them, what unblocks a node after the join, and the areas of
+    each hotfix, which the next join with the whole review on those areas reads again."""
     if not r["additive"]:
         return f"The main line ({r['base']}) does not declare `mode: additive`: no to-do here.\n"
     tree = r["tree"]
@@ -1141,9 +1389,24 @@ def markdown(r: dict) -> str:
                    + (f" -- {r['who']} is not among the people of `.framework/work.yaml`, and "
                       "takes none" if people and r["who"] not in people else "") + ".")
     out.append(f"Join: **{r['join']}**" + (f" -- ready: {', '.join(r['ready'])}" if r["ready"] else ""))
+    for area, at in sorted((r.get("join_areas") or {}).items()):
+        out.append(f"- {area}: **{at['state']}** -- ready: {', '.join(at['ready'])}")
     if r["unanchored"]:
         out.append(f"To anchor, at the next join: **{len(r['unanchored'])}**")
     out.append("")
+    if r.get("joins"):
+        out.append("## Joins open")
+        for x in r["joins"]:
+            gone = ("" if x["on_remote"] else
+                    f" -- no branch on {r.get('remote', 'origin')}: "
+                    + (f"`join --abandon --join {x['number']} --who \"<name>\"` lets its locks go"
+                       if x.get("number") is not None else
+                       "its locks name a branch that is no join's: `release "
+                       + " ".join(x.get("locks") or []) + " --who \"<name>\" --theirs` lets them "
+                       "go once their person agrees"))
+            out.append(f"- {x['branch']}, by {x['who']} since {x['when']}: {join_areas_said(x)}"
+                       f" -- merged: {', '.join(x['merged']) or 'none yet'}{gone}")
+        out.append("")
     if r["open"]:
         out.append("## Threads open")
         for name, t in sorted(r["open"].items()):
@@ -1162,8 +1425,10 @@ def markdown(r: dict) -> str:
                 line += (" -- " + ", ".join(f"{i} `{s}`" for i, s in sorted(closed.items()))
                          + " on its branch with no line of its merge request: `join` asks "
                          "whoever runs it whether its code is merged")
+            where = where_said(r, name, t, True) if t["ready"] else ""
             out.append(f"- {name}: {what}; in the hands of {', '.join(who) or '-'}; "
-                       f"{'ready' if t['ready'] else 'not ready'}{line}{tied_said(r, t)}; "
+                       f"{'ready' if t['ready'] else 'not ready'}"
+                       f"{f' -- {where}' if where else ''}{line}{tied_said(r, t)}; "
                        f"effects waiting: {t['effects']}")
         out.append("")
     out.append("## Threads to take")
@@ -1194,13 +1459,22 @@ def markdown(r: dict) -> str:
             out.append(f"- {describe(item['node'], tree)} -- after {', '.join(item['threads'])}")
         out.append("")
     if r.get("hotfixes"):
-        out.append("## Hotfixes: no thread to take; `implemented` at the first join after the "
-                   "merge of their code, by whoever runs the join"
+        by_area = r.get("hotfix_areas")
+        out.append("## Hotfixes: no thread to take; "
+                   + ("`implemented` at the first join on its areas after the merge of its code; "
+                      "read again in full by the next join with the whole review on those areas "
+                      "-- whoever runs it, also whoever ran its lightning join, as when one person "
+                      "runs every join" if by_area is not None else
+                      "`implemented` at the first join after the merge of their code, by whoever "
+                      "runs the join")
                    + ("; whoever launches the code of one opens its parking branch, its claim, "
                       "where the delivery goes" if r.get("link_on") else ""))
         days = r.get("hotfix_days", {})
         for n in r["hotfixes"]:
-            out.append(f"- {describe(n, tree)}" + _approved_ago(days.get(n.key))
+            out.append(f"- {describe(n, tree)}"
+                       + (f" -- on {', '.join(by_area.get(n.key) or [B.AREA_ALL])}"
+                          if by_area is not None else "")
+                       + _approved_ago(days.get(n.key))
                        + _parking(r, n)
                        + ("" if n.declared else " -- no code paths in the contribution policy: "
                           "nothing says which files it changes, and nothing waits for it"))
@@ -1210,8 +1484,16 @@ def markdown(r: dict) -> str:
         out.append("")
     if r["after_join"]:
         out.append("## After the join")
+        by = r.get("after_join_by")
         for n in r["after_join"]:
-            out.append(f"- {describe(n, tree)}")
+            how: list[str] = []
+            for name in (by or {}).get(n.key, []):
+                t = r["open"][name]
+                said = where_said(r, name, t, False) or \
+                    "at a join on " + ", ".join(t.get("forecast") or [B.AREA_ALL])
+                if said not in how:
+                    how.append(said)
+            out.append(f"- {describe(n, tree)}" + (f" -- {'; '.join(how)}" if how else ""))
         out.append("")
     if r.get("repaired"):
         out.append("## Known issues an approved mandate to do repairs: closed, `closed_by` the "
@@ -1262,14 +1544,27 @@ def markdown(r: dict) -> str:
 
 
 def summary(r: dict) -> str:
-    """The few lines the SessionStart hook puts in a session's context."""
+    """The few lines the SessionStart hook puts in a session's context. From
+    `v.AREA_LOCKS_SINCE` pinned on the main line, the state of the join by area and the areas of
+    the joins open on its first line, a line for each join open, and where each thread ready
+    stands against them."""
     if not r["additive"]:
         return ""
-    lines = [f"Additive mode, from {r['base']}. Join: {r['join']}."
+    parts = [f"{a} {at['state']}" for a, at in sorted((r.get("join_areas") or {}).items())]
+    parts += [f"{'every area' if x.get('single') else a} in {join_name(x)}"
+              for x in r.get("joins") or [] for a in (x["areas"][:1] if x.get("single")
+                                                       else x["areas"])]
+    lines = [f"Additive mode, from {r['base']}. Join: {r['join']}"
+             + (f" ({'; '.join(parts)})" if parts else "") + "."
              + (f" To anchor at the next join: {len(r['unanchored'])}." if r["unanchored"] else "")]
+    for x in r.get("joins") or []:
+        lines.append(f"- join open: {join_name(x)} ({x['who']}): {join_areas_said(x)}"
+                     + ("" if x["on_remote"] else f", no branch on {r.get('remote', 'origin')}"))
     for name, t in sorted(r["open"].items()):
         who = sorted({w for _, w in t["claims"]}) or ["-"]
+        where = where_said(r, name, t, False) if t["ready"] else ""
         lines.append(f"- open: {name} ({', '.join(who)}){' ready' if t['ready'] else ''}"
+                     + (f", {where}" if where else "")
                      + (", with " + ", ".join(
                          r.get("prefix", "work/") + o
                          + ("" if r.get("prefix", "work/") + o in r["open"] else
@@ -1289,7 +1584,9 @@ def summary(r: dict) -> str:
         lines.append(f"- and {len(r['threads']) - 10} more threads to take")
     for n in r.get("hotfixes", []):
         ago = _approved_ago(r.get("hotfix_days", {}).get(n.key), ",")
-        lines.append(f"- hotfix: {bare(n.key)}{ago}, `implemented` at the first join after its "
+        on = (r.get("hotfix_areas") or {}).get(n.key)
+        lines.append(f"- hotfix: {bare(n.key)}{ago}, `implemented` at the first join "
+                     + (f"on its areas ({', '.join(on)}) " if on else "") + "after its "
                      "code is merged"
                      + (f"; repairs {', '.join(n.repairs)}" if n.repairs else "")
                      + _parking(r, n).replace(" -- ", "; ", 1))
@@ -1306,10 +1603,17 @@ def summary(r: dict) -> str:
 
 
 def as_json(r: dict) -> dict:
+    """The to-do as JSON. From `v.AREA_LOCKS_SINCE` pinned on the main line, also `join_areas`,
+    `joins`, and, in a thread open and ready, its `forecast` and where it stands, `join`."""
     if not r["additive"]:
         return {"additive": False, "base": r["base"]}
     tree = r["tree"]
+    pinned = "joins" in r
     return {"additive": True, "base": r["base"], "join": r["join"], "ready": r["ready"],
+            **({"join_areas": r.get("join_areas", {}),
+                "joins": [{k: x[k] for k in ("number", "branch", "areas", "who", "when", "merged",
+                                             "on_remote")} for x in r["joins"]]}
+               if pinned else {}),
             "threads": [{"name": t["name"], "why": t["why"], "notes": t.get("notes", []),
                          "mixed": t["mixed"], "nodes": [n.as_dict(tree) for n in t["nodes"]],
                          "needs": needs(t),
@@ -1323,7 +1627,9 @@ def as_json(r: dict) -> dict:
                                             for c, (link, sha) in t.get("links", {}).items()},
                          "with": [{"decision": dec, "thread": f"{r['prefix']}{other}",
                                    "thread_open": f"{r['prefix']}{other}" in r["open"]}
-                                  for dec, other in t.get("tied", [])]}
+                                  for dec, other in t.get("tied", [])],
+                         **({"forecast": t["forecast"]} if pinned and "forecast" in t else {}),
+                         **({"join": t["join"]} if pinned and "join" in t else {})}
                      for k, t in r["open"].items()},
             "after_thread": [{"ids": i["node"].ids, "threads": i["threads"]} for i in r["after_thread"]],
             "after_join": [n.ids for n in r["after_join"]], "waiting": r["waiting"],

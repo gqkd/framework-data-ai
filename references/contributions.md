@@ -172,7 +172,9 @@ approves changes -- in the additive mode whoever runs the join that brings it in
 hotfix*; `contribute`, *The hotfix*). Where the policy of the code has no `exception_reviewers`,
 `no-chg` never passes (`AUT006`): the hotfix is approved before its code goes, as any change -- in
 the additive mode through a lightning join, the join open abandoned first, or on that join once
-its whole review is done, closed at once. Either way its code follows the project's road to
+its whole review is done, closed at once; from 4.16.0 pinned, or no version that reads, only
+where the join open is on the hotfix's areas: beside a join open on other areas, the lightning
+join of a product opens on its own. Either way its code follows the project's road to
 production, pre-production included.
 
 ## GitHub adoption and limits of the supplied assets

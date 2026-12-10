@@ -677,7 +677,8 @@ authorization that was never given.
 From 4.12.0 pinned, or no version that reads, that `CHG` carries `hotfix: true`, and its cycle
 is `cycle`'s *A hotfix*: its own `ICG`, a `DEC` where it moves the architecture (`CHG005`), in
 the additive mode a lightning join with one pass of review -- its `CHG` read again, and its
-delivery when it comes, by the next join with the whole review --, and, written afterwards,
+delivery when it comes, by the next join with the whole review; from 4.16.0 pinned, or no
+version that reads, by the next join with the whole review on its areas --, and, written afterwards,
 `no-chg: hotfix <reference>` in the merge request of the code and the `SIG`, the `ICG` and the
 `CHG` -- in the additive mode, below 4.13.0 pinned at the first join; from 4.13.0 pinned, or no
 version that reads, at the one that brings in its parking branch, not the first join after the

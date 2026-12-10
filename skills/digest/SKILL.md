@@ -239,12 +239,15 @@ junior). The hours of an excluded item count as out of the perimeter, without it
    `python3 "${CLAUDE_PLUGIN_ROOT}/skills/audit/scripts/work.py" --root <project> list`, and pass
    `--who "<name>"`, the person's name asked as `contribute` asks it, never read from git. The
    work proposed for hours in the documents, in `worked_by_day`, is that person's alone: the
-   commits of the threads they hold, from when they took them, and, while they hold the join's
-   claim, the join branch's own commits, never those of the threads it merged. The code
-   repositories are read whole, every branch and everybody's commits. `threads` says which it
-   read, or why none; without `--who` nothing is proposed from the documents, and a parking
-   branch, which no claim names, is not read. The main line's history is nobody's work: it
-   gives the day an item landed, the closing day proposed. Say the threads' work in the
+   commits of the threads they hold, from when they took them, and, on each join they opened --
+   where the main line pins 4.16.0 or later, or no version that reads, possibly several --, its
+   branch's own commits, never those of the threads it merged: a lock another person took on it
+   with `join --widen` does not make that person its holder. The code repositories are read
+   whole, every branch and everybody's commits. `threads` says which it read -- the first join in
+   `join` and, from 4.16.0 pinned, each in `joins` --, or why none; without `--who` nothing is
+   proposed from the documents, and a parking branch, which no claim names, is not read. The
+   main line's history is nobody's work: it gives the day an item landed, the closing day
+   proposed. Say the threads' work in the
    conversation, with its hours on the items the thread holds, and close nothing before the
    join that lands it -- the workbook is what is true on the main line. A thread or a join that
    landed since the last digest is read no more, nor a thread released or a join abandoned:

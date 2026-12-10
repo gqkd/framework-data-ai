@@ -231,8 +231,9 @@ missing; an image is not read -- and `mr-link.txt`, with the line
 `Merge request: <link> @ <commit>`, the commit the head of the code's branch is at then. Commit,
 close the launch with `integrate` on the branch, and push; a change asked after, on the merge
 request, is a new launch on the same branch (Step 6, *The launch*), whose delivery comes onto it
-the same way. The branch lands at the first join after its code is merged, by the project's own
-way to production, never by a join, whoever runs it -- `join` asks the forge, on GitHub, or, on a
+the same way. The branch lands at the first join -- from 4.16.0 pinned, the first on its areas --
+after its code is merged, by the project's own way to production, never by a join, whoever runs
+it -- `join` asks the forge, on GitHub, or, on a
 forge it does not call, whoever runs it, and a branch whose code is not merged waits --, where
 whoever runs the join brings the verification and the link from that folder into the change's
 §Verification, with the texts of the join, which its review reads, and does the checks. Outside
