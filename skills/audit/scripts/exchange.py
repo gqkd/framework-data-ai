@@ -4480,10 +4480,14 @@ class Code:
                      "a new launch, the first call again, its brief reviewed whole. Nothing is "
                      "resumed.")
         if commands_print(commands) != launch["comandi"]:
+            # From the plugin's 4.17.0 the brief a launch ran on is kept (`LAUNCHED`, D11), and
+            # the review of a brief changed after its launch reads the parts changed alone.
             v.refuse(f"the *Commands* of the brief of {self.ident} are not the ones it had at "
                      "its launch: a command changed after the launch is a new launch's -- the "
-                     "first call again --, its brief reviewed whole, since no copy of the brief "
-                     "as launched is kept to tell what changed. Nothing is resumed.")
+                     "first call again --, its brief reviewed again: from "
+                     f"{v.CHANGED_BRIEF_SINCE} pinned, or no version that reads, the parts "
+                     "changed since the launch alone, with the pass of its *Commands*, below "
+                     "it whole. Nothing is resumed.")
         if commands_print(brief_commands(self.copy_text() or "")) != launch["comandi"]:
             # Launched with the reading before 4.16.1, which the launch keeps.
             print(f"{self.ident}: its brief's *Commands* read today otherwise than at its "
