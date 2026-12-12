@@ -3874,7 +3874,76 @@
 # join opened by itself for each product, whoever holds `join` on a product opening their own. For
 # later, from 4.15.0 and still open: a check of the cycles the `depends_on` of entries and of
 # mandates can make, and the case of the attestation among the behaviour cases.
-version: "4.16.0"
+#
+# 4.16.0 -> 4.16.1. The code session a launch starts is denied the messages between sessions; a
+# brief's `Commands` block is read in its two forms, or refused where it gives nothing; a stop is a
+# delivery only when the run finished and delivered; the temporary folders an interrupted command
+# leaves are swept; the guard and `doctor` say what is true.
+#
+# THE LAUNCHED CODE SESSION AND THE MESSAGES BETWEEN SESSIONS. `exchange.py code` runs
+# `claude -p` with `SendMessage` and `ListAgents` among the tools it denies and
+# `crossSessionInbound: "refuse"` in the settings it passes, and the environment it hands over
+# leaves out the documentation session's own messaging and session variables, by name and by
+# prefix (`CLAUDE_CODE_MESSAGING_*`, `CLAUDE_CODE_CHILD_*`, the session's id and pid). The exchange
+# stays the way a code session answers its documentation session.
+#
+# THE `Commands` BLOCK. A brief's block was read only as a line `Commands` with its entries indented
+# under it; written as a markdown heading over a bulleted list it granted nothing, and nothing said
+# so. Both forms are read now, the first block alone, and a line of prose that begins with the word
+# no longer opens one. A block that is there and gives no item -- none of `test:`, `prepare:`,
+# `generated:`, `link:` -- is refused at the first call and at `--launch`, showing the form
+# expected; a line of it that does not read is named; a launch whose brief names no test is told
+# so; and the first call and `--launch` print the rules the launch grants. A launch already running
+# keeps the reading it was launched with, so no resume grants more than its launch did, and a
+# resume says so where the brief reads otherwise today.
+#
+# A STOP IS WHAT IT IS. A run whose prompt a hook of the person's blocked, or that ended, with
+# nothing else stopping it, while a subagent of the code session had not finished -- still running,
+# or stopped by Claude Code with the run --, stops as `fine` saying so, and is no longer read as
+# `consegna`. A delivery counts from the start of the first run after the last delivery, no longer
+# from the launch's: a resume after a delivery that writes nothing is no longer a delivery again,
+# and one written in a run that stopped on a question and was closed by a resume that writes
+# nothing still is.
+#
+# TEMPORARY FOLDERS. Every folder the framework's commands make under the system's temporary folder
+# carries the prefix `framework-data-ai-`. `work.py`, but for `doctor`, `list` and `check`, and
+# `migrate.py` with `--adopt` or `--apply` remove, as they start, the framework's folders older than
+# a day, never one of a command still running nor the commits a join review reads, and a folder that
+# held a worktree with `git worktree remove --force` on that worktree alone: no other registration
+# is touched. No other command removes any, nor does a launched code session. Folders left by
+# earlier versions, without the prefix, are removed by hand: `references/workstation.md` lists them.
+#
+# WHAT THE GUARD AND `doctor` SAY. The guard's refusal, and the sentence of `AGENTS.md` on where a
+# session writes, name the places Claude Code keeps for it -- the session's scratchpad, this
+# project's memory, the plans -- instead of "what Claude Code keeps for the session". `doctor`
+# notes when the framework it runs from -- the plugin the session reads, and the one `exchange.py
+# code` gives the code session with `--plugin-dir` -- is a checkout with changes not committed or
+# commits no remote holds, and `references/workstation.md` and the README advise installing the
+# plugin from a release's tag, in a checkout of its own; the start hook, on a checkout at no
+# branch, says to fetch the tags and check out the new one rather than to pull.
+#
+# PATCH, ARGUED. No document stops validating, and nothing arrives: no type, field, check or rule of
+# the documents moves. What moves is in the scripts, the hooks and the texts, and holds at every
+# pin: the code session a launch starts is denied `SendMessage` and `ListAgents`; a brief whose
+# `Commands` block gives no item is refused, with the form to write, where before it granted nothing
+# in silence; a stop with a subagent not finished, or on a prompt a hook blocked, and a resume after
+# a delivery that writes nothing, are no longer a delivery; `work.py` and `migrate.py`, where they
+# write, remove the framework's folders a day old as they start; and one sentence changes in a
+# section `--adopt` writes, so adopting it costs a commit and a reading, as 4.9.1, a patch too, did.
+#
+# ADOPTION: each person updates the plugin, from a release's tag in a checkout of its own; whoever
+# added it from the folder where they change the framework, as the README said up to 4.16.0, takes
+# that one off first, as the README says. Then `migrate.py --root <project>` and `--adopt`, in the
+# additive mode on the branch of a join, which brings the sentence of the section `review` of
+# `AGENTS.md` to the new text where its words are still the framework's; commit `AGENTS.md` with
+# `framework.yaml`. A person rereads and attests it, and until then `LC006` reports it, `PR005` on
+# a pull request. A copy somebody edited is left, and `migrate.py` names it at every run: write the
+# sentence in, or `--adopt --replace-section review`. A project that does not adopt keeps the old
+# sentence, which the guard does not read. Copies of `ci/pull-request.yml`, `ci/branches.yml` and
+# `ci/refs.yml` move `ref:` to `v4.16.1`, a copy of `ci/contribution.yml` its sha to the commit
+# `v4.16.1` names; `FW003` sees a copy left behind only where the project writes
+# `framework_commit`.
+version: "4.16.1"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of
