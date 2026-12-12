@@ -1018,7 +1018,14 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    person no longer takes here has its cascade taken back as at step 4, by the revert of its
    commit, before this one -- from 4.16.0 pinned, or no version that reads, by
    `join --drop-act`, a removal with the passes spent, and its whole pass (step 4) --.
-6. **The check, and the landing.** `check` once more; then `join --finish --who "<name>"
+6. **The check, and the landing.** `check` once more; where a document of the join owes a
+   reading -- `rereading: required`, or a merge `join` or `sync` says produced a version neither
+   side had --, one attestation for them all, before the signature, since an attestation after it
+   is a commit `--merge` refuses: the «Da attestare» block of each, its sentence kept with
+   `attest.py --propose`, and, with the lot and its code that it prints, the person's one
+   command, `attest.py --all <code>`, which commits them on their own; a conflict all inside an attestation block `join` and `sync` settle by themselves,
+   from the plugin's 4.17.0 with the main line's, and the document joins the others in this one
+   attestation, while a hunk that mixes it with text stays the person's; then `join --finish --who "<name>"
    --review full`, which removes `_filoni/`, signs the branch and writes beside the signature
    `Revisione: completa` -- the review it had, which tells the next join which hotfixes are still
    to read whole, from 4.16.0 pinned on the main line, or no version that reads, on the areas
@@ -1038,8 +1045,19 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    lands the join, with their name, and you never give it in their place: then `--finish` and,
    at once, `join --merge
    --who "<name>"`, which merges it into the main line, by a merge of its own, and releases what it
-   landed -- with the sandbox, one line for the person to paste, the two joined by `&&`, each
-   with the absolute path written out:
+   landed, and, from the plugin's 4.17.0, as `--close` and `--abandon` do, removes here the
+   worktrees and the local branches of the join and of the threads it landed: never with
+   `--force`, never a branch whose commits the main line or a saved tip does not hold, never a
+   worktree that holds a change, a file no commit has, or, of the files git ignores, what nothing
+   makes again -- a repository nested in it such as `_meta/digest/`, a `.env` or `.env.*` file,
+   what is under a `.claude` folder --, and never one a session may work in -- this one, started
+   in the join's worktree, or a process whose folder is there, read where `/proc` tells; under WSL
+   a process of Windows is not seen there, and a worktree that goes loses nothing that is not
+   made again --; the ignored files that are made again, a cache, `__pycache__`, `node_modules`,
+   a build's, go with the worktree, and it names them in one line; what stays it says with the
+   line that removes it, which you give the person for when that is done with; with the sandbox,
+   one line for the person to paste, the two joined by `&&`, each with the absolute path written
+   out:
    `python3 '<F>/work.py' --root '<join worktree>' join --finish --who "<name>" --review full &&
    python3 '<F>/work.py' --root '<join worktree>' join --merge --who "<name>"`. Where `--finish`
    refuses, or `--merge` does, nothing more runs: read back what it said, and after the way out
@@ -1161,7 +1179,8 @@ When it goes wrong:
   reads --, pushed with the branch and the locks deleted, so that the commits made in this clone
   alone and the join's texts reach the remote; what the worktree has not committed, and a merge,
   a revert or a cherry-pick in progress, it names and does not carry. It ends with the tag, the
-  tip, the line that resumes it and how to remove the worktree. Below 4.16.0 pinned it deletes
+  tip, the line that resumes it and how to remove the worktree -- from the plugin's 4.17.0, after
+  the tag, it removes the worktree and the local branch itself, as `--close` does (step 6). Below 4.16.0 pinned it deletes
   the branch and the lock and keeps nothing. From 4.16.0 pinned on the main line, or no version
   that reads, `--abandon` and `--close` read the locks again after their push, and take off a
   lock another clone took for the join meanwhile with `join --widen <area>`; where that second
@@ -1388,7 +1407,8 @@ hotfix", and you carry the lightning join, with the commands as for any join
    as for a thread, and say so; without it the same session may go on. The launch has `--root`
    on that worktree, and its stops, resumes and delivery go as for a thread, the merge request
    citing the `CHG`. The join's worktree, which `--merge` says to remove, is removed once the
-   session started in it is closed, since the guard reads its folder from there.
+   session started in it is closed, since the guard reads its folder from there: from the
+   plugin's 4.17.0 `--merge` keeps it, while that session runs, and says the line.
 
 The next join with the whole review reads its `CHG` again, and its delivery when it comes -- from
 4.16.0 pinned on the main line, or no version that reads, the next join with the whole review on
@@ -1518,8 +1538,10 @@ delete a claim, a reservation or a saved tip by hand: no hook stops any, and the
 `ci/refs.yml`, copied from 4.12.0, opens an issue for a reservation deleted or moved, a
 delegation moved and a work branch pushed with force -- a copy from 4.16.0 also for a saved tip
 `salvataggio/` deleted or moved. **Do not run `attest.py` to attest**, as the preamble says, even
-where the rereading is optional: `--commit` alone, which writes no stamp, you run once the person
-has attested.
+where the rereading is optional: `--propose`, which keeps your sentence for the person's
+`attest.py --all <code>`, `--list`, which prints the lot and its code, `--clear`, which forgets
+those kept for an earlier message, and `--commit`
+alone write no stamp, and you run them, `--commit` once the person has attested.
 
 ## Handing back
 

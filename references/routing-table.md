@@ -105,7 +105,7 @@ A correction is the most delicate operation, because the class of the document d
 
 | Class of the document | Allowed operation |
 |---|---|
-| **living** | edit in place. `last_review` and `review_scope` are proposed and not written: they attest a reading, and the proposal prints the text the sentence covers and carries the sentence for `review_scope` (what the reading covered, what it did not), as the preamble says. The person writes both with `skills/audit/scripts/attest.py`, which stamps the instant it runs at, with its offset; `attest.py --commit`, which writes no stamp, commits them on their own, and the session runs it once the person has attested |
+| **living** | edit in place. `last_review` and `review_scope` are proposed and not written: they attest a reading, and the proposal prints the text the sentence covers and carries the sentence for `review_scope` (what the reading covered, what it did not), as the preamble says. The person writes both with `skills/audit/scripts/attest.py`, which stamps the instant it runs at, with its offset -- from the plugin's 4.17.0 every document proposed in one command, `attest.py --all <code>`, the code of the lot the session shows, with the sentences it keeps for it with `attest.py --propose`, which writes no stamp --; `attest.py --commit`, which writes no stamp, commits them on their own, and the session runs it once the person has attested |
 | **immutable** | **never edit.** Create a new document with `supersedes`, and move the old one to `status: superseded`. Only `status` moves in place, and on a `CHG` `verified_by`, `withdrawn_by`, `affects` and, from 4.15.0 pinned, or no version that reads, `depends_on` |
 | **append-only** | **never rewrite a line.** Add a linked event (`ANA-NNN` on `SIG-NNN`) |
 
@@ -198,7 +198,9 @@ is; the fact it records is that a named person finished reading, and no run supp
 fact. A run prints the text the sentence covers, proposes the sentence for `review_scope`, as the
 preamble says, and stops. It does not run the command to
 attest; `attest.py --commit` alone, which writes no stamp and commits what the person attested,
-it runs once they have.
+it runs once they have, and `attest.py --propose`, which writes no stamp either and keeps the
+sentence for the person's one command, `attest.py --all <code>` -- `attest.py --list` prints the
+lot and its code, `attest.py --clear` forgets those of an earlier message --.
 
 **Propose and wait** in every other case, and in particular: the cascade touches more than
 one file · an immutable is involved · you detected a conflict · the classification was

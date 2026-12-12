@@ -107,7 +107,8 @@ nothing of its own, and the main line in the same run; by a merge otherwise, and
 the next run. `sync` does each
 merge and resolves exactly three things: a file the generator writes whole, taken from the side
 merged in and regenerated; a conflict that lies entirely inside an attestation block, which keeps this
-branch's and is reread after; and lines both sides only added at one place of a Markdown body,
+branch's -- on a join's branch, from the plugin's 4.17.0, the main line's -- and is reread after;
+and lines both sides only added at one place of a Markdown body,
 all kept, this branch's first. In the additive mode, when the main line comes in, two more: keys
 both sides added to one map of the front matter, all kept; and lines a thread only added to an
 open register, put back over what the main line changed, where they stand by themselves -- see
@@ -188,7 +189,13 @@ WHAT IT NEVER DOES. It never pushes the main line -- but for `join --merge`, whi
 on the yes of whoever holds `join`, the gesture, given with their name, and merges
 the code it brings on the forge --, never
 forces a push, never deletes a reservation, never decides which of two texts holds, and never
-deduces who is working from `git config`: `--who` is the person's name, as they give it.
+deduces who is working from `git config`: `--who` is the person's name, as they give it. Nor,
+from the plugin's 4.17.0, does it leave here what `--merge`, `--close` and `--abandon` landed or
+let go: after their push they remove the worktrees and the local branches of the join and of the
+threads it landed, but a worktree a session may work in, one that holds a change, a file no
+commit has, a repository nested in it, an environment file or what is under a `.claude` folder --
+the files git ignores that are made again, a cache or a build's, go with it, and are said --, and
+a branch whose commits nothing else holds, which they name with the line (`_tidy`).
 
 Only in a project that declares `.framework/work.yaml`, but `doctor`, which since this script's
 4.13.0 reads a machine in either mode, whatever version the project pins. Exit 0 when done, 1
@@ -3696,7 +3703,7 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
             git(tree, "merge", "--abort", check=False)
             v.refuse(f"the merge of {name} stopped: {(r.stderr or r.stdout).strip()[-300:]}")
         root = tree / where if where else tree
-        left = _settle(p, root, tree, where, True, branch_ours=False)
+        left = _settle(p, root, tree, where, True, branch_ours=False, main_line="ours")
         if left:
             say(f"\n{name}: left for a person: {', '.join(left)}. Resolve them in {tree}, "
                 "`git add` them and `git commit` -- the message is ready, and it names the thread "
@@ -4353,7 +4360,7 @@ def _join_close(p: Project, who: str, which: int | None = None) -> int:
             for tag in tags:
                 git(p.root, "tag", "-d", f"claim/{tag}", check=False)
         say(f"{name}: landed; branch deleted and claims released ({', '.join(tags) or 'none'}), "
-            f"by role, by {who}. Here: {_remove_hint(p, name)}.")
+            f"by role, by {who}. {_tidy(p, name, p.base)}")
     if failed:
         say(f"The join stays open, so that `join{_jflag(p, branch)} --close` again finishes what "
             "did not go through.")
@@ -4371,7 +4378,7 @@ def _join_close(p: Project, who: str, which: int | None = None) -> int:
     for name in join.locks:
         git(p.root, "tag", "-d", f"claim/{name}", check=False)
     _release_left(p, join, who)
-    say(f"{branch} closed. Here: {_remove_hint(p, branch)}.")
+    say(f"{branch} closed. {_tidy(p, branch, p.base)}")
     return 1 if kept else 0
 
 
@@ -4513,7 +4520,7 @@ def _join_abandon(p: Project, who: str, which: int | None = None) -> int:
             "kept: this clone's is, as every abandon keeps one.")
     if not keeps:
         say(f"{branch} abandoned by {who}: nothing landed, the threads keep their branches and "
-            f"claims. Here: {_remove_hint(p, branch, force=True)}.")
+            f"claims. {_tidy(p, branch, None, force=True)}")
         return 0
     say(f"{branch} abandoned by {who}: nothing landed, the threads keep their branches and "
         f"claims. Its tip, {keep[:12]}, is kept in `{saved[len('refs/tags/'):]}` on {p.remote}, "
@@ -4526,7 +4533,7 @@ def _join_abandon(p: Project, who: str, which: int | None = None) -> int:
         say(f"Not kept, held by no commit of the join's copy (`git status --porcelain`): "
             + "; ".join(unsaved) + ".")
     say(f"To resume it, a join of its own from where it started: `join --from "
-        f"{number[len(B.JOIN):]} --who \"{who}\"`. Here: {_remove_hint(p, branch, force=True)}.")
+        f"{number[len(B.JOIN):]} --who \"{who}\"`. {_tidy(p, branch, saved, force=True)}")
     return 0
 
 
@@ -5596,8 +5603,9 @@ def _views_or_texts(p: Project, root: Path, tree: Path, where: str, picked: str,
     generator writes whole -- in this tree, or in the commit picked or the one before it -- is
     taken from whichever side holds it where this tree's generator writes it, and regenerated
     after, and removed where it does not: a view an act left created, which a later commit wrote
-    again, goes with the act. A file whose conflicts all fall in regions the generator owns is
-    resolved by `resolve`, which takes those from the commit picked. Where `texts_free` -- after a
+    again, goes with the act. A file whose conflicts all fall in regions the generator owns, or,
+    from the plugin's 4.17.0, inside an attestation block, is resolved by `resolve`, which takes
+    those from the commit picked -- its attestation the latest reading. Where `texts_free` -- after a
     signature left, which took `_filoni/` away -- a conflict confined to `_filoni/` takes the
     commit picked's version of each file there, or its removal. Anything else is left: a commit
     picked never has its content settled."""
@@ -5633,17 +5641,19 @@ def _views_or_texts(p: Project, root: Path, tree: Path, where: str, picked: str,
             raw = (tree / path).read_bytes().decode("utf-8")
             crlf = "\r\n" in raw             # written back CRLF throughout, as `_settle` does
             text = raw.replace("\r\n", "\n")
-            resolved, count, done = resolve(text, rel(path))
+            resolved, count, done = resolve(text, rel(path), picked=True)
         except (UnicodeDecodeError, OSError, Unreadable):
             left.append(rel(path))
             continue
         if {"1", "2", "3"} <= have and not count and done and \
-                all(line.endswith("generated region: the side merged in, regenerated after")
-                    for line in done):
+                all(line.endswith(("generated region: the side merged in, regenerated after",
+                                   PICKED_ATTESTATION)) for line in done):
             (tree / path).write_bytes((resolved.replace("\n", "\r\n") if crlf else resolved)
                                       .encode("utf-8"))
             git(tree, "add", "--", path)
-            say(f"  {rel(path)}: its generated regions written again by the generator")
+            say(f"  {rel(path)}: " + ("its generated regions written again by the generator"
+                                      if all(line.endswith("regenerated after") for line in done)
+                                      else "; ".join(line.partition(": ")[2] for line in done)))
             continue
         left.append(rel(path))
     if threads and (left or not texts_free):
@@ -5997,7 +6007,8 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
                         "merge", "--no-ff", "--no-commit", "-m", msg, sha, check=False)
                 if r.returncode and not git(tree, "ls-files", "-u").stdout.strip():
                     raise _Stopped(c, subject, (r.stderr or r.stdout).strip()[-300:], [])
-                rest = _settle(p, top, tree, where, True, branch_ours=c in mains)
+                rest = _settle(p, top, tree, where, True, branch_ours=c in mains,
+                               main_line="theirs" if c in mains else "ours")
                 if rest:
                     raise _Stopped(c, subject, "a merge whose conflicts a person settles", rest)
                 _regenerate(top)
@@ -6087,7 +6098,7 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
             if r.returncode and not git(tree, "ls-files", "-u").stdout.strip():
                 raise _Stopped(None, f"the merge of {p.base}", (r.stderr or r.stdout).strip()[-300:],
                                [])
-            rest = _settle(p, top, tree, where, True, branch_ours=True)
+            rest = _settle(p, top, tree, where, True, branch_ours=True, main_line="theirs")
             if rest:
                 raise _Stopped(None, f"the merge of {p.base}", "a merge whose conflicts a person "
                                "settles", rest)
@@ -6531,8 +6542,12 @@ def _drop_abandons(p: Project, who: str, tree: Path, branch: str, made: list[str
     and the stop goes on: whether the abandonment reached the remote, `list` says, and `way`
     resumes the join where it did."""
     said = io.StringIO()
+    # From the plugin's 4.17.0 the line that resumes it ends with what `_tidy` removed here, or
+    # with what stays and the line that removes it: that part alone is shown.
+    tail = lambda x: min((i for i in (x.find("Removed here: "), x.find("Here: ")) if i >= 0),
+                         default=-1)
     shown = lambda: sys.stdout.write("".join(
-        x if not x.startswith("To resume it") else x[x.find("Here: "):] if "Here: " in x else ""
+        x if not x.startswith("To resume it") else x[tail(x):] if tail(x) >= 0 else ""
         for x in said.getvalue().splitlines(True)))
     try:
         with contextlib.redirect_stdout(said):
@@ -6645,8 +6660,10 @@ def _owed(root: Path, merge: str) -> None:
     owed = sorted({f["path"] for f in found if f["code"] == "LC006" and merge[:12] in f["message"]})
     if owed:
         say("The merge produced a version of these living documents that neither side had, "
-            "and a merge records no reading: reread each, have it attested with attest.py, and "
-            f"commit the attestations on their own with `attest.py --commit`: {', '.join(owed)}.")
+            "and a merge records no reading: reread each, and have them attested in one command "
+            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all "
+            "<code>`, "
+            f"which commits them on their own: {', '.join(owed)}.")
 
 
 def _pinned_options(p: Project, args) -> None:
@@ -6886,8 +6903,11 @@ def _front_matter_reads(text: str) -> bool:
     return True
 
 
-def resolve(text: str, rel: str, additive: bool = False,
-            branch_ours: bool = True) -> tuple[str, int, list[str]]:
+PICKED_ATTESTATION = "attestation block: the commit taken again's, the latest reading"
+
+
+def resolve(text: str, rel: str, additive: bool = False, branch_ours: bool = True,
+            main_line: str | None = None, picked: bool = False) -> tuple[str, int, list[str]]:
     """Resolve the hunks of one file that are mechanical. Returns the text, how many hunks
     are left for a person, and one line per hunk saying what was done with it. Raises
     `Unreadable` for markers it cannot parse, and the file is then left whole for a person.
@@ -6897,7 +6917,16 @@ def resolve(text: str, rel: str, additive: bool = False,
     added are put back over what the main line changed, where they stand by themselves (see
     `_thread_added`). Either one holds only if the front matter it leaves reads as YAML with
     every key written once; otherwise the file is resolved without them. `branch_ours` says
-    which side is the thread: `ours` in `sync`, `theirs` in a join, where the main line is."""
+    which side is the thread: `ours` in `sync`, `theirs` in a join, where the main line is.
+
+    `main_line`, in a merge on a join's branch, the side -- `ours` or `theirs` -- that is the
+    main line, or the join's branch built on it: a conflict all inside an attestation block takes
+    that side's (from the plugin's 4.17.0, D12), and the document is reread after the merge with
+    the join's others, in its one attestation (`attest.py --all`). Elsewhere, `None`, this
+    branch's, as before. `picked`, in a commit a resume takes again by a cherry-pick: that
+    commit's, the latest reading -- a person's attestation over a merge of the main line a plugin
+    before 4.17.0 settled with the join's block, which the resume merges again with the main
+    line's (4.17.0)."""
     parts = _hunks(text)
     ours = "\n".join(l for p in parts for l in ([p] if isinstance(p, str) else p["ours"]))
     ours_lines = ours.split("\n")
@@ -6926,7 +6955,12 @@ def resolve(text: str, rel: str, additive: bool = False,
         thread = (_thread_added(p, branch_ours, start, inside_fm, ours_lines, after)
                   if additive and register else None)
         if inside_fm and all(_attestation_part(p[k]) for k in ("ours", "base", "theirs")):
-            chosen, why = p["ours"], "attestation block: this branch's, to be reread after the merge"
+            chosen, why = ((p["theirs"], PICKED_ATTESTATION) if picked else
+                           (p[main_line], "attestation block: the main line's; the document is "
+                            "reread after the merge, in the join's one attestation")
+                           if main_line else
+                           (p["ours"], "attestation block: this branch's, to be reread after the "
+                                       "merge"))
         elif any(a < start < b for a, b in regions):
             chosen, why = p["theirs"], "generated region: the side merged in, regenerated after"
         elif (rel.endswith(".md") and start >= hi and not p["base"]
@@ -6957,7 +6991,8 @@ def resolve(text: str, rel: str, additive: bool = False,
         at += len(p["ours"])
         done.append(f"line {start + 1}: {why}")
     if ruled and not _front_matter_reads("\n".join(probe)):
-        return resolve(text, rel)        # the two rules left keys twice: a person reads it
+        # The two rules left keys twice: a person reads it.
+        return resolve(text, rel, main_line=main_line, picked=picked)
     return "\n".join(out), left, done
 
 
@@ -7008,10 +7043,11 @@ def _unreserved(p: Project, name: str, sha: str) -> list[str]:
 
 
 def _settle(p: Project, root: Path, top: Path, where: str, additive: bool,
-            branch_ours: bool) -> list[str]:
+            branch_ours: bool, main_line: str | None = None) -> list[str]:
     """Resolve what is mechanical in the merge in progress in `top`, and stage it: the files
     left for a person. `branch_ours` says which side is the thread -- this branch in `sync`, the
-    side merged in at a join."""
+    side merged in at a join; `main_line`, on a join's branch, which side is the main line, whose
+    attestation block a conflict all inside one takes (`resolve`)."""
     left_files: list[str] = []
     unmerged = git(top, "ls-files", "-u", "-z").stdout
     stages: dict[str, set[str]] = {}
@@ -7054,7 +7090,8 @@ def _settle(p: Project, root: Path, top: Path, where: str, additive: bool,
                 # `binary`), a change of mode, markers of another size. Never this branch's
                 # by default.
                 raise Unreadable("in conflict and without markers")
-            resolved, left, done = resolve(text, rel, additive=additive, branch_ours=branch_ours)
+            resolved, left, done = resolve(text, rel, additive=additive, branch_ours=branch_ours,
+                                           main_line=main_line)
         except UnicodeDecodeError:
             left_files.append(rel)
             say(f"{rel}: not text, left for a person.")
@@ -7117,6 +7154,145 @@ def _landed_note(p: Project, branch: str, sha: str) -> str:
                f"into a thread of their own, or drop them; that is yours to decide:\n{after}\n"
                if after else "")
             + f"Remove it here: {_remove_hint(p, branch, force=bool(after))}.")
+
+
+def _in_use(path: Path, root: Path) -> str:
+    """Why a session may be working in the worktree at `path`, which a step would remove; "" where
+    none is: this command's folder, or its `--root`, inside it; else, where `/proc` tells --
+    Linux, WSL --, the folder of a process of this user inside it, Claude Code's among them, which
+    keeps the folder its session started in, and where the guard reads that session's place from.
+    Where it cannot be told -- no `/proc`, as on macOS -- a session may be there (4.17.0). Under
+    WSL a process of Windows -- an editor, a session on `\\wsl$` -- is not in `/proc`, and the
+    worktree goes all the same: it loses nothing that is not made again, since one with a change,
+    a file no commit has, a repository nested in it, an environment file or what is under a
+    `.claude` folder stays (`_tidy`)."""
+    target = str(path.resolve())
+
+    def inside(where: str) -> bool:
+        return where == target or where.startswith(target.rstrip(os.sep) + os.sep)
+    try:
+        here = os.getcwd()
+    except OSError:
+        here = ""
+    if inside(here) or inside(str(root.resolve())):
+        return "this command runs in it"
+    proc = Path("/proc")
+    try:
+        if not (proc / "self" / "cwd").is_symlink():
+            return "whether a session works in it cannot be told on this system"
+        pids = [e for e in proc.iterdir() if e.name.isdigit()]
+    except OSError:
+        return "whether a session works in it cannot be told on this system"
+    for entry in pids:
+        try:
+            if inside(os.readlink(entry / "cwd")):
+                return "a process has its folder in it, a session perhaps"
+        except OSError:
+            continue                     # gone, or somebody else's
+    return ""
+
+
+def _lost(rel: str, tree: Path) -> str:
+    """What a file or folder git ignores at `rel` in the worktree `tree` holds that nothing makes
+    again, and removing the worktree would lose: a repository nested in it -- a folder with a
+    `.git`, folder or file, `_meta/digest/` among them, whose commits may be nowhere else --, an
+    environment file, `.env` or `.env.*` at any depth, or what is under a `.claude` folder; ""
+    for what a build, a run or an install makes again -- a cache, `__pycache__`,
+    `node_modules`, what a build writes."""
+    parts = rel.rstrip("/").split("/")
+    if rel.endswith("/") and (tree / rel / ".git").exists():
+        return "a repository nested in it"
+    if ".claude" in parts[:-1] or parts[-1] == ".claude":
+        return "under a .claude folder"
+    if parts[-1] == ".env" or parts[-1].startswith(".env."):
+        return "an environment file"
+    return ""
+
+
+def _unkept(path: str) -> tuple[str, str]:
+    """Why the worktree at `path` holds what removing it would lose -- a change, a file no commit
+    has, or a file git ignores that nothing makes again (`_lost`) -- or "", and, where it holds
+    none, the files git ignores and that are made again, which `git worktree remove` deletes
+    with it, one entry for each folder that holds them, to be said in one line."""
+    tree = Path(path)
+    r = git(tree, "status", "--porcelain", "--ignored", "--untracked-files=all", check=False)
+    if r.returncode:
+        return "git could not say what it holds", ""
+    kept = []
+    for row in filter(str.strip, r.stdout.splitlines()):
+        rel = row[3:]
+        if row[:2] == "!!":
+            why = _lost(rel, tree)
+            if why:
+                kept.append(f"{rel} ({why})")
+        else:
+            kept.append(f"{rel} ({'in no commit' if row[:2] == '??' else 'changed'})")
+    if kept:
+        return (f"it holds what removing it would lose: {', '.join(kept[:4])}"
+                + (f" and {len(kept) - 4} more" if len(kept) > 4 else "")), ""
+    r = git(tree, "status", "--porcelain", "--ignored", check=False)
+    made = [row[3:] for row in r.stdout.splitlines() if row[:2] == "!!"] if not r.returncode else []
+    return "", (", ".join(made[:6]) + (f" and {len(made) - 6} more" if len(made) > 6 else ""))
+
+
+def _tidy(p: Project, branch: str, held: str | None, force: bool = False) -> str:
+    """After a step that landed or let go of `branch`, its copy and its local branch removed here
+    (4.17.0, the plugin's, whatever the pin): the worktree that holds it, only where it holds
+    nothing that removing it would lose -- no change, no untracked file, and of the files git
+    ignores, which `git worktree remove` deletes, no repository nested in it, no environment file
+    and nothing under a `.claude` folder (`_unkept`); those made again -- a cache, `__pycache__`,
+    `node_modules`, what a build writes -- go with it, and are said in one line -- and never with
+    `--force`, nor where a session may be working (`_in_use`); then the branch, only where every commit of it is in `held`, the main
+    line or the tip a save keeps; with `held` None, the branch stays. What stays is said with the
+    line that removes it, and why -- with `force`, that `git branch -D` drops the commits nothing
+    else holds --; where git refuses -- the sandbox, which does not let Bash write beside the
+    repository, among the reasons -- the line is the person's. Nothing here changes what the step
+    did, nor its exit."""
+    main = _main_checkout(p)
+    rows = git(main, "worktree", "list", "--porcelain", check=False).stdout.split("\n\n")
+    path = next((b.splitlines()[0][len("worktree "):] for b in rows
+                 if f"branch refs/heads/{branch}" in b.splitlines()), None)
+    local = git(main, "rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                check=False).stdout.strip()
+    if path is None and not local:
+        return "Nothing of it is left here."
+    held_all = bool(local) and held is not None and git(
+        main, "merge-base", "--is-ancestor", local, held, check=False).returncode == 0
+    gone, why = [], []
+    if path is not None:
+        busy = ("it is the main checkout" if Path(path).resolve() == main.resolve()
+                else _in_use(Path(path), p.root))
+        busy, made = (busy, "") if busy else _unkept(path)
+        if busy:
+            why.append(f"{path} stays, {busy}: remove it once that is done with"
+                       + (f", and `git branch -D` then drops any commit made on {branch} since"
+                          if force and held_all else ""))
+        else:
+            r = git(main, "worktree", "remove", path, check=False)
+            if r.returncode:
+                said = (r.stderr or r.stdout).strip().splitlines()
+                why.append(f"git kept {path}: {said[-1] if said else 'no reason given'}")
+            else:
+                gone.append(f"its copy {path}" + (f" (with what git ignores and is made again: "
+                                                  f"{made})" if made else ""))
+                path = None
+    if local and path is None and held_all:
+        r = git(main, "branch", "-D", branch, check=False)
+        if r.returncode:
+            said = (r.stderr or r.stdout).strip().splitlines()
+            why.append(f"git kept {branch}: {said[-1] if said else 'no reason given'}")
+        else:
+            gone.append(f"its branch {branch}")
+    elif local and not held_all:
+        why.append(f"{branch} stays, holding commits "
+                   + (f"{held[len('refs/tags/'):] if held.startswith('refs/tags/') else held} "
+                      "does not hold" if held is not None else "kept nowhere else")
+                   + (", which `git branch -D` drops with it" if force else ""))
+    removed = f"Removed here: {' and '.join(gone)}." if gone else ""
+    if not why:
+        return removed
+    return (f"{removed} " if removed else "") + (f"Here: {_remove_hint(p, branch, force)} -- "
+                                                 + "; ".join(why) + ".")
 
 
 def _remove_hint(p: Project, branch: str, force: bool = False) -> str:
@@ -7221,7 +7397,11 @@ def cmd_sync(p: Project, args) -> int:
             target.unlink(missing_ok=True)
             v.refuse(f"the merge stopped: {(r.stderr or r.stdout).strip()}")
 
-        left_files += _settle(p, p.root, top, where, additive, branch_ours=True)
+        # On a join's branch the main line coming in is the side whose attestation block a
+        # conflict all inside one takes (4.17.0, D12); a thread keeps its own, as before.
+        joining = into == p.base and branch[len(p.prefix):].startswith(B.JOIN)
+        left_files += _settle(p, p.root, top, where, additive, branch_ours=True,
+                              main_line="theirs" if joining else None)
     else:
         # Only the merge `sync` started, with the refusal of a shared number.
         incoming = git(p.root, "rev-parse", "MERGE_HEAD").stdout.strip()
@@ -7298,8 +7478,10 @@ def cmd_sync(p: Project, args) -> int:
     owed = sorted({f["path"] for f in found if f["code"] == "LC006" and merge[:12] in f["message"]})
     if owed:
         say("The merge produced a version of these living documents that neither side had, "
-            "and a merge records no reading: reread each, have it attested with attest.py, and "
-            f"commit the attestations on their own with `attest.py --commit`: {', '.join(owed)}.")
+            "and a merge records no reading: reread each, and have them attested in one command "
+            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all "
+            "<code>`, "
+            f"which commits them on their own: {', '.join(owed)}.")
     if not args.no_push:
         outcome, said = p.push([f"refs/heads/{branch}:refs/heads/{branch}"],
                                {f"refs/heads/{branch}": merge})

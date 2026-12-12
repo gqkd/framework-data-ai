@@ -84,7 +84,7 @@ here.
 5. **Respect the artifact class.**
    - `immutable` → do not modify it; create a new one with `supersedes`. Only `status` moves in place, and on a `CHG` `verified_by`, `withdrawn_by`, `affects` and, from 4.15.0 pinned, or no version that reads, `depends_on`
    - `append-only` → do not rewrite lines; add a linked event
-   - `living` → modify it in place; propose `last_review` and the `review_scope` sentence, printing the text the sentence covers, to a person, who attests with `attest.py`; never auto-attest a review and never run that command to attest -- `attest.py --commit` alone, which writes no stamp and commits what the person attested, you run once they have
+   - `living` → modify it in place; propose `last_review` and the `review_scope` sentence, printing the text the sentence covers, to a person, who attests with `attest.py` -- every document proposed in one command, `attest.py --all <code>`, run from the documentation's root, the code of the lot you show with it --; never auto-attest a review and never run that command to attest -- `attest.py --propose`, which keeps your sentence for it, `attest.py --list`, which prints the lot and its code, `attest.py --clear`, which forgets those kept for an earlier message, and `attest.py --commit` alone, which commits what the person attested, write no stamp, and you run them, `--commit` once they have
 6. **If a fact is not documented, say so.** Absence is information. Prefer "it is not
    documented where this data lives" to an invented answer.
 
