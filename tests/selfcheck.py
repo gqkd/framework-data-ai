@@ -12204,7 +12204,8 @@ def _the_write_guard_holds():
     # A plugin's hooks run in every session of everyone who has the plugin enabled, and inside
     # every subagent. In the working folder -- a repository with `.framework/` and the ones
     # beside it -- the guard lets a session write its repository and that repository's
-    # worktrees, the exchange, what Claude Code keeps for the session and the folders the
+    # worktrees, the exchange, of Claude Code's folders the session's scratchpad, its project's
+    # memory and the plans, and the folders the
     # person lists; anywhere else it says nothing. Only exit 2 stops a call: an import the
     # machine lacks, or one a `PYTHONPATH` breaks, would exit 1 and let every write through, so
     # the guard has the standard library alone and runs isolated.
@@ -12339,6 +12340,19 @@ def _the_write_guard_holds():
                     problems.append(f"the guard stops {what} without saying to ask the person")
         finally:
             locked.chmod(0o755)
+        # What it says it lets write is what it lets write (4.16.1): of Claude Code's folders
+        # the scratchpad, the memory of this project and the plans, each named -- never "what
+        # Claude Code keeps for the session", read as a wider promise.
+        named = [str(scratch), str(memory / slug(docs.path) / "memory"), str(config / "plans")]
+        for payload, names in (
+                (write(work / "other" / "a.md", scratchpad_dir=str(scratch)), named),
+                *(((write(work / "other" / "a.md", session_id="s1"),
+                    [str(session_scratch), *named[1:]]),) if uid is not None else ())):
+            got, said = run(docs.path, payload)
+            flat = " ".join(said.split())
+            if got != 2 or any(n not in flat for n in names) or "keeps for the session" in flat:
+                problems.append(f"the guard's message does not name the folders of Claude "
+                                f"Code's it lets write, {names}: {flat[-500:]!r}")
 
         # The place `.framework/sessions.yaml` declares is the exchange of the repository that
         # declares it, of no other, once committed -- the file on disk is one the session may

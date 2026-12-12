@@ -235,8 +235,9 @@ it would have. If you cannot run a subagent at all, say that the review did not 
 did not run is said, never skipped in silence.
 
 Write only inside this repository and its worktrees, the exchange -- `_scambio` beside the
-repositories, and the folder `.framework/sessions.yaml` declares, if it declares one -- and
-the folders Claude Code keeps for the session; for any other place, ask the person first.
+repositories, and the folder `.framework/sessions.yaml` declares, if it declares one -- and,
+of Claude Code's folders, the session's scratchpad, the memory of this project and the plans;
+for any other place, ask the person first.
 The framework plugin's guard stops the file tools where it is installed, and nothing stops
 Bash: the rule holds there all the same.
 

@@ -257,7 +257,8 @@ The value is committed and read on every machine with a clone, so an absolute pa
 starting with `~`, or one that falls inside the documentation repository stops the validator
 with the repair. Code sessions must be able to write there. In the working folder the plugin's
 write guard lets a session write, outside its repository and that repository's worktrees, only
-`_scambio` beside it, what Claude Code keeps for the session and the folders of the plugin
+`_scambio` beside it, of Claude Code's folders the session's scratchpad, the memory of its project
+and the plans, and the folders of the plugin
 option `allowed_dirs`; the documentation repository also the place it declares, once
 committed, when that is a folder beside it that is not a repository
 (`references/workstation.md`). A project that declares another place names it `_scambio`, or

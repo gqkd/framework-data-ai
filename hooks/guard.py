@@ -694,15 +694,37 @@ def decide(data: dict, start: str, repo: Path) -> int:
               *personal(os.environ.get("CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS"), repo.parent)]
     if claude_writes(path, data, start, trees[0]) or any(inside(path, real(p)) for p in places):
         return 0
+    # Of Claude Code's folders, named, those `claude_writes` lets it write and no other (4.16.1):
+    # "what Claude Code keeps for the session" read as a promise wider than what it lets write.
     print(f"The framework's write guard stops this write: {path} is outside what this session "
           f"may write. It may write in {repo} and its worktrees, in the exchange "
-          f"({', '.join(map(str, exchange)) or 'none here'}), in what Claude Code keeps for the "
-          "session and in the folders of the plugin option `allowed_dirs`. Do not write it "
+          f"({', '.join(map(str, exchange)) or 'none here'}), "
+          f"{kept_by_claude(data, start, trees[0])}, and in the folders of the plugin option "
+          "`allowed_dirs`. Do not write it "
           f"another way -- through the shell, a copy, or a change to `{SESSIONS.as_posix()}` "
           "-- ask the person, who can open a session in that folder or add it to "
           "`allowed_dirs`.",
           file=sys.stderr)
     return 2
+
+
+def kept_by_claude(data: dict, start: str, main: Path) -> str:
+    """The folders of Claude Code's that `claude_writes` lets a session write, named as the
+    guard's message says them: the session's scratchpad, the memory of its project, the plans;
+    of Claude Code's folders these alone -- not its settings, another project's memory, nor
+    another session's scratchpad."""
+    config = claude_config()
+    given = data.get("scratchpad_dir")
+    uid = getattr(os, "getuid", None)
+    if not given and data.get("session_id") and uid:
+        # Where `scratchpad` looks first for one not given.
+        moved = os.environ.get("CLAUDE_CODE_TMPDIR")
+        given = Path(moved or tempfile.gettempdir(), f"claude-{uid()}", slug(start),
+                     str(data["session_id"]), "scratchpad")
+    memory = sorted({str(config / "projects" / slug(p) / "memory") for p in (main, start)})
+    return (f"in this session's scratchpad ({given or 'where Claude Code puts it'}), in the "
+            f"memory of this project ({', '.join(memory)}) and in the plans ({config / 'plans'})"
+            " -- of Claude Code's folders, those alone")
 
 
 def main() -> int:
