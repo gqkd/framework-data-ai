@@ -244,7 +244,8 @@ If the reviser is not available, or cannot launch the critic, run the critic you
 the absolute path of `FRAMEWORK_PATH`, or a general-purpose agent told to follow
 `FRAMEWORK_PATH/agents/critic.md` with read-only tools, and say so; fix the objections on the
 proposal -- none in the pass on a brief's changed *Commands*, nor on a command among a brief's
-answers, whose objections go to the person --, show the others, and ask again on your corrections
+answers, whose objections go to the person --, show the others -- an edge case written as a `KI`,
+not asked --, and ask again on your corrections
 and on the points it left out only when `FRAMEWORK_PATH/agents/reviser.md` would, with the passes
 it would have. If you cannot run a subagent at all, say that the review did not run. A review that
 did not run is said, never skipped in silence.

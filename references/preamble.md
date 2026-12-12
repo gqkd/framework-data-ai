@@ -195,10 +195,12 @@ been qualified yet, and deciding which product it belongs to is part of qualifyi
 (`references/routing-table.md`, *Which open register*). In the additive mode both go on a
 parking branch, or on the thread's branch when they belong to its work; with none open,
 propose them, and ask the person to open one, since opening a branch takes their name.
-Other new documentary writes/cascades are proposed. The project's `AGENTS.md` says when the second one
-applies even though nobody asked you to write anything, and it says it there rather than
-here because that rule has to reach an agent answering a question with no skill running,
-which never reaches this file.
+Other new documentary writes/cascades are proposed -- but a risk no longer true and a `KI` for an
+edge case the review handed back, each where its paragraph below says (*A risk no longer true is
+corrected, not asked*; *An edge case is written down, not asked*) --. The project's `AGENTS.md`
+says when the parking-lot line applies even though nobody asked you to write anything, and it
+says it there rather than here because that rule has to reach an agent answering a question
+with no skill running, which never reaches this file.
 
 **On a thread, a choice of form takes its default.** In the additive mode, on the branch of a
 thread or of a parking line, where the project pins 4.12.0 or later, or no version that reads,
@@ -241,8 +243,8 @@ review handed back, a conflict at a join -- is understood the first time it is r
 - **no acronym or name of the framework without what it is**, the first time it appears: "the
   open decision `OD-012`, on where the data is processed", not `OD-012`; "the signature of the
   join", not `--finish`;
-- **one question per decision**: two decisions are two questions, numbered apart, never folded
-  into one choice;
+- **one question per decision**: two decisions are two questions, asked one at a time, never
+  folded into one choice;
 - **its facts checked by you**, each in the file it comes from: no review reads a question
   (below).
 
@@ -411,7 +413,8 @@ If the reviser is not in this session, or says it could not launch the critic, r
 critic yourself, with this framework's path: fix the objections on the proposal -- none in the
 pass on a brief's changed *Commands*, nor on a command among a brief's answers, whose objections
 go to the person --, run the
-validator again, show the others, and ask it again on your corrections and on the points it
+validator again, show the others -- an edge case written as a `KI`, not asked (above) --, and
+ask it again on your corrections and on the points it
 left out only when `agents/reviser.md` would, with the passes it would have -- three at most
 (on a diff from 4.16.0 pinned, or with no version that reads, after the whole pass, and at a
 join a whole pass again after every removal), one where the paragraphs above ask for one, on

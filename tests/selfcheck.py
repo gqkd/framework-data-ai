@@ -19502,7 +19502,7 @@ def _flat_text(rel: str) -> str:
     return " ".join((ROOT / rel).read_text(encoding="utf-8").split())
 
 
-@check("from the plugin of 4.17.0 the review is on what is written: a question with options, a mail, an estimate or an outline is shown with no review, at a join too, the reviser no longer reads the join's questions, and a whole pass of a join reads what the join writes and each thread after the commit its log's read: line names")
+@check("from the plugin of 4.17.0 the texts say the review is on what is written: a question with options, a mail, an estimate or an outline is shown with no review, at a join too, the reviser no longer reads the join's questions, and a whole pass of a join reads what the join writes and each thread after the commit its log's read: line names")
 def _review_on_what_is_written():
     # D2 (a) of the owner: the reviser reads plans of what will be written, diffs, briefs and
     # joins, not what asks or tells and writes nothing; the session checks the facts a question
@@ -19542,11 +19542,14 @@ def _review_on_what_is_written():
                   "A git before 2.36, where `git log -p --remerge-diff` does not run"):
         if words not in contribute:
             problems.append(f"skills/contribute/SKILL.md, the join's review, does not give {words!r}")
-    # The project's copy of the rule says no version: it travels with the adoption.
-    for rel in ("agents/critic.md", "agents/reviser.md", "references/preamble.md",
-                "references/additive.md", "templates/AGENTS.md"):
-        text = _flat_text(rel)
-        if "read:" not in text or ("4.17.0" not in text and rel != "templates/AGENTS.md"):
+    # The project's copy of the rule says no version: it travels with the adoption. Each phrase
+    # is the new one -- a bare `read:` is in `thread:` and in the 4.16.0 texts already.
+    for rel, words in (("agents/critic.md", "the commit of its `read:` line"),
+                       ("agents/reviser.md", "after the commit of the last `read:` line of its log"),
+                       ("references/preamble.md", "the commit its `read:` line names"),
+                       ("references/additive.md", "the commit its `read:` line names"),
+                       ("templates/AGENTS.md", "its head the commit the log's `read:` line names")):
+        if words not in _flat_text(rel):
             problems.append(f"{rel} does not say that a join reads a thread after its last pass")
     return problems
 
@@ -19560,7 +19563,7 @@ def _edge_case_is_a_ki():
     critic = _flat_text("agents/critic.md")
     for words in ("[edge case] <file:line> <what breaks>; when: <the conditions>; rare because: "
                   "<why>; borne by: <who or what bears it>", "*caso limite*",
-                  "a damage that cannot be undone", "when in doubt, substance"):
+                  "a damage that cannot be undone", "is never an edge case, however rare"):
         if words not in critic:
             problems.append(f"agents/critic.md does not say {words!r}")
     reviser = _flat_text("agents/reviser.md")
@@ -19711,7 +19714,7 @@ def _a_last_pass_on_one_correction():
     return problems
 
 
-@check("from the plugin of 4.17.0 one yes lands a join: the BR findings of check read back before --finish, then --finish and --merge one after the other, under the sandbox one line joined by &&; a hotfix's lightning join the same; reserve and renumber run without asking, and a parking branch pushed once the person says it complete")
+@check("from the plugin of 4.17.0 the texts say one yes lands a join: the BR findings of check read back before --finish, then --finish and --merge one after the other, under the sandbox one line joined by &&; a hotfix's lightning join the same; reserve and renumber run without asking, and a parking branch pushed once the person says it complete")
 def _one_yes_for_a_join():
     # D9: the person said yes twice for every join, once for the signature and once for the
     # landing, and under the sandbox pasted two lines. The findings `--finish` prints are the

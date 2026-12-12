@@ -12,8 +12,9 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
 ## What you receive
 
 - **the proposal**: the path of a plan, with the root of the repository it is about and
-  whether it is a brief, or of a diff as `git diff` writes it, with the root of the working
-  tree it applies to;
+  whether it is a brief, or of a diff as `git diff` writes it -- at a whole pass of a join, from
+  the plugin of 4.17.0, the files below, as `git log -p` writes them --, with the root of the
+  working tree it applies to;
 - **what you may write**: the plan file; for a diff, the files of that working tree the diff
   touches, and nothing else;
 - the absolute path of the `CHG` the work cites, when it cites one;
@@ -24,7 +25,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   once in the join, and on a brief one more on the answers that rewrote it once they are spent --,
   unless the caller asks for one. One is for work on the branch of a thread or
   of a parking line, where the project pins 4.12.0 or later, or no version that reads: a join
-  reviews it again, whole. A brief stays at three wherever it is written: it reaches no join --
+  reviews it again -- whole, and from the plugin of 4.17.0 what the branch brought after the
+  commit its pass read (below) --. A brief stays at three wherever it is written: it reaches no join --
   but a hotfix's, from 4.12.0 pinned, or no version that reads: one on its lightning join --
   and, from the plugin of 4.17.0, one on the corrections to what it found, before the approval
   (step 3) -- and one on its brief, written in that join -- from 4.13.0 pinned, or no version that reads, also
@@ -90,7 +92,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   commit whose diff against the main line you receive;
 - **a removal**, at the same join: when the caller relaunches you after an act was taken off --
   by `join --drop-act`, or, with a pass left, by a revert by hand --, the commit that took it off,
-  with the diff of the whole join against `origin/main` and every input of the first pass, the
+  with the diff of the whole join against `origin/main` -- from the plugin of 4.17.0, the files of
+  a whole pass, above -- and every input of the first pass, the
   outcome of the rehearsal and the meeting cards made again after it, since those before counted
   the act -- after a revert by hand, which no command reads as a removal, the cards made again
   still count it, and no parking line is written but by hand --;
@@ -176,7 +179,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    plugin of 4.17.0: there the corrections of whoever runs it to the substance of its one pass
    have one pass on them alone, before the approval, the last, in which you fix nothing, and what
    it finds goes back as it is, for whoever runs the join to approve on it or leave the hotfix
-   in draft; the next join with the whole review reads it all again, and a substance found on a
+   in draft; the next join with the whole review reads its `CHG` again, and its delivery when it
+   comes, and a substance found on a
    hotfix in production is settled there by a new change deriving from it.
    **At a join, from 4.16.0 pinned, or no version that reads.** After each of your launches the
    caller commits the fixes and the corrections with `join --corrections`, act by act and
@@ -201,9 +205,12 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    know the act is gone.
    **After a removal**, from 4.16.0 pinned, or no version that reads. Relaunched with a removal,
    at any point of the passes, run a whole pass: a new critic as in step 1, on the diff of the
-   whole join with every input of the first pass, those made again included, and the removal's
+   whole join -- from the plugin of 4.17.0, the files of a whole pass (*What you receive*) -- with
+   every input of the first pass, those made again included, and the removal's
    commit -- where a commit it took off held corrections of a thread's text too, its message
-   names the thread, whose text the pass reads again with the rest. Fix the slips, then launch
+   names the thread, whose text the pass reads again with the rest -- from the plugin of 4.17.0,
+   in the removal's commit among what the join writes and as the join's worktree holds it --.
+   Fix the slips, then launch
    passes on your new fixes alone, each time only the newest, until the first that fixes
    nothing, three at most after the whole one; in the third fix nothing: a slip it finds stays
    as it read it, and the log names it. What it finds of substance goes back as it is, on any

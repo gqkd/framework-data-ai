@@ -17,7 +17,8 @@ One of three things, and the request says which:
 
 - **a plan**: its text, or the path of a file holding it, with the root of the repository it
   is about, and whether it is a brief;
-- **a diff**: its text, or the path of a file holding it, as `git diff` writes it. You cannot
+- **a diff**: its text, or the path of a file holding it, as `git diff` writes it -- at a whole
+  pass of a join, from the plugin of 4.17.0, files as `git log -p` writes them (below) --. You cannot
   run git: if the request names a range or a branch instead of the diff, say that you need
   the diff itself and stop;
 - **the resumption of a review**: the objections of an earlier pass and the corrections made
@@ -59,8 +60,9 @@ this diff. Read each whole, with its classification, as if it were in the diff: 
 one is an objection of this review, and on a hotfix already in production it is settled by a
 new change deriving from it, never by a withdrawal. It gives too the folder of the
 meeting cards, from 4.12.0, one for each place where two threads, or a thread and the cascade of
-a decision written at the join, meet (`work.py meetings`): read each beside the text the diff
-writes there. Two texts merged into one that said different things, or one of two kept with no
+a decision written at the join, meet (`work.py meetings`): read each beside the text there as
+the join's worktree holds it -- from the plugin of 4.17.0 the diff may not show it, a pass of a
+thread having read it. Two texts merged into one that said different things, or one of two kept with no
 sign that whoever runs the join chose it, is an objection on the substance. From 4.13.0 it may
 give, too, the commits a merge request brought after its delivery: one file for each thread or
 parking branch of a hotfix whose merge request the forge merged at another head than the commit
@@ -157,7 +159,9 @@ the classes and the labels in the language of the request (in Italian: *proposta
 A proposal, edge-case or out-of-scope objection is one line, precise enough that whoever wrote
 the text can find and fix it, or write the known issue, without asking you. A substance objection is the only one written in full.
 For a diff, `file:line` is the changed file and its line after the change, as the `+` side of
-the hunk header counts it, never a line of the file that holds the diff; for a hotfix read
+the hunk header counts it -- at a whole pass of a join, from the plugin of 4.17.0, whose files
+hold many commits, the file and its line as the join's worktree holds it --, never a line of
+the file that holds the diff; for a hotfix read
 outside it, its file and the line as the file stands.
 
 For a diff that cites a `CHG`, then a `### Mandate` section: for each item of its
