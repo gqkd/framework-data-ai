@@ -19582,6 +19582,97 @@ def _edge_case_is_a_ki():
     return problems
 
 
+def _risk_register(risks: str, events: str = "") -> str:
+    """A risk register at the root with two rows, `risks` its map and `events` the rows of its
+    `§events`."""
+    return (_fm(schema="framework/risk-register/v1", artifact_type="risk-register",
+                lifecycle="living", status="active", version="1.0.0", products="[all]",
+                owners="[Owner]", created="2026-06-01 09:00", last_review="2026-06-01 09:00",
+                classification="internal").replace("---\n\n", f"risks:\n{risks}---\n\n", 1)
+            + "# Risks\n\n<!-- section: state -->\n# §state\n\n"
+            "| ID | Risk | Mitigation | Owner | Reviewed |\n|---|---|---|---|---|\n"
+            "| RSK-001 | the feed arrives late | a retry | Owner | 2026-06-01 |\n"
+            "| RSK-002 | the threshold blocks the release | a waiver | Owner | 2026-06-01 |\n\n"
+            "<!-- section: acceptances -->\n# §acceptances\n\nNone.\n\n"
+            "<!-- section: events -->\n# §events\n\n"
+            "| Date | `RSK` | Event | `SIG` | Consequence |\n|---|---|---|---|---|\n" + events)
+
+
+@check("from 4.17.0 pinned a risk no longer true is corrected, not asked -- its grade, its category and its state closed on a fact cited, never accepted nor transferred -- and no check stops the join that lands it: --finish signs it and --merge lands it, under require_all too, once a risk moved to commercial names its commitment")
+def _a_risk_no_longer_true():
+    # D7: the owner's request, a risk whose grade rested on a threshold that no longer blocks.
+    # The rule is the texts'; what is measured is that nothing in the tools stops it. The one
+    # finding a correction can bring is `REF006`, on a risk moved to `commercial` with no
+    # `commitment` -- an `AN003` under `require_all`, which stops `--merge` --, so the rule has
+    # the correction write the field, and this join does.
+    problems = []
+    preamble = _flat_text("references/preamble.md")
+    for words in ("**A risk no longer true is corrected, not asked.** From 4.17.0 pinned",
+                  "`likelihood` and `impact`", "with its `commitment`", "to `closed`, where that "
+                  "fact, cited, closes it", "A row of its `§events` cites the fact",
+                  "`accepted` and `transferred`, stay decisions of whoever holds `decide`",
+                  "Below 4.17.0 pinned a risk's grade, category and state are substance"):
+        if words not in preamble:
+            problems.append(f"references/preamble.md does not say {words!r}")
+    for rel in ("references/additive.md", "references/routing-table.md"):
+        if "a risk no longer true, corrected without asking from 4.17.0 pinned" not in \
+                _flat_text(rel):
+            problems.append(f"{rel} still has every change of a risk's strength asked")
+    if "accepting a risk, or transferring it" not in _flat_text("references/additive.md"):
+        problems.append("references/additive.md does not keep transferring a risk to `decide`")
+    before = ("  RSK-001:\n    category: technical\n    state: open\n    likelihood: M\n"
+              "    impact: H\n  RSK-002:\n    category: technical\n    state: open\n"
+              "    likelihood: H\n    impact: H\n")
+    after = ("  RSK-001:\n    category: commercial\n    state: open\n    likelihood: L\n"
+             "    impact: M\n    commitment: none\n  RSK-002:\n    category: technical\n"
+             "    state: closed\n    likelihood: H\n    impact: H\n")
+    events = ("| 2026-06-02 | RSK-001 | DEC-001 drops the second supplier | | commercial, L/M |\n"
+              "| 2026-06-02 | RSK-002 | DEC-001 takes the threshold off the release | | closed |\n")
+    expected = "".join(f"  - code: {c}\n    path: {p}\n    reason: >\n      the ground of the case."
+                       f"\n    clears_when: >\n      the case is thrown away.\n"
+                       for c, p in (("LOC001", "RSK.md"), ("REG001", "OPEN.md"),
+                                    ("WK002", ".framework/work.yaml"), ("XP003", "products/all/")))
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        env = {**os.environ, **_WORK_ENV}
+        origin = tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                       env=env)
+        seed = _Repo(tmp / "seed")
+        seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner]\nadmins: [Owner]\n")
+        seed.write(".framework/expected-findings.yaml", "require_all: true\nexpected:\n" + expected)
+        seed.write("RSK.md", _risk_register(before))
+        seed.validate("--emit-index")
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        rc, out, _ = seed.validate()
+        if out is None or [f for f in out["findings"] if f["level"] == "error"]:
+            return problems + [f"the ground has errors of its own: {out and out['findings']}"]
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        a = tmp / "projects" / "docs"
+        a.parent.mkdir()
+        subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+        rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+        tree = tmp / "projects" / "docs--ricongiungimento-1"
+        if rc or not tree.is_dir():
+            return problems + [f"join --no-threads (exit {rc}): {out[-300:]}"]
+        (tree / "RSK.md").write_text(_risk_register(after, events), encoding="utf-8")
+        _commit_all(tree, "the risks no longer true, corrected")
+        _work(tree, "check")
+        if _g(tree, "status", "--porcelain").stdout.strip():
+            _commit_all(tree, "the views")
+        rc, out = _work(tree, "join", "--finish", "--who", "Owner", "--review", "full")
+        if rc:
+            problems.append(f"--finish refused a join that corrects its risks: {out[-300:]}")
+        rc, out = _work(tree, "join", "--merge", "--who", "Owner")
+        _g(a, "fetch", "-q", "origin")
+        landed = _g(a, "show", "origin/main:RSK.md", ok=False).stdout
+        if rc or "state: closed" not in landed or "category: commercial" not in landed:
+            problems.append(f"--merge did not land a join that corrects its risks (exit {rc}): "
+                            f"{out[-400:]}")
+    return problems
+
+
 # --- 4.16.0 passo 6, Q5: join --abandon keeps the tip, join --from resumes it ---
 
 def _resume_views(tree: Path) -> None:

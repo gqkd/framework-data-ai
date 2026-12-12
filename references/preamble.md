@@ -206,12 +206,27 @@ what is placement, form or the classification of an `ICG` is not asked: take the
 write it, and note it in `_filoni/<slug>/scelte.md`, one row per choice -- what, the default
 taken, the alternatives, why in one sentence (`references/additive.md`, *The choices of
 form*). The table above stays for the rows of substance: those that contradict what is
-written, touch what must not change, change the strength of a piece of information, carry a
+written, touch what must not change, change the strength of a piece of information -- a risk no
+longer true excepted, below --, carry a
 decision, or put into the product a content no source gives -- not the person, not a delivery,
 not a document. A row that carries into its default destination what a source says is not
 substance, even when it says what the product does. Whoever runs the join confirms or changes
 the choices there, as the join shows them and its review reads them. Outside the additive mode
 nothing changes.
+
+**A risk no longer true is corrected, not asked.** From 4.17.0 pinned, or no version that reads,
+when a fact the documentation writes -- a decision, a threshold, a release, an incident -- makes
+what a risk of a `RSK.md` says false, correct it in the same pass that finds it, in any mode: its
+grade, `likelihood` and `impact`; its `category` -- moved to `commercial`, with its `commitment`,
+`none` where nobody promised anything, or `REF006` asks it --; and its `state`, to `closed`,
+where that fact, cited, closes it. A row of its `§events` cites the fact and says what changed.
+It changes the strength of a piece of information and is still not substance: it writes down
+what another document already says. Say it in your answer; in the additive mode it is an
+effect on the risk, `RSK.md#<RSK>`, the fact in its `Perché:`, which the join applies as any
+effect, without asking. Accepting a risk or transferring it, `accepted` and `transferred`, stay
+decisions of whoever holds `decide` (`references/additive.md`, *Who may do what*), and the
+states this names not -- `mitigated`, `expired`, a risk open again -- are asked as before.
+Below 4.17.0 pinned a risk's grade, category and state are substance, as before.
 
 ## The review: every plan before it is shown, every diff before it is handed back
 
