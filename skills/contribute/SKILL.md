@@ -213,7 +213,8 @@ Each stop is said to the person in plain words, and no approval is ever yours:
   stop. It is the one limit on what the code session spends.
 - `fine`: what it answered. A step that wanted the network and that the code session's sandbox
   stopped is a command failed: give the person the command, and do not retry it outside the
-  sandbox.
+  sandbox. A hook that stopped the prompt, or a subagent still running at the stop, which the stop
+  says from the plugin's 4.16.1, is no delivery: say it, and resume on the person's yes.
 - `consegna`: steps 4 to 6.
 
 Every git command you run in the code's worktree, or give the person to paste -- the status and

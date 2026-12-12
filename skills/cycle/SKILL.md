@@ -638,7 +638,9 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    tell the person what was asked and what you answered; where it is not written, or is a decision,
    ask the person, and a new decision goes its way in the documentation (`requirement`, `resolve`);
    the answer in a file, `--resume --reply <file>`. `fine`: the code session's answer, said; a step
-   of network its sandbox stopped is a command you give the person. `--status` says whether it runs
+   of network its sandbox stopped is a command you give the person; a hook of the person's that
+   stopped the prompt, or a subagent still running at the stop, which the stop says (plugin's
+   4.16.1), is no delivery: on the yes, `--resume`. `--status` says whether it runs
    and where it stopped, from any documentation session of the machine. Said besides, as facts: the
    brief put back from its copy, with its lines (*The commands*); an `ALARM` -- the launch file,
    the worktree's git files, the delivery folder or what Claude Code loads from the worktree found

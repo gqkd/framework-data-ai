@@ -8624,7 +8624,9 @@ for n, d in enumerate(scene.get("deny") or [], 1):
 exec(scene.get("also") or "", {"folder": folder, "argv": argv, "Path": Path, "json": json,
                                "os": os, "sys": sys, "time": time})
 emit({"type": "result", "subtype": "success", "is_error": bool(scene.get("error")),
-      "session_id": sid, "result": scene.get("answer", "done"), "permission_denials": denials})
+      "session_id": sid, "result": scene.get("answer", "done"), "permission_denials": denials,
+      # As Claude Code's 2.1.346 writes them in a result, where the scene gives them.
+      **({"subagent_stats": scene["stats"]} if scene.get("stats") else {})})
 '''
 
 _CODE_BRIEF = ("Mandate            CHG-002 §what-changes\n"
@@ -9998,6 +10000,61 @@ def _launch_then_close(w: _CodeWorld, scene: dict, then=None) -> str | None:
         time.sleep(0.1)
     return "the code session did not end within a minute of its release"
 
+
+@check("exchange.py code takes a stop for a delivery only where the run ended and delivered (4.16.1): the files counted from the first run after the last delivery, so a resume that writes nothing after a delivery is no delivery and one after a question delivers what the question's run wrote; a subagent the run started and did not see end, by the result's subagent_stats -- still running, or stopped by Claude Code -- is said and is no delivery, one the code session stopped is; a hook that stopped the prompt is said, neither a delivery nor the account")
+def _code_stop_not_finished():
+    problems = []
+
+    def stats(spawned: int, completed: int = 0, parent: int = 0, system: int = 0) -> dict:
+        return {"spawned": spawned, "requested": {"background": spawned, "foreground": 0,
+                                                  "unset": 0},
+                "completed": completed, "failed": 0,
+                "killed": {"parent": parent, "user": 0, "system": system}}
+
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code))
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        r = w.run("--launch", scene={"write": {"verifica.md": "v", "domande.md":
+                                               "## 2026-12-12\nWhich threshold?\n"},
+                                     "answer": "a question"})
+        if r.returncode or "stopped on `domanda`" not in r.stdout:
+            return [f"the launch: exit {r.returncode}, {r.stdout[-300:]!r} {r.stderr[-300:]!r}"]
+        answer = w.tmp / "risposta.txt"
+        answer.write_text("Five.")
+        r = w.run("--resume", "--reply", str(answer), scene={"answer": "done, as written"})
+        if "stopped on `consegna`" not in r.stdout or "verifica.md" not in r.stdout:
+            problems.append(f"the delivery written in the run of a question, closed by a resume "
+                            f"that writes nothing, is lost: {r.stdout[-400:]!r}")
+        r = w.run("--resume", scene={"answer": "nothing more to do"})
+        if "stopped on `fine`" not in r.stdout:
+            problems.append(f"a resume that writes nothing after a delivery is taken for one: "
+                            f"{r.stdout[-400:]!r}")
+        r = w.run("--resume", scene={"write": {"verifica.md": "v2"}, "stats": stats(2, 1),
+                                     "answer": "delivered"})
+        if "stopped on `fine`" not in r.stdout or "1 subagent(s) it started had not finished" \
+                not in r.stdout or "spawned 2, completed 1" not in r.stdout:
+            problems.append(f"a stop with a subagent still running: {r.stdout[-500:]!r}")
+        r = w.run("--resume", scene={"stats": stats(1, system=1), "answer": "delivered"})
+        if "stopped on `fine`" not in r.stdout or "by Claude Code 1" not in r.stdout:
+            problems.append(f"a stop with a subagent Claude Code stopped with the run: "
+                            f"{r.stdout[-500:]!r}")
+        r = w.run("--resume", scene={"stats": stats(2, 1, parent=1), "answer": "done now"})
+        if "stopped on `consegna`" not in r.stdout or "had not finished" in r.stdout:
+            problems.append(f"the delivery after runs whose subagents had not finished, this "
+                            f"one's ended or stopped by the code session: {r.stdout[-500:]!r}")
+        r = w.run("--resume", scene={"error": True, "answer": (
+            "UserPromptSubmit operation blocked by hook:\nthe repository is frozen\n\n"
+            "Original prompt: The documentation session resumes you")})
+        if "stopped on `fine`" not in r.stdout or "a hook of the person's stopped the run" \
+                not in r.stdout or "the repository is frozen" not in r.stdout:
+            problems.append(f"a resume a hook stopped: {r.stdout[-500:]!r}")
+        # The stops as the state keeps them, which the code session cannot write, and from
+        # which the next stop counts the delivery.
+        stops = [t.get("fermata") for t in _copy_state(w)["lancio"]["tranche"]]
+        if stops != ["domanda", "consegna", "fine", "fine", "fine", "consegna", "fine"]:
+            problems.append(f"the stops the state keeps: {stops}")
+    return problems
 
 @check("exchange.py code, from 4.14.0 pinned, takes the brief only from the documentation session: kept reviewed with --brief alone, written by the first call with its copy from the same text, refused with neither; the brief put back from the copy and said, without saying who, at --launch, at a stop, at --resume -- which then resumes nothing -- and at a new first call; the rules and the lines to run from the copy; which brief the first call took, said; a read that writes a file never granted; a launch after the close from the copy; a copy removed once its change is closed on the main line and its folder gone, not for its folder gone alone, a kept brief once its change is closed, and a resume on a copy removed refused")
 def _code_copy_of_the_brief():

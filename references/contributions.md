@@ -668,12 +668,24 @@ the code the code session writes with the person's whole access, the copy includ
 - `account`: a limit or a credential of the account, the five hours or the week of the
   subscription among them;
 - `domanda`: the last entry of `domande.md`, said with any stop of its run;
-- `consegna`: the fixed names delivered since the launch began, when nothing was denied and
-  nothing asked, and never with a rebase or a merge of the base in progress;
+- `consegna`: the fixed names delivered, when nothing was denied and nothing asked, and never
+  with a rebase or a merge of the base in progress. From the plugin's 4.16.1 a name counts from
+  the start of the first run after the last stop on `consegna`, as the state beside the copy keeps
+  the stops -- from the launch's start where none was --, no longer from the launch's start at
+  every stop: a resume that writes nothing after a delivery is no delivery, and the delivery
+  written in a run that stopped on a question, or on an action denied, is one at the resume after
+  it that writes nothing;
 - `fine`: none of these, with the code session's answer, and the error of the run if one ended
   it. A step of network the code session's own sandbox stopped -- a test that wants the network
   -- is a command that failed, and ends here: the documentation session gives the person the
-  command, without retrying it outside the sandbox.
+  command, without retrying it outside the sandbox. From the plugin's 4.16.1, said for what it
+  is, and never a delivery nor the account: a run whose prompt a hook of the person's stopped
+  before the code session read it -- Claude Code's `<event> operation blocked by hook`, a text
+  read in its 2.1.346 and not seen in a run --, and a run whose result says, in its
+  `subagent_stats`, subagents spawned and neither completed, failed, nor stopped by the code
+  session or the person -- still running at the stop, or stopped by Claude Code with the run --:
+  its work is not finished, and the code session is resumed. `subagent_stats` was seen in a
+  result of 2.1.346; a result without it says nothing of the subagents.
 
 **What the documentation session answers.** It says each stop to the person in plain words, and
 approves nothing by itself: every approval is the person's yes, for the command written whole

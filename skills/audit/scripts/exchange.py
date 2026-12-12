@@ -689,6 +689,16 @@ GUARD_ASKS_A_REWRITE = "The framework's guard cannot read this command as writte
 # How the guard stops a write of the launched code session whose launch folders it does not find
 # (`hooks/guard.py`, `decide_launched`, 4.16.0): a stop of its own, with no rule to propose.
 GUARD_LOST = "the launch did not give this code session the folders it writes"
+# How Claude Code says that a hook stopped the prompt of a run before the code session read it
+# -- `UserPromptSubmit operation blocked by hook: <why>`, a text of its 2.1.346, not seen in a
+# run --: the run did nothing, and its stop is no delivery and no limit of the account (4.16.1).
+HOOK_BLOCKED = re.compile(r"\b([A-Z][A-Za-z]+) operation blocked by hook:?\s*(.*)", re.S)
+# What the result of a run says of the subagents the code session started in it, seen in a run
+# of Claude Code's 2.1.346: `subagent_stats`, with `spawned`, `completed`, `failed` and `killed`
+# by `parent`, `user` and `system`, as they stood when the result was written. One spawned and
+# neither completed, failed nor stopped by the code session or the person still ran at the stop,
+# or Claude Code stopped it with the run (4.16.1). A result without it says nothing of them.
+SUBAGENT_STATS = "subagent_stats"
 
 
 def _withhold(text: str) -> str:
@@ -4489,7 +4499,7 @@ class Code:
             self.alarm(f"the code repository's git folder: {problem}")
         tree_ok = repo is not None and problem is None and not (
             self.decides and self.pointers_problem(repo, self.tree) is not None)
-        stop, said = self.classify(events, kept or run, credential, tree_ok)
+        stop, said = self.classify(events, kept or run, credential, tree_ok, other)
         result = next((e for e in reversed(events) if e.get("type") == "result"), {})
         # With no answer, what the command line wrote outside its events -- an option it
         # refused, an error at its start -- is the only word of the run, and the output that
@@ -4540,7 +4550,7 @@ class Code:
         return 0
 
     def classify(self, events: list[dict], run: dict, credential: str | None,
-                 tree_ok: bool = True):
+                 tree_ok: bool = True, other: list[str] = ()):
         """The stop, of the five, and what to say of it. Without `tree_ok`, git is not run in
         the worktree, whose git files are not as they were: no rebase or merge is read there."""
         said: dict = {"denied": [], "guard": [], "hook": [], "not_b": [], "continue": [],
@@ -4555,6 +4565,16 @@ class Code:
                                "from the first call.")
             return "account", said
         result = next((e for e in reversed(events) if e.get("type") == "result"), None)
+        # A hook that stopped the prompt, before a limit of the account is read in an error
+        # (4.16.1): nothing ran, and nothing is delivered by this run.
+        blocked = self._hook_blocked(events, result, other)
+        if blocked is not None:
+            said["fine"] = (f"a hook of the person's stopped the run before the code session "
+                            f"read its prompt, at `{blocked[0]}`: {blocked[1] or 'no reason given'}"
+                            ". Nothing ran, and nothing is delivered by this run: the person "
+                            "looks at the hook, then the code session is resumed (`--resume`).")
+            said["bloccata"] = blocked
+            return "fine", said
         if result is None:
             said["fine"] = ("the code session ended without an answer; what the command line "
                             "wrote, if anything, is its answer below")
@@ -4652,21 +4672,94 @@ class Code:
             return "fine", said
         if said.get("domanda"):
             return "domanda", said
-        launched = _when(self.launch.get("inizio"))
+        # A subagent the code session started and did not see end -- still running when the run
+        # stopped, or stopped by Claude Code with it --: its work is not done, and the stop is no
+        # delivery (4.16.1).
+        unfinished, stats = self._subagents_unfinished(result)
+        if unfinished:
+            said["vivi"] = unfinished
+            said["fine"] = (f"the code session stopped while {unfinished} subagent(s) it started "
+                            f"had not finished -- still running, or stopped with the run "
+                            f"(Claude Code's `{SUBAGENT_STATS}`: {stats}) --: its work is not "
+                            "finished, and nothing is taken as delivered. Resume it "
+                            "(`--resume`): it goes on from there, and delivers when it is done.")
+            return "fine", said
         delivered = []
+        since = self._delivery_since()
         for name, kind in X.DELIVERED.items():
             p = self.folder / name
             if not p.exists():
                 continue
             files = [p] if p.is_file() else [f for f in p.rglob("*") if f.is_file()]
             newest = max((f.stat().st_mtime for f in files), default=None)
-            if newest is not None and (launched is None or
-                                       datetime.fromtimestamp(newest).astimezone() >= launched):
+            if newest is not None and (since is None or
+                                       datetime.fromtimestamp(newest).astimezone() >= since):
                 delivered.append(name + ("/" if kind == "dir" else ""))
         if delivered and not stepping:
             said["consegna"] = delivered
             return "consegna", said
         return "fine", said
+
+    def _delivery_since(self) -> datetime | None:
+        """Since when a file of the delivery is this stop's (4.16.1): from the start of the first
+        run after the last one that stopped on `consegna` -- the run being read, where the one
+        before delivered --, from the launch's start where none did. Not from the launch's start
+        alone, which read again, at every stop after a delivery, the delivery already said: a
+        resume that did nothing was a delivery. Nor from this run's alone, which would lose the
+        delivery written in a run that stopped on a question, or on an action denied, and closed
+        by a resume that writes nothing. The runs as the state keeps them, which the code
+        session cannot write."""
+        runs = self.runs()
+        last = next((n for n in range(len(runs) - 2, -1, -1)
+                     if runs[n].get("fermata") == "consegna"), None)
+        if last is None:
+            return _when(self.launch.get("inizio"))
+        return _when(runs[last + 1].get("inizio")) or _when(self.launch.get("inizio"))
+
+    @staticmethod
+    def _hook_blocked(events: list[dict], result: dict | None,
+                      other: list[str]) -> tuple[str, str] | None:
+        """The hook event and its reason, where Claude Code says a hook stopped the run's
+        prompt: in the run's answer, or in what the command line wrote outside its events. Only
+        in a run where the code session said nothing, which one so stopped is: an answer of its
+        that quotes the words is not taken for it."""
+        if any(e.get("type") == "assistant" for e in events):
+            return None
+        texts = [str(result.get("result") or "")] if result else []
+        texts += other
+        for e in events:
+            if e.get("type") == "system" and isinstance(e.get("message"), str):
+                texts.append(e["message"])
+        for text in texts:
+            m = HOOK_BLOCKED.search(text)
+            if m:
+                why = m.group(2).split("\n\nOriginal prompt:")[0].strip()
+                return m.group(1), why[:500]
+        return None
+
+    @staticmethod
+    def _subagents_unfinished(result: dict | None) -> tuple[int, str]:
+        """How many subagents the run started and did not see end, from its result's
+        `subagent_stats` -- spawned, less those completed, failed, or stopped by the code session
+        or the person; those Claude Code stopped count --, and the counts as said. A foreground
+        subagent ends before the result, and is not counted; a background one the code session
+        waited for, neither."""
+        stats = (result or {}).get(SUBAGENT_STATS)
+        if not isinstance(stats, dict):
+            return 0, ""
+
+        def n(value) -> int:
+            return value if isinstance(value, int) and not isinstance(value, bool) \
+                and value > 0 else 0
+
+        killed = stats.get("killed") if isinstance(stats.get("killed"), dict) else {}
+        left = n(stats.get("spawned")) - n(stats.get("completed")) - n(stats.get("failed")) \
+            - n(killed.get("parent")) - n(killed.get("user"))
+        said = (f"spawned {n(stats.get('spawned'))}, completed {n(stats.get('completed'))}, "
+                f"failed {n(stats.get('failed'))}, stopped by the code session "
+                f"{n(killed.get('parent'))}, by the person {n(killed.get('user'))}, by Claude Code "
+                f"{n(killed.get('system'))}")
+        return max(0, left), said
 
     @staticmethod
     def _last_question(path: Path) -> str:
