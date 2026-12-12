@@ -572,6 +572,10 @@ BRIEF_SINCE = "4.14.0"
 # not hold.
 COPY, REVIEWED, FOLDER_NAME, STATE, FOUND = ("brief.md", "rivisto.md", "cartella.txt",
                                              "stato.json", "trovati")
+# Beside them, from the plugin's 4.17.0, the brief the last launch ran on, written at `--launch`:
+# a first call after it says the parts of its brief changed since, and the new launch's first
+# prompt names them first (D11).
+LAUNCHED = "lanciato.md"
 # Every process of a run carries it in its environment, so that those still alive when the run
 # ends are found and stopped: the code session's children that left its process group too,
 # unless they cleared their environment.
@@ -702,6 +706,32 @@ HOOK_BLOCKED = re.compile(r"\b([A-Z][A-Za-z]+) operation blocked by hook:?\s*(.*
 SUBAGENT_STATS = "subagent_stats"
 SUBAGENT_COUNTS = ("spawned", "completed", "failed")
 SUBAGENT_KILLED = ("parent", "user", "system")
+# How the guard stops a commit of the launched code session while a merge or a rebase is in
+# progress in its worktree, or where it cannot tell (`hooks/guard.py`, `STEP`, 4.17.0): the
+# commit of that step stays the documentation session's, a stop as before the commit was granted.
+GUARD_STOPS_A_COMMIT = "The framework's guard stops this commit"
+# How the guard stops a git command in a form the launch does not grant (`hooks/guard.py`, `FORM`,
+# 4.17.0): a git command not granted, an alias among them, an option of git's before its command,
+# a `GIT_*=` on the line, `--continue` with no step in progress, a commit with `--amend`,
+# `--no-verify`, `-n`, or a file git reads outside the worktree and the folder. No rule.
+GUARD_STOPS_A_FORM = "The framework's guard stops this git command"
+# How the guard stops a command with its output redirected to a file (`hooks/guard.py`,
+# `REDIRECT`, 4.17.0): every command but to `/dev/null` or a descriptor; no rule, and the stop
+# says to run it without.
+GUARD_STOPS_A_REDIRECT = "The framework's write guard stops this redirection"
+# The diff the launched code session writes for its reviser, which runs no command, in its folder
+# in the exchange (4.17.0): written by `review_diff.py`, a command the launch grants whole, which
+# takes the worktree and the folder from the run's environment -- never a redirection of the
+# shell, whose target Claude Code checks apart from the rule and whose fate under `dontAsk` and
+# the sandbox was not tried. Its name begins with a dot, which the exchange's readers have passed
+# over since 4.6.0: no finding at any version pinned -- a validator of a copy at an earlier
+# version included --, and no delivery. `review_diff.py` holds the same name.
+REVIEW_DIFF = ".revisione.diff"
+REVIEW_DIFF_SCRIPT = Path("skills") / "audit" / "scripts" / "review_diff.py"
+# The file of the code session's commit message (4.17.0): in its folder in the exchange, under a
+# fixed name beginning with a dot -- no delivery, no finding --, so that the worktree stays clean
+# and the rule that grants the commit names one file, whole.
+COMMIT_MESSAGE = ".messaggio-commit"
 
 
 def _withhold(text: str) -> str:
@@ -1418,11 +1448,12 @@ def base_version(tree: Path, commit: str, rel: str) -> str | None:
     return r.stdout if r.returncode == 0 else None
 
 
-def sandbox_settings(tree: Path) -> dict[str, tuple[object, Path]]:
+def sandbox_settings(tree: Path, config: Path | None = None) -> dict[str, tuple[object, Path]]:
     """What the settings the code session reads say of the three keys, each with the file that
     says it: the person's, the worktree's and its local ones, a later file winning, and the
-    organisation's above them all. The worktree's are read never through a link."""
-    files = _settings_files(tree)
+    organisation's above them all. The worktree's are read never through a link. `config`, the
+    folder of another Claude Code's settings (4.17.0, `--claude-config`)."""
+    files = _settings_files(tree, config)
     merged: dict[str, tuple[object, Path]] = {}
     # By place, not by path: the person's could be the worktree's own, `CLAUDE_CONFIG_DIR`
     # naming its `.claude`.
@@ -1439,10 +1470,10 @@ def sandbox_settings(tree: Path) -> dict[str, tuple[object, Path]]:
     return merged
 
 
-def sandbox_missing(tree: Path) -> list[str]:
+def sandbox_missing(tree: Path, config: Path | None = None) -> list[str]:
     """Of the three keys, those the settings the code session reads do not declare as
     recommended."""
-    merged = sandbox_settings(tree)
+    merged = sandbox_settings(tree, config)
     return [shown for key, want, shown in SANDBOX_KEYS
             if merged.get(key, (None,))[0] is not want]
 
@@ -1598,16 +1629,139 @@ def _commands_before(text: str) -> dict[str, list]:
     return out
 
 
-def granted(framework: Path, commands: dict) -> list[str]:
+def granted(framework: Path, commands: dict, tree: Path | None = None,
+            validators: list[str] = (), folder: Path | None = None) -> list[str]:
     """What the code session may do without asking (piano 4.11.0 v2 §6, and the trial of 9/11):
     read, write -- the guard is the limit --, the reviser the brief asks for, the git commands
-    that read, `git add`, the validator, and the tests the brief names, each as written."""
+    that read, `git add`, the validator, and the tests the brief names, each as written. From
+    the plugin's 4.17.0 (D10), given the worktree and the folder in the exchange, also the commit
+    with its message in `COMMIT_MESSAGE` of the folder, the rule naming that one command whole --
+    the guard stops it while a merge or a rebase is in progress there, whose commit stays the
+    documentation session's --, `ls`, `grep` and `cat`, which no option of theirs makes write --
+    the guard stops every redirection of the output to a file --, `review_diff.py`,
+    whole and with no argument, which writes the diff for the reviser in the folder the run's
+    environment names, and the validators the brief names of copies of the framework at the
+    version pinned (`brief_validators`)."""
     rules = ["Read", "Glob", "Grep", "Write", "Edit", "Agent",
              "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git show *)",
              "Bash(git add *)",
-             f"Bash(python3 {framework / 'skills' / 'audit' / 'scripts' / 'validate.py'} *)"]
+             f"Bash(python3 {framework / VALIDATOR} *)"]
+    if tree is not None and folder is not None:
+        rules += [f"Bash(git commit -F {folder}/{COMMIT_MESSAGE})", *READS,
+                  f"Bash(python3 {framework / REVIEW_DIFF_SCRIPT})"]
+    rules += [f"Bash(python3 {p} *)" for p in validators]
     rules += [f"Bash({c})" for c in commands.get("test", []) if c]
     return list(dict.fromkeys(rules))
+
+
+# Where the framework keeps its validator, from the folder of a copy of it.
+VALIDATOR = Path("skills") / "audit" / "scripts" / "validate.py"
+# What the launch grants to read the worktree from its shell (4.17.0, D10): no option of the
+# three writes a file -- GNU's and the BSDs' alike --, and a redirection to a file, which Claude
+# Code checks against the rules of `Edit` the launch grants whole, the guard stops on every
+# command (`hooks/guard.py`, `read_redirected`).
+READS = ("Bash(ls *)", "Bash(grep *)", "Bash(cat *)")
+# An absolute path a brief writes: the framework it names -- the folder itself, its validator,
+# `<framework>/agents/critic.md` as `cycle` writes the brief -- is the folder above it, at most
+# four levels, that holds the validator.
+NAMED_PATH = re.compile(r"(?:^|(?<=[\s`'\"(=]))(/[^\s`'\"(),;]+)")
+
+
+def _registry_version(framework: Path) -> str | None:
+    """The version the registry of a copy of the framework says, read as text: `None` where it
+    has none, or no registry."""
+    try:
+        text = (framework / "schemas" / "artifact-types.yaml").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return None
+    m = re.search(r"""^version:\s*["']?(\d+\.\d+\.\d+)["']?\s*(?:#.*)?$""", text, re.M)
+    return m.group(1) if m else None
+
+
+def _folded(path: Path) -> str:
+    return os.path.normcase(str(path)).casefold().rstrip(os.sep)
+
+
+# The keys of a Claude Code's settings that decide what a code session may do and what runs beside
+# it (4.17.0): another Claude Code's settings, taken after a stop `account`, differ from those the
+# launch checked on none of them, so that its runs hold as the launch's did.
+SECURITY_KEYS = ("sandbox", "permissions", "hooks", "disableAllHooks", "env", "apiKeyHelper",
+                 "enabledPlugins")
+
+
+def security_settings(config: Path) -> dict[str, str] | None:
+    """What the person-level settings of a Claude Code's folder say of `SECURITY_KEYS`, each as
+    canonical JSON -- `true` is not `1` --: none where the file is not there, `None` where it does
+    not read, and what it sets cannot be told."""
+    try:
+        text = (config / "settings.json").read_text(encoding="utf-8")
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        return None
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    if not isinstance(data, dict):
+        return None
+    return {k: json.dumps(data[k], sort_keys=True) for k in SECURITY_KEYS if k in data}
+
+
+def temporary_folders() -> list[Path]:
+    """The system's temporary folders (4.17.0): `/tmp`, `$TMPDIR` where it is set, and the one
+    Python finds. The code session's sandbox lets its shell write in a temporary folder whose path
+    is not this command's to read: nothing it runs from outside it is taken from there."""
+    import tempfile
+    found = [Path("/tmp"), Path(tempfile.gettempdir())]
+    if os.environ.get("TMPDIR"):
+        found.append(Path(os.environ["TMPDIR"]))
+    return found
+
+
+def _within(path: Path, places: list[Path]) -> bool:
+    """Whether `path` is, holds or is inside one of `places`, compared resolved and without
+    regard to case, on the side of what is refused."""
+    p = _folded(Path(os.path.realpath(path)))
+    for place in places:
+        f = _folded(Path(os.path.realpath(place)))
+        if p == f or p.startswith(f + os.sep) or f.startswith(p + os.sep):
+            return True
+    return False
+
+
+def brief_validators(text: str, pinned, closed: list[Path]) -> tuple[list[str], list[str]]:
+    """The validators of the copies of the framework a brief names by an absolute path -- the
+    framework's folder, its validator, a file in it, as `<framework>/agents/critic.md` --
+    (4.17.0, D10): the first folder up from the path, four levels at most, that holds the
+    validator. Granted as the plugin's is, where that copy is at the version the documentation
+    pins -- the version its registry says -- and lies nowhere the code session writes, or may
+    (`closed`, `Code.closed_places`): there it could rewrite what it then runs. Each as the brief writes the folder, so that the rule
+    matches the command written from it; those left out, each with why."""
+    own = Path(os.path.realpath(v.FRAMEWORK))
+    homes: list[str] = []
+    for raw in NAMED_PATH.findall(text):
+        given = Path(raw)
+        home = next((h for h in [given, *given.parents][:5]
+                     if h != h.parent and (h / VALIDATOR).is_file()), None)
+        if home is not None and str(home) not in homes:
+            homes.append(str(home))
+    kept, left = [], []
+    for home in homes:
+        if Path(os.path.realpath(home)) == own:
+            continue
+        version = _registry_version(Path(home))
+        named = str(Path(home) / VALIDATOR)
+        why = ("no registry of the framework that reads beside it" if version is None else
+               f"its framework is at {version}, and the documentation pins "
+               f"{pinned or 'no version that reads'}" if version != pinned else
+               "it lies where the code session writes, which could rewrite it"
+               if _within(Path(home), closed) else None)
+        if why is None:
+            kept.append(named)
+        else:
+            left.append(f"{named} ({why})")
+    return kept, left
 
 
 def _guard():
@@ -1649,18 +1803,21 @@ def refuse_spelled(found: list[tuple[str, str]], what: str) -> None:
                f"the same. {what}"]))
 
 
-def forbidden(framework: Path) -> list[str]:
+def forbidden(framework: Path, validators: list[str] = ()) -> list[str]:
     """What the rules above would let through and must not: the option of a read that writes a
     file (point 8 of the review of 4.14.0). git's `--output` -- `log`, `diff` and `show` take it,
     whole, since git refuses a prefix of it, which `--output-indicator-*` makes ambiguous --, and
     the validator's `--emit-index`, which writes the generated registers under the `--root` it is
-    given and follows a link there, under every prefix argparse takes for it, `--e` the shortest.
-    Passed as rules that deny, which Claude Code holds above every rule that allows: a second
-    layer, behind the write guard that stops them in the launched code session
-    (`hooks/guard.py`); that these rules alone hold such a command was not tried."""
-    validator = framework / "skills" / "audit" / "scripts" / "validate.py"
+    given and follows a link there, under every prefix argparse takes for it, `--e` the shortest,
+    `=` and a value after it included: as an option, a word of its own -- the first after the
+    script, or one after a space (4.17.0) --, so that a `--root` whose folder holds `--e`, a
+    worktree `<repo>--e...`, is not denied with it. Passed as rules that deny, which Claude Code
+    holds above every rule that allows: a second layer, behind the write guard that stops them in
+    the launched code session, quoted or tab-separated too (`hooks/guard.py`); that these rules
+    alone hold such a command was not tried."""
     return [*(f"Bash(git {c} *--output*)" for c in ("log", "diff", "show")),
-            f"Bash(python3 {validator} *--e*)"]
+            *(rule for p in (framework / VALIDATOR, *validators)
+              for rule in (f"Bash(python3 {p} --e*)", f"Bash(python3 {p} * --e*)"))]
 
 
 def _command_line(pid: int) -> str | None:
@@ -1685,6 +1842,49 @@ def _command_line(pid: int) -> str | None:
 def _word(value) -> bool:
     """A string a path or a name can be made of: not empty, no null byte."""
     return isinstance(value, str) and bool(value) and "\0" not in value
+
+
+def changed_parts(before: str | None, after: str) -> list[dict]:
+    """The parts of a brief changed since the brief the last launch ran on (4.17.0, D11): each run
+    of lines new or changed, by its numbers in the brief, and each place where lines were taken
+    away, with the part of the brief it falls in -- the name of the block, or the title of the
+    heading, that opens the nearest line not indented above. None with no launch before."""
+    if before is None or before == after:
+        return []
+    lines = after.splitlines()
+
+    def part(n: int) -> str:
+        for line in reversed(lines[:n + 1]):
+            head = re.match(r"^#{1,6}\s+(.+?)\s*#*\s*$", line)
+            if head:
+                return head.group(1)[:60]
+            if line.strip() and not line[:1].isspace():
+                return re.split(r"\s{2,}", line.strip())[0][:60]
+        return "its start"
+    found = []
+    for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, before.splitlines(), lines,
+                                                      autojunk=False).get_opcodes():
+        if tag in ("replace", "insert"):
+            first = next((n for n in range(j1, j2) if lines[n].strip()), j1)
+            found.append({"righe": [j1 + 1, j2], "parte": part(first)})
+        elif tag == "delete":
+            found.append({"tolte_dopo": j1, "parte": part(j1 - 1) if j1 else "its start"})
+    return found
+
+
+def parts_said(parts) -> str:
+    """The parts `changed_parts` found, as a line says them."""
+    said = []
+    for p in parts if isinstance(parts, list) else []:
+        if not isinstance(p, dict):
+            continue
+        where = p.get("righe")
+        if isinstance(where, list) and len(where) == 2:
+            a, b = where
+            said.append((f"lines {a}-{b}" if b > a else f"line {a}") + f" ({p.get('parte')})")
+        elif isinstance(p.get("tolte_dopo"), int):
+            said.append(f"lines taken away after line {p['tolte_dopo']} ({p.get('parte')})")
+    return "; ".join(said)
 
 
 def commands_print(commands: dict) -> str:
@@ -1840,23 +2040,24 @@ def _alive(pid, session: str | None = None, output: str | None = None) -> bool |
     return True
 
 
-def _settings_files(tree: Path) -> list[Path]:
+def _settings_files(tree: Path, config: Path | None = None) -> list[Path]:
     """The settings Claude Code reads for a session started in `tree`: the organisation's, the
-    person's, the project's and its local ones."""
+    person's -- under `config`, where another Claude Code's folder is given (4.17.0) --, the
+    project's and its local ones."""
     managed = Path("/Library/Application Support/ClaudeCode") if sys.platform == "darwin" \
         else Path("/etc/claude-code")
-    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    config = config or Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     return [managed / "managed-settings.json", config / "settings.json",
             tree / ".claude" / "settings.json", tree / ".claude" / "settings.local.json"]
 
 
-def off_subscription(tree: Path) -> list[str]:
+def off_subscription(tree: Path, config: Path | None = None) -> list[str]:
     """What, in those settings, would take the code session off the person's subscription:
     each said `<file>, line <n>: <key>`, never with its value. A file that opens and does not
     read is said too, since what it sets cannot be told; one the person cannot open is skipped,
     since the code session runs as the person and cannot open it either."""
     found: list[str] = []
-    for path in _settings_files(tree):
+    for path in _settings_files(tree, config):
         try:
             text = path.read_text(encoding="utf-8")
         except (FileNotFoundError, NotADirectoryError, PermissionError, IsADirectoryError):
@@ -2062,6 +2263,8 @@ class Code:
         self.config_before = None
         # The keys of the push the launch file differs from the state in, at the first call.
         self.push_differs: list[str] = []
+        # The validators of other copies of the framework the brief names, granted (4.17.0).
+        self.validators: list[str] = []
         if self.state and _word(self.state.get("repository")):
             self.hold(Path(self.state["repository"]))
         _HELD[:] = [self]
@@ -2752,8 +2955,8 @@ class Code:
             # Said whole even where no state keeps the alarm.
             v.refuse("\n".join([f"{self.ident}: nothing is {what}: {said}.",
                                  *self.alarm_lines()]))
-        now = sandbox_missing(self.tree)
-        if now:
+        now = sandbox_missing(self.tree, self.claude_config())
+        if now and self.notice_due(now):
             print(f"  {sandbox_notice(now)}")
 
     def refuse_without_copy(self, what: str) -> None:
@@ -2897,12 +3100,173 @@ class Code:
     def check_subscription(self) -> None:
         """Before every run: the settings Claude Code reads that would take the code session off
         the person's subscription, refused with their file and line (T-2)."""
-        found = off_subscription(self.tree)
+        found = off_subscription(self.tree, self.claude_config())
         if found:
             v.refuse("the code session would not run on the person's subscription, which is the "
                      "only account it runs on. Claude Code's settings set: " + "; ".join(found)
                      + ". Remove it there, or keep it to the sessions that need it; a managed "
                      "file is the organisation's, for its administrator. Nothing is launched.")
+
+    # What the launch grants and runs with (4.17.0, D10) ───────────────────────
+
+    def notice_due(self, missing: list[str]) -> bool:
+        """Whether the notice on the sandbox is said: once per launch for the same keys missing,
+        kept in the state -- the first call says it, and `--launch` and `--resume` again only
+        where the keys missing changed since. Every time for a launch with no state."""
+        if not self.decides:
+            return True
+        said = self.lan.get("avviso_sandbox")
+        self.lan["avviso_sandbox"] = list(missing)
+        return list(missing) != said
+
+    def kept_rules(self) -> list[str]:
+        """The rules the person approved during this launch, each whole as `--allow` gave it:
+        granted again at every run after, until a new launch (D10). Kept in the state, which the
+        code session cannot write, never read from the launch file, which it can, and which
+        keeps them withheld as history."""
+        if not self.decides:
+            return []
+        return [r for r in self.lan.get("concesse") or [] if isinstance(r, str)]
+
+    def launch_rules(self, commands: dict, say: bool | list = False) -> list[str]:
+        """What the launch grants at every run: the brief's tests, from the copy, and, with the
+        worktree resolved as the code session's shell names it, the commit, the reads and the
+        validators the brief names (`granted`). Those named and left out are said with `say`,
+        printed, or added to the list it is -- the notes of the first call (4.16.1)."""
+        text = self.copy_text() if self.state is not None else None
+        tree = Path(os.path.realpath(self.tree))
+        pinned = v.load_project(self.root).get("framework_version")
+        self.validators, left = brief_validators(text or "", str(pinned) if pinned else None,
+                                                 self.closed_places())
+        if left and isinstance(say, list):
+            say.append("Validators the brief names and the launch does not grant: "
+                       + "; ".join(left) + ".")
+        elif say and left:
+            print(f"{self.ident}: validators the brief names and the launch does not grant: "
+                  + "; ".join(left) + ".", flush=True)
+        return granted(v.FRAMEWORK, commands, tree, self.validators,
+                       Path(os.path.realpath(self.folder)))
+
+    def closed_places(self) -> list[Path]:
+        """Where the code session writes, or may (4.17.0): its worktree, the whole exchange, the
+        code repository with the folders of its worktrees under `.git/worktrees/`, the folders
+        the launch grants, and the system's temporary folders, one of which its sandbox lets it
+        write. Nothing it runs from outside its sandbox is taken from there -- a validator the
+        brief names, another Claude Code or the folder of its settings."""
+        repo = Path(os.path.realpath(self.repo))
+        return [Path(os.path.realpath(self.tree)), Path(os.path.realpath(self.exchange)),
+                self.folder, repo, repo / ".git" / "worktrees",
+                *map(Path, self.granted_dirs(self.repo.parent, self.repo)[0]),
+                *temporary_folders()]
+
+    def refuse_lines(self, rule: str) -> None:
+        """A rule over several lines, which Claude Code reads as several commands, and would match
+        nothing (D10): refused, with the form that commits in one line."""
+        v.refuse(f"--allow: {rule!r} spans several lines, and Claude Code reads a new line in a "
+                 "command as the end of it: the rule would grant nothing. Nothing is resumed: "
+                 "resume with `--reply`, asking the code session to write the command on one "
+                 f"line -- a commit message in {COMMIT_MESSAGE} of its folder, with Write, and "
+                 f"the commit `git commit -F <its folder>/{COMMIT_MESSAGE}`, which the launch "
+                 "grants.")
+
+    def claude_exe(self) -> str | None:
+        """The Claude Code the runs of this launch start: another one a resume took after a stop
+        `account` (`take_claude`), else the one `claude_binary` names."""
+        held = self.lan.get("claude") if self.decides else None
+        return held.get("eseguibile") if isinstance(held, dict) and _word(held.get(
+            "eseguibile")) else claude_binary()
+
+    def claude_config(self) -> Path | None:
+        """The folder of that other Claude Code's settings, its `CLAUDE_CONFIG_DIR`; `None` for
+        the person's, which the environment names."""
+        held = self.lan.get("claude") if self.decides else None
+        return Path(held["impostazioni"]) if isinstance(held, dict) and _word(held.get(
+            "impostazioni")) else None
+
+    def take_claude(self, exe: Path, config: Path) -> None:
+        """Another Claude Code -- another account -- for the runs after a stop `account` (D10):
+        its executable and the folder of its settings, which the launch gives it as its
+        `CLAUDE_CONFIG_DIR`. Taken only after that stop, read from the state; only where neither
+        lies where the code session writes, or may (`closed_places`), which would choose what
+        runs outside its sandbox; and only where the launch's checks pass on its settings too:
+        they differ from the settings the launch checked on none of `SECURITY_KEYS`, and none
+        takes the code session off the subscription, which `check_subscription` reads next on
+        them. Kept in the state for the runs after, until a new launch."""
+        last = (self.runs() or [{}])[-1] if self.decides else {}
+        if last.get("fermata") != "account":
+            v.refuse(f"--claude: the last run of {self.ident} did not stop on `account`: another "
+                     "Claude Code is taken only after a limit or a credential of the account. "
+                     "Nothing is resumed.")
+        named = str(exe)
+        found = shutil.which(named) if os.sep not in named else (
+            named if os.path.isfile(named) and os.access(named, os.X_OK) else None)
+        if found is None:
+            v.refuse(f"--claude {exe}: no executable of that name. Nothing is resumed.")
+        conf = Path(os.path.realpath(os.path.expanduser(str(config))))
+        if not conf.is_dir():
+            v.refuse(f"--claude-config {config}: no such folder. Nothing is resumed.")
+        closed = self.closed_places()
+        for what, path in (("--claude", Path(found)), ("--claude-config", conf)):
+            if _within(path, closed):
+                v.refuse(f"{what} {path} lies where the code session writes, or may -- its "
+                         "worktree, the exchange, the code repository and its worktrees' "
+                         "folders, a folder the launch grants, a temporary folder of the "
+                         "system --, and it would choose what runs outside its sandbox. Nothing "
+                         "is resumed.")
+        # The subscription is checked on its settings by `check_subscription`, which the resume
+        # runs next with them: nothing is kept before it passes.
+        checked = Path(os.path.realpath(self.claude_config() or os.environ.get(
+            "CLAUDE_CONFIG_DIR") or Path.home() / ".claude"))
+        theirs, ours = security_settings(conf), security_settings(checked)
+        if theirs is None or ours is None:
+            v.refuse(f"--claude-config: the settings.json of {conf if theirs is None else checked} "
+                     "does not read, and what it sets cannot be told. Nothing is resumed.")
+        differ = [k for k in SECURITY_KEYS if theirs.get(k) != ours.get(k)]
+        if differ:
+            v.refuse(f"that Claude Code's settings differ from those the launch checked, in "
+                     f"{checked}, on " + ", ".join(f"`{k}`" for k in differ) + ": what the code "
+                     "session may do, or what runs beside it, would not be what the launch "
+                     "checked. Nothing is resumed.")
+        self.lan["claude"] = {"eseguibile": os.path.abspath(found), "impostazioni": str(conf)}
+
+    def carry_session(self) -> list[str]:
+        """The session's transcript, where this run's Claude Code keeps its sessions in another
+        folder than the run before's (D10): Claude Code keeps them under `projects/` of its
+        `CLAUDE_CONFIG_DIR`, and `--resume` finds only those. Copied from the folder of the run
+        before, where it is newer there; the folder of this run kept in the state. What was
+        copied, said."""
+        if not self.decides:
+            return []
+        now = Path(os.path.realpath(self.claude_config() or os.environ.get("CLAUDE_CONFIG_DIR")
+                                    or Path.home() / ".claude"))
+        before = self.lan.get("config_corsa")
+        self.lan["config_corsa"] = str(now)
+        if not (_word(before) and self.session and SESSION_ID.fullmatch(self.session)) \
+                or Path(before) == now:
+            return []
+        found = sorted(Path(before, "projects").glob(f"*/{self.session}.jsonl"))
+        if not found:
+            return []
+        source = found[0]
+        target = now / "projects" / source.parent.name / source.name
+        # Never through a link (4.17.0): on either side, a link would take the copy, run outside
+        # the sandbox, from or to where it points.
+        linked = [p for p in (Path(before, "projects"), source.parent, source, now / "projects",
+                              target.parent, target) if p.is_symlink()]
+        if linked:
+            return [f"{self.ident}: the session's transcript was not copied from {source} to "
+                    f"{target}: {linked[0]} is a link, which the copy does not follow. The resume "
+                    "may not find the session."]
+        try:
+            if target.is_file() and target.stat().st_mtime >= source.stat().st_mtime:
+                return []
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source, target, follow_symlinks=False)
+        except OSError as e:
+            return [f"{self.ident}: the session's transcript could not be copied from {source} to "
+                    f"{target} ({e}): the resume may not find the session."]
+        return [f"{self.ident}: the session's transcript copied from {source} to {target}, where "
+                "this Claude Code reads its sessions."]
 
     # What every call checks again ────────────────────────────────────────────
 
@@ -3533,8 +3897,6 @@ class Code:
                          "base is joined into it on the person's yes: this call again with "
                          "`--join-base`.")
         commands, _, not_read = read_commands(text)
-        # Said as a fact (4.16.1): what the launch will grant, a test of the brief's or none.
-        notes += granted_said(granted(v.FRAMEWORK, commands), commands, not_read)
         # The settings files of the worktree, which the code session can write, held to the base
         # and put back here, as the brief is: said as a fact, and the call goes on. Before the
         # brief's links are made and the settings read for the subscription, so that neither
@@ -3598,6 +3960,20 @@ class Code:
         # next first call reads -- the lease, the base and how it was joined, of the latest
         # launch that joined it, the start, the commits the code session did not make.
         self.lan["config_principale"] = config_keys(repo / ".git" / "config.worktree")[0]
+        # The notice on the sandbox, said in the notes below: once per launch (4.17.0).
+        self.lan["avviso_sandbox"] = missing
+        # The parts of the brief changed since the brief the last launch ran on (4.17.0, D11):
+        # said here, for the review to read them alone, and named first by the first prompt.
+        self.lan["cambiate"] = changed_parts(self.copy_text(LAUNCHED), text)
+        if self.lan["cambiate"]:
+            notes.append("The brief of this launch differs from the one the last launch ran on, "
+                         f"in: {parts_said(self.lan['cambiate'])}. "
+                         + (f"From {v.CHANGED_BRIEF_SINCE} pinned its review reads these parts "
+                            "alone, each line as it was and as it is"
+                            if v.rules_hold(v.load_project(self.root), v.CHANGED_BRIEF_SINCE)
+                            else f"Below {v.CHANGED_BRIEF_SINCE} pinned it is reviewed again "
+                                 "whole")
+                         + "; the first prompt of the launch names them first.")
         if self.config_taken and isinstance(self.config_before, list) \
                 and self.lan["config_principale"] != self.config_before:
             notes.append(f"{repo / '.git' / 'config.worktree'}, which git reads for the main "
@@ -3623,6 +3999,10 @@ class Code:
                     base.encode("utf-8")).hexdigest()
         self.state["lancio"]["inventario"] = inventory
         self.save_state()
+        # Said as a fact (4.16.1): what the launch will grant, a test of the brief's or none --
+        # from the plugin's 4.17.0 the commit, the reads and the validators the brief names
+        # among it --, once the launch file and the copy name the worktree and the brief.
+        notes += granted_said(self.launch_rules(commands, say=notes), commands, not_read)
         notes += found
         taken = {"given": "the one given to this call with `--brief`",
                  "reviewed": "the one kept at the end of its review"
@@ -3970,7 +4350,7 @@ class Code:
                          "the first call printed the commands -- join or keep the remote, or, "
                          "over a join of the base not pushed, keep the remote and join the base "
                          "again (V-6).")
-        if claude_binary() is None:
+        if self.claude_exe() is None:
             v.refuse("`claude` is not on the PATH: the launch needs the command line.")
         self.check_subscription()
         # The brief launched is the copy, the one the person confirmed at "launch?": a brief
@@ -3983,15 +4363,18 @@ class Code:
         refuse_spelled(spelled(commands), "Nothing is launched.")
         refuse_empty_commands(self.copy_text(), "Nothing is launched.")
         launch["sessione"] = self.lan["sessione"] = str(uuid.uuid4())
-        rules = granted(v.FRAMEWORK, commands)
+        # The brief this launch runs on, which the next first call compares with (D11).
+        _write_whole(self.place / LAUNCHED, self.copy_text())
+        rules = self.launch_rules(commands, say=True)
         for line in granted_said(rules, commands, read_commands(self.copy_text() or "")[2]):
             print(f"{self.ident}: {line}", flush=True)
         # History, and withheld as every value: a test the brief names may carry one.
         launch["concessi"] = [_withhold(r) for r in rules]
         launch["comandi"] = self.lan["comandi"] = commands_print(commands)
-        return self.run(self.first_prompt(commands, rebase), rules, resume=False)
+        return self.run(self.first_prompt(commands, rebase, rules), rules, resume=False)
 
-    def resume(self, allow: list[Path], reply: Path | None) -> int:
+    def resume(self, allow: list[Path], reply: Path | None,
+               claude: tuple[Path, Path] | None = None) -> int:
         self.load()
         # Before any git, as at the launch (4.16.0, D4).
         self.refuse_without_state("a resume")
@@ -4046,15 +4429,17 @@ class Code:
                                      "the launch is a new launch's, from the documentation "
                                      "session, its brief reviewed. Resumed again, the launch "
                                      "goes on with the brief put back.", *put_back]))
+        if claude is not None:
+            self.take_claude(*claude)
         self.check_sandbox("resumed")
-        if claude_binary() is None:
+        if self.claude_exe() is None:
             v.refuse("`claude` is not on the PATH: the resume needs the command line.")
         self.check_subscription()
         last = (launch.get("tranche") or [{}])[-1]
         # Only what the last stop proposed, each written whole (S-5): never a prefix, a pattern
-        # or a rule for a push. A file holding one rule alone may span lines, as a commit
-        # message does; otherwise it holds one rule per line. Read from the state, which the
-        # code session cannot write, where there is one.
+        # or a rule for a push. One rule per line; from the plugin's 4.17.0 a rule over several
+        # lines, which a stop of before proposed, is refused, with the form that commits in one
+        # (D10). Read from the state, which the code session cannot write, where there is one.
         proposed = set(((self.runs() or [{}])[-1] if self.decides else last).get("proposte")
                        or [])
         rules: list[str] = []
@@ -4063,13 +4448,14 @@ class Code:
                 text = f.read_text(encoding="utf-8").strip()
             except OSError as e:
                 v.refuse(f"--allow {f}: {e}")
-            rules += [text] if _withhold(text) in proposed else \
-                [line.strip() for line in text.splitlines() if line.strip()]
+            if "\n" in text and _withhold(text) in proposed:
+                self.refuse_lines(text)
+            rules += [line.strip() for line in text.splitlines() if line.strip()]
         for rule in rules:
             if _withhold(rule) not in proposed:
                 v.refuse(f"--allow: {rule!r} is not a rule the last stop proposed. A yes grants "
-                         "the action denied, written whole as the stop said it, for the next run "
-                         "only: nothing is resumed.")
+                         "the action denied, written whole as the stop said it, for the rest of "
+                         "this launch: nothing is resumed.")
             bash = re.fullmatch(r"Bash\((.*)\)", rule, re.S)
             if bash and PATTERN.search(bash.group(1)):
                 # Proposed by a stop of a plugin before 4.16.0, which still made one.
@@ -4104,7 +4490,7 @@ class Code:
                   "launch, made with the reading before 4.16.1: the launch keeps that one, and "
                   "grants what it granted; a new launch, the first call again, reads them as "
                   "they read today.", flush=True)
-        base = granted(v.FRAMEWORK, commands)
+        base = self.launch_rules(commands)
         refuse_spelled(spelled(commands, rules), "Nothing is resumed.")
         # What comes after, with a rebase in progress, is its step, not the brief.
         rebase = rebase_in(self.tree)
@@ -4112,11 +4498,18 @@ class Code:
         then = (self._rebase_lines(rebase, commands) if rebase is not None else
                 self._merge_lines(merging, commands) if merging is not None else
                 "Go on with the brief.")
+        # A rule approved stays granted for the rest of the launch (4.17.0, D10), kept whole in
+        # the state; and a resume carries the rules approved and the answer together.
+        kept = self.kept_rules()
         if rules:
             launch.setdefault("approvate", []).append({"quando": _now(),
                                                        "regole": [_withhold(r) for r in rules]})
+            if self.decides:
+                self.lan["concesse"] = kept = list(dict.fromkeys([*kept, *rules]))
             prompt = ("Your person approved what you asked: " + "; ".join(rules) + ". Run it as "
-                      "you wrote it -- it is granted for this run only. " + then)
+                      "you wrote it -- it is granted for the rest of this launch. "
+                      + ("The answer to your question, from the documentation session:\n\n"
+                         f"{answer}\n\n" if answer is not None else "") + then)
         elif answer is not None:
             prompt = ("The answer to your question, from the documentation session:\n\n"
                       f"{answer}\n\n{then}")
@@ -4127,9 +4520,9 @@ class Code:
             # again, or a block of the guard or of a hook, which no rule approves.
             prompt = ("The documentation session resumes you where you stopped: nothing new is "
                       "approved, and there is no answer to give. " + then)
-        return self.run(prompt, [*base, *rules], resume=True)
+        return self.run(prompt, list(dict.fromkeys([*base, *kept, *rules])), resume=True)
 
-    def first_prompt(self, commands: dict, rebase: Rebase | None) -> str:
+    def first_prompt(self, commands: dict, rebase: Rebase | None, rules: list[str] = ()) -> str:
         brief = self.folder / X.BRIEF
         merging = merge_in(self.tree)
         # With a rebase in progress its stopped step comes before everything else (R-22), and
@@ -4143,11 +4536,13 @@ class Code:
                  f"You work in {self.tree}, on the branch {self.data['ramo']}, checked out "
                  f"already; you deliver into {self.folder}, under the fixed names the brief "
                  "lists.",
+                 *self._work_lines(),
                  "If an action is denied to you, do not look for another way to do it: stop, "
                  "and say in your final answer what you need and why. The documentation "
                  "session asks your person and resumes you.",
                  "Pushing and opening the merge request are not yours: the session that "
                  "launched you does them.",
+                 *self._grants_lines(rules),
                  f"A question for your person: ask it, write it also in {self.folder / X.QUESTIONS}"
                  ", one entry per question with the day, and stop.",
                  "One command per Bash call; change files with Edit or Write, not with the "
@@ -4157,6 +4552,12 @@ class Code:
                  "`{1..3}`) outside quotes: the guard refuses them before reading what they do. "
                  "Such a refusal is not a denied action: write the same command without them and "
                  "go on."]
+        changed = parts_said(self.lan.get("cambiate")) if self.decides else ""
+        if changed:
+            # Named first, after the step of a rebase or a merge alone (D11).
+            lines.insert(1, "Your brief changed since the launch before on this branch: read "
+                            f"first the parts changed -- {changed} --; the rest is as it was then, "
+                            "and the branch holds the work done on it.")
         links = self.launch.get("collegati") or []
         if links:
             lines.append("Linked from the main checkout, read and never written: "
@@ -4169,6 +4570,47 @@ class Code:
         elif self.launch.get("base"):
             lines.insert(1, self._joined_lines())
         return "\n\n".join(lines)
+
+    def _work_lines(self) -> list[str]:
+        """How the code session works inside `claude -p` (4.17.0): what to ask, how to wait, the
+        diff for its reviser, the validator on its delivery, the forms of what it delivers."""
+        validator = v.FRAMEWORK / VALIDATOR
+        return [("Ask your person only what neither the brief nor the change it names says: read "
+                 "them first. A question they answer costs a stop, and a whole resume."),
+                ("Run a long test, and the reviser, in the foreground, and wait for them in the "
+                 "same turn: never in the background at the end of a turn -- this session runs "
+                 "under `claude -p`, which ends with your answer, and what runs in the background "
+                 "ends with it, unread."),
+                ("The reviser runs no command, and reads the diff from a file: add the files you "
+                 "changed by name, new ones included, then run, from your worktree and as "
+                 f"written, `python3 {v.FRAMEWORK / REVIEW_DIFF_SCRIPT}` -- a command the launch "
+                 "grants, with no argument: it writes what `git diff --cached` says in "
+                 f"{self.folder / REVIEW_DIFF}, a file of your folder which is no delivery --, "
+                 "and give the reviser that path. Never write the diff with a redirection of "
+                 "the shell."),
+                (f"Check what you deliver with `python3 {validator} --root {self.root} "
+                 f"--delivery {self.folder}`: it says the findings on your folder alone. The "
+                 "forms of verifica.md, mr.md, risorse.md and sessioni/ are in "
+                 f"{v.FRAMEWORK / 'references' / 'contributions.md'}, *The delivery, file by "
+                 "file*.")]
+
+    def _grants_lines(self, rules: list[str]) -> list[str]:
+        """What the launch grants, said to the code session with how to write a command so that
+        a rule matches it (4.17.0, D10)."""
+        if not rules:
+            return []
+        message = Path(os.path.realpath(self.folder)) / COMMIT_MESSAGE
+        return [("Granted for the whole launch, without asking: " + "; ".join(rules) + ". What "
+                 "your person approves at a stop is granted for the rest of the launch too. "
+                 "A rule matches the command as written: run git from your worktree, never with "
+                 "`git -C <folder>`, `--git-dir` or `--work-tree`, which no rule grants -- that "
+                 "form is the documentation session's, reading your worktree from outside."),
+                (f"Commit with `git commit -F {message}`, as written: write the message first, "
+                 f"with Write, in {message}, a file of your folder which is no delivery. The "
+                 "rule grants that command alone: another option, a command over several lines "
+                 "-- a message given with `-m` among them -- matches no rule, and is denied. "
+                 "While a merge or a rebase is in progress in your worktree, its commit is not "
+                 "yours: the guard stops it, and you stop.")]
 
     def _places_line(self) -> str:
         """Where the code session writes with Write, Edit and NotebookEdit, as its guard reads it
@@ -4317,7 +4759,7 @@ class Code:
 
     def run(self, prompt: str, rules: list[str], resume: bool) -> int:
         """One run of the code session, from a launch or a resume to its stop."""
-        claude = claude_binary()
+        claude = self.claude_exe()
         launch = self.launch
         runs = launch.setdefault("tranche", [])
         sid = self.session
@@ -4339,7 +4781,8 @@ class Code:
                "--permission-mode", "dontAsk", "--plugin-dir", str(v.FRAMEWORK),
                "--add-dir", str(self.folder), "--settings", json.dumps(settings),
                "--output-format", "stream-json", "--verbose",
-               "--disallowedTools", *forbidden(v.FRAMEWORK), *CROSS_SESSION_TOOLS,
+               "--disallowedTools", *forbidden(v.FRAMEWORK, self.validators),
+               *CROSS_SESSION_TOOLS,
                "--allowedTools", *rules]
         # The mark every process of this run carries, by which those that outlive it are found.
         mark = f"{sid[:8]}-{number}-{secrets.token_hex(8)}"
@@ -4349,6 +4792,11 @@ class Code:
         env[TREE_VAR] = os.path.realpath(self.tree)
         env[FOLDER_VAR] = os.path.realpath(self.folder)
         env[DIRS_VAR] = json.dumps(dirs)
+        # Another Claude Code, after a stop `account`, on the folder of its settings (4.17.0).
+        if self.claude_config() is not None:
+            env["CLAUDE_CONFIG_DIR"] = str(self.claude_config())
+        for line in self.carry_session():
+            print(line, flush=True)
         if left:
             print(f"{self.ident}: of the person's `allowed_dirs`, not given to the code session: "
                   + "; ".join(left) + ".", flush=True)
@@ -4635,6 +5083,30 @@ class Code:
                 # its words, which read the line as the shell does -- or a rule that denies
                 # stopped it: no rule, said apart.
                 said["writes"].append(what)
+            elif tool == "Bash" and GUARD_STOPS_A_FORM in text:
+                # A git command in a form the launch does not grant (4.17.0): a stop with no
+                # rule, a merge or a rebase in progress or not -- the guard says the step of one
+                # apart -- and a push or a merge request said as before, never the code
+                # session's.
+                parts = [p for p in SEPARATORS.split(what) if p.strip()] or [what]
+                if all(NOT_B.search(p) for p in parts):
+                    said["not_b"].append(what)
+                else:
+                    said.setdefault("forma", []).append(what)
+            elif tool == "Bash" and GUARD_STOPS_A_COMMIT in text:
+                # A commit the guard stopped with a merge or a rebase in progress (4.17.0, D10):
+                # the commit of its step, the documentation session's, only where git is the
+                # first word of the command -- the guard reads a quoted word again as a command,
+                # `grep "git commit" f` --; one it stopped where it could not tell, said apart.
+                words = (_guard()._commands(what) or [[]])[0]
+                if stepping and words and words[0].rsplit("/", 1)[-1] == "git":
+                    said["continue"].append(what)
+                elif stepping:
+                    said.setdefault("passo_testo", []).append(what)
+                else:
+                    said.setdefault("commit", []).append(what)
+            elif tool == "Bash" and GUARD_STOPS_A_REDIRECT in text:
+                said.setdefault("redirect", []).append(what)
             elif GUARD_LOST in text:
                 # The guard did not find the folders the launch gave, or one was no longer the
                 # folder it named -- a plugin updated during the run does that too (4.16.0): a
@@ -4655,6 +5127,14 @@ class Code:
                     # A push, a merge request or the commit of a step among other commands, or
                     # inside another shell: no rule for the line, which would grant it too.
                     said["denied"].append((tool, what, None))
+                elif "\n" in what.strip():
+                    # Several lines, which Claude Code reads as several commands: a rule would
+                    # match nothing (4.17.0, D10). None proposed, and the stop says the form.
+                    said.setdefault("lines", []).append(what)
+                elif _guard().names_git(what):
+                    # git, as the guard reads the line (4.17.0): no rule beyond those the launch
+                    # grants, which would let git through in a form the guard reads no more.
+                    said.setdefault("git", []).append(what)
                 elif PATTERN.search(what):
                     # A rule would read it as a pattern, and grant other commands too
                     # (4.16.0): no rule, and the stop asks for it written again without.
@@ -4675,7 +5155,9 @@ class Code:
             # Said with any stop of this run: the next run reads only its own.
             said["domanda"] = self._last_question(questions)
         if said["denied"] or said["guard"] or said["hook"] or said["continue"] \
-                or said["writes"] or said["lost"] or said["patterns"]:
+                or said["writes"] or said["lost"] or said["patterns"] or said.get("lines") \
+                or said.get("commit") or said.get("redirect") or said.get("forma") \
+                or said.get("git") or said.get("passo_testo"):
             return "negata", said
         if failed.startswith("error"):
             said["fine"] = (f"the run ended on an error of its own, `{failed}`, not of the "
@@ -4938,6 +5420,44 @@ class Code:
                   "yes, resume with `--reply` asking the code session to write it again without "
                   "them, each file or folder named in full, and the stop after proposes the "
                   "command so written.")
+        for what in said.get("lines", []):
+            print(f"  denied: Bash `{what}`\n    it spans several lines, which Claude Code reads "
+                  "as several commands: a rule would grant nothing, and none is proposed. On the "
+                  "person's yes, resume with `--reply` asking the code session to write it on one "
+                  f"line -- a commit with its message in {COMMIT_MESSAGE} of its folder, written with "
+                  "Write, and `git commit -F <that file>`, which the launch grants.")
+        for what in said.get("redirect", []):
+            print(f"  denied: Bash `{what}`\n    a command with its output redirected to a file, "
+                  "which the guard stops for every command but to `/dev/null` or a descriptor: "
+                  "no rule is proposed. On the person's yes to the rest, resume with `--reply` "
+                  "asking the code session to run it without the redirection, and to write a "
+                  "file it needs with Write.")
+        for what in said.get("forma", []):
+            print(f"  stopped by the framework's guard: Bash `{what}`, a git command in a form "
+                  "the launch does not grant -- a git command not granted or an alias, an option "
+                  "of git's before its command, a `GIT_...=`, `--continue` with no step in "
+                  "progress, a commit with `--amend`, `--no-verify` or `-n`, or a file git reads "
+                  "outside the worktree and the folder in the exchange --: no rule is proposed. "
+                  "On the person's yes to the rest, resume with `--reply` asking the code session "
+                  f"to do without it, and to commit with `git commit -F <its folder>/"
+                  f"{COMMIT_MESSAGE}`, a fix in a commit of its own.")
+        for what in said.get("git", []):
+            print(f"  denied: Bash `{what}`\n    it runs git beyond what the launch grants -- "
+                  "`git status`, `diff`, `log`, `show`, `add` and the commit --: no rule is "
+                  "proposed for git. On the person's yes to the rest, resume with `--reply` "
+                  "asking the code session to do without it, or to say what it needs in its "
+                  "final answer.")
+        for what in said.get("passo_testo", []):
+            print(f"  stopped by the framework's guard: Bash `{what}`, read as a commit while a "
+                  "merge or a rebase is in progress in the worktree -- the guard reads a quoted "
+                  "word as a command --, but git is not its first word: not the commit of the "
+                  "step, and no rule. On the person's yes, resume with `--reply` asking the code "
+                  "session to write it without that text.")
+        for what in said.get("commit", []):
+            print(f"  stopped by the framework's guard: Bash `{what}`, a commit, while the guard "
+                  "found a merge or a rebase in progress in the worktree, or could not read its "
+                  "git folder; none is in progress now. No rule approves it: resume, and the "
+                  "code session commits again.")
         if said.get("continue") and said.get("rebase") is None \
                 and said.get("merge") is not None:
             self._say_merge(said["continue"], said["merge"])
@@ -5231,7 +5751,7 @@ def sweep_copies(exchange: Path, root: Path) -> list[str]:
                                           f"its delivery folder is in neither `{X.INCOMING}/` "
                                           f"nor `{X.INTEGRATED}/`."))
         if copy_may_go(state, ident) and ident in closed:
-            for name in (COPY, FOLDER_NAME):
+            for name in (COPY, FOLDER_NAME, LAUNCHED):
                 (place / name).unlink(missing_ok=True)
             shutil.rmtree(place / FOUND, ignore_errors=True)
             state["tolta"] = date.today().isoformat()
@@ -5481,9 +6001,16 @@ def main() -> int:
     ap.add_argument("--resume", action="store_true", help="with code: resume it after a stop")
     ap.add_argument("--allow", type=Path, action="append", default=[],
                     help="with --resume: a file holding the rule approved now, as Claude Code "
-                         "writes it, Bash(<the command>); one per line")
+                         "writes it, Bash(<the command>); one per line. Granted for the rest of "
+                         "the launch")
     ap.add_argument("--reply", type=Path, help="with --resume: a file holding the answer to "
-                                                "the code session's question")
+                                                "the code session's question; with --allow too")
+    ap.add_argument("--claude", type=Path, help="with --resume, after a stop `account`: another "
+                                                "Claude Code's executable -- another account --, "
+                                                "with --claude-config, for the rest of the launch")
+    ap.add_argument("--claude-config", dest="claude_config", type=Path,
+                    help="with --claude: the folder of that Claude Code's settings, its "
+                         "CLAUDE_CONFIG_DIR, on which the launch's checks run again")
     ap.add_argument("--status", action="store_true", help="with code: whether it runs, and "
                                                           "where it stopped")
     ap.add_argument("--brief", type=Path, help="with code: the brief, reviewed, in a file of the "
@@ -5511,8 +6038,9 @@ def main() -> int:
     if args.command == "code" and (args.base or args.no_chg or args.join_base) \
             and not args.repo:
         ap.error("--base, --no-chg and --join-base go with the first call, --repo")
-    if args.allow and args.reply:
-        ap.error("a resume carries the rules approved, or an answer: one of --allow, --reply")
+    if (args.claude is None) != (args.claude_config is None) \
+            or (args.claude is not None and not (args.command == "code" and args.resume)):
+        ap.error("--claude and --claude-config go together, with --resume")
     if args.command == "code" and WINDOWS:
         v.refuse("`code` launches and watches the code session with POSIX process calls, which "
                  "Windows outside WSL does not have: there, asking whether a process runs ends "
@@ -5549,7 +6077,8 @@ def main() -> int:
         if args.launch:
             return code.start()
         if args.resume:
-            return code.resume(args.allow, args.reply)
+            return code.resume(args.allow, args.reply,
+                               (args.claude, args.claude_config) if args.claude else None)
         return code.status()
     if args.command == "integrate":
         registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))

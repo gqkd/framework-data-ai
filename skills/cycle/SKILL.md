@@ -510,7 +510,9 @@ where one is left, one more where they are spent, and none after it; a hotfix's 
 one, has one more, on the answers alone. What it finds of substance goes back to the person, shown
 with the launch proposed, who decides whether to launch on it. A brief changed after that pass
 -- an answer to what it handed back, a decision taken otherwise --, but for a command changed at
-the launch proposed, below, is a brief written again, reviewed whole, with the passes of a brief.
+the launch proposed, below, is a brief written again, reviewed whole, with the passes of a brief
+-- but one changed after its launch, from 4.17.0 pinned, or no version that reads, which has the parts changed reviewed
+alone (*The launch*, step 5).
 A command among the answers is read in
 that pass, which fixes nothing in it and hands back what it finds, as the pass of *The commands*
 does; a command the person changes after it, at the launch proposed, has the pass of
@@ -626,17 +628,30 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    only: a setting of Claude Code's that gives it a key or another provider is refused, with its
    file and line, and one its first event shows stops it on `account`.
 4. Each run ends on a stop, said in a few lines, which you tell in plain words. `negata`: "the code
-   session asks to run `<command>`, because <its why>: approve?" -- for a commit, with `git -C
-   <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.ext.allow=never
-   status --short` and the same
-   `diff --no-ext-diff --no-textconv --cached --stat` beside --; on the yes, each rule the stop
-   proposes that the person approves, whole, in a file of your scratchpad, `--resume --allow
-   <file>`, for that run only; a read that writes a file -- `git log --output`, the validator's
-   `--emit-index` -- is never granted, and has no rule. A `git rebase --continue`, or the commit
+   session asks to run `<command>`, because <its why>: approve?" -- for a commit, below the
+   plugin's 4.17.0, with `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
+   -c protocol.ext.allow=never status --short` and the same
+   `diff --no-ext-diff --no-textconv --cached --stat` beside: that `git -C` is your own reading of
+   the worktree from outside it, beside the question, a defence outside the sandbox
+   (`references/workstation.md`), and never a form to pass to the code session, whose rules match
+   the commands it runs from its worktree --; on the yes, each rule the stop proposes that the
+   person approves, whole, in a file of your scratchpad, `--resume --allow <file>`, from the
+   plugin's 4.17.0 for the rest of the launch -- before, for that run only --, with `--reply
+   <file>` beside where the same stop asked a question too; a read that writes a file -- `git
+   log --output`, the validator's `--emit-index` -- is never granted, and has no rule, nor, from
+   the plugin's 4.17.0, a command over several lines, which the stop asks written on one line. From
+   that version the launch grants the commit with its message in `.messaggio-commit` of the
+   delivery folder, `git commit -F <folder>/.messaggio-commit`, `ls`, `grep` and `cat`, and the
+   validator of a copy of the framework the brief names at the version pinned, outside where the
+   code session writes or may; the first prompt lists them, and no rule is proposed for git beyond
+   them. A `git rebase --continue`, or the commit
    that concludes a merge of the base and its push, at once, is yours to run on the yes, in view,
    as the stop says, and then `--resume` with nothing; a push or a merge request is never the code
    session's, and no question; a block of the framework's guard is approved by no rule. `account`:
-   a limit or a credential of the account, said; resume when it allows. `domanda`: where the
+   a limit or a credential of the account, said; resume when it allows, or, on the person's yes,
+   from the plugin's 4.17.0, with another Claude Code of theirs, `--resume --claude <executable>
+   --claude-config <the folder of its settings>`, which the launch checks as its own, refusing
+   settings that differ from the person's on a key of what the code session may do. `domanda`: where the
    documentation has the answer, give it yourself, with the file and the section it comes from, and
    tell the person what was asked and what you answered; where it is not written, or is a decision,
    ask the person, and a new decision goes its way in the documentation (`requirement`, `resolve`);
@@ -672,7 +687,18 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    launch. A change asked after -- what the review of the merge request asks, say -- is a new
    launch on the same branch: the brief with what to change and why at its end, reviewed, kept or
    given with `--brief` to the first call; a new launch with no change of the brief -- to bring
-   the code up to its base -- starts from the copy by itself. A launch made with a plugin before
+   the code up to its base -- starts from the copy by itself. From 4.17.0 pinned, or no version that reads, a brief changed after its launch --
+   what to change asked after it, for a new launch on the same branch -- has a review of the parts
+   changed alone, as its answers do (Step 6, *The answers to its review*): relaunch the reviser
+   with each part you changed, as it was -- in `lanciato.md`, the brief the last launch ran on,
+   beside the copy `--status` names, or in that copy for a launch made with a plugin before
+   4.17.0 -- and as it is, with its line; one of the brief's passes where one is left, one more
+   where they are spent or the log of its passes is gone, a command among them with the pass of
+   *The commands*. The first call then says the parts it finds changed against `lanciato.md`, a
+   check on what the review read: one it names that the review did not read is reviewed the same
+   way before `--launch`; with no `lanciato.md` it says none, and your list stands. The first
+   prompt of the new launch names them to the code session first. Below 4.17.0 pinned, the brief
+   changed is reviewed whole. A launch made with a plugin before
    4.14.0 has no copy: below 4.14.0 pinned, the brief goes back in `in-arrivo/<CHG>/` first; from
    4.14.0 pinned, or no version that reads, it is written in a file of your session, reviewed
    whole, and given with `--brief`.

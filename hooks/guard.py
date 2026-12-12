@@ -43,7 +43,14 @@ an error of its own stops the call instead of letting it pass. It sees the shell
 session alone, since 4.14.0: the launched code session, and there only a command that writes a
 file through an option of a read -- git's `--output`, the validator's `--emit-index` --, and,
 since 4.16.0, a command written with what the shell expands before it runs -- `$'...'`,
-`$"..."`, brace expansion --, which it does not read and asks to be written again. Names are
+`$"..."`, brace expansion --, which it does not read and asks to be written again; since 4.17.0
+a commit while a merge or a rebase is in progress in its worktree -- the launch grants the
+commit, not the one of such a step, which stays the documentation session's --, a git command
+the launch does not grant -- another command or an alias, an option of git's before its command,
+a `GIT_...=`, `--continue` with no step in progress, a commit that rewrites the one before,
+passes by the hooks or has git read a file outside its worktree and its folder --, the validator
+with a word the shell builds, and every command whose output the shell sends to a file but to
+`/dev/null` or a descriptor. Names are
 compared, on the side of what it refuses, without regard to case: a file system that ignores
 it would let `.GIT/config` through. For the rest `references/workstation.md` says what limits
 Bash.
@@ -88,6 +95,55 @@ SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
 # How the guard asks the launched code session to write a command again (4.16.0): not a denied
 # action, and `exchange.py` reads it apart (`GUARD_ASKS_A_REWRITE`), never as a stop.
 REWRITE = "The framework's guard cannot read this command as written"
+# How the guard stops a commit of the launched code session while a merge or a rebase is in
+# progress in its worktree (4.17.0): the launch grants the commit, and the commit that concludes
+# a merge of the base, or a step of a rebase, stays the documentation session's, on the person's
+# yes. `exchange.py` reads it apart (`GUARD_STOPS_A_COMMIT`), as the stop on that commit.
+STEP = "The framework's guard stops this commit"
+# What git leaves in a worktree's git folder while a merge or a rebase is in progress there.
+IN_PROGRESS = ("MERGE_HEAD", "rebase-merge", "rebase-apply")
+# How the guard stops a git command of the launched code session in a form the launch does not
+# grant (4.17.0): a git command but those `GRANTED_GIT` names -- an alias among them, which the
+# guard cannot tell from one of git's own --, an option of git's before its command, a `GIT_*=`
+# on the line, `--continue` of a merge or a rebase with none in progress, and a commit that
+# rewrites one, passes by the hooks, or has git read a file elsewhere. `exchange.py` reads it
+# apart (`GUARD_STOPS_A_FORM`), a stop with no rule.
+FORM = "The framework's guard stops this git command"
+# The git commands the launch grants (`exchange.py`, `granted`): to read the worktree, to add, to
+# commit.
+GRANTED_GIT = ("status", "diff", "log", "show", "add", "commit")
+# What may stand before a command and run it -- a word of the shell's, a command that runs the
+# next one --: a git after them, their options and a number, is read as the command.
+WRAPPERS = ("env", "command", "exec", "nohup", "time", "nice", "sudo", "doas", "xargs",
+            "timeout", "stdbuf", "setsid", "builtin", "if", "then", "else", "elif", "do",
+            "while", "until", "!", "{")
+# The shells that run a quoted word as a command: a redirection inside it is read too.
+SHELLS = ("bash", "sh", "zsh", "dash", "ksh", "eval")
+# What the stop on a git command not granted says it grants (4.17.0).
+GIT_GRANTED = ("The launch grants git to read your worktree from it -- `git status`, `diff`, "
+               "`log`, `show` --, `git add`, and the commit as the first prompt writes it, "
+               "`git commit -F` with the file of your folder it names: never another git command "
+               "or an alias, an option of git's before its command (`-c`, `-C`, `--git-dir`, "
+               "`--work-tree`), a `GIT_...=` on the line, `--continue` of a merge or a rebase, "
+               "nor a commit that rewrites one (`--amend`), passes by the hooks (`--no-verify`, "
+               "`-n`) or has git read a file outside your worktree and your folder. A fix goes "
+               "in a commit of its own. Do not do it another way: stop, and say in your final "
+               "answer what you needed.")
+# `git commit`'s options that take a value (`git commit -h`): a short one the rest of its word or
+# the word after, a long one after `=` or the word after -- skipped, so that a message `-m "-n"`
+# is no option. Of these, the ones whose value is a file git reads.
+COMMIT_SHORT_VALUED = "FmcCtU"
+COMMIT_LONG_VALUED = ("file", "message", "author", "date", "reedit-message", "reuse-message",
+                      "fixup", "squash", "trailer", "template", "cleanup", "unified",
+                      "inter-hunk-context", "pathspec-from-file")
+COMMIT_SHORT_FILES = "Ft"
+COMMIT_LONG_FILES = ("file", "template", "pathspec-from-file")
+# How the guard stops a command of the launched code session whose output the shell sends to a
+# file (4.17.0): every command -- the launch grants none to write with the shell, and Claude Code
+# checks the target of a redirection apart from the rule that grants the command --, but to
+# `/dev/null` or another descriptor, `2>&1`. `exchange.py` reads it apart
+# (`GUARD_STOPS_A_REDIRECT`).
+REDIRECT = "The framework's write guard stops this redirection"
 
 
 def real(path: Path | str) -> Path:
@@ -531,11 +587,291 @@ def writes_a_file(command: str, depth: int = 0) -> str | None:
                     if sub in ("format-patch", "archive") and re.match(r"-[^-]*o", arg):
                         return f"git {sub} -o"
             elif name == "validate.py":
+                if "`" in command:
+                    return "validate.py with a backtick on the line, which the shell replaces"
                 for arg in words[i + 1:]:
+                    if "$" in arg:
+                        # What the shell builds as it runs -- `"$(printf -)-e"` -- may become
+                        # `--emit-index` (4.17.0): the rule the commit has.
+                        return f"validate.py {arg}, a word the shell builds as it runs"
                     option = arg.split("=", 1)[0]
                     if len(option) >= 3 and "--emit-index".startswith(option):
                         return f"validate.py {option}"
     return None
+
+
+def commits(command: str) -> str | None:
+    """A git command of the line that commits: `git commit`, `git merge --continue`, `git rebase
+    --continue`, read as `writes_a_file` reads git, a word that holds a space read again as a
+    command. `None` where there is none."""
+    for words in _commands(command):
+        for i, word in enumerate(words):
+            if re.search(r"\s", word) and commits(word):
+                return commits(word)
+            if word.rsplit("/", 1)[-1] != "git":
+                continue
+            rest, j = words[i + 1:], 0
+            while j < len(rest) and rest[j].startswith("-"):
+                j += 2 if rest[j] in GIT_VALUED else 1
+            sub = rest[j] if j < len(rest) else ""
+            if sub == "commit" or (sub in ("merge", "rebase") and continues(rest[j + 1:])):
+                return f"git {sub}"
+    return None
+
+
+def continues(args: list[str]) -> bool:
+    """`--continue` among the words of a merge or a rebase, under any prefix git may take for it,
+    one it refuses as ambiguous included: on the side of what the guard stops."""
+    return any(len(a) > 2 and "--continue".startswith(a) for a in args)
+
+
+def _git_at(words: list[str]) -> int | None:
+    """Where git stands as the command of a simple command: the first word, or the first after
+    assignments, `WRAPPERS`, their options and a number. `None` where git is not the command."""
+    for i, word in enumerate(words):
+        if word.rsplit("/", 1)[-1] == "git":
+            return i
+        if not (re.match(r"[A-Za-z_]\w*=", word) or word in WRAPPERS
+                or word.rsplit("/", 1)[-1] in WRAPPERS or word.startswith("-")
+                or re.fullmatch(r"\d+(?:\.\d+)?[smhd]?", word)):
+            return None
+    return None
+
+
+def git_form(command: str, depth: int = 0) -> str | None:
+    """A git command of the line in a form the launch does not grant (4.17.0): a `GIT_*=` --
+    `GIT_DIR`, `GIT_CONFIG_*`, which point git at another repository or set what it runs --
+    anywhere on the line; git as a command with one of its own options before its command --
+    `-c`, `--config-env`, `-C`, `--git-dir`, `--work-tree`, any --; and a command not among
+    `GRANTED_GIT`, an alias as `git ci` included -- but `--continue` of a merge or a rebase,
+    which `decide_bash` reads against the worktree. A word that holds a space is read again as
+    a command, as `writes_a_file` reads it: a false stop is a stop. `None` where there is
+    none."""
+    for words in _commands(command):
+        for word in words:
+            if re.match(r"GIT_\w*=", word):
+                return f"`{word.split('=', 1)[0]}=` on the line, which points git elsewhere"
+            if depth < 3 and re.search(r"\s", word):
+                found = git_form(word, depth + 1)
+                if found:
+                    return found
+        at = _git_at(words)
+        if at is None:
+            continue
+        rest = words[at + 1:]
+        if rest and rest[0].startswith("-"):
+            return f"`git {rest[0]}`, an option of git's before its command"
+        sub = rest[0] if rest else ""
+        if sub in ("merge", "rebase") and continues(rest[1:]):
+            continue
+        if sub not in GRANTED_GIT:
+            return f"`git {sub}`, which the launch does not grant" if sub else "`git` alone"
+    return None
+
+
+def names_git(command: str, depth: int = 0) -> bool:
+    """Whether a word of the line is git, wherever it stands, a word that holds a space read
+    again: what `exchange.py` proposes no rule for beyond those the launch grants (4.17.0)."""
+    for words in _commands(command):
+        for word in words:
+            if word.rsplit("/", 1)[-1] == "git":
+                return True
+            if depth < 3 and re.search(r"\s", word) and names_git(word, depth + 1):
+                return True
+    return False
+
+
+def commit_form(command: str, places: tuple[Path, ...], depth: int = 0) -> str | None:
+    """The first `git commit` of the line, read as `commits` reads it, in a form the launch does
+    not grant (4.17.0): one that rewrites the commit before, `--amend`; one that passes by the
+    hooks, `--no-verify` or `-n`, alone or among other short options; one that has git read a
+    file -- the message of `-F`/`--file`, the template of `-t`/`--template`, the paths of
+    `--pathspec-from-file` -- not named in full inside one of `places`, the worktree and the
+    folder in the exchange, with links and `..` resolved. A long option is read under any prefix
+    of it, one git refuses as ambiguous included: on the side of what the guard stops. A value it
+    cannot tell -- standard input, `-`, or one with `$`, `*`, `?` or `[` --, a word the shell
+    builds as it runs, which may become an option -- one with `$` that is not the value of an
+    option, a value with `$X` or an unquoted `$(...)` --, and a backtick on the line are stopped
+    too. A quoted `"$(...)"` passes as the value of an option, one word whatever it prints, the
+    message of `-m "$(cat <<'EOF' ...)"`. `None` where there is none."""
+    if depth == 0 and "`" in command and commits(command) is not None:
+        return "a backtick on the line of a commit"
+    for words in _commands(command):
+        for i, word in enumerate(words):
+            if depth < 3 and re.search(r"\s", word):
+                found = commit_form(word, places, depth + 1)
+                if found:
+                    return found
+            if word.rsplit("/", 1)[-1] != "git":
+                continue
+            rest, j = words[i + 1:], 0
+            while j < len(rest) and rest[j].startswith("-"):
+                j += 2 if rest[j] in GIT_VALUED else 1
+            if j < len(rest) and rest[j] == "commit":
+                if j:
+                    return f"`git {rest[0]}`, an option of git's before `commit`"
+                found = _commit_options(rest[j + 1:], places)
+                if found:
+                    return found
+    return None
+
+
+def _commit_options(args: list[str], places: tuple[Path, ...]) -> str | None:
+    k = 0
+    while k < len(args):
+        arg, k = args[k], k + 1
+        if arg == "--":
+            return None
+        if arg.startswith("--"):
+            name, eq, value = arg[2:].partition("=")
+            if "$" in name or (eq and _built(value)):
+                return f"git commit {arg}, which the shell builds as it runs"
+            if "amend".startswith(name) or "no-verify".startswith(name):
+                return f"git commit --{name}"
+            files = any(f.startswith(name) for f in COMMIT_LONG_FILES)
+            if files or name in COMMIT_LONG_VALUED:
+                if not eq:
+                    value, k = (args[k] if k < len(args) else ""), k + 1
+                    if _built(value):
+                        return f"git commit --{name} {value}, which the shell builds as it runs"
+                if files and _elsewhere(value, places):
+                    return f"git commit --{name} {value or '(no file)'}"
+        elif arg.startswith("-") and len(arg) > 1:
+            for m, c in enumerate(arg[1:], 2):
+                if c == "n":
+                    return "git commit -n"
+                if c == "$":
+                    return f"git commit {arg}, which the shell builds as it runs"
+                if c in COMMIT_SHORT_VALUED:
+                    value = arg[m:]
+                    if not value:
+                        value, k = (args[k] if k < len(args) else ""), k + 1
+                    if _built(value):
+                        return f"git commit -{c} {value}, which the shell builds as it runs"
+                    if c in COMMIT_SHORT_FILES and _elsewhere(value, places):
+                        return f"git commit -{c} {value or '(no file)'}"
+                    break
+                if c in "Su":       # a value of their own only joined to them
+                    break
+        elif "$" in arg:
+            return f"git commit {arg}, which the shell builds as it runs"
+    return None
+
+
+def _built(word: str) -> bool:
+    """A word of a commit with what the shell replaces as it runs, `$X` or an unquoted `$(...)`
+    -- which `_commands` cuts at its parenthesis --, and may split into words of their own, an
+    option among them. A whole `$(...)`, which only quotes keep in one word, is one value."""
+    return "$" in word and "$(" not in word
+
+
+def _elsewhere(value: str, places: tuple[Path, ...]) -> bool:
+    """A file named on a commit that is not, named in full, inside one of `places`."""
+    if not value or not os.path.isabs(value) or re.search(r"[$*?\[]", value):
+        return True
+    path = real(value)
+    return not any(inside(path, place) for place in places)
+
+
+def step_in_progress(tree: Path) -> str | None:
+    """What says a merge or a rebase is in progress in the worktree, read from files, with no
+    git: in the git folder its `.git` names -- the file of a worktree, or the folder of a main
+    checkout --, one of `IN_PROGRESS`. Where that folder cannot be read, it cannot be told, and
+    that is said too."""
+    git = tree / ".git"
+    try:
+        folder = git if git.is_dir() and not git.is_symlink() else \
+            _pointed(_text(git), tree, "gitdir:") if git.is_file() else None
+    except OSError:
+        folder = None
+    if folder is None or not folder.is_dir():
+        return f"the git folder of {tree} cannot be read"
+    for name in IN_PROGRESS:
+        if (folder / name).exists():
+            return f"{folder / name} says a {'merge' if name == 'MERGE_HEAD' else 'rebase'} " \
+                   "is in progress"
+    return None
+
+
+def _unquoted(command: str) -> str:
+    """The line with what quotes and backslashes hold blanked, character for character: what is
+    left is what the shell reads as operators."""
+    out, i, n = list(command), 0, len(command)
+    while i < n:
+        c = command[i]
+        if c == "\\":
+            out[i:i + 2] = "_" * len(out[i:i + 2])
+            i += 2
+        elif c == "'":
+            end = command.find("'", i + 1)
+            end = n - 1 if end < 0 else end
+            out[i:end + 1] = "_" * (end + 1 - i)
+            i = end + 1
+        elif c == '"':
+            j = i + 1
+            while j < n and command[j] != '"':
+                j += 2 if command[j] == "\\" else 1
+            j = min(j, n - 1)
+            out[i:j + 1] = "_" * (j + 1 - i)
+            i = j + 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+def read_redirected(command: str, depth: int = 0) -> str | None:
+    """A command whose output the shell sends to a file (4.17.0): `>`, `>>`, `>|`, `&>`, `&>>`,
+    `>&<file>`, `<>`, outside quotes, wherever it stands on the command -- `>f cat x` too --, to
+    anything but `/dev/null`; a descriptor, `2>&1`, `>&2`, is no file. Read again inside what the
+    shell runs as it reads the line -- `$(...)`, a backtick, quoted or not -- and in the quoted
+    words of a shell that runs them, `bash -c "..."`. The rules the launch grants match the
+    command, and Claude Code checks the target apart; what it does with it under `dontAsk` and
+    the sandbox was not tried. `None` where there is none."""
+    plain = _unquoted(command)
+    for m in re.finditer(r"(?<![<>&])(?:\d*|&)(>>|>\||>&|>|<>)\s*(\S*)", plain):
+        op, target = m.group(1), command[m.start(2):m.end(2)].strip("'\"")
+        if op == ">&" and re.fullmatch(r"\d*-?", target):
+            continue
+        if target == "/dev/null" and op != ">&":
+            continue
+        return f"{op}{' ' + target if target else ''}"
+    if depth >= 3:
+        return None
+    for inner in _substituted(command):
+        found = read_redirected(inner, depth + 1)
+        if found:
+            return found
+    for words in _commands(command):
+        if words and words[0].rsplit("/", 1)[-1] in SHELLS:
+            for word in words[1:]:
+                if re.search(r"\s", word):
+                    found = read_redirected(word, depth + 1)
+                    if found:
+                        return found
+    return None
+
+
+def _substituted(command: str) -> list[str]:
+    """What the shell runs inside a line as it reads it: the body of each `$(...)` and of each
+    pair of backticks, in quotes or not -- a single-quoted one is read too, on the side of what
+    is stopped."""
+    found, i, n = [], 0, len(command)
+    while i < n:
+        if command.startswith("$(", i):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                depth += {"(": 1, ")": -1}.get(command[j], 0)
+                j += 1
+            found.append(command[i + 2:j - 1 if depth == 0 else j])
+            i = j
+        elif command[i] == "`":
+            j = command.find("`", i + 1)
+            j = n if j < 0 else j
+            found.append(command[i + 1:j])
+            i = j + 1
+        else:
+            i += 1
+    return found
 
 
 def decide_bash(data: dict) -> int:
@@ -553,6 +889,43 @@ def decide_bash(data: dict) -> int:
               "`$\"...\"` or brace expansion (`{a,b}`, `{1..3}`) outside quotes, nor in a quoted "
               "command another shell runs -- each word in full, quoted where it holds them -- and go on: this is not a denied action, and "
               "writing it so is not doing it another way.", file=sys.stderr)
+        return 2
+    found = git_form(command)
+    if found is not None:
+        print(f"{FORM}: {found}. {GIT_GRANTED}", file=sys.stderr)
+        return 2
+    committing = commits(command)
+    if committing is not None:
+        # The launch grants the commit (4.17.0): not the one of a step of a merge or a rebase.
+        folders = launch_folders()
+        if folders is None:
+            print(f"The framework's write guard stops this commit: the launch did not give this "
+                  f"code session the folders it writes ({LAUNCH_TREE}, {LAUNCH_FOLDER}), or one "
+                  "is no longer the folder it named -- a plugin updated during the run does that "
+                  "too. Stop, and say so in your final answer: the documentation session resumes "
+                  "you.", file=sys.stderr)
+            return 2
+        found = commit_form(command, (folders[0], folders[1]))
+        if found is not None:
+            print(f"{FORM}: {found}. {GIT_GRANTED}", file=sys.stderr)
+            return 2
+        held = step_in_progress(folders[0])
+        if held is not None:
+            print(f"{STEP}: {held}. With a merge or a rebase in progress in your worktree, the "
+                  "commit that concludes it, or a step of it, is not yours: the documentation "
+                  "session makes it, on your person's yes. Do not commit another way: stop, and "
+                  "say in your final answer what you resolved.", file=sys.stderr)
+            return 2
+        if committing != "git commit":
+            print(f"{FORM}: `{committing} --continue` with no merge nor rebase in progress in "
+                  f"your worktree. {GIT_GRANTED}", file=sys.stderr)
+            return 2
+    found = read_redirected(command)
+    if found is not None:
+        print(f"{REDIRECT}: `{found}` sends the output of a command to a file, which the launch "
+              "never grants -- Claude Code checks its target apart from the rule that grants "
+              "the command. Run it without the redirection and read its output, or with it to "
+              "`/dev/null`; a file you need, write it with Write.", file=sys.stderr)
         return 2
     found = writes_a_file(command)
     if found is None:
