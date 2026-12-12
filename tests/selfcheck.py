@@ -10878,12 +10878,17 @@ def _code_copy_of_the_brief():
             problems.append(f"the first call does not write the brief kept and its copy: exit "
                             f"{r.returncode}, {r.stdout[-300:]!r} {r.stderr[-200:]!r}")
         # From 4.16.1 it says what the launch grants, the tests among them, as a fact and never
-        # among the commands it lists to run next.
+        # among the commands it lists to run next; from the plugin's 4.17.0 the whole of it, the
+        # commit, the reads and review_diff.py among it, as `--launch` grants it.
         said, _, then = r.stdout.partition("Next, each as a command of yours")
         if "The launch grants the code session, without asking:" not in said \
                 or "Bash(./test.sh)" not in said or "./test.sh" in then:
             problems.append(f"the first call does not say the tests the launch grants, or lists "
                             f"one to run: {r.stdout[-600:]!r}")
+        if "Bash(git commit -F " not in said or "/.messaggio-commit)" not in said \
+                or "Bash(cat *)" not in said or "review_diff.py)" not in said:
+            problems.append(f"the first call does not say the commit, the reads and review_diff.py "
+                            f"the launch grants: {said[-900:]!r}")
         _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
         # Prepared with no copy -- by a plugin before it, or its folder removed since --: the
         # launch wants the first call again.
