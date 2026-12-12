@@ -984,7 +984,12 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    person, in plain words, and ask "procedo?". The person's yes in the chat is the gesture that
    lands the join, with their name, and you never give it in their place: then `join --merge
    --who "<name>"` merges it into the main line, by a merge of its own, and releases what it
-   landed. From 4.13.0 pinned, or no version that reads, `--merge`, after its own refusals,
+   landed -- and, from the plugin's 4.17.0, as `--close` and `--abandon` do, removes here the
+   worktrees and the local branches of the join and of the threads it landed: never with
+   `--force`, never a branch whose commits the main line or a saved tip does not hold, and never
+   a worktree a session may work in -- this one, started in the join's worktree, or a process
+   whose folder is there, read where `/proc` tells --; what stays it says with the line that
+   removes it, which you give the person for when that session is closed. From 4.13.0 pinned, or no version that reads, `--merge`, after its own refusals,
    first merges on the forge the code of each thread step 1 let in -- `gh pr merge` at the
    delivery's commit, `--match-head-commit`, the way step 1 found; one merged there at that
    commit already is not merged again --, then lands the documentation: one yes for both, so
@@ -1100,7 +1105,8 @@ When it goes wrong:
   reads --, pushed with the branch and the locks deleted, so that the commits made in this clone
   alone and the join's texts reach the remote; what the worktree has not committed, and a merge,
   a revert or a cherry-pick in progress, it names and does not carry. It ends with the tag, the
-  tip, the line that resumes it and how to remove the worktree. Below 4.16.0 pinned it deletes
+  tip, the line that resumes it and how to remove the worktree -- from the plugin's 4.17.0, after
+  the tag, it removes the worktree and the local branch itself, as `--close` does (step 6). Below 4.16.0 pinned it deletes
   the branch and the lock and keeps nothing. From 4.16.0 pinned on the main line, or no version
   that reads, `--abandon` and `--close` read the locks again after their push, and take off a
   lock another clone took for the join meanwhile with `join --widen <area>`; where that second
@@ -1318,7 +1324,8 @@ hotfix", and you carry the lightning join, with the commands as for any join
    as for a thread, and say so; without it the same session may go on. The launch has `--root`
    on that worktree, and its stops, resumes and delivery go as for a thread, the merge request
    citing the `CHG`. The join's worktree, which `--merge` says to remove, is removed once the
-   session started in it is closed, since the guard reads its folder from there.
+   session started in it is closed, since the guard reads its folder from there: from the
+   plugin's 4.17.0 `--merge` keeps it, while that session runs, and says the line.
 
 The next join with the whole review reads its `CHG` again, and its delivery when it comes -- from
 4.16.0 pinned on the main line, or no version that reads, the next join with the whole review on

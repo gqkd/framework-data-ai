@@ -189,7 +189,11 @@ WHAT IT NEVER DOES. It never pushes the main line -- but for `join --merge`, whi
 on the yes of whoever holds `join`, the gesture, given with their name, and merges
 the code it brings on the forge --, never
 forces a push, never deletes a reservation, never decides which of two texts holds, and never
-deduces who is working from `git config`: `--who` is the person's name, as they give it.
+deduces who is working from `git config`: `--who` is the person's name, as they give it. Nor,
+from the plugin's 4.17.0, does it leave here what `--merge`, `--close` and `--abandon` landed or
+let go: after their push they remove the worktrees and the local branches of the join and of the
+threads it landed, but a worktree a session may work in, one git will not remove without
+`--force`, and a branch whose commits nothing else holds, which they name with the line (`_tidy`).
 
 Only in a project that declares `.framework/work.yaml`, but `doctor`, which since this script's
 4.13.0 reads a machine in either mode, whatever version the project pins. Exit 0 when done, 1
@@ -4351,7 +4355,7 @@ def _join_close(p: Project, who: str, which: int | None = None) -> int:
             for tag in tags:
                 git(p.root, "tag", "-d", f"claim/{tag}", check=False)
         say(f"{name}: landed; branch deleted and claims released ({', '.join(tags) or 'none'}), "
-            f"by role, by {who}. Here: {_remove_hint(p, name)}.")
+            f"by role, by {who}. {_tidy(p, name, p.base)}")
     if failed:
         say(f"The join stays open, so that `join{_jflag(p, branch)} --close` again finishes what "
             "did not go through.")
@@ -4369,7 +4373,7 @@ def _join_close(p: Project, who: str, which: int | None = None) -> int:
     for name in join.locks:
         git(p.root, "tag", "-d", f"claim/{name}", check=False)
     _release_left(p, join, who)
-    say(f"{branch} closed. Here: {_remove_hint(p, branch)}.")
+    say(f"{branch} closed. {_tidy(p, branch, p.base)}")
     return 1 if kept else 0
 
 
@@ -4511,7 +4515,7 @@ def _join_abandon(p: Project, who: str, which: int | None = None) -> int:
             "kept: this clone's is, as every abandon keeps one.")
     if not keeps:
         say(f"{branch} abandoned by {who}: nothing landed, the threads keep their branches and "
-            f"claims. Here: {_remove_hint(p, branch, force=True)}.")
+            f"claims. {_tidy(p, branch, None, force=True)}")
         return 0
     say(f"{branch} abandoned by {who}: nothing landed, the threads keep their branches and "
         f"claims. Its tip, {keep[:12]}, is kept in `{saved[len('refs/tags/'):]}` on {p.remote}, "
@@ -4524,7 +4528,7 @@ def _join_abandon(p: Project, who: str, which: int | None = None) -> int:
         say(f"Not kept, held by no commit of the join's copy (`git status --porcelain`): "
             + "; ".join(unsaved) + ".")
     say(f"To resume it, a join of its own from where it started: `join --from "
-        f"{number[len(B.JOIN):]} --who \"{who}\"`. Here: {_remove_hint(p, branch, force=True)}.")
+        f"{number[len(B.JOIN):]} --who \"{who}\"`. {_tidy(p, branch, saved, force=True)}")
     return 0
 
 
@@ -6530,8 +6534,12 @@ def _drop_abandons(p: Project, who: str, tree: Path, branch: str, made: list[str
     and the stop goes on: whether the abandonment reached the remote, `list` says, and `way`
     resumes the join where it did."""
     said = io.StringIO()
+    # From the plugin's 4.17.0 the line that resumes it ends with what `_tidy` removed here, or
+    # with what stays and the line that removes it: that part alone is shown.
+    tail = lambda x: min((i for i in (x.find("Removed here: "), x.find("Here: ")) if i >= 0),
+                         default=-1)
     shown = lambda: sys.stdout.write("".join(
-        x if not x.startswith("To resume it") else x[x.find("Here: "):] if "Here: " in x else ""
+        x if not x.startswith("To resume it") else x[tail(x):] if tail(x) >= 0 else ""
         for x in said.getvalue().splitlines(True)))
     try:
         with contextlib.redirect_stdout(said):
@@ -7130,6 +7138,90 @@ def _landed_note(p: Project, branch: str, sha: str) -> str:
                f"into a thread of their own, or drop them; that is yours to decide:\n{after}\n"
                if after else "")
             + f"Remove it here: {_remove_hint(p, branch, force=bool(after))}.")
+
+
+def _in_use(path: Path, root: Path) -> str:
+    """Why a session may be working in the worktree at `path`, which a step would remove; "" where
+    none is: this command's folder, or its `--root`, inside it; else, where `/proc` tells --
+    Linux, WSL --, the folder of a process of this user inside it, Claude Code's among them, which
+    keeps the folder its session started in, and where the guard reads that session's place from.
+    Where it cannot be told -- no `/proc`, as on macOS -- a session may be there (4.17.0)."""
+    target = str(path.resolve())
+
+    def inside(where: str) -> bool:
+        return where == target or where.startswith(target.rstrip(os.sep) + os.sep)
+    try:
+        here = os.getcwd()
+    except OSError:
+        here = ""
+    if inside(here) or inside(str(root.resolve())):
+        return "this command runs in it"
+    proc = Path("/proc")
+    try:
+        if not (proc / "self" / "cwd").is_symlink():
+            return "whether a session works in it cannot be told on this system"
+        pids = [e for e in proc.iterdir() if e.name.isdigit()]
+    except OSError:
+        return "whether a session works in it cannot be told on this system"
+    for entry in pids:
+        try:
+            if inside(os.readlink(entry / "cwd")):
+                return "a process has its folder in it, a session perhaps"
+        except OSError:
+            continue                     # gone, or somebody else's
+    return ""
+
+
+def _tidy(p: Project, branch: str, held: str | None, force: bool = False) -> str:
+    """After a step that landed or let go of `branch`, its copy and its local branch removed here
+    (4.17.0, the plugin's, whatever the pin): the worktree that holds it -- never with `--force`,
+    so that no change and no untracked file goes with it -- the files the repository ignores go,
+    as `git worktree remove` takes them --, and never where a session may be working (`_in_use`)
+    --, then the branch, only where every commit of it is in `held`,
+    the main line or the tip a save keeps; with `held` None, the branch stays. What stays is
+    said with the line that removes it, and why; where git refuses -- the sandbox, which does not
+    let Bash write beside the repository, among the reasons -- the line is the person's. Nothing
+    here changes what the step did, nor its exit."""
+    main = _main_checkout(p)
+    rows = git(main, "worktree", "list", "--porcelain", check=False).stdout.split("\n\n")
+    path = next((b.splitlines()[0][len("worktree "):] for b in rows
+                 if f"branch refs/heads/{branch}" in b.splitlines()), None)
+    local = git(main, "rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                check=False).stdout.strip()
+    if path is None and not local:
+        return "Nothing of it is left here."
+    gone, why = [], []
+    if path is not None:
+        busy = ("it is the main checkout" if Path(path).resolve() == main.resolve()
+                else _in_use(Path(path), p.root))
+        if busy:
+            why.append(f"{path} stays, {busy}: remove it once that session is closed")
+        else:
+            r = git(main, "worktree", "remove", path, check=False)
+            if r.returncode:
+                said = (r.stderr or r.stdout).strip().splitlines()
+                why.append(f"git kept {path}: {said[-1] if said else 'no reason given'}")
+            else:
+                gone.append(f"its copy {path}")
+                path = None
+    if local and path is None:
+        if held is not None and git(main, "merge-base", "--is-ancestor", local, held,
+                                    check=False).returncode == 0:
+            r = git(main, "branch", "-D", branch, check=False)
+            if r.returncode:
+                said = (r.stderr or r.stdout).strip().splitlines()
+                why.append(f"git kept {branch}: {said[-1] if said else 'no reason given'}")
+            else:
+                gone.append(f"its branch {branch}")
+        else:
+            why.append(f"{branch} stays, holding commits "
+                       + (f"{held[len('refs/tags/'):] if held.startswith('refs/tags/') else held} "
+                          "does not hold" if held is not None else "kept nowhere else"))
+    removed = f"Removed here: {' and '.join(gone)}." if gone else ""
+    if not why:
+        return removed
+    return (f"{removed} " if removed else "") + (f"Here: {_remove_hint(p, branch, force)} -- "
+                                                 + "; ".join(why) + ".")
 
 
 def _remove_hint(p: Project, branch: str, force: bool = False) -> str:

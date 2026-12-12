@@ -19049,6 +19049,17 @@ def _join_lands_threads():
         if "decided" not in _g(a, "show", "origin/main:products/a/OPEN.md").stdout:
             problems.append("the decisions of the threads are not on the main line")
         od1 = a.parent / "docs--a-od-001"
+        # From the plugin's 4.17.0 `--merge` removed here the copies and the branches of the join
+        # and of the thread it landed, and kept those of the thread it kept. The landed thread's
+        # branch is taken again, at the commit the join landed, as a clone that kept it holds it.
+        local = set(_g(a, "for-each-ref", "--format=%(refname:short)", "refs/heads/").stdout.split())
+        if od1.exists() or join.exists() or "work/a-od-001" in local \
+                or "work/ricongiungimento-1" in local or not (a.parent / "docs--a-ki-002").is_dir():
+            problems.append(f"join --merge did not remove here the copies and branches of what it "
+                            f"landed, or removed those of the thread it kept: {sorted(local)}")
+        at = re.search(r"joined: work/a-od-001 ([0-9a-f]{40})", merged)
+        _g(a, "worktree", "add", "-q", "-b", "work/a-od-001", str(od1),
+           at.group(1) if at else "origin/main", ok=False)
         (od1 / "late.md").write_text("late\n")
         _commit_all(od1, "a commit after the join")
         rc, out = _work(od1, "sync", "--no-push")
@@ -19069,9 +19080,19 @@ def _join_lands_threads():
         if "To anchor at this join, from the to-do (1)" not in out or new_kis[0] not in out:
             problems.append(f"a join did not show the to-do's list to anchor, the entry landed "
                             f"with no anchor: {out[:600]!r}")
-        rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        # A session still in the join's copy: from the plugin's 4.17.0 `--abandon` keeps it, and
+        # its branch, which the next steps read.
+        session = subprocess.Popen(["sleep", "300"], cwd=a.parent / "docs--ricongiungimento-2")
+        try:
+            rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+        finally:
+            session.kill()
+            session.wait()
         if rc or "ricongiungimento" in remote_heads() or "ricongiungimento" in remote_claims():
             problems.append(f"join --abandon (exit {rc}): {out[-200:]!r}")
+        if not (a.parent / "docs--ricongiungimento-2").is_dir() or "git worktree remove" not in out:
+            problems.append(f"join --abandon removed the copy a session works in, or did not say "
+                            f"the line: {out[-300:]!r}")
         # The number of a join abandoned is burned: the next join is another branch, and the
         # one left here is told for what it is.
         rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
@@ -19723,6 +19744,84 @@ def _join_attestation_conflict():
     return problems
 
 
+@check("from the plugin's 4.17.0 join --merge, --close and --abandon remove here the copies and the local branches of what they landed or let go -- after the push, the tip of an abandon kept first -- but never a worktree a session may work in, nor one with a file nobody committed, nor a branch whose commits nothing else holds, and say the line that removes what stays")
+def _join_tidies_its_copies():
+    problems = []
+    since, _ = _partial_since()
+    if not since:
+        return ["no version from which a join's tip is kept"]
+    proc = Path("/proc/self/cwd").is_symlink()
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _ = _partial_world(tmp, since, since)
+        _g(a, "push", "-q", "origin", "work/t")
+        thread = tmp / "projects" / "docs--t"
+        _g(a, "worktree", "add", "-q", str(thread), "work/t")
+        branches = lambda: set(_g(a, "for-each-ref", "--format=%(refname:short)",
+                                  "refs/heads/").stdout.split())
+        rc, out = _work(a, "join", "--who", "Owner", "--finish", "--review", "full")
+        if rc:
+            return problems + [f"join --finish (exit {rc}): {out[-400:]!r}"]
+        # Landed as `--merge` lands it -- whose validator this ground, notes with no front matter,
+        # would stop --, then closed: `--merge` ends in `--close`, which removes what it landed.
+        _g(a, "fetch", "-q", "origin")
+        _g(a, "merge", "--no-ff", "-q", "-m", "Merge work/ricongiungimento-1 into main",
+           "origin/work/ricongiungimento-1")
+        _g(a, "push", "-q", "origin", "main")
+        # A session in the thread's copy: a process whose folder is there.
+        session = subprocess.Popen(["sleep", "300"], cwd=thread)
+        try:
+            rc, out = _work(a, "join", "--who", "Owner", "--close")
+        finally:
+            session.kill()
+            session.wait()
+        if rc:
+            return problems + [f"join --close (exit {rc}): {out[-400:]!r}"]
+        if proc and (tree.exists() or "work/ricongiungimento-1" in branches()
+                     or "Removed here" not in out):
+            problems.append(f"join --close left the join's copy or its branch here: "
+                            f"{out[-400:]!r}")
+        if not thread.is_dir() or "work/t" not in branches() \
+                or f"git worktree remove {thread}" not in out \
+                or ("a process has its folder in it" if proc else "cannot be told") not in out:
+            problems.append(f"join --close removed the copy of a thread a session works in, or did "
+                            f"not say the line that removes it: {out[-400:]!r}")
+        # The session closed, nothing removes it any more but the person: the line said works.
+        _g(a, "worktree", "remove", str(thread), ok=False)
+        _g(a, "branch", "-d", "work/t", ok=False)
+
+        # Abandoned: the tip kept in its tag first, then the copy and the branch -- not where the
+        # copy holds a file nobody committed, which git keeps, and the line says so.
+        for n, stray in ((2, True), (3, False)):
+            rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+            jt = tmp / "projects" / f"docs--ricongiungimento-{n}"
+            if rc or not jt.is_dir():
+                return problems + [f"join {n} --no-threads (exit {rc}): {out[-300:]!r}"]
+            (jt / "notes" / "e.md").write_text("e by join\n", encoding="utf-8")
+            _commit_all(jt, f"join {n} writes")
+            if stray:
+                (jt / "stray.txt").write_text("nobody added it\n", encoding="utf-8")
+            rc, out = _work(a, "join", "--who", "Owner", "--abandon")
+            saved = _g(a, "rev-parse", "--verify", "-q",
+                       f"refs/tags/salvataggio/ricongiungimento-{n}^{{commit}}", ok=False)
+            if rc or saved.returncode:
+                problems.append(f"join {n} --abandon (exit {rc}), its tip kept: "
+                                f"{saved.returncode == 0}: {out[-300:]!r}")
+                continue
+            if stray:
+                if not (jt / "stray.txt").is_file() or "git kept" not in out \
+                        or f"work/ricongiungimento-{n}" not in branches():
+                    problems.append(f"--abandon removed a copy holding a file nobody committed, "
+                                    f"or did not say why it stays: {out[-400:]!r}")
+                (jt / "stray.txt").unlink(missing_ok=True)
+                _g(a, "worktree", "remove", str(jt), ok=False)
+                _g(a, "branch", "-D", f"work/ricongiungimento-{n}", ok=False)
+            elif proc and (jt.exists() or f"work/ricongiungimento-{n}" in branches()):
+                problems.append(f"--abandon left the copy or the branch of a join whose tip is "
+                                f"kept: {out[-400:]!r}")
+    return problems
+
+
 # --- 4.16.0 passo 6, Q5: join --abandon keeps the tip, join --from resumes it ---
 
 def _resume_views(tree: Path) -> None:
@@ -20221,9 +20320,12 @@ def _join_from_stops_put_back():
         old = tmp / "projects" / "docs--ricongiungimento-1"
         made = ("refs/heads/work/ricongiungimento-2", "refs/tags/claim/ricongiungimento",
                 "refs/tags/id/ricongiungimento-2")
+        # From the plugin's 4.17.0 `--abandon` removed the join's copy, its tip kept: nothing of
+        # it is here for a resume that stops to touch.
+        if old.exists():
+            problems.append("join --abandon left the copy of a join whose tip is kept")
         here = lambda: (_g(a, "for-each-ref", "--format=%(refname) %(objectname)").stdout,
-                        _g(a, "status", "--porcelain").stdout, _g(old, "rev-parse", "HEAD").stdout,
-                        _g(old, "status", "--porcelain").stdout)
+                        _g(a, "status", "--porcelain").stdout, old.exists())
 
         def stopped(why: str, args: tuple, code: int, words: tuple, env: dict | None = None):
             remote, was = _resume_refs(origin), here()
@@ -25304,7 +25406,8 @@ def _p13_two_forms():
         two = b.parent / "docs--ricongiungimento-2"
         rc, out = _work(b, "join", "--who", "Bea", "--finish", "--review", "full")
         rc2, out2 = _work(b, "join", "--who", "Bea", "--merge")
-        if rc or rc2 or lock in refs() or not two.is_dir():
+        # Landed: from the plugin's 4.17.0 its copy is removed here, no session working in it.
+        if rc or rc2 or lock in refs() or two.is_dir():
             problems.append(f"--finish and --merge of the join of before, the only one open: exit "
                             f"{rc}, {rc2}: {out2[-500:]!r}")
         # A clone with the tag of the other form, left by a fetch of before: the fetch prunes it.
@@ -25687,9 +25790,13 @@ def _p13_abandon_branch_gone():
            "\n\nwho: Owner\nbranch: work/ricongiungimento-1\nwhen: 2026-06-03 09:00 +0200\n",
            root1)
         _g(a, "push", "-q", "origin", f"{lock}/radice")
+        # From the plugin's 4.17.0 the abandon removed the branch here, its tip kept: taken again
+        # from the tag, as a clone of before holds it.
         if _g(a, "rev-parse", "--verify", "-q", "refs/heads/work/ricongiungimento-1",
-              ok=False).returncode:
-            problems.append("the branch of the join kept is not here any more")
+              ok=False).returncode == 0:
+            problems.append("the branch of the join kept is still here after its abandon")
+        _g(a, "branch", "work/ricongiungimento-1",
+           "refs/tags/salvataggio/ricongiungimento-1^{commit}")
         run(a, ("join", "--who", "Owner", "--abandon", "--join", "1"), 0,
             ["Nothing else was touched."], why="a lock left for the join kept, its branch here")
         got = refs()
