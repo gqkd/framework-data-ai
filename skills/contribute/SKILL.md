@@ -451,14 +451,13 @@ a copy of credentials deleted on the yes of the person whose machine it is, as `
 value out of the list, the exchange moved out of a git repository with its folders. The `exchange:`
 line of `.framework/sessions.yaml` is every machine's: a change to it is brought to the join, not
 made on the thread.
-Then the review the preamble asks for, on the diff of the
-branch against `origin/main`, effects included, with `_filoni/<slug>/revisione.md` as its log:
-one pass, where the project pins 4.12.0 or later, or no version that reads, and the substance it
-leaves is yours and the person's to fix, or to bring to the join. From the plugin of 4.17.0 the
-pass reads the branch as committed, and you give the reviser its head, `git rev-parse HEAD`, as
-the commit read, which opens its block of the log, `read: <commit> whole`: the join reads this
-branch only after that commit, the fixes of the pass and your corrections among it (*The join*,
-step 4).
+Then the review the preamble asks for, on the diff of the branch against `origin/main`, effects
+included, with `_filoni/<slug>/revisione.md` as its log: one pass, where the project pins 4.12.0 or
+later, or no version that reads, and the substance it leaves is yours and the person's to fix, or to
+bring to the join. From the plugin of 4.17.0 the pass reads the branch as committed, and you give
+the reviser its head, `git rev-parse HEAD`, as the commit read, which opens its block of the log,
+`read: <commit> whole`: the join, from 4.17.0 pinned, or no version that reads, reads this branch
+only after that commit, the fixes of the pass and your corrections among it (*The join*, step 4).
 Then the push, and `work.py --root <thread worktree> sync` whenever the main line has moved --
 on a parking branch not yet complete, `sync --no-push`:
 never `git merge` and never a rebase, which `audit` explains.
@@ -856,10 +855,11 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    log, from 4.16.0 with the other texts of the join, is all `_filoni/` holds, and `--finish`
    removes only what is tracked.
 
-   **What a whole pass reads**, from the plugin of 4.17.0, where the project pins 4.12.0 or
-   later, or no version that reads: not again what a pass of a thread read. In place of the diff
-   of the whole join, the whole pass -- the first, each after a removal, that of a join resumed or
-   built again -- reads files you write in your scratchpad, which you give the reviser saying so:
+   **What a whole pass reads**, where the project pins 4.17.0 or later, or no version that reads --
+   below, the diff of the whole join, as before --: not again what a pass of a thread read. In place
+   of the diff of the whole join, the whole pass -- the first, each after a removal, that of a join
+   resumed or built again -- reads files you write in your scratchpad, which you give the reviser
+   saying so:
    - **what the join writes**: `git log -p --remerge-diff --first-parent --reverse
      origin/main..HEAD -- .`, with the exclusions of the join's texts where they are on its
      branch (below): its own commits -- the cascades, the texts rewritten from the effects, the
@@ -899,7 +899,7 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      `revisione.md`; the outcome of the rehearsal, `_filoni/ricongiungimento-<n>/prova.md`
      (step 3); the questions with the person's answers, `domande.md` (below); and the meeting
      cards, `_filoni/ricongiungimento-<n>/incontri/` (step 2). They go to the reviser as inputs,
-     by their paths in the join's worktree -- but `domande.md`, from the plugin of 4.17.0, which
+     by their paths in the join's worktree -- but `domande.md`, from 4.17.0 pinned, or no version that reads, which
      it does not read (below) --, and stay out of every diff it reads, which leaves
      them out with
      `':(exclude)_filoni/ricongiungimento-<n>/revisione.md'`,
@@ -952,12 +952,11 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      write, in the form and the register above, and the act is not named to `join --drop-act`
      afterwards, which reads a removal only from its own commit and does not know the act is
      gone.
-   - **after every removal**, a whole pass: the rehearsal again (step 3), the meeting cards
-     again (`meetings`, as at step 2), and the reviser relaunched with the removal, the diff of
-     the whole join -- from the plugin of 4.17.0, the files of a whole pass, above -- and every
-     input of the first pass, those made again included; at most three
-     passes on the corrections follow it, on the reviser's fixes alone where the passes were
-     spent before it.
+   - **after every removal**, a whole pass: the rehearsal again (step 3), the meeting cards again
+     (`meetings`, as at step 2), and the reviser relaunched with the removal, the diff of the whole
+     join -- from 4.17.0 pinned, or no version that reads, the files of a whole pass, above -- and
+     every input of the first pass, those made again included; at most three passes on the
+     corrections follow it, on the reviser's fixes alone where the passes were spent before it.
    - **a thread left** is `join --drop <thread>` (*When it goes wrong*, below), the person's
      under the sandbox, after `join --corrections`: it builds the join again without that
      thread, abandons the one open and opens the one built, whose review begins again -- the
@@ -984,16 +983,17 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      allows, beside the lines of the act or the thread it concerns, so that taking that off
      takes it off too.
 
-   A question the review puts to the person, from the plugin of 4.17.0, is not reviewed: show it
-   at once, the facts it cites checked by you in their files, and keep it with the person's
-   answer -- the advice, the costs and the sentences you propose -- in a file: from 4.16.0
-   pinned on the join's branch, or no version that reads,
-   `_filoni/ricongiungimento-<n>/domande.md`, a text of the join, each round of questions added
-   at its end under a heading that names the pass that put it; below, one in your scratchpad for
-   each round. The reviser does not read it: what an answer changes in a text is a correction,
-   which the next pass reads, and the acts of step 5 and `--finish` wait for that pass. A sentence proposed for a
-   text is neutral -- "the join accepts it or leaves it" --, so that no text outside the
-   cascade gives the act as done.
+   A question the review puts to the person, from 4.17.0 pinned, or no version that reads, is not
+   reviewed: show it at once, the facts it cites checked by you in their files, and keep it with the
+   person's answer -- the advice, the costs and the sentences you propose -- in a file: from 4.16.0
+   pinned on the join's branch, or no version that reads, `_filoni/ricongiungimento-<n>/domande.md`,
+   a text of the join, each round of questions added at its end under a heading that names the pass
+   that put it; below, one in your scratchpad for each round. The reviser does not read it: what an
+   answer changes in a text is a correction, which the next pass reads, and the acts of step 5 and
+   `--finish` wait for that pass. Below 4.17.0 pinned, as before, the file goes to the reviser with
+   your corrections, which it reads with the person's answers, and after that pass nothing more is
+   written on what it read. A sentence proposed for a text is neutral -- "the join accepts it or
+   leaves it" --, so that no text outside the cascade gives the act as done.
 5. **The acts of decision**, committed with the views `check` regenerates -- from 4.16.0 pinned
    on the join's branch, or no version that reads, in one commit titled
    `join: the acts of decision`, which no resumption takes again, `join --from`, `join --drop`

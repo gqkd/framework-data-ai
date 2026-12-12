@@ -349,37 +349,35 @@ waits, or stops `--merge`, as any. And
 before it merges any code, `join --merge` refuses a main checkout with changes, or with files
 nobody tracks that the join would bring.
 
-The reviewer's log of a thread is `_filoni/<slug>/revisione.md` on its branch, appended to and
-never rewritten, and that of a join `_filoni/ricongiungimento-<n>/revisione.md`: both stay in the
-history when `--finish` removes the folder. Where the project pins 4.12.0 or later, or no
-version that reads, the review on a thread or on a parking line is one pass -- the slips fixed,
-the substance left to whoever holds the thread or to the join --, and the join's is whole, up to
-three passes, before anybody decides: on everything the threads and parking branches bring and on
-the substance their logs left open -- from the plugin of 4.17.0 on what the join writes and, of
-each branch, on what it brought after the last pass of its log, the commit its `read:` line
-names, where whoever holds it holds `join` on its areas, a pass so trusted having read the rest,
-and otherwise on the whole branch --, with the outcome of the join's rehearsal -- the acts of
-decision applied without a commit and checked -- and the corrections of whoever runs the join read
-again, an element still found wanting left in draft or proposed for a later join -- from 4.16.0
-pinned on the join's branch, or no version that reads, a whole pass and three at most after it,
-each on what the one before changed, the corrections committed act by act and thread by thread by
-`join --corrections`, the log naming the commit each pass read, an act left by `join --drop-act`
-with its corrections, every removal followed by a whole pass, and once the passes are spent the
-substance only taken off (`agents/reviser.md`) --, from the plugin of 4.17.0 after one correction
-more of what the pass more on the corrections found, read by a last pass on it alone, once in a
-join --; a brief keeps up
-to three passes wherever it is written (`references/preamble.md`, the review) -- but a hotfix's,
-from 4.12.0 pinned, which has one, written in its lightning join -- a join where, from the plugin
-of 4.17.0, the corrections to the substance of the join's one pass have one more, on them alone,
-before the approval --, and from 4.13.0 pinned, or no
-version that reads, one too where it is written again on another machine that launches the
-hotfix, and for the brief of a hotfix with `no-chg`, whose change is written later
-(`contribute`, *The hotfix*); from 4.13.0, every brief one pass more on the *Commands* the
-person changed at the launch proposed, on them alone; and, from 4.14.0 pinned, or no version
-that reads, a pass on what the person's answers to its review rewrote, on that alone, once the
-brief holds every answer -- one of its passes where one is left, one more where they are spent,
-and none after it: a brief changed after it, but for a command at the launch proposed, is reviewed
-again whole (`cycle`, Step 6, *The answers to its review*).
+The reviewer's log of a thread is `_filoni/<slug>/revisione.md` on its branch, appended to and never
+rewritten, and that of a join `_filoni/ricongiungimento-<n>/revisione.md`: both stay in the history
+when `--finish` removes the folder. Where the project pins 4.12.0 or later, or no version that
+reads, the review on a thread or on a parking line is one pass -- the slips fixed, the substance
+left to whoever holds the thread or to the join --, and the join's is whole, up to three passes,
+before anybody decides: on everything the threads and parking branches bring and on the substance
+their logs left open -- from 4.17.0 pinned, or no version that reads, on what the join writes and,
+of each branch, on what it brought after the last pass of its log, the commit its `read:` line
+names, where whoever holds it holds `join` on its areas, a pass so trusted having read the rest, and
+otherwise on the whole branch --, with the outcome of the join's rehearsal -- the acts of decision
+applied without a commit and checked -- and the corrections of whoever runs the join read again, an
+element still found wanting left in draft or proposed for a later join -- from 4.16.0 pinned on the
+join's branch, or no version that reads, a whole pass and three at most after it, each on what the
+one before changed, the corrections committed act by act and thread by thread by `join
+--corrections`, the log naming the commit each pass read, an act left by `join --drop-act` with its
+corrections, every removal followed by a whole pass, and once the passes are spent the substance
+only taken off (`agents/reviser.md`) --, from the plugin of 4.17.0 after one correction more of what
+the pass more on the corrections found, read by a last pass on it alone, once in a join --; a brief
+keeps up to three passes wherever it is written (`references/preamble.md`, the review) -- but a
+hotfix's, from 4.12.0 pinned, which has one, written in its lightning join -- a join where, from the
+plugin of 4.17.0, the corrections to the substance of the join's one pass have one more, on them
+alone, before the approval --, and from 4.13.0 pinned, or no version that reads, one too where it is
+written again on another machine that launches the hotfix, and for the brief of a hotfix with
+`no-chg`, whose change is written later (`contribute`, *The hotfix*); from 4.13.0, every brief one
+pass more on the *Commands* the person changed at the launch proposed, on them alone; and, from
+4.14.0 pinned, or no version that reads, a pass on what the person's answers to its review rewrote,
+on that alone, once the brief holds every answer -- one of its passes where one is left, one more
+where they are spent, and none after it: a brief changed after it, but for a command at the launch
+proposed, is reviewed again whole (`cycle`, Step 6, *The answers to its review*).
 
 **A join abandoned, and resumed.** From 4.16.0 pinned on the join's branch, or no version that
 reads, the texts of a join are on its branch, under `_filoni/ricongiungimento-<n>/`: the log, the

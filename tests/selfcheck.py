@@ -20613,33 +20613,68 @@ def _flat_text(rel: str) -> str:
     return " ".join((ROOT / rel).read_text(encoding="utf-8").split())
 
 
-@check("from the plugin of 4.17.0 the texts say the review is on what is written: a question with options, a mail, an estimate or an outline is shown with no review, at a join too, the reviser no longer reads the join's questions, and a whole pass of a join reads what the join writes and each thread after the commit its log's read: line names")
+@check("from 4.17.0 pinned, or no version that reads, by REVIEW_ON_WRITTEN_SINCE, the texts say the review is on what is written: a question with options, a mail, an estimate or an outline is shown with no review, at a join too, the reviser no longer reads the join's questions, and a whole pass of a join reads what the join writes and each thread after the commit its log's read: line names; each text says the pin, and below it the review as before")
 def _review_on_what_is_written():
     # D2 (a) of the owner: the reviser reads plans of what will be written, diffs, briefs and
     # joins, not what asks or tells and writes nothing; the session checks the facts a question
     # cites itself. D6: the join does not read again what a thread's pass read -- the thread's
     # log names the commit its pass read, and the join reads after it.
     problems = []
+    # Both follow the pin, as the passes of 4.16.0 did (decided after the review of the note):
+    # a project's attested `AGENTS.md` says every plan is reviewed and the join's review whole,
+    # and holds until `--adopt` writes the new section.
+    found = re.search(r'^REVIEW_ON_WRITTEN_SINCE = "([0-9.]+)"$',
+                      VALIDATE.read_text(encoding="utf-8"), re.M)
+    if not found:
+        return ["validate.py has no REVIEW_ON_WRITTEN_SINCE"]
+    since = found.group(1)
+    pinned, pins = f"from {since} pinned, or no version that reads", f"pins {since} or later"
+
+    def said_before(rel: str, condition: str, anchor: str, window: int = 260) -> None:
+        text = _flat_text(rel)
+        at = text.find(anchor)
+        if at < 0:
+            problems.append(f"{rel} does not say {anchor!r}")
+        elif condition.lower() not in text[max(0, at - window):at + len(anchor)].lower():
+            problems.append(f"{rel} says {anchor!r} without its pin, {condition!r}")
+
     for rel in ("references/preamble.md", "templates/AGENTS.md", "agents/reviser.md",
                 "agents/critic.md"):
         text = _flat_text(rel)
         for words in ("a question with options", "a mail", "an estimate", "an outline"):
             if words not in text:
                 problems.append(f"{rel} does not say that {words!r} is not reviewed")
+    for rel, condition, anchor in (
+            ("references/preamble.md", pinned, "a question with options, a mail or a message, "
+                                               "an estimate, an outline"),
+            ("references/preamble.md", pinned, "on the texts the join writes and, of each thread"),
+            ("templates/AGENTS.md", pins, "a question with options, a mail or a message"),
+            ("templates/AGENTS.md", pins, "whole on what the join writes"),
+            ("agents/reviser.md", pinned, "the questions the review put to the person"),
+            ("agents/reviser.md", pins, "not the diff of the whole join, but files the caller"),
+            ("agents/critic.md", pinned, "the diff of a whole pass is not the whole join"),
+            ("skills/contribute/SKILL.md", pins, "not again what a pass of a thread read"),
+            ("skills/contribute/SKILL.md", pinned, "is not reviewed: show it at once"),
+            ("references/additive.md", pinned, "on what the join writes and, of each branch")):
+        said_before(rel, condition, anchor)
     preamble = _flat_text("references/preamble.md")
-    if "any work you are about to ask the person to approve" in preamble:
-        problems.append("references/preamble.md still has every work put to the person reviewed")
+    if "Below that pin a plan is also any work you are about to ask the person to approve" \
+            not in preamble:
+        problems.append("references/preamble.md does not say that below the pin every work put "
+                        "to the person is reviewed, as before")
     if "the facts it cites you check yourself" not in preamble:
         problems.append("references/preamble.md does not have the session check the facts a "
                         "question cites")
     reviser = _flat_text("agents/reviser.md")
-    if "pass the critic with them the file of the questions" in reviser \
-            or "**not the questions**" not in reviser:
-        problems.append("agents/reviser.md still passes the join's questions to the critic")
+    if f"Below {since} pinned, pass the critic with them the file of the questions" \
+            not in reviser or "**not the questions**" not in reviser:
+        problems.append("agents/reviser.md does not keep the join's questions from the critic "
+                        "from the pin alone")
     contribute = _flat_text("skills/contribute/SKILL.md")
-    if "which the reviser receives with your corrections and reads with the person's answers" \
-            in contribute or "The reviser does not read it" not in contribute:
-        problems.append("skills/contribute/SKILL.md still has the join's questions reviewed")
+    if "The reviser does not read it" not in contribute \
+            or f"Below {since} pinned, as before, the file goes to the reviser" not in contribute:
+        problems.append("skills/contribute/SKILL.md does not have the join's questions reviewed "
+                        "below the pin alone")
     # D6: the commit a thread's pass read, and what a whole pass of a join reads after it.
     for rel in ("agents/reviser.md", "skills/contribute/SKILL.md"):
         if "read: <commit> whole" not in _flat_text(rel):

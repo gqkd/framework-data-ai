@@ -339,6 +339,17 @@ AREA_LOCKS_SINCE = "4.16.0"
 # launch's code session, at every version. Below, a brief changed after its review is reviewed
 # again whole.
 CHANGED_BRIEF_SINCE = "4.17.0"
+# From this version pinned, or no version that reads, the review is on what is written: a question
+# with options, a mail or a message, an estimate, an outline, which write nothing, are shown with
+# no review -- at a join the reviser and the critic no longer receive its `domande.md` --; and the
+# whole pass of a join reads what the join writes and, of each thread and parking branch whose
+# holder holds `join` on its areas, only what it brought after the `read:` line of its log, not
+# again what that pass read. Below, as before: what is asked of the person is a plan, reviewed,
+# the questions of a join go to the reviser with the corrections, and the whole pass reads the
+# whole join -- what a project's attested `AGENTS.md` says of its review holds until `--adopt`
+# rewrites it. Read by the skills and the subagents in their texts, with the pin of the repository
+# under review; no command decides by it.
+REVIEW_ON_WRITTEN_SINCE = "4.17.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:

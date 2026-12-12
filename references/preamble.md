@@ -269,8 +269,8 @@ review handed back, a conflict at a join -- is understood the first time it is r
   join", not `--finish`;
 - **one question per decision**: two decisions are two questions, asked one at a time, never
   folded into one choice;
-- **its facts checked by you**, each in the file it comes from: no review reads a question
-  (below).
+- **its facts checked by you**, each in the file it comes from: from 4.17.0 pinned, or no
+  version that reads, no review reads a question (below).
 
 A mail or a message to somebody who does not read this documentation -- a customer, a supplier,
 a manager -- carries none of its identifiers, acronyms or names: what each stands for, said in
@@ -306,10 +306,12 @@ a `KI` written for an edge case the review handed back (below).
   it with `git diff --no-index /dev/null <file>`, which leaves the index alone and exits 1
   whenever it writes a diff. When the reviser says it changed files, or you change them after
   the review, run the validator again and write the diff again.
-- **not what asks or tells and writes nothing** -- from the plugin of 4.17.0: a question with
-  options, a mail or a message, an estimate, an outline. Show it at once, at a join too, with no
-  review; the facts it cites you check yourself first, each in the file it comes from. What an
-  answer then changes in the documents or the code is written, and reviewed as any write.
+- **not what asks or tells and writes nothing** -- from 4.17.0 pinned, or no version that reads: a
+  question with options, a mail or a message, an estimate, an outline. Show it at once, at a join
+  too, with no review; the facts it cites you check yourself first, each in the file it comes from.
+  What an answer then changes in the documents or the code is written, and reviewed as any write.
+  Below that pin a plan is also any work you are about to ask the person to approve, a question
+  among them, reviewed as before.
 
 Pass also a file in your scratchpad for its log -- in the additive mode
 `_filoni/<slug>/revisione.md` on the branch --: every objection and what the reviser did
@@ -348,66 +350,62 @@ up to the first that changes nothing, three at most after the whole one; a subst
 alone, which changes no text, asks for no other pass. A plan, a brief included, keeps up to
 three passes in all, as above.
 
-**On a thread, one pass; at the join, the whole review.** In the additive mode, where the
-project pins 4.12.0 or later, or no version that reads, ask the reviser for one pass on the
-branch of a thread or of a parking line: it fixes the slips and does not relaunch, and what is
-substance goes to whoever holds the thread, who fixes it or brings it to the join, written in
-the thread's log. A plan there is the rows of substance of the proposal table and the brief: a
-choice of form is noted in `scelte.md`, not shown. The join has the review whole, up to three
-passes -- from 4.16.0 pinned on the join's branch, or no version that reads, a whole pass and
-three at most after it --, before anybody decides: on everything the threads bring and the texts
-the join writes -- from the plugin of 4.17.0, on the texts the join writes and, of each thread
-and parking branch, on what it brought after the last pass of its log, the commit its `read:`
-line names, where whoever holds it holds `join` on its areas -- the trust whoever runs the join
-has --, and otherwise, or where it has none, on the whole branch: a pass trusted so read the
-rest (`contribute`, the join, step 4) --, with the logs of the threads and parking branches it lands, whose substance
-left open the critic reads again, and the outcome of its rehearsal, the acts of decision applied
-without a commit and checked; and, from 4.13.0 pinned, or no version that reads, with the diffs
-`join` writes in its `--out` folder, or in one it makes and names, one for each thread or parking
-branch of a hotfix whose merge request the forge merged at another head than the delivery's
-commit: the commits that came after the delivery, which the critic reads with the documentation
-that branch brings, what they do that it does not cover being substance, which whoever runs the
-join corrects on its branch -- on a hotfix approved, by a new change deriving from it. On
-another forge, which `join` does not call, nobody reads those commits but whoever runs the join,
-who looks at them there and corrects the same way. What whoever runs the join corrects of the
-substance the review hands back, the reviser reads again, relaunched with those corrections,
-among the three passes or, once they are spent, in one more on them alone; from the plugin of
-4.17.0 what that one still finds may be corrected once more, and that one correction has a last
-pass, on it alone, once in a join and not again after a removal; and what the last finds leaves
-the element in draft or proposed for a later join (`contribute`, the join).
-Below 4.16.0 pinned, an act left has its cascade taken back by the revert of the commit that holds
-it alone, which gives back the text the review read and is not reviewed again; a revert that
-conflicts is a correction. From 4.16.0 pinned on the join's branch, or no version that reads,
-`join --corrections` commits the corrections before each relaunch of the reviser, act by act and
-thread by thread, those shared and the rest apart, the log last, and the reviser reads the diff
-from the commit its log last read; an act is left with `join --drop-act`, which takes off its
-cascade and its corrections in one commit, with a line in the parking lot -- in the `# §3`
-of `products/<p>/OPEN.md` where the commits it takes off write that product alone, otherwise,
-or where that register has no such heading, in the root's, where it has one --, and never
-resolves a conflict -- with a pass left, a revert by
-hand that conflicts is still a correction, and a removal no command reads, whose act the meeting
-cards still count --; every
-removal is followed by a whole pass, then at most three on the corrections alone;
-and once the passes are spent, substance is only taken off -- an act, a thread by `join --drop`,
-which builds the join again without it, or the whole join -- (`agents/reviser.md`). A join
-abandoned and resumed by `join --from`, or built again without a thread by `join --drop`,
-from 4.16.0 pinned on the join's branch, or no version that reads, starts the whole review again,
-from a whole pass, the passes of the one abandoned counting for nothing.
-A brief keeps up to three passes wherever it is written: it reaches no join, and a code session
-follows it to the letter. A hotfix is the one exception the other way, and `cycle` says it: one
-pass on its lightning join, before anybody decides -- from the plugin of 4.17.0, with one more on
-the corrections to what it found, on them alone, before the approval, so that approval and brief
-take one lightning join, never a second --, and one on its brief, written in that join --
-from 4.13.0 pinned, or no version that reads, also on the brief of an approved hotfix written
-again on another machine, whose exchange does not hold it, for the launch from its parking branch
-there, and on the brief of a hotfix with `no-chg`, whose change is written later. The next join
-with the whole review reads its `CHG` again, and its delivery when it comes; the brief keeps its
-one pass, its work done once the code is written and its rules the `CHG`'s. From 4.13.0 pinned,
-or no version that reads, a brief whose *Commands* the person changes at the launch proposed has
-one pass more, on the commands changed and what they grant alone, whatever passes it had, a
-hotfix's included, which fixes nothing and hands back every objection, a second change with a
-pass of its own (`cycle`, Step 6). Where the project pins less, every review is up to three
-passes, as before.
+**On a thread, one pass; at the join, the whole review.** In the additive mode, where the project
+pins 4.12.0 or later, or no version that reads, ask the reviser for one pass on the branch of a
+thread or of a parking line: it fixes the slips and does not relaunch, and what is substance goes to
+whoever holds the thread, who fixes it or brings it to the join, written in the thread's log. A plan
+there is the rows of substance of the proposal table and the brief: a choice of form is noted in
+`scelte.md`, not shown. The join has the review whole, up to three passes -- from 4.16.0 pinned on
+the join's branch, or no version that reads, a whole pass and three at most after it --, before
+anybody decides: on everything the threads bring and the texts the join writes -- from 4.17.0
+pinned, or no version that reads, on the texts the join writes and, of each thread and parking
+branch, on what it brought after the last pass of its log, the commit its `read:` line names, where
+whoever holds it holds `join` on its areas -- the trust whoever runs the join has --, and otherwise,
+or where it has none, on the whole branch: a pass trusted so read the rest (`contribute`, the join,
+step 4) --, with the logs of the threads and parking branches it lands, whose substance left open
+the critic reads again, and the outcome of its rehearsal, the acts of decision applied without a
+commit and checked; and, from 4.13.0 pinned, or no version that reads, with the diffs `join` writes
+in its `--out` folder, or in one it makes and names, one for each thread or parking branch of a
+hotfix whose merge request the forge merged at another head than the delivery's commit: the commits
+that came after the delivery, which the critic reads with the documentation that branch brings, what
+they do that it does not cover being substance, which whoever runs the join corrects on its branch
+-- on a hotfix approved, by a new change deriving from it. On another forge, which `join` does not
+call, nobody reads those commits but whoever runs the join, who looks at them there and corrects the
+same way. What whoever runs the join corrects of the substance the review hands back, the reviser
+reads again, relaunched with those corrections, among the three passes or, once they are spent, in
+one more on them alone; from the plugin of 4.17.0 what that one still finds may be corrected once
+more, and that one correction has a last pass, on it alone, once in a join and not again after a
+removal; and what the last finds leaves the element in draft or proposed for a later join
+(`contribute`, the join). Below 4.16.0 pinned, an act left has its cascade taken back by the revert
+of the commit that holds it alone, which gives back the text the review read and is not reviewed
+again; a revert that conflicts is a correction. From 4.16.0 pinned on the join's branch, or no
+version that reads, `join --corrections` commits the corrections before each relaunch of the
+reviser, act by act and thread by thread, those shared and the rest apart, the log last, and the
+reviser reads the diff from the commit its log last read; an act is left with `join --drop-act`,
+which takes off its cascade and its corrections in one commit, with a line in the parking lot -- in
+the `# §3` of `products/<p>/OPEN.md` where the commits it takes off write that product alone,
+otherwise, or where that register has no such heading, in the root's, where it has one --, and never
+resolves a conflict -- with a pass left, a revert by hand that conflicts is still a correction, and
+a removal no command reads, whose act the meeting cards still count --; every removal is followed by
+a whole pass, then at most three on the corrections alone; and once the passes are spent, substance
+is only taken off -- an act, a thread by `join --drop`, which builds the join again without it, or
+the whole join -- (`agents/reviser.md`). A join abandoned and resumed by `join --from`, or built
+again without a thread by `join --drop`, from 4.16.0 pinned on the join's branch, or no version that
+reads, starts the whole review again, from a whole pass, the passes of the one abandoned counting
+for nothing. A brief keeps up to three passes wherever it is written: it reaches no join, and a code
+session follows it to the letter. A hotfix is the one exception the other way, and `cycle` says it:
+one pass on its lightning join, before anybody decides -- from the plugin of 4.17.0, with one more
+on the corrections to what it found, on them alone, before the approval, so that approval and brief
+take one lightning join, never a second --, and one on its brief, written in that join -- from
+4.13.0 pinned, or no version that reads, also on the brief of an approved hotfix written again on
+another machine, whose exchange does not hold it, for the launch from its parking branch there, and
+on the brief of a hotfix with `no-chg`, whose change is written later. The next join with the whole
+review reads its `CHG` again, and its delivery when it comes; the brief keeps its one pass, its work
+done once the code is written and its rules the `CHG`'s. From 4.13.0 pinned, or no version that
+reads, a brief whose *Commands* the person changes at the launch proposed has one pass more, on the
+commands changed and what they grant alone, whatever passes it had, a hotfix's included, which fixes
+nothing and hands back every objection, a second change with a pass of its own (`cycle`, Step 6).
+Where the project pins less, every review is up to three passes, as before.
 
 **A brief the person's answers rewrite**, where the project pins 4.14.0 or later, or no version
 that reads, wherever the brief is written. The substance the review of a brief hands back goes to

@@ -28,12 +28,13 @@ one the to-do and the validator apply (`validate.rules_hold`).
   `python3 -I` and needs nothing else: with no `python3` on the PATH the hook fails, and a
   hook that fails lets every write through, which only the last check below notices. The
   scripts of the skills need PyYAML and the rest.
-- **git**, with worktrees: `work.py open` creates one beside the documentation repository
-  for every work it opens. From the plugin's 4.17.0, for whoever runs a join in the additive
-  mode, git 2.36 or later: a whole pass of a join's review reads what the join writes, and of a
-  thread whose holder holds `join` on its areas the commits after its last pass, with `git log -p
-  --remerge-diff`; a git before 2.36 does not run it, and the pass reads the diff of the whole
-  join, as before (`contribute`, *What a whole pass reads*). Ubuntu 22.04 ships 2.34.
+- **git**, with worktrees: `work.py open` creates one beside the documentation repository for every
+  work it opens. Where the project pins 4.17.0 or later, or no version that reads, for whoever runs
+  a join in the additive mode, git 2.36 or later: a whole pass of a join's review reads what the
+  join writes, and of a thread whose holder holds `join` on its areas the commits after its last
+  pass, with `git log -p --remerge-diff`; a git before 2.36 does not run it, and the pass reads the
+  diff of the whole join, as before (`contribute`, *What a whole pass reads*). Ubuntu 22.04 ships
+  2.34.
 - **`gh`**, where the project's workflows or a skill open pull requests -- from 4.13.0 the
   documentation session opens the merge request of the code with it, on GitHub -- and, where
   the project pins 4.13.0 or later, or no version that reads, for whoever runs a join in the
