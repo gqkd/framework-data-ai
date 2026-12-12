@@ -363,9 +363,13 @@ pinned on the join's branch, or no version that reads, a whole pass and three at
 each on what the one before changed, the corrections committed act by act and thread by thread by
 `join --corrections`, the log naming the commit each pass read, an act left by `join --drop-act`
 with its corrections, every removal followed by a whole pass, and once the passes are spent the
-substance only taken off (`agents/reviser.md`) --; a brief keeps up
+substance only taken off (`agents/reviser.md`) --, from the plugin of 4.17.0 after one correction
+more of what the pass more on the corrections found, read by a last pass on it alone, once in a
+join --; a brief keeps up
 to three passes wherever it is written (`references/preamble.md`, the review) -- but a hotfix's,
-from 4.12.0 pinned, which has one, written in its lightning join, and from 4.13.0 pinned, or no
+from 4.12.0 pinned, which has one, written in its lightning join -- a join where, from the plugin
+of 4.17.0, the corrections to the substance of the join's one pass have one more, on them alone,
+before the approval --, and from 4.13.0 pinned, or no
 version that reads, one too where it is written again on another machine that launches the
 hotfix, and for the brief of a hotfix with `no-chg`, whose change is written later
 (`contribute`, *The hotfix*); from 4.13.0, every brief one pass more on the *Commands* the

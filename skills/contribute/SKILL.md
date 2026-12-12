@@ -945,7 +945,9 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      acts or threads among their owners, `join --drop <A> --drop <B> --who "<name>"` for a
      thread, `join --drop <A> --drop-act <ID> --who "<name>"` for an act: ask the person.
    - **the passes are spent** when none is left to read a correction made now: the three after
-     the last whole pass and the one more on your corrections; spent before a removal, they stay
+     the last whole pass, the one more on your corrections and, from the plugin of 4.17.0, the
+     last: what the one more found of substance you may correct once, and that one correction has
+     a pass on it alone, once in the join, not given again after a removal; spent before a removal, they stay
      spent after it, the passes after its whole pass being on the reviser's fixes alone. From
      then on you correct nothing, and the substance, the whole pass's after a removal included,
      is only taken off: an act by `join --drop-act`, with any act it
@@ -1313,17 +1315,23 @@ hotfix", and you carry the lightning join, with the commands as for any join
    project has a contribution policy, the change's block with its code prefixes, the anchors on
    which the to-do makes other mandates wait; routed `architecture` or `both`, a minimal `DEC` in
    its `derives_from` (`CHG005`);
-3. the review, one pass, before anybody decides; then the approval, asked and written with the
+3. the review, one pass, before anybody decides -- from the plugin of 4.17.0, where whoever runs
+   the join corrects the substance it found, one more pass on those corrections alone, the last,
+   which fixes nothing: what it finds is read back to them, who approve on it or leave the hotfix
+   in draft, and the next join with the whole review reads it all again --; then the approval, asked and written with the
    views `check` regenerates; then the brief, in the same join, with the rules of `cycle` (Step 6)
    and one pass of review too -- the one exception to the brief of the round after, since a hotfix
    has no thread and cannot wait for one; from 4.13.0 a hotfix's brief rewritten on another
    machine that launches it has one pass as well (below); from 4.14.0 pinned, or no version that
    reads, a choice for the incident its review asks made here and said in the brief, and, where
    the person answered its review, the pass on the answers, before step 4 (*A decision the
-   launch waits for*);
+   launch waits for*); approval and brief in this one join -- a brief changed after its last pass
+   is written again in the session of the hotfix's parking branch, with one pass, as one written
+   on another machine (below), never in a second lightning join --;
 4. `check`, `join --finish --who "<name>" --review one-pass`, the `BR` read back and "procedo?",
    and after the yes `join --merge`;
-5. from 4.13.0 pinned, or no version that reads, the launch on the hotfix's brief, proposed as
+5. from 4.13.0 pinned, or no version that reads, once `--merge` has landed the lightning join,
+   so that none stays open while the code is written, the launch on the hotfix's brief, proposed as
    for a thread (*A thread with a change, and its code*), to whoever ran the join, who carried
    it, where they hold `implement`, which `join` does not bring -- not the only way: an approved
    hotfix anybody who holds `implement` may launch, below. First its parking branch, from the

@@ -219,7 +219,9 @@ commit the log's `read:` line names: the substance it hands back is yours to
 fix or to bring to the join, whose review is whole and comes before anybody decides -- whole on
 what the join writes and on what each thread brought after that commit, not again on what the
 pass read. A brief
-keeps up to three passes: it reaches no join. A hotfix's brief, written in its lightning join,
+keeps up to three passes: it reaches no join. A hotfix takes one lightning join, for its
+approval and its brief: one pass before the approval, and one more on the corrections to what it
+found, on them alone. A hotfix's brief, written in its lightning join,
 has one, and keeps it -- where this project pins 4.13.0 or later, or no version that reads, also
 one written again on another machine that launches an approved hotfix, and one with `no-chg`,
 whose change is written later --: the next join with the whole review -- where this project pins

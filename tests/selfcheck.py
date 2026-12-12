@@ -19673,6 +19673,44 @@ def _a_risk_no_longer_true():
     return problems
 
 
+@check("from the plugin of 4.17.0, once the passes of a join are spent, the substance the pass more on the corrections finds is corrected once more and read by a last pass on that correction alone, once in a join, before anything is taken off; and a hotfix takes one lightning join, its corrections read by one more pass before the approval, none open while its code is written")
+def _a_last_pass_on_one_correction():
+    # D3: a join stopped being correctable after the pass more on a person's corrections, and was
+    # abandoned for a correction; now one correction more has a pass of its own, never more.
+    # D8: the same rule on the corrections to a lightning join's one pass, so that the approval
+    # and the brief of a hotfix take one lightning join; its registration stays at the next one.
+    problems = []
+    wanted = {
+        "agents/reviser.md": ("that one correction has a last pass, on it alone, once in the join "
+                              "and not again after a removal",
+                              "the last on their one correction of what that one found",
+                              "but in a lightning join, from the plugin of 4.17.0",
+                              "and in a lightning join the one on the corrections to it"),
+        "references/preamble.md": ("that one correction has a last pass, on it alone, once in a "
+                                   "join and not again after a removal",
+                                   "so that approval and brief take one lightning join, never a "
+                                   "second"),
+        "skills/contribute/SKILL.md": ("what the one more found of substance you may correct once",
+                                       "one more pass on those corrections alone, the last",
+                                       "never in a second lightning join",
+                                       "so that none stays open while the code is written"),
+        "skills/cycle/SKILL.md": ("so that approval and brief take one lightning join and never a "
+                                  "second",),
+        "references/additive.md": ("read by a last pass on it alone, once in a join",),
+        "templates/AGENTS.md": ("A hotfix takes one lightning join, for its approval and its "
+                                "brief",),
+    }
+    for rel, phrases in wanted.items():
+        text = _flat_text(rel)
+        for words in phrases:
+            if words not in text:
+                problems.append(f"{rel} does not say {words!r}")
+    if "and no other after it: what that pass finds of substance goes back as it is" in \
+            _flat_text("agents/reviser.md"):
+        problems.append("agents/reviser.md still ends the corrections at the pass more")
+    return problems
+
+
 # --- 4.16.0 passo 6, Q5: join --abandon keeps the tip, join --from resumes it ---
 
 def _resume_views(tree: Path) -> None:

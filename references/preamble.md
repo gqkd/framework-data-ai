@@ -316,8 +316,10 @@ join corrects on its branch -- on a hotfix approved, by a new change deriving fr
 another forge, which `join` does not call, nobody reads those commits but whoever runs the join,
 who looks at them there and corrects the same way. What whoever runs the join corrects of the
 substance the review hands back, the reviser reads again, relaunched with those corrections,
-among the three passes or, once they are spent, in one more on them alone, and what that one
-still finds leaves the element in draft or proposed for a later join (`contribute`, the join).
+among the three passes or, once they are spent, in one more on them alone; from the plugin of
+4.17.0 what that one still finds may be corrected once more, and that one correction has a last
+pass, on it alone, once in a join and not again after a removal; and what the last finds leaves
+the element in draft or proposed for a later join (`contribute`, the join).
 Below 4.16.0 pinned, an act left has its cascade taken back by the revert of the commit that holds
 it alone, which gives back the text the review read and is not reviewed again; a revert that
 conflicts is a correction. From 4.16.0 pinned on the join's branch, or no version that reads,
@@ -338,7 +340,9 @@ from 4.16.0 pinned on the join's branch, or no version that reads, starts the wh
 from a whole pass, the passes of the one abandoned counting for nothing.
 A brief keeps up to three passes wherever it is written: it reaches no join, and a code session
 follows it to the letter. A hotfix is the one exception the other way, and `cycle` says it: one
-pass on its lightning join, before anybody decides, and one on its brief, written in that join --
+pass on its lightning join, before anybody decides -- from the plugin of 4.17.0, with one more on
+the corrections to what it found, on them alone, before the approval, so that approval and brief
+take one lightning join, never a second --, and one on its brief, written in that join --
 from 4.13.0 pinned, or no version that reads, also on the brief of an approved hotfix written
 again on another machine, whose exchange does not hold it, for the launch from its parking branch
 there, and on the brief of a hotfix with `no-chg`, whose change is written later. The next join
@@ -388,7 +392,8 @@ validator again, show the others, and ask it again on your corrections and on th
 left out only when `agents/reviser.md` would, with the passes it would have -- three at most
 (on a diff from 4.16.0 pinned, or with no version that reads, after the whole pass, and at a
 join a whole pass again after every removal), one where the paragraphs above ask for one, on
-the corrections of whoever runs the join one more once the three are spent, on the answers
+the corrections of whoever runs the join one more once the three are spent and a last on the one
+correction of what that one found, in a lightning join one on the corrections, on the answers
 that rewrote a brief one more once its passes are spent, and on a brief's *Commands* the person
 changed one more, on them alone. If the critic is
 not in this session either -- the plugin was installed or updated after the session started,
