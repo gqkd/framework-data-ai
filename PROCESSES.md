@@ -852,7 +852,9 @@ file cannot quietly become a list of exemptions.
 ### What stays by hand
 
 Rereading `AGENTS.md` after `--adopt` wrote the framework's sections in it, and attesting it
-with `attest.py`: the tool writes the rule, and only a person can say the file still reads
+with `attest.py` -- from the plugin's 4.17.0 the session proposes it with `--propose` and the
+person runs `attest.py --all <code>`, the code the session shows; the command for one document
+still works --: the tool writes the rule, and only a person can say the file still reads
 true with it. And deciding about a section the report leaves, because the project edited it:
 keep the edit, or replace it with `--replace-section`, which is the person's call. In the
 additive mode, moving to 4.15.0 or later from an earlier version, deciding which waits each

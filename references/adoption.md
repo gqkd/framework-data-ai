@@ -185,7 +185,10 @@ next. The check that recognises each step is named beside it.
    whose `last_review` is later than the commit that carries it. Reattest each one with
    `skills/audit/scripts/attest.py`, run by a person after the content is committed: it
    writes the current instant with its offset and the coverage note, and does not commit;
-   `attest.py --commit`, after the last one, commits the attestations on their own.
+   `attest.py --commit`, after the last one, commits the attestations on their own. From the
+   plugin's 4.17.0 the session proposes each with `attest.py --propose`, which prints the lot
+   and its code, and the person attests them all in one command, `attest.py --all <code>`, run
+   from the documentation's root, which commits them on their own (`references/preamble.md`).
    This is the one step that comes **before** adopting the version, against the general
    rule that the field is written afterwards: an `error` cannot be annotated and blocks
    `--adopt`, and the field is not new -- its value was false.

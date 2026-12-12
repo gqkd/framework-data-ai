@@ -2315,10 +2315,15 @@ def main() -> int:
     if report.get("agents_written"):
         print(f"\n{AGENTS_REL}: written {', '.join(repr(h) for h in report['agents_written'])}. "
               "It is a living document. Commit it with framework.yaml, as the adoption; then a "
-              "person rereads it and attests with `skills/audit/scripts/attest.py --root "
-              f"<project> {AGENTS_REL} --scope \"...\"`, and the attestation is committed on "
-              "its own. Until then the validator reports the change: `LC006` once it is "
-              "committed, `PR005` on a pull request.")
+              "person rereads it and attests it, and the attestation is committed on its own: "
+              "the session keeps the sentence with `skills/audit/scripts/attest.py --root "
+              f"<project> {AGENTS_REL} --propose --scope \"...\"`, which prints the lot and "
+              "its code, and "
+              "the person runs `attest.py --all <code>` from the project's root, which commits "
+              "it; the command for one document, `attest.py --root <project> "
+              f"{AGENTS_REL} --scope \"...\"` and `attest.py --commit` after it, still works. "
+              "Until then the validator reports the change: `LC006` once it is committed, "
+              "`PR005` on a pull request.")
     print()
     return verdict(report)
 
