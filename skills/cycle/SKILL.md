@@ -505,7 +505,7 @@ one, has one more, on the answers alone. What it finds of substance goes back to
 with the launch proposed, who decides whether to launch on it. A brief changed after that pass
 -- an answer to what it handed back, a decision taken otherwise --, but for a command changed at
 the launch proposed, below, is a brief written again, reviewed whole, with the passes of a brief
--- but one changed after its launch, from 4.17.0 pinned, which has the parts changed reviewed
+-- but one changed after its launch, from 4.17.0 pinned, or no version that reads, which has the parts changed reviewed
 alone (*The launch*, step 5).
 A command among the answers is read in
 that pass, which fixes nothing in it and hands back what it finds, as the pass of *The commands*

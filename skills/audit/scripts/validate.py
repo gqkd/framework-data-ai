@@ -6574,6 +6574,11 @@ def main() -> int:
         global RULES_VERSION
         RULES_VERSION = args.rules_version
 
+    # Before the strict profiles, which would pass over it in silence.
+    if args.delivery is not None and (args.emit_index or args.landing is not None
+                                      or args.profile != "legacy"):
+        ap.error("--delivery reads: it goes with neither --emit-index, --landing nor a strict "
+                 "--profile")
     if args.profile == "strict-contribution":
         authority = importlib.import_module(f"{_CORE_NAME}.authority")
         return authority.main(args, sys.modules[__name__])
@@ -6582,8 +6587,6 @@ def main() -> int:
         return release.main(args, sys.modules[__name__])
     if args.trust_input:
         ap.error("--trust-input requires --profile strict-contribution or strict-release")
-    if args.delivery is not None and (args.emit_index or args.landing is not None):
-        ap.error("--delivery reads: it goes with neither --emit-index nor --landing")
 
     root = args.root.resolve()
     # The skill has said for as long as it has existed that "running it against the wrong

@@ -255,7 +255,9 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
   session;
 - an `allow` rule in the person's own settings adds to what the launch grants: one that covers
   `git commit` lets the code session commit without the question, and the documentation session
-  then shows the commits before it pushes them. A hook of the person's that stops a write of the
+  then shows the commits before it pushes them. From the plugin's 4.17.0 the launch itself grants
+  `git commit -F` with a file of the worktree, and the forms of commit the guard stops are said
+  below. A hook of the person's that stops a write of the
   code session is said apart, at its stop.
 
 **Nothing stops the code session physically.** What it may do without asking is a list it
