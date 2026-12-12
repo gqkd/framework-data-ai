@@ -19738,6 +19738,30 @@ def _one_yes_for_a_join():
     return problems
 
 
+@check("from the plugin of 4.17.0 a question is understood the first time it is read -- the problem in plain words, a case, the options with what each gives and costs, no acronym of the framework without what it is, one question per decision -- and a mail to somebody who does not read the documentation carries none of its identifiers; the project's AGENTS.md says it too")
+def _questions_understood():
+    # The person asked again and again what a question meant: the framework's words, options
+    # folded together, identifiers in a mail to a customer. The rule is in the preamble for the
+    # skills, and in the review section of AGENTS.md, which a session with no skill reads and
+    # `migrate.py --adopt` brings to a project.
+    problems = []
+    preamble = _flat_text("references/preamble.md")
+    for words in ("## Asking the person", "**the problem in plain words**", "**a case**",
+                  "**the options**, each with what it gives and what it costs",
+                  "**no acronym or name of the framework without what it is**",
+                  "**one question per decision**", "**its facts checked by you**",
+                  "A mail or a message to somebody who does not read this documentation"):
+        if words not in preamble:
+            problems.append(f"references/preamble.md does not say {words!r}")
+    template = _flat_text("templates/AGENTS.md")
+    for words in ("A question says the problem in plain words, with a case and the options",
+                  "one decision at a time", "a mail to somebody who does not read this "
+                  "documentation carries none of them"):
+        if words not in template:
+            problems.append(f"templates/AGENTS.md does not say {words!r}")
+    return problems
+
+
 # --- 4.16.0 passo 6, Q5: join --abandon keeps the tip, join --from resumes it ---
 
 def _resume_views(tree: Path) -> None:

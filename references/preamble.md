@@ -228,6 +228,29 @@ decisions of whoever holds `decide` (`references/additive.md`, *Who may do what*
 states this names not -- `mitigated`, `expired`, a risk open again -- are asked as before.
 Below 4.17.0 pinned a risk's grade, category and state are substance, as before.
 
+## Asking the person
+
+From the plugin of 4.17.0, a question to the person -- a choice, a substance objection the
+review handed back, a conflict at a join -- is understood the first time it is read:
+
+- **the problem in plain words**, first: what is at stake for the product or the work, before
+  any identifier;
+- **a case**: a short concrete scenario that shows it;
+- **the options**, each with what it gives and what it costs, the one you would take marked, and
+  why;
+- **no acronym or name of the framework without what it is**, the first time it appears: "the
+  open decision `OD-012`, on where the data is processed", not `OD-012`; "the signature of the
+  join", not `--finish`;
+- **one question per decision**: two decisions are two questions, numbered apart, never folded
+  into one choice;
+- **its facts checked by you**, each in the file it comes from: no review reads a question
+  (below).
+
+A mail or a message to somebody who does not read this documentation -- a customer, a supplier,
+a manager -- carries none of its identifiers, acronyms or names: what each stands for, said in
+words. A rare case is no question at all, but a known issue (*An edge case is written down, not
+asked*, below).
+
 ## The review: every plan before it is shown, every diff before it is handed back
 
 A plan or a diff nobody else has read looks the same as a reviewed one, so every run has both

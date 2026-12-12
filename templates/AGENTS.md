@@ -213,7 +213,10 @@ is not asked: write it as a `KI` in the open register of what it concerns, its n
 and go on; a damage that cannot be undone -- data lost, data or credentials exposed, a
 commitment broken -- is substance, however rare. Not reviewed: a question with options, a mail or a message, an estimate, an outline,
 which write nothing -- show it at once, the facts it cites checked by you in the files they
-come from. On the branch of a thread or of a parking line, where this project pins 4.12.0 or
+come from. A question says the problem in plain words, with a case and the options, each with
+what it gives and what it costs, one decision at a time, and no identifier or acronym of this
+documentation without what it is; a mail to somebody who does not read this documentation
+carries none of them. On the branch of a thread or of a parking line, where this project pins 4.12.0 or
 later, or no version that reads, ask it for one pass, on the branch as committed, its head the
 commit the log's `read:` line names: the substance it hands back is yours to
 fix or to bring to the join, whose review is whole and comes before anybody decides -- whole on
