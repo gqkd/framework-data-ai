@@ -285,6 +285,7 @@ _scambio/
     contribution-policy.json
     documentazione.md     what the documentation should say, which the code session proposes
     domande.md            the code session's questions to its person, one entry each, dated
+    .revisione.diff       the diff the code session writes for its reviser, no delivery
     sessione-codice.json  the launch file `exchange.py code` writes: the launch, its runs
     risorse.md            what the work created outside the repositories
     sessioni/2026-10-14-ab12cd34.md   a closing declaration per session that writes one
@@ -306,7 +307,66 @@ or no version that reads, it is delivered outside the mode too, where the docume
 writes it into the documents when it brings the delivery in, with the rules of the
 `requirement` skill; below 4.13.0 pinned it is a delivery of the additive mode alone.
 `domande.md` and `sessione-codice.json` are fixed names at every version pinned, as every name
-here: one exchange serves a machine whose worktrees may pin different versions.
+here: one exchange serves a machine whose worktrees may pin different versions. A name beginning
+with a dot no reader of the exchange looks at, since 4.6.0: so `.revisione.diff`, from the
+plugin's 4.17.0, is no finding at any version.
+
+### The delivery, file by file
+
+From the plugin's 4.17.0 the first prompt of a launched code session points here for the form of
+what it writes, so that it learns none of them from a warning. Each is plain text, in the
+language of the project's documents.
+
+`verifica.md`, the verification, which the documentation session writes into the change's
+`## Verification` when it brings the delivery in:
+
+```markdown
+# Verification of CHG-021
+
+Branch `chg-021` at `<commit>`, on the base `<base>`.
+
+## What was verified
+- <a criterion of CHG-021 §how-we-know-it-worked>: `<the command run>` -> <its outcome>
+- the tests the brief names: `<command>` -> <passed, how many>
+- the delivery: `python3 <framework>/skills/audit/scripts/validate.py --root <documentation>
+  --delivery <this folder>` -> <no finding, or which>
+
+## Review
+- the diff, by the reviser, <day>: <how many objections>; each answered, or left with why
+
+## Not verified
+- <what could not be verified, and why>, or `niente`
+```
+
+`mr.md`, the text of the merge request, which the session that launched it opens: its first line
+the title, the rest the body.
+
+```markdown
+CHG-021: <what changes, in a line>
+
+<What changes and why, in a few lines, for whoever reviews the merge request.>
+
+Mandate: CHG-021 §what-changes. Verification: verifica.md, <its outcome in a line>.
+no-chg: hotfix <reference>          (a hotfix whose change is not written yet, alone)
+```
+
+`domande.md`, one entry per question, its day first, with what the brief and the change say of
+it and the options:
+
+```markdown
+## 2026-11-09
+<the question; what the brief and the change say of it; the options, the one proposed first>
+```
+
+`risorse.md`, one row per resource the moment it exists, is the table of *What a mandate creates
+outside the repositories*; `sessioni/<date>-<session>.md`, the closing declaration where
+something is left uncommitted or a review that was due did not run, has the three sections of
+*The closing declaration* (both below). `.revisione.diff` is no delivery: the diff the code
+session writes for its reviser, which runs no command -- the files it changed added by name, new
+ones too, then `git diff --no-ext-diff --no-textconv --cached > <this folder>/.revisione.diff`,
+which the launch grants. The validator with `--delivery <this folder>` prints the findings on the folder
+alone -- its names, `risorse.md`, the declarations -- and on the exchange as a whole, not the
+documentation's, which are not the code session's.
 
 ### From in-arrivo to integrati
 
@@ -479,7 +539,13 @@ rule grants. While a merge or a rebase is in progress in the worktree the guard 
 which concludes it or a step of it, and stays the documentation session's (below). Anything else
 is denied, and is a stop: before 4.17.0 a commit came back as a question to the person -- where
 the person's own settings did not allow it (`references/workstation.md`) --, and pushing and
-opening the merge request are never the code session's.
+opening the merge request are never the code session's. From the plugin's 4.17.0 the first prompt
+says too how the code session works inside `claude -p`: it asks its person only what neither the
+brief nor the change says; it runs a long test, and the reviser, in the foreground and waits for
+them in the same turn, never in the background at the end of a turn, which `claude -p` ends with
+everything still running; it writes the diff for its reviser in `.revisione.diff`, checks its
+delivery with the validator's `--delivery`, and finds the form of each file in *The delivery,
+file by file*.
 
 **`--resume`** resumes the same session with the rules the person approved now, written whole in a
 file, one per line (`--allow`, and only a rule the last stop proposed), with the answer to its

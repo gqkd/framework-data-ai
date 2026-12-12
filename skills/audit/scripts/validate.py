@@ -5367,6 +5367,28 @@ def check_roadmap(arts: list[Artifact], report: Report, project: dict | None = N
                                "about the work and not a fact about the product")
 
 
+def delivery_findings(findings: list, folder: Path, declared: str | None,
+                      place: Path | None) -> list:
+    """The findings on one delivery folder, `in-arrivo/<ID>/` of the exchange the documentation
+    declares, and those on the exchange as a whole -- the one that says it lies inside a git
+    repository among them --: what `--delivery` prints (4.17.0), so that the code session that
+    runs the validator before it delivers reads what is wrong in its delivery, and not every
+    finding of the documentation, which is not its own."""
+    if place is None or not place.is_dir():
+        refuse(f"--delivery {folder}: the documentation declares no exchange here, and there is no "
+               "delivery folder to read.")
+    try:
+        rel = folder.resolve().relative_to(place.resolve())
+    except ValueError:
+        rel = None
+    if rel is None or len(rel.parts) != 2 or rel.parts[0] != _exchange.INCOMING \
+            or not _exchange.ELEMENT.match(rel.parts[1]):
+        refuse(f"--delivery {folder}: not a delivery folder of the exchange, "
+               f"`{_exchange.INCOMING}/<ID>/` of {place}.")
+    prefix = str(PurePosixPath(declared) / rel.as_posix())
+    return [f for f in findings if f.path in (declared, prefix) or f.path.startswith(prefix + "/")]
+
+
 def check_exchange(root: Path, declared: str | None, place: Path | None, arts: list[Artifact],
                    references: ReferenceIndex, repo: "Repository | None", work: dict | None,
                    report: Report, project: dict | None = None) -> str:
@@ -6527,6 +6549,11 @@ def main() -> int:
                     help="from 4.16.0 pinned at its first parent: print as JSON the areas the "
                          "merge COMMIT lands and who holds `join` on them by product -- `{}` "
                          "where the main-line job reads nothing more -- and exit")
+    # The code session's look at what it delivers (4.17.0): the findings on its folder alone.
+    ap.add_argument("--delivery", metavar="FOLDER", type=Path,
+                    help="print only the findings on this delivery folder, in-arrivo/<ID>/ of "
+                         "the exchange --root declares: what a code session checks before it "
+                         "delivers")
     ap.add_argument("--rules-version", metavar="X.Y.Z",
                     help="read the project by the rules of this version, as if it declared it: "
                          "what `migrate.py` passes, with the version of arrival, so that what "
@@ -6547,6 +6574,8 @@ def main() -> int:
         return release.main(args, sys.modules[__name__])
     if args.trust_input:
         ap.error("--trust-input requires --profile strict-contribution or strict-release")
+    if args.delivery is not None and (args.emit_index or args.landing is not None):
+        ap.error("--delivery reads: it goes with neither --emit-index nor --landing")
 
     root = args.root.resolve()
     # The skill has said for as long as it has existed that "running it against the wrong
@@ -6704,6 +6733,8 @@ def main() -> int:
                           misplaced=annotation_misplaced(root, arts))
     if repo is not None:
         repo.close()
+    if args.delivery is not None:
+        report.findings[:] = delivery_findings(report.findings, args.delivery, *exchange_declared)
 
     index_written: list[str] = []
     index_stale: list[str] = []
@@ -6797,6 +6828,9 @@ def main() -> int:
             "findings": [f.as_json() for f in report.findings],
         }, indent=2, ensure_ascii=False))
     else:
+        if args.delivery is not None:
+            print(f"Delivery: {args.delivery.resolve()}: only the findings on it, and on the "
+                  "exchange as a whole.")
         print(f"Artifacts scanned: {len(arts)}")
         print(f"Fields declared unanswerable: {unanswerable}")
         # PRINTED ONLY WHEN IT IS NOT ZERO, AND THE ASYMMETRY WITH THE LINE ABOVE IS THE

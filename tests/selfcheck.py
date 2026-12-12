@@ -10048,6 +10048,68 @@ def _launch_then_close(w: _CodeWorld, scene: dict, then=None) -> str | None:
     return "the code session did not end within a minute of its release"
 
 
+@check("exchange.py code, from the plugin's 4.17.0: the first prompt says how the code session works inside claude -p -- ask only what the brief and the change do not say, a long test and the reviser in the foreground, the diff for the reviser in .revisione.diff, the validator on its delivery, the forms of the files in references/contributions.md --; .revisione.diff is the code session's own, no delivery and no EXC006; validate.py --delivery prints the findings on that folder alone and refuses another folder")
+def _code_works_inside_claude_p():
+    problems = []
+    contributions = (ROOT / "references" / "contributions.md").read_text(encoding="utf-8")
+    if "### The delivery, file by file" not in contributions \
+            or any(f"`{name}`" not in contributions.split("### The delivery, file by file")[-1]
+                   .split("\n### ")[0] for name in ("verifica.md", "mr.md", "domande.md",
+                                                     "risorse.md", ".revisione.diff")):
+        problems.append("references/contributions.md has no *The delivery, file by file* with the "
+                        "forms the first prompt points at")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return problems + [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        r = w.run("--launch", scene={"write": {".revisione.diff": "diff --git a/x b/x\n"},
+                                     "answer": "reviewing"})
+        prompt = w.calls()[-1]["argv"][w.calls()[-1]["argv"].index("-p") + 1]
+        for said in ("Ask your person only what neither the brief nor the change",
+                     "in the foreground", "never in the background at the end of a turn",
+                     f"> {w.folder / '.revisione.diff'}",
+                     f"--root {w.docs.path} --delivery {w.folder}",
+                     "*The delivery, file by file*"):
+            if said not in prompt:
+                problems.append(f"the first prompt does not say {said!r}: {prompt[:1200]!r}")
+        if "stopped on `fine`" not in r.stdout:
+            problems.append(f"a run that wrote only .revisione.diff is not a `fine`: "
+                            f"{r.stdout[-300:]!r}")
+        _put(w.folder, {"sobrio.txt": "x"})
+        _put(w.exchange / "in-arrivo" / "CHG-001", {"altro.txt": "y"})
+
+        def validate(*args: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, str(VALIDATE), "--root", str(w.docs.path),
+                                   *args], capture_output=True, text=True,
+                                  env=dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull))
+        r = validate("--json", "--delivery", str(w.folder))
+        try:
+            found = [(f["code"], f["path"]) for f in json.loads(r.stdout)["findings"]]
+        except (ValueError, KeyError):
+            found = None
+        if found is None or not any(c == "EXC006" and p.endswith("CHG-002/sobrio.txt")
+                                    for c, p in found) \
+                or any("CHG-001" in p or "revisione.diff" in p for _, p in found) \
+                or any(not ("in-arrivo/CHG-002" in p or p.endswith("_scambio"))
+                       for _, p in found):
+            problems.append(f"--delivery does not print the findings on its folder alone: "
+                            f"{found or r.stdout[-300:]!r} {r.stderr[-300:]!r}")
+        r = validate("--delivery", str(w.folder))
+        if "Delivery:" not in r.stdout or "sobrio.txt" not in r.stdout \
+                or "altro.txt" in r.stdout:
+            problems.append(f"--delivery, as text: {r.stdout[-400:]!r}")
+        for folder in (w.exchange / "in-arrivo", w.tree, w.exchange / "integrati" / "CHG-002"):
+            r = validate("--delivery", str(folder))
+            if r.returncode != 2 or "not a delivery folder" not in r.stderr:
+                problems.append(f"--delivery {folder}: exit {r.returncode}, {r.stderr[-200:]!r}")
+        r = validate("--emit-index", "--delivery", str(w.folder))
+        if r.returncode != 2:
+            problems.append(f"--delivery with --emit-index: exit {r.returncode}")
+    return problems
+
+
 @check("exchange.py code, from 4.14.0 pinned, takes the brief only from the documentation session: kept reviewed with --brief alone, written by the first call with its copy from the same text, refused with neither; the brief put back from the copy and said, without saying who, at --launch, at a stop, at --resume -- which then resumes nothing -- and at a new first call; the rules and the lines to run from the copy; which brief the first call took, said; a read that writes a file never granted; a launch after the close from the copy; a copy removed once its change is closed on the main line and its folder gone, not for its folder gone alone, a kept brief once its change is closed, and a resume on a copy removed refused")
 def _code_copy_of_the_brief():
     problems = []

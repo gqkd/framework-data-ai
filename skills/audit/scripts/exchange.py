@@ -684,6 +684,11 @@ GUARD_STOPS_A_COMMIT = "The framework's guard stops this commit"
 # How the guard stops `ls`, `grep` or `cat` with their output redirected to a file
 # (`hooks/guard.py`, `REDIRECT`, 4.17.0): no rule, and the stop says to run it without.
 GUARD_STOPS_A_REDIRECT = "The framework's write guard stops this redirection"
+# The diff the launched code session writes for its reviser, which runs no command, in its folder
+# in the exchange (4.17.0): `git diff` redirected there, a command the launch grants. Its name
+# begins with a dot, which the exchange's readers have passed over since 4.6.0: no finding at any
+# version pinned -- a validator of a copy at an earlier version included --, and no delivery.
+REVIEW_DIFF = ".revisione.diff"
 
 
 def _withhold(text: str) -> str:
@@ -4215,6 +4220,7 @@ class Code:
                  f"You work in {self.tree}, on the branch {self.data['ramo']}, checked out "
                  f"already; you deliver into {self.folder}, under the fixed names the brief "
                  "lists.",
+                 *self._work_lines(),
                  "If an action is denied to you, do not look for another way to do it: stop, "
                  "and say in your final answer what you need and why. The documentation "
                  "session asks your person and resumes you.",
@@ -4242,6 +4248,27 @@ class Code:
         elif self.launch.get("base"):
             lines.insert(1, self._joined_lines())
         return "\n\n".join(lines)
+
+    def _work_lines(self) -> list[str]:
+        """How the code session works inside `claude -p` (4.17.0): what to ask, how to wait, the
+        diff for its reviser, the validator on its delivery, the forms of what it delivers."""
+        validator = v.FRAMEWORK / VALIDATOR
+        return [("Ask your person only what neither the brief nor the change it names says: read "
+                 "them first. A question they answer costs a stop, and a whole resume."),
+                ("Run a long test, and the reviser, in the foreground, and wait for them in the "
+                 "same turn: never in the background at the end of a turn -- this session runs "
+                 "under `claude -p`, which ends with your answer, and what runs in the background "
+                 "ends with it, unread."),
+                ("The reviser runs no command, and reads the diff from a file: add the files you "
+                 "changed by name, new ones included, then write it with "
+                 f"`git diff --no-ext-diff --no-textconv --cached > {self.folder / REVIEW_DIFF}`"
+                 " -- a command the launch grants, to that file of your folder, which is no "
+                 "delivery -- and give the reviser that path."),
+                (f"Check what you deliver with `python3 {validator} --root {self.root} "
+                 f"--delivery {self.folder}`: it says the findings on your folder alone. The "
+                 "forms of verifica.md, mr.md, risorse.md and sessioni/ are in "
+                 f"{v.FRAMEWORK / 'references' / 'contributions.md'}, *The delivery, file by "
+                 "file*.")]
 
     def _grants_lines(self, rules: list[str]) -> list[str]:
         """What the launch grants, said to the code session with how to write a command so that
