@@ -187,7 +187,8 @@ the additive mode whoever holds `join` says "facciamo una hotfix" and `contribut
 lightning join (*The hotfix*): a join with no thread, the `SIG` where it is not there yet, the
 `ICG` and the `CHG` deriving from the signal, the change's block with its
 code prefixes in the contribution policy where the project has one, one pass of review before the
-approval, and the brief written right after it in the same join, with the rules of Step 6 and one
+approval -- from the plugin of 4.17.0 with one more on the corrections to what it found, on them
+alone, so that approval and brief take one lightning join and never a second --, and the brief written right after it in the same join, with the rules of Step 6 and one
 pass too -- the exception to the round after, since a hotfix cannot wait a round and has no thread
 --; the next join with the whole review reads the `CHG` again, and its delivery when it comes,
 and the brief keeps its one pass, its work done once the code is written and its rules the
@@ -408,7 +409,9 @@ Done when          CHG-NNN §how-we-know-it-worked
                    <framework>/agents/reviser.md says; if files changed after the review,
                    the checks above run again; what it hands back, each objection
                    answered or left with why, in the verification handed back
-                   (verifica.md, with an exchange)
+                   (verifica.md, with an exchange); an edge case it hands back,
+                   from 4.17.0 pinned, not asked, but a known issue in
+                   documentazione.md
 ```
 
 **The commands.** *Commands* names what the launch of the code session runs or grants, one item per

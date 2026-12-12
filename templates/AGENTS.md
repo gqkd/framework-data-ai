@@ -193,8 +193,9 @@ document. If this session did not start with the to-do in its context, run it:
 > Write for `FRAMEWORK_PATH` where this project's framework checkout or plugin lives,
 > relative to this repository when the two sit side by side. No check reads it.
 
-Every plan is reviewed before it is presented, and every diff before it is committed or
-merged, by the framework plugin's `framework-data-ai:reviser` subagent: it runs the read-only
+Every plan is reviewed before it is presented -- a plan is what will be written in the
+documents or the code: a proposal of writes, a classification, a brief --, and every diff
+before it is committed or merged, by the framework plugin's `framework-data-ai:reviser` subagent: it runs the read-only
 `framework-data-ai:critic`, fixes by itself the objections that are slips in the text, and
 hands back in a few lines what a person has to settle, with a diff that cites a `CHG` held to
 what must not change. Give it the diff as a file, new files included
@@ -205,11 +206,28 @@ brief, the absolute path of the `CHG`, the absolute path of
 scratchpad for its log. Whenever its fixes or yours change files, run the tests and the
 validator again and write the diff again. Present the work with what it hands back, each
 objection answered or left with why, and none on the substance presented as settled. Exempt:
-the parking-lot line, the `SIG` appended to `LOG`, and the commit a script makes of its own
-output. On the branch of a thread or of a parking line, where this project pins 4.12.0 or
-later, or no version that reads, ask it for one pass: the substance it hands back is yours to
-fix or to bring to the join, whose review is whole and comes before anybody decides. A brief
-keeps up to three passes: it reaches no join. A hotfix's brief, written in its lightning join,
+the parking-lot line, the `SIG` appended to `LOG`, the commit a script makes of its own
+output, and a `KI` written for an edge case the review handed back. An edge case -- a case that
+happens only under rare conditions, which the critic states, and whose damage can be undone --
+is not asked, where this project pins 4.17.0 or later, or no version that reads: write it as a
+`KI` in the open register of what it concerns, its number reserved, its reference the lasting
+name of what it was found in -- the `CHG`, the thread, the join, the plan --, never the review's
+log, and go on; below that pin it is substance. A damage that cannot be undone -- data lost, data or credentials exposed, a
+commitment broken -- is substance, however rare. Not reviewed: a question with options, a mail or a message, an estimate, an outline,
+which write nothing -- show it at once, the facts it cites checked by you in the files they
+come from. A question says the problem in plain words, with a case and the options, each with
+what it gives and what it costs, one decision at a time, and no identifier or acronym of this
+documentation without what it is; a mail to somebody who does not read this documentation
+carries none of them. On the branch of a thread or of a parking line, where this project pins 4.12.0 or
+later, or no version that reads, ask it for one pass, on the branch as committed, its head the
+commit the log's `read:` line names: the substance it hands back is yours to
+fix or to bring to the join, whose review is whole and comes before anybody decides -- whole on
+what the join writes and on what each thread brought after that commit, not again on what the
+pass read, where whoever holds the thread holds `join` on its areas; a thread of somebody who
+does not is read whole there. A brief
+keeps up to three passes: it reaches no join. A hotfix takes one lightning join, for its
+approval and its brief: one pass before the approval, and one more on the corrections to what it
+found, on them alone. A hotfix's brief, written in its lightning join,
 has one, and keeps it -- where this project pins 4.13.0 or later, or no version that reads, also
 one written again on another machine that launches an approved hotfix, and one with `no-chg`,
 whose change is written later --: the next join with the whole review -- where this project pins
@@ -229,7 +247,8 @@ If the reviser is not available, or cannot launch the critic, run the critic you
 the absolute path of `FRAMEWORK_PATH`, or a general-purpose agent told to follow
 `FRAMEWORK_PATH/agents/critic.md` with read-only tools, and say so; fix the objections on the
 proposal -- none in the pass on a brief's changed *Commands*, nor on a command among a brief's
-answers, whose objections go to the person --, show the others, and ask again on your corrections
+answers, whose objections go to the person --, show the others -- an edge case written as a `KI`,
+not asked, at the pin above --, and ask again on your corrections
 and on the points it left out only when `FRAMEWORK_PATH/agents/reviser.md` would, with the passes
 it would have. If you cannot run a subagent at all, say that the review did not run. A review that
 did not run is said, never skipped in silence.

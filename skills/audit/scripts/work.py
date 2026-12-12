@@ -3972,8 +3972,11 @@ def _join_finish(p: Project, who: str, review: str | None = None,
     for f in own[:10]:
         say(f"  {f['code']} {f['path']}: {f['message'][:200]}")
     if own:
-        say(f"{len(own)} findings of the branches on {branch}: read them before `join{J} --merge`; "
-            f"a correction is committed and `join{J} --finish` run again.")
+        # From the plugin of 4.17.0 one yes runs `--finish` and `--merge` together: these are the
+        # findings `check` gave on the same tree, read back before that yes.
+        say(f"{len(own)} findings of the branches on {branch}, those `check` gives on this tree: "
+            f"read back before the yes that lands it, `--finish` and `join{J} --merge`; a "
+            f"correction is committed and `join{J} --finish` run again.")
     if any(f.get("code") in ("BR001", "BR003") for f in own):
         say("A `BR001` or `BR003` on a number the join itself wrote is renumbered here, "
             f"`work.py renumber <ID>`. {_at_join(p, branch)}")

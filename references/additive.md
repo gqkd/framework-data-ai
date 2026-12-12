@@ -230,7 +230,10 @@ and written on the join's branch (`contribute`, the join); a roadmap without the
 whether to set them up, as `cycle` does the first time --; a join that leaves the roadmaps as
 they were asks nothing. What is substance stays a question, on the thread as before: a
 contradiction with what is written, what must not change, the strength of a piece of
-information, a real decision, a content of the product no source gives. `join` shows the
+information -- but a risk no longer true, corrected without asking from 4.17.0 pinned, or no
+version that reads, where nobody accepted or transferred it (`references/preamble.md`, *How to
+propose a write*) --, a real decision, a
+content of the product no source gives. `join` shows the
 choices of each thread beside its effects, with what it brought with no anchor and the to-do's
 whole list to anchor; whoever runs the join confirms or changes them on its branch, where the
 whole review reads them. The labels are Italian, as those of the effects; every cell is written,
@@ -352,16 +355,23 @@ history when `--finish` removes the folder. Where the project pins 4.12.0 or lat
 version that reads, the review on a thread or on a parking line is one pass -- the slips fixed,
 the substance left to whoever holds the thread or to the join --, and the join's is whole, up to
 three passes, before anybody decides: on everything the threads and parking branches bring and on
-the substance their logs left open, with the outcome of the join's rehearsal -- the acts of
+the substance their logs left open -- from the plugin of 4.17.0 on what the join writes and, of
+each branch, on what it brought after the last pass of its log, the commit its `read:` line
+names, where whoever holds it holds `join` on its areas, a pass so trusted having read the rest,
+and otherwise on the whole branch --, with the outcome of the join's rehearsal -- the acts of
 decision applied without a commit and checked -- and the corrections of whoever runs the join read
 again, an element still found wanting left in draft or proposed for a later join -- from 4.16.0
 pinned on the join's branch, or no version that reads, a whole pass and three at most after it,
 each on what the one before changed, the corrections committed act by act and thread by thread by
 `join --corrections`, the log naming the commit each pass read, an act left by `join --drop-act`
 with its corrections, every removal followed by a whole pass, and once the passes are spent the
-substance only taken off (`agents/reviser.md`) --; a brief keeps up
+substance only taken off (`agents/reviser.md`) --, from the plugin of 4.17.0 after one correction
+more of what the pass more on the corrections found, read by a last pass on it alone, once in a
+join --; a brief keeps up
 to three passes wherever it is written (`references/preamble.md`, the review) -- but a hotfix's,
-from 4.12.0 pinned, which has one, written in its lightning join, and from 4.13.0 pinned, or no
+from 4.12.0 pinned, which has one, written in its lightning join -- a join where, from the plugin
+of 4.17.0, the corrections to the substance of the join's one pass have one more, on them alone,
+before the approval --, and from 4.13.0 pinned, or no
 version that reads, one too where it is written again on another machine that launches the
 hotfix, and for the brief of a hotfix with `no-chg`, whose change is written later
 (`contribute`, *The hotfix*); from 4.13.0, every brief one pass more on the *Commands* the
@@ -600,7 +610,7 @@ one product alone (*Roles by product*, below).
 |---|---|---|
 | `write` | bringing information in: a new `OD` or `KI`, a requirement, parking lines, a `CHG` or an `ICG` in draft, a `DEC` `proposed`; taking a thread of work -- a `KI` to repair, an entry to write -- and writing its effects; proposing to split an open decision or to change its question, dependencies or `affects`, as an effect, and the forecast of an approved `CHG` -- from 4.15.0 pinned, or no version that reads, what it waits for, too -- on a parking line (`requirement`, `start`, `contribute`) | `open --branch` of a parking branch and `open --thread` of a thread of work refuse whoever does not hold it; from 4.16.0 pinned, or no version that reads, a thread's for the repository or by product on the products of its elements, a parking branch's for the repository |
 | `implement` | taking a mandate's thread: writing its brief, launching its code session, opening its merge request; opening the parking branch of an approved hotfix and launching its code (`cycle`, `contribute`) | `open --thread` of a mandate's thread and `open --branch hotfix-...` refuse whoever does not hold it, from 4.16.0 pinned, or no version that reads, for the repository or by product on the products of the thread's elements or, for an approved hotfix, on the areas of its `CHG` |
-| `decide` | taking a thread with a decision and deciding it -- a `DEC` `accepted`, the entry closed --; accepting a `DEC`, one deriving from a `CHG` included; superseding a `DEC`; accepting a risk; closing a `KI` without repairing it; confirming the classification of an `ICG`; settling a substantive objection of the reviewer on a decision (`resolve`, `cycle`) | `open --thread` of a thread with a decision refuses -- from 4.16.0 pinned, or no version that reads, whoever holds it neither for the repository nor by product on the products of the thread's elements --; `BR004` on a `DEC` accepted, from that pin by product on the products it binds |
+| `decide` | taking a thread with a decision and deciding it -- a `DEC` `accepted`, the entry closed --; accepting a `DEC`, one deriving from a `CHG` included; superseding a `DEC`; accepting a risk, or transferring it; closing a `KI` without repairing it; confirming the classification of an `ICG`; settling a substantive objection of the reviewer on a decision (`resolve`, `cycle`) | `open --thread` of a thread with a decision refuses -- from 4.16.0 pinned, or no version that reads, whoever holds it neither for the repository nor by product on the products of the thread's elements --; `BR004` on a `DEC` accepted, from that pin by product on the products it binds |
 | `join` | running a join, a lightning one included: choosing its threads, settling effects that contradict each other, sorting the parking lot, merging the code, landing it on the main line; and what is written there: approving a `CHG`, withdrawing it, writing or correcting its `affects` -- and, from 4.15.0 pinned, or no version that reads, its `depends_on` --, writing it `hotfix: true`; freezing the `EVP`, saying yes or no to a release, `verified`; the mandates and code paths of the contribution policy; from 4.16.0 pinned, or no version that reads, an `unregistered_reason` on a decision still `proposed` already on the main line; releasing somebody else's claim, deleting an abandoned thread's branch, and from 4.16.0 pinned, or no version that reads, resuming an abandoned join, `join --from` (`contribute`, `release`) | `join` refuses -- from 4.16.0 pinned on the join's branch, or no version that reads, `sync` on it too, asking `--who`; from 4.16.0 pinned on the main line, or no version that reads, on the areas the join writes, forecast when it opens and real at `--finish` and `--merge`, whoever signed included --, and from 4.14.0 pinned, or no version that reads, `release --theirs`; `BR004` on a `CHG` approved or past it, from 4.16.0 pinned by product on the areas of its file; `LC006` and `PR005` quiet only on a join signed by whoever holds it -- from 4.16.0 pinned in the first parent of the merge that landed it, or no version that reads, by product on every area the `area:` lines of that merge name --; the main-line job of `ci/branches.yml`, in a copy from 4.16.0 or later on the areas the join writes |
 | `administer` | `.framework/work.yaml` and its roles; giving and revoking a delegation -- whoever holds one may give it up --; adopting a framework version; annotating an expected finding (`audit`), in `.framework/expected-findings.yaml` and, from 4.16.0 pinned, or no version that reads, in `products/<p>/expected-findings.yaml`, and taking one away, the one an `unregistered_reason` leaves with no finding included; from that pin, splitting the shared files by product with `migrate.py --split --apply`, on the branch of a join they run; what is under `.github/`, the workflows among it | held for the repository alone: no role by product gives it; `delegate` and `revoke` refuse; the main-line job reports a join that changes `.framework/work.yaml`, `framework.yaml`, the annotations at the root or -- in a copy of `ci/branches.yml` from 4.16.0 or later -- a product's annotations, `products/<p>/expected-findings.yaml`, or what is under `.github/` signed by whoever does not hold it |
 

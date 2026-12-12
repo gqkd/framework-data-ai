@@ -95,8 +95,8 @@ and who may do what is in its table.
 
 **A new identifier is reserved by the skill that writes it.** Where `.framework/work.yaml`
 exists, reserve each new identifier before writing it, from the branch that will write it --
-`work.py reserve`, with the name of the person you work for, as `audit` describes --: it is a
-step of the writing, not one anybody has to remember. A number the branch created and found
+`work.py reserve`, with the name of the person you work for, as `audit` describes --, without
+asking them: it is a step of the writing, not one anybody has to remember. A number the branch created and found
 taken -- `BR001`, `BR003`, `sync` refusing it -- is renumbered by the skill of whoever holds the
 branch, `work.py renumber`, without asking, since a number is form, and said in its answer;
 never a thread's number at a join, where it is for whoever runs the join, as `contribute` says.
@@ -195,10 +195,12 @@ been qualified yet, and deciding which product it belongs to is part of qualifyi
 (`references/routing-table.md`, *Which open register*). In the additive mode both go on a
 parking branch, or on the thread's branch when they belong to its work; with none open,
 propose them, and ask the person to open one, since opening a branch takes their name.
-Other new documentary writes/cascades are proposed. The project's `AGENTS.md` says when the second one
-applies even though nobody asked you to write anything, and it says it there rather than
-here because that rule has to reach an agent answering a question with no skill running,
-which never reaches this file.
+Other new documentary writes/cascades are proposed -- but a risk no longer true and a `KI` for an
+edge case the review handed back, each where its paragraph below says (*A risk no longer true is
+corrected, not asked*; *An edge case is written down, not asked*) --. The project's `AGENTS.md`
+says when the parking-lot line applies even though nobody asked you to write anything, and it
+says it there rather than here because that rule has to reach an agent answering a question
+with no skill running, which never reaches this file.
 
 **On a thread, a choice of form takes its default.** In the additive mode, on the branch of a
 thread or of a parking line, where the project pins 4.12.0 or later, or no version that reads,
@@ -206,12 +208,55 @@ what is placement, form or the classification of an `ICG` is not asked: take the
 write it, and note it in `_filoni/<slug>/scelte.md`, one row per choice -- what, the default
 taken, the alternatives, why in one sentence (`references/additive.md`, *The choices of
 form*). The table above stays for the rows of substance: those that contradict what is
-written, touch what must not change, change the strength of a piece of information, carry a
+written, touch what must not change, change the strength of a piece of information -- a risk no
+longer true excepted, below --, carry a
 decision, or put into the product a content no source gives -- not the person, not a delivery,
 not a document. A row that carries into its default destination what a source says is not
 substance, even when it says what the product does. Whoever runs the join confirms or changes
 the choices there, as the join shows them and its review reads them. Outside the additive mode
 nothing changes.
+
+**A risk no longer true is corrected, not asked.** From 4.17.0 pinned, or no version that reads,
+when a fact the documentation writes -- a decision, a threshold, a release, an incident -- makes
+what a risk of a `RSK.md` says false, correct it in the same pass that finds it, in any mode: its
+grade, `likelihood` and `impact`; its `category` -- moved to `commercial`, with its `commitment`,
+or `REF006` asks it: the promise the documentation names, or, where it names none, `none`, said
+in one line of your answer, «ho scritto che nessuno l'ha promesso: se non è vero dimmelo»,
+without stopping --; and its `state`, to `closed`,
+where that fact, cited, closes it. A row of its `§events` cites the fact and says what changed.
+It changes the strength of a piece of information and is still not substance: it writes down
+what another document already says. Say it in your answer; in the additive mode it is one
+effect, on the risk, `RSK.md#<RSK>`, the fact in its `Perché:`, and the join, applying it as any
+effect, without asking, writes the row of `§events` from that `Perché:`. Not so a risk
+`accepted` or `transferred`: its grade, its category and its state stay decisions of whoever
+holds `decide`, as accepting a risk or transferring it does (`references/additive.md`, *Who may
+do what*) -- a fact that changes under it is a line in the parking lot, as `AGENTS.md` rule 4
+says of an accepted risk --; and the
+states this names not -- `mitigated`, `expired`, a risk open again -- are asked as before.
+Below 4.17.0 pinned a risk's grade, category and state are substance, as before.
+
+## Asking the person
+
+From the plugin of 4.17.0, a question to the person -- a choice, a substance objection the
+review handed back, a conflict at a join -- is understood the first time it is read:
+
+- **the problem in plain words**, first: what is at stake for the product or the work, before
+  any identifier;
+- **a case**: a short concrete scenario that shows it;
+- **the options**, each with what it gives and what it costs, the one you would take marked, and
+  why;
+- **no acronym or name of the framework without what it is**, the first time it appears: "the
+  open decision `OD-012`, on where the data is processed", not `OD-012`; "the signature of the
+  join", not `--finish`;
+- **one question per decision**: two decisions are two questions, asked one at a time, never
+  folded into one choice;
+- **its facts checked by you**, each in the file it comes from: no review reads a question
+  (below).
+
+A mail or a message to somebody who does not read this documentation -- a customer, a supplier,
+a manager -- carries none of its identifiers, acronyms or names: what each stands for, said in
+words. A rare case, from 4.17.0 pinned, or no version that reads, is no question at all, but a
+known issue (*An edge case is written down, not asked*, below).
 
 ## The review: every plan before it is shown, every diff before it is handed back
 
@@ -221,10 +266,12 @@ runs `framework-data-ai:critic`, which only reads; it fixes by itself the object
 critic classes as slips in the proposal, has its fixes reviewed again when they were many or
 an objection needed a person, at most three passes (on a diff from 4.16.0, below), and hands
 back in a few lines what needs a person: the critic's reports, which would fill this session
-after a few rounds, stay out of it.
+after a few rounds, stay out of it. Exempt: the two writes above that need no asking, a `SIG`
+appended to `LOG` and a line in the parking lot, the commit a script makes of its own output, and
+a `KI` written for an edge case the review handed back (below).
 
-- **a plan** -- the proposal table above, a classification, a brief, any work you are about to
-  ask the person to approve -- before you show it. Write it to a file in your scratchpad -- from
+- **a plan** -- what will be written in the documents or the code: the proposal table above, a
+  classification, a brief -- before you show it. Write it to a file in your scratchpad -- from
   4.13.0 pinned a brief too, given to `exchange.py code` with `--brief` --, pass its path as the
   one file the reviser may write, with the root of its repository, and show the plan as that file
   holds it afterwards. Its rows or its numbered points are what the critic answers on: on a plan,
@@ -240,14 +287,37 @@ after a few rounds, stay out of it.
   it with `git diff --no-index /dev/null <file>`, which leaves the index alone and exits 1
   whenever it writes a diff. When the reviser says it changed files, or you change them after
   the review, run the validator again and write the diff again.
+- **not what asks or tells and writes nothing** -- from the plugin of 4.17.0: a question with
+  options, a mail or a message, an estimate, an outline. Show it at once, at a join too, with no
+  review; the facts it cites you check yourself first, each in the file it comes from. What an
+  answer then changes in the documents or the code is written, and reviewed as any write.
 
 Pass also a file in your scratchpad for its log -- in the additive mode
 `_filoni/<slug>/revisione.md` on the branch --: every objection and what the reviser did
 about it are there, for whoever asks. Show what it hands back, with what you did about each
 objection still open: answered by a change, or left standing, with why. One on the substance
-is the person's to settle, and is never presented as settled. Exempt: the two writes above
-that need no asking, a `SIG` appended to `LOG` and a line in the parking lot, and the commit
-a script makes of its own output.
+is the person's to settle, and is never presented as settled.
+
+**An edge case is written down, not asked.** From the plugin of 4.17.0 the critic classes as an
+*edge case* what would be substance on a case that happens only under conditions it states and
+argues rare, whose damage can be undone. From 4.17.0 pinned, or no version that reads, nobody is
+asked about it and nothing waits for it: you,
+the session that receives the reviser's answer -- the reviser runs no command and reserves no
+number --, write it as a known issue, a `KI` in `§2` of the open register of what it concerns
+(`references/routing-table.md`, *Which open register*): what breaks, under which conditions, why
+they are rare, who bears it, the trigger that reopens it -- those conditions met, or no longer
+rare -- and as its reference the lasting name of what it was found in: the `CHG`, the thread's
+name or `ricongiungimento-<n>`, the plan by its title -- never the review's log, which
+`--finish` removes or the scratchpad loses --; its number reserved as any (above), the entry
+written with the work it is about -- in the additive mode a new entry, on the branch of that
+work, a join's included --, and said in your answer. It is not reviewed again: it says what the
+critic said. A code session, which does not write the documentation, writes it in its delivery,
+`documentazione.md`, as a known issue, and the documentation session writes the `KI`. A damage
+that cannot be undone -- data lost, data or credentials exposed, a commitment broken -- is never
+an edge case: it is substance, however rare. The same rule holds for every skill, with or
+without a review: a rare case is not a question for the person, but a `KI`. Below 4.17.0
+pinned, as before: an edge case goes to the person as substance, or on their word into a line
+of the parking lot.
 
 Pass it, every time, the absolute path of this framework, the parent of `references/`: the
 critic reads there the rules the work invokes before saying a procedure exists.
@@ -267,7 +337,11 @@ the thread's log. A plan there is the rows of substance of the proposal table an
 choice of form is noted in `scelte.md`, not shown. The join has the review whole, up to three
 passes -- from 4.16.0 pinned on the join's branch, or no version that reads, a whole pass and
 three at most after it --, before anybody decides: on everything the threads bring and the texts
-the join writes, with the logs of the threads and parking branches it lands, whose substance
+the join writes -- from the plugin of 4.17.0, on the texts the join writes and, of each thread
+and parking branch, on what it brought after the last pass of its log, the commit its `read:`
+line names, where whoever holds it holds `join` on its areas -- the trust whoever runs the join
+has --, and otherwise, or where it has none, on the whole branch: a pass trusted so read the
+rest (`contribute`, the join, step 4) --, with the logs of the threads and parking branches it lands, whose substance
 left open the critic reads again, and the outcome of its rehearsal, the acts of decision applied
 without a commit and checked; and, from 4.13.0 pinned, or no version that reads, with the diffs
 `join` writes in its `--out` folder, or in one it makes and names, one for each thread or parking
@@ -278,8 +352,10 @@ join corrects on its branch -- on a hotfix approved, by a new change deriving fr
 another forge, which `join` does not call, nobody reads those commits but whoever runs the join,
 who looks at them there and corrects the same way. What whoever runs the join corrects of the
 substance the review hands back, the reviser reads again, relaunched with those corrections,
-among the three passes or, once they are spent, in one more on them alone, and what that one
-still finds leaves the element in draft or proposed for a later join (`contribute`, the join).
+among the three passes or, once they are spent, in one more on them alone; from the plugin of
+4.17.0 what that one still finds may be corrected once more, and that one correction has a last
+pass, on it alone, once in a join and not again after a removal; and what the last finds leaves
+the element in draft or proposed for a later join (`contribute`, the join).
 Below 4.16.0 pinned, an act left has its cascade taken back by the revert of the commit that holds
 it alone, which gives back the text the review read and is not reviewed again; a revert that
 conflicts is a correction. From 4.16.0 pinned on the join's branch, or no version that reads,
@@ -300,7 +376,9 @@ from 4.16.0 pinned on the join's branch, or no version that reads, starts the wh
 from a whole pass, the passes of the one abandoned counting for nothing.
 A brief keeps up to three passes wherever it is written: it reaches no join, and a code session
 follows it to the letter. A hotfix is the one exception the other way, and `cycle` says it: one
-pass on its lightning join, before anybody decides, and one on its brief, written in that join --
+pass on its lightning join, before anybody decides -- from the plugin of 4.17.0, with one more on
+the corrections to what it found, on them alone, before the approval, so that approval and brief
+take one lightning join, never a second --, and one on its brief, written in that join --
 from 4.13.0 pinned, or no version that reads, also on the brief of an approved hotfix written
 again on another machine, whose exchange does not hold it, for the launch from its parking branch
 there, and on the brief of a hotfix with `no-chg`, whose change is written later. The next join
@@ -346,11 +424,13 @@ If the reviser is not in this session, or says it could not launch the critic, r
 critic yourself, with this framework's path: fix the objections on the proposal -- none in the
 pass on a brief's changed *Commands*, nor on a command among a brief's answers, whose objections
 go to the person --, run the
-validator again, show the others, and ask it again on your corrections and on the points it
+validator again, show the others -- an edge case written as a `KI`, not asked (above) --, and
+ask it again on your corrections and on the points it
 left out only when `agents/reviser.md` would, with the passes it would have -- three at most
 (on a diff from 4.16.0 pinned, or with no version that reads, after the whole pass, and at a
 join a whole pass again after every removal), one where the paragraphs above ask for one, on
-the corrections of whoever runs the join one more once the three are spent, on the answers
+the corrections of whoever runs the join one more once the three are spent and a last on the one
+correction of what that one found, in a lightning join one on the corrections, on the answers
 that rewrote a brief one more once its passes are spent, and on a brief's *Commands* the person
 changed one more, on them alone. If the critic is
 not in this session either -- the plugin was installed or updated after the session started,

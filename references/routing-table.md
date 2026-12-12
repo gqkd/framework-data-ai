@@ -210,7 +210,9 @@ anchor, the classification of an `ICG`, a cascade or an immutable that only carr
 source says -- does not wait: it takes its default, written and noted in
 `_filoni/<slug>/scelte.md`, which the join shows to whoever runs it (`references/preamble.md`,
 *How to propose a write*). A conflict with what is written, an ambiguous classification -- the
-strength of a piece of information --, a decision and the entry it closes, what must not change
+strength of a piece of information, but for a risk no longer true, corrected without asking from
+4.17.0 pinned, or no version that reads, where nobody accepted or transferred it
+(`references/preamble.md`, *How to propose a write*) --, a decision and the entry it closes, what must not change
 and a content no source gives are substance, and wait as above.
 
 The reason is precise: the cascade is the point where an agent's confidence exceeds its
