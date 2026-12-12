@@ -7758,6 +7758,136 @@ def _attest_commits():
     return problems
 
 
+@check("from the plugin's 4.17.0 attest.py --propose keeps each sentence a run offers, checked as an attestation, and --all attests every document proposed in the copy in one command, run from its folders with nothing else to type, at one instant, committed on their own -- or none, where one is refused or its text changed after it was proposed -- and names what the branch changed that it left out")
+def _attest_all_proposed():
+    # A join brought five to thirteen documents, each one command of two absolute paths and a
+    # quoted sentence, which broke when pasted. The run proposes, writing no stamp; the person
+    # runs one short command, which finds the documents and the sentences by itself.
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "r")
+        docs = ("products/p/PBR.md", "products/q/PBR.md", "products/s/PBR.md")
+        for d in docs:
+            repo.write(d, _brief(d.split("/")[1], "2026-06-01 09:00"))
+        repo.commit("first", "2026-06-01T09:00:00+02:00")
+        repo.git("update-ref", "refs/remotes/origin/main", "HEAD")
+        for d in docs:
+            repo.write(d, _brief(d.split("/")[1], "2026-06-01 09:00", body="It does two things."))
+        repo.commit("change the three", "2026-06-02T09:00:00+02:00")
+        state = Path(repo.git("rev-parse", "--path-format=absolute", "--git-path",
+                              "framework-data-ai-attest.json"))
+
+        def attest(*args: str, cwd: Path | None = None, root: bool = True):
+            return subprocess.run([sys.executable, str(ATTEST),
+                                   *(["--root", str(repo.path)] if root else []), *args],
+                                  capture_output=True, text=True, cwd=cwd,
+                                  env={**os.environ, **_WORK_ENV})
+
+        texts = {d: (repo.path / d).read_text(encoding="utf-8") for d in docs}
+        r = attest("--all")
+        if r.returncode != 2 or "nothing is proposed" not in r.stderr:
+            problems.append(f"--all with nothing proposed: exit {r.returncode}, {r.stderr[-200:]!r}")
+        r = attest(docs[0], "--propose", "--scope", "the whole file, p")
+        if r.returncode or f"{ATTEST.resolve()}" not in r.stdout or "--all" not in r.stdout \
+                or "--root" in r.stdout.splitlines()[-1]:
+            problems.append(f"--propose did not print the person's command, its path written out "
+                            f"and no --root (exit {r.returncode}): {r.stdout[-300:]!r} "
+                            f"{r.stderr[-200:]!r}")
+        if docs[1] not in r.stdout or "not proposed" not in r.stdout:
+            problems.append(f"--propose did not name the living documents the branch changed and "
+                            f"not proposed: {r.stdout[-300:]!r}")
+        if any((repo.path / d).read_text(encoding="utf-8") != texts[d] for d in docs) \
+                or repo.git("status", "--porcelain") or not state.is_file():
+            problems.append("--propose wrote a document, left the tree changed, or kept nothing in "
+                            "the copy's git folder")
+        for args, why in (((docs[1], "--propose", "--scope", "the whole file, p"),
+                           "the sentence another document is proposed with"),
+                          ((docs[1], "--propose"), "--propose with no --scope"),
+                          (("--all", docs[1]), "--all with a document"),
+                          ((docs[1], "--propose", "--scope", "x", "--commit"),
+                           "--propose with --commit")):
+            r = attest(*args)
+            if r.returncode != 2:
+                problems.append(f"{why} was taken (exit {r.returncode})")
+        r = attest(docs[1], "--propose", "--scope", "§what only; not the rest")
+        if r.returncode:
+            problems.append(f"--propose of a second document (exit {r.returncode}): {r.stderr[-200:]!r}")
+        # The third is refused at its proposal as an attestation is: its text not committed.
+        repo.write(docs[2], _brief("s", "2026-06-01 09:00", body="It does three things."))
+        r = attest(docs[2], "--propose", "--scope", "the whole file, s")
+        if r.returncode != 2 or "differs from HEAD" not in r.stderr:
+            problems.append(f"--propose of a text not committed: exit {r.returncode}")
+        repo.commit("change the third again", "2026-06-03T09:00:00+02:00")
+        r = attest(docs[2], "--propose", "--scope", "the whole file, s")
+        # Then changed after its proposal: the sentence covers the text it was proposed on, and
+        # --all attests nothing.
+        repo.write(docs[2], _brief("s", "2026-06-01 09:00", body="It does four things."))
+        repo.commit("change the third after its proposal", "2026-06-04T09:00:00+02:00")
+        head = repo.git("rev-parse", "HEAD")
+        r = attest("--all", cwd=repo.path / "products", root=False)
+        if r.returncode != 2 or "changed after it was proposed" not in r.stderr \
+                or repo.git("rev-parse", "HEAD") != head or repo.git("status", "--porcelain"):
+            problems.append(f"--all with a text changed after its proposal attested something "
+                            f"(exit {r.returncode}): {r.stderr[-300:]!r}")
+        r = attest(docs[2], "--propose", "--scope", "the whole file, s, four things")
+        # From a folder of the copy, with nothing else typed: every document, one commit.
+        r = attest("--all", cwd=repo.path / "products", root=False)
+        files = set(repo.git("show", "--name-only", "--format=", "HEAD").split())
+        log = repo.git("log", "-1", "--format=%B")
+        stamps = set()
+        for d in docs:
+            meta, _, _ = _load(VALIDATE, "validate_for_attest_all").parse_front_matter(
+                (repo.path / d).read_text(encoding="utf-8"))
+            stamps.add(str(meta.get("last_review")))
+        if r.returncode or files != set(docs) or "Attest the readings of 3 documents" not in log \
+                or f"{docs[1]}: §what only; not the rest" not in log or len(stamps) != 1:
+            problems.append(f"--all did not attest the three documents at one instant in one "
+                            f"commit (exit {r.returncode}, {sorted(files)}, stamps {stamps}): "
+                            f"{r.stderr[-300:]!r} {log[:200]!r}")
+        if state.exists() or repo.git("status", "--porcelain"):
+            problems.append("--all left its proposals, or the tree changed")
+        if attest("--all").returncode != 2:
+            problems.append("--all run again attested what it had attested")
+        if {f["path"] for f in repo.findings("LC006")} & set(docs) \
+                or {f["path"] for f in repo.findings("LC008")} & set(docs):
+            problems.append("the documents --all attested report LC006 or LC008")
+        # A proposal of an earlier message, its document gone since: --all stays refused, and
+        # names --clear, which forgets every proposal and writes nothing else.
+        repo.write("products/t/PBR.md", _brief("t", "2026-06-01 09:00"))
+        repo.commit("a fourth", "2026-06-05T09:00:00+02:00")
+        attest("products/t/PBR.md", "--propose", "--scope", "the whole file, t")
+        repo.git("rm", "-q", "products/t/PBR.md")
+        repo.commit("the fourth goes", "2026-06-06T09:00:00+02:00")
+        head = repo.git("rev-parse", "HEAD")
+        r = attest("--all")
+        if r.returncode != 2 or "--clear" not in r.stderr:
+            problems.append(f"--all on a proposal whose document is gone: exit {r.returncode}, "
+                            f"or --clear not named: {r.stderr[-300:]!r}")
+        r = attest("--clear")
+        if r.returncode or state.exists() or repo.git("rev-parse", "HEAD") != head \
+                or repo.git("status", "--porcelain") or "products/t/PBR.md" not in r.stdout:
+            problems.append(f"--clear did not forget the proposals alone (exit {r.returncode}): "
+                            f"{r.stdout[-200:]!r}")
+        if attest("--clear", docs[0]).returncode != 2:
+            problems.append("--clear with a document was taken")
+        # Kept per copy: a worktree has its own proposals, and --all run in another copy names
+        # the one that holds them.
+        tree = Path(tmp) / "r-other"
+        repo.git("worktree", "add", "-q", "-b", "other", str(tree))
+        r = attest("--all", cwd=tree, root=False)
+        if r.returncode != 2 or "nothing is proposed" not in r.stderr:
+            problems.append(f"--all in another worktree found proposals not its own (exit "
+                            f"{r.returncode})")
+        repo.write(docs[0], _brief("p", "2026-06-01 09:00", body="It does five things."))
+        repo.commit("change p again", "2026-06-07T09:00:00+02:00")
+        attest(docs[0], "--propose", "--scope", "the whole file, p, five things")
+        r = attest("--all", cwd=tree, root=False)
+        if r.returncode != 2 or str(repo.path) not in r.stderr:
+            problems.append(f"--all in a copy with no proposals did not name the copy that holds "
+                            f"them: {r.stderr[-300:]!r}")
+    return problems
+
+
 @check("a retired code is never emitted, stays documented, and an annotation or a pin on it is told so")
 def _retired_codes():
     # A code that changed meaning under an annotation would make a reason written about one
@@ -19492,6 +19622,104 @@ def _passes_from_partial_landing():
         if log and not re.search(r"read: <commit> <?(whole|changed|fixes)", text):
             problems.append(f"{rel} does not give the log's line `read: <commit> "
                             "<whole|changed|fixes>`")
+    return problems
+
+
+# --- 4.17.0 passi 10 e 12: un'attestazione per ricongiungimento, la pulizia della copia ---
+
+@check("from the plugin's 4.17.0 a conflict all inside an attestation block takes the main line's side on a join's branch -- a thread merged in, the main line brought in by sync -- and the document is attested with the join's others by attest.py --all; a thread's sync keeps its own, and a hunk that mixes it with text stays a person's")
+def _join_attestation_conflict():
+    problems = []
+    x = _load(WORK, "work_for_d12")
+    block = lambda stamp, scope: [f"last_review: {stamp}", f"review_scope: {scope}"]
+    conflict = lambda ours, theirs: "\n".join(
+        ["---", "lifecycle: living", "<<<<<<< HEAD", *ours, "||||||| base",
+         "last_review: 2026-06-01 09:00", "=======", *theirs, ">>>>>>> theirs", "---", "", "# Doc",
+         ""])
+    ours, theirs = block("2026-06-02 10:00 +02:00", "ours"), block("2026-06-03 10:00 +02:00",
+                                                                   "theirs")
+    for side, want, words in ((None, ours, "this branch's"), ("ours", ours, "the main line's"),
+                              ("theirs", theirs, "the main line's")):
+        got, left, done = x.resolve(conflict(ours, theirs), "products/p/PBR.md", additive=True,
+                                    branch_ours=side != "ours", main_line=side)
+        if left or "\n".join(want) not in got or not any(words in d for d in done):
+            problems.append(f"main_line={side}: left {left}, said {done}, kept "
+                            f"{got.split('---')[1].strip()!r}: expected {want}")
+    mixed = conflict(ours + ["status: active"], theirs)
+    if x.resolve(mixed, "products/p/PBR.md", additive=True, main_line="theirs")[1] != 1:
+        problems.append("a hunk mixing the attestation block with a key was resolved: it is a "
+                        "person's")
+    since, _ = _partial_since()
+    if not since:
+        return problems + ["no version from which a join's review is committed act by act"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        a, tree, _ = _partial_world(tmp, since, since)
+        doc = "products/p/PBR.md"
+        # A living document on the main line, attested on both sides after the join opened, and
+        # its text changed on the join's branch: the merge `sync` makes is a version neither side
+        # had, which owes a reading where the project asks for one.
+        (a / "products" / "p").mkdir(parents=True, exist_ok=True)
+        (a / doc).write_text(_brief("p", "2026-06-01 09:00"), encoding="utf-8")
+        work = a / ".framework" / "work.yaml"
+        work.write_text(work.read_text(encoding="utf-8") + "rereading: required\n",
+                        encoding="utf-8")
+        _commit_all(a, "a brief")
+        _g(a, "push", "-q", "origin", "main")
+        rc, out = _work(tree, "sync", "--who", "Owner", "--no-push")
+        text = (a / doc).read_text(encoding="utf-8")
+        (a / doc).write_text(text.replace("last_review: 2026-06-01 09:00",
+                                          "last_review: 2026-06-03 10:00 +02:00\n"
+                                          "review_scope: the main line's reading", 1),
+                             encoding="utf-8")
+        _commit_all(a, "the main line attests the brief")
+        _g(a, "push", "-q", "origin", "main")
+        text = (tree / doc).read_text(encoding="utf-8")
+        (tree / doc).write_text(text.replace("last_review: 2026-06-01 09:00",
+                                             "last_review: 2026-06-02 10:00 +02:00\n"
+                                             "review_scope: the join's reading", 1)
+                                .replace("It does a thing.", "It does two things."),
+                                encoding="utf-8")
+        _commit_all(tree, "the join changes and attests the brief")
+        rc, out = _work(tree, "sync", "--who", "Owner", "--no-push")
+        got = (tree / doc).read_text(encoding="utf-8")
+        if rc or "<<<<<<<" in got or "the main line's reading" not in got \
+                or "It does two things." not in got or "the main line's" not in out:
+            problems.append(f"sync on a join's branch did not take the main line's attestation "
+                            f"block and keep the join's text (exit {rc}): {out[-400:]!r}")
+        if doc not in out or "attest.py --all" not in out:
+            problems.append(f"sync did not name the document among those owing a reading, with "
+                            f"the one command: {out[-400:]!r}")
+        r = subprocess.run([sys.executable, str(ATTEST), "--root", str(tree), doc, "--propose",
+                            "--scope", "the whole file, after the merge of the main line"],
+                           capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+        r2 = subprocess.run([sys.executable, str(ATTEST), "--all"], capture_output=True,
+                            text=True, cwd=tree, env={**os.environ, **_WORK_ENV})
+        last = _g(tree, "log", "-1", "--format=%s").stdout.strip()
+        if r.returncode or r2.returncode or last != f"Attest the reading of {doc}" \
+                or "after the merge of the main line" not in (tree / doc).read_text():
+            problems.append(f"the document was not attested by the join's one command: "
+                            f"{r.stderr[-200:]!r} {r2.stderr[-300:]!r} {last!r}")
+        # A thread's sync keeps its own block, as before.
+        _g(a, "checkout", "-q", "-b", "work/u", "origin/main")
+        text = (a / doc).read_text(encoding="utf-8")
+        (a / doc).write_text(text.replace("review_scope: the main line's reading",
+                                          "review_scope: the thread's reading", 1)
+                             .replace("2026-06-03 10:00", "2026-06-04 10:00", 1), encoding="utf-8")
+        _commit_all(a, "the thread attests")
+        _g(a, "checkout", "-q", "main")
+        (a / doc).write_text(text.replace("review_scope: the main line's reading",
+                                          "review_scope: a later reading", 1)
+                             .replace("2026-06-03 10:00", "2026-06-05 10:00", 1), encoding="utf-8")
+        _commit_all(a, "the main line attests again")
+        _g(a, "push", "-q", "origin", "main")
+        _g(a, "checkout", "-q", "work/u")
+        rc, out = _work(a, "sync", "--no-push")
+        got = (a / doc).read_text(encoding="utf-8")
+        if rc or "the thread's reading" not in got or "this branch's" not in out:
+            problems.append(f"a thread's sync did not keep its own attestation block (exit {rc}): "
+                            f"{out[-300:]!r}")
+        _g(a, "checkout", "-q", "main")
     return problems
 
 

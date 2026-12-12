@@ -74,7 +74,10 @@ and let the person attest. The person does it with
 the instant it runs at, with its offset, writes the sentence beside it, prints the commit whose text
 is being attested, and commits nothing; after the last one, `attest.py --commit` commits the
 attestations on their own, with a message made of each path and its sentence -- that, which writes
-no stamp, you run once the person has attested, in place of writing the commit by hand. **The
+no stamp, you run once the person has attested, in place of writing the commit by hand. From the
+plugin's 4.17.0 the person attests every document in one command, `attest.py --all`, run from the
+documentation's root, with the sentences you keep for it with `attest.py --propose`, which writes
+no stamp either. **The
 attestation you do not run.** The instant it writes is "already in the repository" only in the sense
 that a clock is; the fact it records is that a named person finished reading, and that is the fact
 no run can supply. This is the one place where the rule of *Fix directly, or propose* below does not

@@ -107,7 +107,8 @@ nothing of its own, and the main line in the same run; by a merge otherwise, and
 the next run. `sync` does each
 merge and resolves exactly three things: a file the generator writes whole, taken from the side
 merged in and regenerated; a conflict that lies entirely inside an attestation block, which keeps this
-branch's and is reread after; and lines both sides only added at one place of a Markdown body,
+branch's -- on a join's branch, from the plugin's 4.17.0, the main line's -- and is reread after;
+and lines both sides only added at one place of a Markdown body,
 all kept, this branch's first. In the additive mode, when the main line comes in, two more: keys
 both sides added to one map of the front matter, all kept; and lines a thread only added to an
 open register, put back over what the main line changed, where they stand by themselves -- see
@@ -3696,7 +3697,7 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
             git(tree, "merge", "--abort", check=False)
             v.refuse(f"the merge of {name} stopped: {(r.stderr or r.stdout).strip()[-300:]}")
         root = tree / where if where else tree
-        left = _settle(p, root, tree, where, True, branch_ours=False)
+        left = _settle(p, root, tree, where, True, branch_ours=False, main_line="ours")
         if left:
             say(f"\n{name}: left for a person: {', '.join(left)}. Resolve them in {tree}, "
                 "`git add` them and `git commit` -- the message is ready, and it names the thread "
@@ -5994,7 +5995,8 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
                         "merge", "--no-ff", "--no-commit", "-m", msg, sha, check=False)
                 if r.returncode and not git(tree, "ls-files", "-u").stdout.strip():
                     raise _Stopped(c, subject, (r.stderr or r.stdout).strip()[-300:], [])
-                rest = _settle(p, top, tree, where, True, branch_ours=c in mains)
+                rest = _settle(p, top, tree, where, True, branch_ours=c in mains,
+                               main_line="theirs" if c in mains else "ours")
                 if rest:
                     raise _Stopped(c, subject, "a merge whose conflicts a person settles", rest)
                 _regenerate(top)
@@ -6084,7 +6086,7 @@ def _resume_built(p: Project, who: str, args, roles: dict, n: int, tip: str, mar
             if r.returncode and not git(tree, "ls-files", "-u").stdout.strip():
                 raise _Stopped(None, f"the merge of {p.base}", (r.stderr or r.stdout).strip()[-300:],
                                [])
-            rest = _settle(p, top, tree, where, True, branch_ours=True)
+            rest = _settle(p, top, tree, where, True, branch_ours=True, main_line="theirs")
             if rest:
                 raise _Stopped(None, f"the merge of {p.base}", "a merge whose conflicts a person "
                                "settles", rest)
@@ -6642,8 +6644,9 @@ def _owed(root: Path, merge: str) -> None:
     owed = sorted({f["path"] for f in found if f["code"] == "LC006" and merge[:12] in f["message"]})
     if owed:
         say("The merge produced a version of these living documents that neither side had, "
-            "and a merge records no reading: reread each, have it attested with attest.py, and "
-            f"commit the attestations on their own with `attest.py --commit`: {', '.join(owed)}.")
+            "and a merge records no reading: reread each, and have them attested in one command "
+            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all`, "
+            f"which commits them on their own: {', '.join(owed)}.")
 
 
 def _pinned_options(p: Project, args) -> None:
@@ -6884,7 +6887,7 @@ def _front_matter_reads(text: str) -> bool:
 
 
 def resolve(text: str, rel: str, additive: bool = False,
-            branch_ours: bool = True) -> tuple[str, int, list[str]]:
+            branch_ours: bool = True, main_line: str | None = None) -> tuple[str, int, list[str]]:
     """Resolve the hunks of one file that are mechanical. Returns the text, how many hunks
     are left for a person, and one line per hunk saying what was done with it. Raises
     `Unreadable` for markers it cannot parse, and the file is then left whole for a person.
@@ -6894,7 +6897,13 @@ def resolve(text: str, rel: str, additive: bool = False,
     added are put back over what the main line changed, where they stand by themselves (see
     `_thread_added`). Either one holds only if the front matter it leaves reads as YAML with
     every key written once; otherwise the file is resolved without them. `branch_ours` says
-    which side is the thread: `ours` in `sync`, `theirs` in a join, where the main line is."""
+    which side is the thread: `ours` in `sync`, `theirs` in a join, where the main line is.
+
+    `main_line`, in a merge on a join's branch, the side -- `ours` or `theirs` -- that is the
+    main line, or the join's branch built on it: a conflict all inside an attestation block takes
+    that side's (from the plugin's 4.17.0, D12), and the document is reread after the merge with
+    the join's others, in its one attestation (`attest.py --all`). Elsewhere, `None`, this
+    branch's, as before."""
     parts = _hunks(text)
     ours = "\n".join(l for p in parts for l in ([p] if isinstance(p, str) else p["ours"]))
     ours_lines = ours.split("\n")
@@ -6923,7 +6932,11 @@ def resolve(text: str, rel: str, additive: bool = False,
         thread = (_thread_added(p, branch_ours, start, inside_fm, ours_lines, after)
                   if additive and register else None)
         if inside_fm and all(_attestation_part(p[k]) for k in ("ours", "base", "theirs")):
-            chosen, why = p["ours"], "attestation block: this branch's, to be reread after the merge"
+            chosen, why = ((p[main_line], "attestation block: the main line's; the document is "
+                            "reread after the merge, in the join's one attestation")
+                           if main_line else
+                           (p["ours"], "attestation block: this branch's, to be reread after the "
+                                       "merge"))
         elif any(a < start < b for a, b in regions):
             chosen, why = p["theirs"], "generated region: the side merged in, regenerated after"
         elif (rel.endswith(".md") and start >= hi and not p["base"]
@@ -6954,7 +6967,8 @@ def resolve(text: str, rel: str, additive: bool = False,
         at += len(p["ours"])
         done.append(f"line {start + 1}: {why}")
     if ruled and not _front_matter_reads("\n".join(probe)):
-        return resolve(text, rel)        # the two rules left keys twice: a person reads it
+        # The two rules left keys twice: a person reads it.
+        return resolve(text, rel, main_line=main_line)
     return "\n".join(out), left, done
 
 
@@ -7005,10 +7019,11 @@ def _unreserved(p: Project, name: str, sha: str) -> list[str]:
 
 
 def _settle(p: Project, root: Path, top: Path, where: str, additive: bool,
-            branch_ours: bool) -> list[str]:
+            branch_ours: bool, main_line: str | None = None) -> list[str]:
     """Resolve what is mechanical in the merge in progress in `top`, and stage it: the files
     left for a person. `branch_ours` says which side is the thread -- this branch in `sync`, the
-    side merged in at a join."""
+    side merged in at a join; `main_line`, on a join's branch, which side is the main line, whose
+    attestation block a conflict all inside one takes (`resolve`)."""
     left_files: list[str] = []
     unmerged = git(top, "ls-files", "-u", "-z").stdout
     stages: dict[str, set[str]] = {}
@@ -7051,7 +7066,8 @@ def _settle(p: Project, root: Path, top: Path, where: str, additive: bool,
                 # `binary`), a change of mode, markers of another size. Never this branch's
                 # by default.
                 raise Unreadable("in conflict and without markers")
-            resolved, left, done = resolve(text, rel, additive=additive, branch_ours=branch_ours)
+            resolved, left, done = resolve(text, rel, additive=additive, branch_ours=branch_ours,
+                                           main_line=main_line)
         except UnicodeDecodeError:
             left_files.append(rel)
             say(f"{rel}: not text, left for a person.")
@@ -7218,7 +7234,11 @@ def cmd_sync(p: Project, args) -> int:
             target.unlink(missing_ok=True)
             v.refuse(f"the merge stopped: {(r.stderr or r.stdout).strip()}")
 
-        left_files += _settle(p, p.root, top, where, additive, branch_ours=True)
+        # On a join's branch the main line coming in is the side whose attestation block a
+        # conflict all inside one takes (4.17.0, D12); a thread keeps its own, as before.
+        joining = into == p.base and branch[len(p.prefix):].startswith(B.JOIN)
+        left_files += _settle(p, p.root, top, where, additive, branch_ours=True,
+                              main_line="theirs" if joining else None)
     else:
         # Only the merge `sync` started, with the refusal of a shared number.
         incoming = git(p.root, "rev-parse", "MERGE_HEAD").stdout.strip()
@@ -7295,8 +7315,9 @@ def cmd_sync(p: Project, args) -> int:
     owed = sorted({f["path"] for f in found if f["code"] == "LC006" and merge[:12] in f["message"]})
     if owed:
         say("The merge produced a version of these living documents that neither side had, "
-            "and a merge records no reading: reread each, have it attested with attest.py, and "
-            f"commit the attestations on their own with `attest.py --commit`: {', '.join(owed)}.")
+            "and a merge records no reading: reread each, and have them attested in one command "
+            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all`, "
+            f"which commits them on their own: {', '.join(owed)}.")
     if not args.no_push:
         outcome, said = p.push([f"refs/heads/{branch}:refs/heads/{branch}"],
                                {f"refs/heads/{branch}": merge})

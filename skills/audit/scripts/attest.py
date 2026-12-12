@@ -4,6 +4,9 @@
     python3 attest.py --root path/to/project products/atlas/PBR.md --scope "the whole file"
     python3 attest.py --root . OPEN.md --scope "the two entries of §3 changed today; not §1, §2 or §4"
     python3 attest.py --root . --commit
+    python3 attest.py --root . products/atlas/PBR.md --propose --scope "the whole file"  # a run
+    python3 attest.py --all                       # the person: every proposal, in one command
+    python3 attest.py --clear                     # a run: the proposals of this copy forgotten
 
 THE PROCEDURE IT BELONGS TO, IN THREE STEPS. Commit the content. Run this, once per document
 you have reread, with one sentence per document saying what the reading covered. Commit the
@@ -48,6 +51,23 @@ alone is the exception, and the reason it exists: it writes no stamp, so the ses
 to write that commit by hand runs it, once the person has attested -- the script does not tell
 their stamp from anybody else's.
 
+ONE COMMAND FOR EVERY DOCUMENT, from the plugin's 4.17.0. A join that brings five to thirteen
+documents asked for as many commands, each with two absolute paths and a sentence between
+quotes, which broke when pasted. `--propose` is the run's, and writes no stamp either: with a
+document and `--scope`, it makes every check an attestation would make, and keeps the sentence
+with a fingerprint of the text it covers in this copy's git folder (`git rev-parse --git-path
+framework-data-ai-attest.json`, one file per worktree, which no commit carries and removing the
+worktree removes); a sentence another document of the same copy is proposed with is refused,
+since `LC008` would report it shared. `--all` is the person's: run from the documentation's root,
+or any folder of that copy, with nothing else to type, it attests every document proposed there,
+at one instant, each with its sentence, and commits them on their own as `--commit` does -- or
+none, where one of them would be refused, or its text changed after it was proposed, which binds
+the reading to the text the proposal printed. It then says the living documents the branch
+changed since it left the main line that it did not attest, and forgets what it attested.
+`--clear`, the run's too, forgets every proposal of the copy, writing nothing else: a run begins
+each message that proposes with it, so that `--all` never stamps a document proposed by an
+earlier message and not in front of the person, nor stays refused on one nobody reads any more.
+
 Requires the same environment as `validate.py`, whose helpers it uses.
 """
 
@@ -55,7 +75,11 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import hashlib
+import json
+import os
 import re
+import shlex
 import sys
 import textwrap
 from datetime import datetime
@@ -232,8 +256,340 @@ def commit_attestations(root: Path, repo: v.Repository) -> None:
               + ", ".join(others) + ".")
 
 
+class Refused(Exception):
+    """A document this run does not attest, with the sentence that says why."""
+
+
+def located(root: Path, doc: Path, scope: str) -> tuple[Path, str]:
+    """The document and its path from the root, where it is a file under the root and the
+    sentence is not empty: what is refused before the history is read."""
+    doc = doc if doc.is_absolute() else root / doc
+    doc = doc.resolve()
+    try:
+        rel = doc.relative_to(root).as_posix()
+    except ValueError:
+        raise Refused(f"{doc} is not under {root}.")
+    if not doc.is_file():
+        raise Refused(f"{rel}: no such file under {root}.")
+    if not scope:
+        raise Refused("`--scope` is empty. The sentence is the attestation: what did the reading "
+                      "cover, and what did it not? Without it the stamp is a stamp, and `LC008` "
+                      "says so.")
+    return doc, rel
+
+
+def checked(root: Path, repo: v.Repository, doc: Path, scope: str) -> tuple[str, str, str]:
+    """The document's path from the root, its text and its committed text, once every refusal
+    of an attestation has passed: the same for one document, for a proposal and for `--all`,
+    so that what is proposed is what would be attested."""
+    doc, rel = located(root, doc, scope)
+    text = doc.read_text(encoding="utf-8")
+    meta, _, err = v.parse_front_matter(text)
+    if err or meta is None:
+        raise Refused(f"{rel}: {err or 'no front matter'}. Only a living document is attested.")
+    if meta.get("lifecycle") != "living":
+        raise Refused(f"{rel} is `{meta.get('lifecycle')}`, not `living`. An immutable is not "
+                      "reviewed, it is superseded; there is nothing to attest.")
+    if not repo.is_tracked(rel):
+        raise Refused(f"{rel} is not tracked. Commit the content first: the reading is attested "
+                      "over the text as committed, and this file has no committed text.")
+    head = repo.blob("HEAD", rel)
+    if head is None:
+        raise Refused(f"{rel} is tracked but has no committed version. Commit the content first.")
+    staged = repo.blob("", rel)          # `:path` is the index
+    for where, version in (("the working tree", text), ("the index", staged)):
+        if version is not None and v.split_attestation(version)[0] != v.split_attestation(head)[0]:
+            raise Refused(f"{rel}: the attested text in {where} differs from HEAD. Commit the "
+                          "content first, then attest. The instant written here covers the text "
+                          "as committed and nothing else; a commit carrying both the change and "
+                          "the stamp is counted by `LC006` as a change, correctly.")
+    if same_sentence(meta.get("review_scope"), scope):
+        raise Refused(f"{rel}: `--scope` is the sentence already there. `LC008` would report the "
+                      "note copied forward, because the same sentence describes two readings. A "
+                      "reading that covered the same parts still happened at another time, over "
+                      "text that had a chance to change: say so in the sentence.")
+    return rel, text, head
+
+
+def same_sentence(a, b) -> bool:
+    return " ".join(str(a or "").split()).casefold() == " ".join(str(b or "").split()).casefold()
+
+
+def write_stamp(root: Path, rel: str, text: str, stamp: str, scope: str) -> str:
+    """The attestation written into the document, in its own line endings; the new text."""
+    doc = root / rel
+    new_text = rewrite(text, stamp, scope)
+    # The file's own line endings, on every platform: written with the platform's, a document
+    # saved with Windows line endings came back with Linux ones, and one with Linux ones with
+    # Windows ones on Windows -- the whole file changed, and called an attestation.
+    newline = "\r\n" if b"\r\n" in doc.read_bytes() else "\n"
+    doc.write_bytes(new_text.replace("\n", newline).encode("utf-8"))
+    return new_text
+
+
+def said_written(rel: str, text: str, new_text: str, attests) -> None:
+    diff = difflib.unified_diff(text.split("\n"), new_text.split("\n"),
+                                fromfile=f"a/{rel}", tofile=f"b/{rel}", lineterm="")
+    print("\n".join(diff))
+    if attests is not None:
+        sha, when, what = attests
+        print(f"\n{rel}: attests the text as of commit {sha[:12]} "
+              f"({when:%Y-%m-%d %H:%M} {v._offset(when)}), which {what}. The commit is not "
+              "written into the document: the attestation commit and its parent carry it.")
+
+
+def now_stamp() -> str:
+    now = datetime.now().astimezone().replace(second=0, microsecond=0)
+    return f"{now:%Y-%m-%d %H:%M} {v._offset(now)}"
+
+
+# The proposals of a copy (4.17.0): in its git folder, one file per worktree, which no commit
+# carries and nobody reads but this script -- `sync` keeps its own record the same way.
+PROPOSALS = "framework-data-ai-attest.json"
+
+
+def proposals_file(root: Path) -> Path:
+    r = v._git(["rev-parse", "--path-format=absolute", "--git-path", PROPOSALS], root)
+    if r is None or r.returncode != 0 or not r.stdout.strip():
+        v.refuse(f"{root} is not inside a git repository: a proposal is kept in the copy's git "
+                 "folder, and the attestation is bound to the commit that will carry it.")
+    return Path(r.stdout.strip())
+
+
+def read_proposals(path: Path) -> dict:
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return {}
+    except (OSError, ValueError):
+        v.refuse(f"{path} does not read: the proposals of this copy are lost. Have each "
+                 "document proposed again (`--propose`), then `--all`.")
+    return data if isinstance(data, dict) else {}
+
+
+def write_proposals(path: Path, data: dict) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_name(path.name + ".part")
+    part.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    os.replace(part, path)
+
+
+def fingerprint(text: str, rel: str) -> str:
+    """What a reading of `rel` vouches for, as `LC006` reads it, in one value."""
+    return hashlib.sha256(v.attested_text(text, rel).encode("utf-8")).hexdigest()
+
+
+def current_branch(root: Path) -> str:
+    r = v._git(["rev-parse", "--abbrev-ref", "HEAD"], root)
+    return r.stdout.strip() if r is not None and r.returncode == 0 else ""
+
+
+def left_out(root: Path, repo: v.Repository, attested: set[str]) -> list[str]:
+    """The living documents whose attested text this branch changed since it left the main line
+    (`origin/main`, else `main`), and that are not in `attested`: said, never refused -- where
+    `rereading: optional` holds, a join's text owes no reading."""
+    for ref in ("refs/remotes/origin/main", "refs/heads/main"):
+        base = v._git(["merge-base", ref, "HEAD"], root)
+        if base is not None and base.returncode == 0 and base.stdout.strip():
+            break
+    else:
+        return []
+    base_sha = base.stdout.strip()
+    changed = v._git(["diff", "--name-only", "-z", "--relative", "--no-renames", base_sha,
+                      "HEAD"], root, repo.plain)
+    if changed is None or changed.returncode != 0:
+        return []
+    out = []
+    for rel in sorted(r for r in changed.stdout.split("\0") if r):
+        if rel in attested or not rel.endswith((".md", ".yaml", ".yml")):
+            continue
+        head = repo.blob("HEAD", rel)
+        if head is None:
+            continue
+        meta, _, err = v.parse_front_matter(head)
+        if err or meta is None or meta.get("lifecycle") != "living":
+            continue
+        before = repo.blob(base_sha, rel)
+        if before is None or v.attested_text(before, rel) != v.attested_text(head, rel):
+            out.append(rel)
+    return out
+
+
+def copies_with_proposals(start: Path, path: Path) -> list[str]:
+    """The other worktrees of the repository `start` is in that hold proposals: where `--all`
+    run in the wrong copy finds nothing, it names them."""
+    r = v._git(["worktree", "list", "--porcelain"], start)
+    if r is None or r.returncode != 0:
+        return []
+    out = []
+    for row in r.stdout.splitlines():
+        if not row.startswith("worktree "):
+            continue
+        there = Path(row[len("worktree "):])
+        g = v._git(["rev-parse", "--path-format=absolute", "--git-path", PROPOSALS], there)
+        if g is not None and g.returncode == 0 and g.stdout.strip() \
+                and Path(g.stdout.strip()) != path and Path(g.stdout.strip()).is_file():
+            out.append(str(there))
+    return out
+
+
+def clear(root: Path) -> int:
+    """`--clear`: the run's. Every proposal of this copy forgotten; nothing else written."""
+    path = proposals_file(root)
+    names = sorted((read_proposals(path).get("proposed") or {})) if path.exists() else []
+    path.unlink(missing_ok=True)
+    print(f"Forgotten, proposed in this copy: {', '.join(names)}." if names else
+          "Nothing was proposed in this copy.")
+    return 0
+
+
+def command_for_all(root: Path) -> str:
+    """The person's one command: the script's own path, already resolved, and nothing to say
+    where -- it is run from the documentation's root, or any folder of that copy."""
+    return f"python3 {shlex.quote(str(Path(__file__).resolve()))} --all"
+
+
+def propose(root: Path, doc: Path, scope: str) -> int:
+    """`--propose`: the run's. Every refusal of an attestation, then the sentence kept with the
+    fingerprint of the text it covers; nothing written in the document, nothing committed."""
+    repo = repository(root)
+    if repo is None:
+        v.refuse(f"{root} is not inside a git repository. The instant written here is bound "
+                 "to the commit that will carry it, and there is no history for that commit "
+                 "to enter.")
+    refuse_in_a_merge(root)
+    try:
+        rel, _, head = checked(root, repo, doc, scope)
+    except Refused as e:
+        v.refuse(str(e))
+    path = proposals_file(root)
+    data = read_proposals(path)
+    branch = current_branch(root)
+    dropped = ""
+    if data and (data.get("root") != str(root) or data.get("branch") != branch):
+        dropped = (f"The proposals kept for {data.get('branch') or 'another branch'} in "
+                   f"{data.get('root')} are dropped: a copy keeps the proposals of one branch "
+                   "and one root.")
+        data = {}
+    proposed = data.get("proposed") if isinstance(data.get("proposed"), dict) else {}
+    twin = next((r for r, e in proposed.items()
+                 if r != rel and same_sentence((e or {}).get("scope"), scope)), None)
+    if twin:
+        v.refuse(f"{rel}: `--scope` is the sentence {twin} is proposed with. `LC008` would report "
+                 "the note shared across the documents one commit attests: each reading says "
+                 "what it covered of its own document.")
+    proposed[rel] = {"scope": scope, "text": fingerprint(head, rel),
+                     "commit": (v._git(["rev-parse", "HEAD"], root).stdout.strip())}
+    write_proposals(path, {"root": str(root), "branch": branch, "proposed": proposed})
+    names = sorted(proposed)
+    others = left_out(root, repo, set(proposed))
+    repo.close()
+    if dropped:
+        print(dropped)
+    print(f"{rel}: proposed, with the sentence `{scope}`. Nothing is written in the document "
+          "and nothing is committed: the person attests.")
+    print(f"Proposed in this copy, {len(names)}: {', '.join(names)}.")
+    if others:
+        print("Changed on this branch since it left the main line, living, and not proposed: "
+              f"{', '.join(others)}.")
+    print(f"The person attests them all, each with its sentence, by one command run in {root}: "
+          f"{command_for_all(root)}")
+    return 0
+
+
+def attest_all(start: Path) -> int:
+    """`--all`: the person's. Every document proposed in this copy, or none."""
+    path = proposals_file(start)
+    data = read_proposals(path)
+    proposed = data.get("proposed") if isinstance(data.get("proposed"), dict) else {}
+    if not proposed:
+        elsewhere = copies_with_proposals(start, path)
+        v.refuse("nothing is proposed in this copy: the session proposes each document it asks "
+                 "you to reread (`--propose`), in the copy where you run this."
+                 + (" Proposals wait in " + ", ".join(elsewhere) + ": run it there, `cd` to that "
+                    "folder first." if elsewhere else ""))
+    root = Path(str(data.get("root") or ""))
+    if not root.is_dir() or proposals_file(root) != path:
+        v.refuse(f"the proposals of this copy name {root} as the documentation, which is not "
+                 "here any more: have each document proposed again, then `--all`.")
+    repo = repository(root)
+    if repo is None:
+        v.refuse(f"{root} is not inside a git repository.")
+    refuse_in_a_merge(root)
+    branch = current_branch(root)
+    if data.get("branch") != branch:
+        v.refuse(f"the documents were proposed on {data.get('branch')}, and this copy is on "
+                 f"{branch}: what they say was read is not this branch's. Nothing is attested.")
+    problems: list[str] = []
+    ready: list[tuple[str, str, str, str]] = []
+    done: list[str] = []
+    written: list[str] = []
+    for rel, entry in sorted(proposed.items()):
+        scope = " ".join(str((entry or {}).get("scope") or "").split())
+        try:
+            text = (root / rel).read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            text = None
+        meta = v.parse_front_matter(text)[0] if text is not None else None
+        head = repo.blob("HEAD", rel)
+        if (meta is not None and head is not None and same_sentence(meta.get("review_scope"), scope)
+                and v.split_attestation(text)[0] == v.split_attestation(head)[0]):
+            # Attested since with this sentence: committed, or written by a run of this command
+            # whose commit git refused, which this one commits.
+            (done if text == head else written).append(rel)
+            continue
+        try:
+            rel, text, head = checked(root, repo, Path(rel), scope)
+        except Refused as e:
+            problems.append(str(e))
+            continue
+        if fingerprint(head, rel) != (entry or {}).get("text"):
+            problems.append(f"{rel}: its text changed after it was proposed, and the sentence "
+                            "covers the text the proposal printed. The session prints it again "
+                            "and proposes it again.")
+            continue
+        ready.append((rel, text, head, scope))
+    seen: dict[str, str] = {}
+    for rel, _, _, scope in ready:
+        key = " ".join(scope.split()).casefold()
+        if key in seen:
+            problems.append(f"{rel} and {seen[key]} are proposed with one sentence, which `LC008` "
+                            "reports shared.")
+        seen.setdefault(key, rel)
+    if problems:
+        v.refuse("nothing is attested, since one refusal stops them all:\n  - "
+                 + "\n  - ".join(problems)
+                 + "\nThe session proposes again what changed -- or, a proposal nobody reads any "
+                   "more, forgets them all with `attest.py --clear` and proposes those of the "
+                   "message in front of you.")
+    stamp = now_stamp()
+    for rel, text, _, scope in ready:
+        said_written(rel, text, write_stamp(root, rel, text, stamp, scope),
+                     content_commit(repo, rel))
+    if done:
+        print(f"Attested already with the sentence proposed, and committed: {', '.join(done)}.")
+    if written:
+        print(f"Attested already with the sentence proposed, and committed now: "
+              f"{', '.join(written)}.")
+    repo.close()
+    if ready or written:
+        repo = repository(root)
+        commit_attestations(root, repo)
+        repo.close()
+    path.unlink(missing_ok=True)
+    repo = repository(root)
+    others = left_out(root, repo, set(proposed))
+    repo.close()
+    if others:
+        print("Changed on this branch since it left the main line, living, and not attested "
+              f"here: {', '.join(others)}. Where one owes a reading -- `LC006` names it --, the "
+              "session proposes it, and this command attests it.")
+    return 0
+
+
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Attest a reading of a living document")
+    ap = argparse.ArgumentParser(description="Attest a reading of a living document",
+                                 allow_abbrev=False)
     ap.add_argument("--root", default=".", type=Path,
                     help="the project being attested, not the framework")
     ap.add_argument("document", type=Path, nargs="?",
@@ -243,11 +599,34 @@ def main() -> int:
     ap.add_argument("--commit", action="store_true",
                     help="commit, on their own, the attestations written and not committed, "
                          "with a message made of their paths and sentences")
+    ap.add_argument("--propose", action="store_true",
+                    help="with a document and --scope: keep the sentence for the person's "
+                         "--all, after every check an attestation makes; writes no stamp")
+    ap.add_argument("--all", action="store_true", dest="every",
+                    help="attest every document proposed in this copy, each with its sentence, "
+                         "and commit them on their own: the person's one command")
+    ap.add_argument("--clear", action="store_true",
+                    help="forget every proposal of this copy; writes nothing else")
     args = ap.parse_args()
 
     root = args.root.resolve()
     if not root.is_dir():
         v.refuse(f"{root}: no such directory. `--root` is the project being attested.")
+    if args.clear:
+        if args.document is not None or args.scope is not None or args.commit or args.propose \
+                or args.every:
+            ap.error("--clear goes alone: it forgets the proposals of this copy")
+        return clear(root)
+    if args.every:
+        if args.document is not None or args.scope is not None or args.commit or args.propose:
+            ap.error("--all goes alone: it attests what was proposed in this copy")
+        return attest_all(root)
+    if args.propose:
+        if args.document is None or args.scope is None:
+            ap.error("--propose goes with a document and its --scope")
+        if args.commit:
+            ap.error("--propose writes no stamp, and there is nothing to commit")
+        return propose(root, args.document, " ".join(args.scope.split()))
     if args.document is None:
         if not args.commit:
             ap.error("a document with --scope, or --commit")
@@ -262,19 +641,11 @@ def main() -> int:
         return 0
     if args.scope is None:
         ap.error("--scope is required with a document")
-    doc = args.document if args.document.is_absolute() else root / args.document
-    doc = doc.resolve()
-    try:
-        rel = doc.relative_to(root).as_posix()
-    except ValueError:
-        v.refuse(f"{doc} is not under {root}.")
-    if not doc.is_file():
-        v.refuse(f"{rel}: no such file under {root}.")
     scope = " ".join(args.scope.split())
-    if not scope:
-        v.refuse("`--scope` is empty. The sentence is the attestation: what did the reading "
-                 "cover, and what did it not? Without it the stamp is a stamp, and `LC008` "
-                 "says so.")
+    try:
+        located(root, args.document, scope)
+    except Refused as e:
+        v.refuse(str(e))
 
     repo = repository(root)
     if repo is None:
@@ -284,51 +655,16 @@ def main() -> int:
 
     refuse_in_a_merge(root)
 
-    text = doc.read_text(encoding="utf-8")
-    meta, _, err = v.parse_front_matter(text)
-    if err or meta is None:
-        v.refuse(f"{rel}: {err or 'no front matter'}. Only a living document is attested.")
-    if meta.get("lifecycle") != "living":
-        v.refuse(f"{rel} is `{meta.get('lifecycle')}`, not `living`. An immutable is not "
-                 "reviewed, it is superseded; there is nothing to attest.")
-    if not repo.is_tracked(rel):
-        v.refuse(f"{rel} is not tracked. Commit the content first: the reading is attested "
-                 "over the text as committed, and this file has no committed text.")
-    head = repo.blob("HEAD", rel)
-    if head is None:
-        v.refuse(f"{rel} is tracked but has no committed version. Commit the content first.")
-    staged = repo.blob("", rel)          # `:path` is the index
-    for where, version in (("the working tree", text), ("the index", staged)):
-        if version is not None and v.split_attestation(version)[0] != v.split_attestation(head)[0]:
-            v.refuse(f"{rel}: the attested text in {where} differs from HEAD. Commit the "
-                     "content first, then attest. The instant written here covers the text as "
-                     "committed and nothing else; a commit carrying both the change and the "
-                     "stamp is counted by `LC006` as a change, correctly.")
-    if " ".join(str(meta.get("review_scope") or "").split()).casefold() == scope.casefold():
-        v.refuse(f"{rel}: `--scope` is the sentence already there. `LC008` would report the "
-                 "note copied forward, because the same sentence describes two readings. A "
-                 "reading that covered the same parts still happened at another time, over "
-                 "text that had a chance to change: say so in the sentence.")
+    try:
+        rel, text, _ = checked(root, repo, args.document, scope)
+    except Refused as e:
+        v.refuse(str(e))
 
     attests = content_commit(repo, rel)
-    now = datetime.now().astimezone().replace(second=0, microsecond=0)
-    stamp = f"{now:%Y-%m-%d %H:%M} {v._offset(now)}"
-    new_text = rewrite(text, stamp, scope)
-    # The file's own line endings, on every platform: written with the platform's, a document
-    # saved with Windows line endings came back with Linux ones, and one with Linux ones with
-    # Windows ones on Windows -- the whole file changed, and called an attestation.
-    newline = "\r\n" if b"\r\n" in doc.read_bytes() else "\n"
-    doc.write_bytes(new_text.replace("\n", newline).encode("utf-8"))
+    new_text = write_stamp(root, rel, text, now_stamp(), scope)
     repo.close()
 
-    diff = difflib.unified_diff(text.split("\n"), new_text.split("\n"),
-                                fromfile=f"a/{rel}", tofile=f"b/{rel}", lineterm="")
-    print("\n".join(diff))
-    if attests is not None:
-        sha, when, what = attests
-        print(f"\n{rel}: attests the text as of commit {sha[:12]} "
-              f"({when:%Y-%m-%d %H:%M} {v._offset(when)}), which {what}. The commit is not "
-              "written into the document: the attestation commit and its parent carry it.")
+    said_written(rel, text, new_text, attests)
     if args.commit:
         repo = repository(root)
         commit_attestations(root, repo)

@@ -123,7 +123,9 @@ true. A run can say which documents it read and offer, for each, the sentence th
 `review_scope`; a person attests, with `skills/audit/scripts/attest.py`, which writes the
 instant it runs at and the sentence. **You do not run that command to attest either** --
 `--commit` alone, which writes no stamp and commits on their own the attestations a person
-wrote, is yours to run once they have, in place of writing that commit by hand --, and the
+wrote, is yours to run once they have, in place of writing that commit by hand, and from the
+plugin's 4.17.0 `--propose`, which writes no stamp either and keeps the sentence you offer for
+the person's one command, `--all` --, and the
 rule in `routing-table.md §5`
 about values the repository already contains does not reach it: the clock is in the
 repository, the reading is not. The rule used to read
@@ -151,16 +153,30 @@ last two blocks. For each document, in this order:
    renamed file and, at a merge that kept one side's line, names that side's commit. The birth is
    included, since `start` writes `last_review` when a document is born. A document with no `last_review` has nothing to compare
    with, and the block says so. Changes to the generated region do not count;
-4. the sentence for `review_scope`;
-5. the command to paste, with `python3` and the absolute path of the script:
-   `python3 '<plugin>/skills/audit/scripts/attest.py' --root '<root>' '<document>' --scope
-   '<sentence>'`, every argument between single quotes and each `'` in it written `'\''`, so that
-   a POSIX shell takes it as it is -- a name with a space would split, and between double quotes a
-   sentence of this framework would have what it holds between backticks run and a `$` expanded,
-   and record a reading nobody made --; and, after the last one, `attest.py --commit`, which you
-   run once the person has attested. The
-   commit whose text is attested is not in the message: `attest.py` prints it when the person runs
-   it.
+4. the sentence for `review_scope`.
+
+Before the message, from the plugin's 4.17.0, forget what the copy kept for an earlier one,
+`python3 '<plugin>/skills/audit/scripts/attest.py' --root '<root>' --clear`, so that the person's
+command stamps only the documents in front of them; then keep each sentence for that command:
+`python3 '<plugin>/skills/audit/scripts/attest.py' --root '<root>' '<document>' --propose --scope
+'<sentence>'`, every argument between single quotes and each `'` in it written `'\''`, so that a
+POSIX shell takes it as it is -- a name with a space would split, and between double quotes a
+sentence of this framework would have what it holds between backticks run and a `$` expanded,
+and record a reading nobody made --. It refuses what an attestation would refuse, writes no
+stamp, and keeps the sentence, with a fingerprint of the text it covers, in this copy's git
+folder.
+
+The block ends with one command for every document, which the person runs: the one `--propose`
+prints, `python3 '<path of attest.py>' --all`, its path written out and nothing else -- no
+`--root`, no `$F` nor any variable a `!` in the session would not carry --, run from the
+documentation's root, with `!` in this session or in a terminal in that folder; where this session
+did not start in that copy, the line begins with `cd '<root>' &&`. It attests every
+document proposed in this copy at one instant, each with its sentence, commits them on their own,
+and says the living documents the branch changed that it left out -- or attests none, where one
+would be refused or its text changed after it was proposed: print that one again and propose it
+again. The command for one document, `--root`, the document and `--scope`, still works, with
+`attest.py --commit` after the last, which you run once the person has attested. The commit whose
+text is attested is not in the message: `attest.py` prints it when the person runs it.
 
 The text is printed again even where it already appears higher up in the conversation: this is
 the message the person has in front of them when attesting. Nothing else changes: you do not run

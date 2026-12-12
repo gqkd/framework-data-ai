@@ -960,7 +960,14 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    person no longer takes here has its cascade taken back as at step 4, by the revert of its
    commit, before this one -- from 4.16.0 pinned, or no version that reads, by
    `join --drop-act`, a removal with the passes spent, and its whole pass (step 4) --.
-6. **The check, and the landing.** `check` once more; then `join --finish --who "<name>"
+6. **The check, and the landing.** `check` once more; where a document of the join owes a
+   reading -- `rereading: required`, or a merge `join` or `sync` says produced a version neither
+   side had --, one attestation for them all, before the signature, since an attestation after it
+   is a commit `--merge` refuses: the «Da attestare» block of each, its sentence kept with
+   `attest.py --propose`, and the person's one command, `attest.py --all`, which commits them on
+   their own; a conflict all inside an attestation block `join` and `sync` settle by themselves,
+   from the plugin's 4.17.0 with the main line's, and the document joins the others in this one
+   attestation, while a hunk that mixes it with text stays the person's; then `join --finish --who "<name>"
    --review full`, which removes `_filoni/`, signs the branch and writes beside the signature
    `Revisione: completa` -- the review it had, which tells the next join which hotfixes are still
    to read whole, from 4.16.0 pinned on the main line, or no version that reads, on the areas
@@ -1441,8 +1448,9 @@ delete a claim, a reservation or a saved tip by hand: no hook stops any, and the
 `ci/refs.yml`, copied from 4.12.0, opens an issue for a reservation deleted or moved, a
 delegation moved and a work branch pushed with force -- a copy from 4.16.0 also for a saved tip
 `salvataggio/` deleted or moved. **Do not run `attest.py` to attest**, as the preamble says, even
-where the rereading is optional: `--commit` alone, which writes no stamp, you run once the person
-has attested.
+where the rereading is optional: `--propose`, which keeps your sentence for the person's
+`attest.py --all`, and `--commit` alone write no stamp, and you run them, the second once the
+person has attested.
 
 ## Handing back
 
