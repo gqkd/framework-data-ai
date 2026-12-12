@@ -206,8 +206,12 @@ brief, the absolute path of the `CHG`, the absolute path of
 scratchpad for its log. Whenever its fixes or yours change files, run the tests and the
 validator again and write the diff again. Present the work with what it hands back, each
 objection answered or left with why, and none on the substance presented as settled. Exempt:
-the parking-lot line, the `SIG` appended to `LOG`, and the commit a script makes of its own
-output. Not reviewed: a question with options, a mail or a message, an estimate, an outline,
+the parking-lot line, the `SIG` appended to `LOG`, the commit a script makes of its own
+output, and a `KI` written for an edge case the review handed back. An edge case -- a case that
+happens only under rare conditions, which the critic states, and whose damage can be undone --
+is not asked: write it as a `KI` in the open register of what it concerns, its number reserved,
+and go on; a damage that cannot be undone -- data lost, data or credentials exposed, a
+commitment broken -- is substance, however rare. Not reviewed: a question with options, a mail or a message, an estimate, an outline,
 which write nothing -- show it at once, the facts it cites checked by you in the files they
 come from. On the branch of a thread or of a parking line, where this project pins 4.12.0 or
 later, or no version that reads, ask it for one pass, on the branch as committed, its head the

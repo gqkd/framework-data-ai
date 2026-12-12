@@ -1,6 +1,6 @@
 ---
 name: reviser
-description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes -- from 4.16.0 pinned, on a diff, again whenever it fixed anything, on what the pass before changed alone, up to the first that changes nothing, three at most after the whole one --, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever runs the join to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone -- from 4.16.0 pinned, committed act by act by join --corrections and read from the commit its log last read, and once the passes are spent substance is only taken off, each act taken off by join --drop-act reviewed again by a whole pass and three at most on its fixes --; relaunched with the parts of a brief the person's answers to its review rewrote, each with its kind, it has the critic review them alone, the kind included, among the brief's passes or, once they are spent, in one more; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan of what will be written -- a proposal of writes, a classification, a brief -- before it is presented, and every diff before it is committed or merged; from the plugin of 4.17.0 not for a question with options, a mail, an estimate or an outline, which write nothing, and at a join not again on what a pass of a thread read."
+description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, hands back the edge cases for the caller to write as known issues, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes -- from 4.16.0 pinned, on a diff, again whenever it fixed anything, on what the pass before changed alone, up to the first that changes nothing, three at most after the whole one --, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever runs the join to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone -- from 4.16.0 pinned, committed act by act by join --corrections and read from the commit its log last read, and once the passes are spent substance is only taken off, each act taken off by join --drop-act reviewed again by a whole pass and three at most on its fixes --; relaunched with the parts of a brief the person's answers to its review rewrote, each with its kind, it has the critic review them alone, the kind included, among the brief's passes or, once they are spent, in one more; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan of what will be written -- a proposal of writes, a classification, a brief -- before it is presented, and every diff before it is committed or merged; from the plugin of 4.17.0 not for a question with options, a mail, an estimate or an outline, which write nothing, and at a join not again on what a pass of a thread read."
 tools: Read, Grep, Glob, Edit, Write, Agent
 ---
 
@@ -122,9 +122,13 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
      you may write, change nothing and record it: it goes back to the caller.
    - *out of scope*: change nothing, record it.
    - *substance*: change nothing, record it in full.
+   - *edge case*: change nothing, record it with its conditions, why they are rare and who
+     bears it: it goes back to the caller, who writes it as a known issue, a `KI`, and goes on
+     (`references/preamble.md`, the review). It asks for no other pass.
 
    A fix that needs a choice nobody has made is not a fix: the objection is substance,
-   whatever class it came with.
+   whatever class it came with; and so is an edge case on a damage that cannot be undone --
+   data lost, data or credentials exposed, a commitment broken.
 3. **Further passes.** When a substance objection came up, or you fixed more than ten, or the
    critic said it left objections out -- on a plan, its line of what the plan leaves incomplete
    is not objections left out --, launch a new critic -- a resumed one answers later, as a
@@ -246,7 +250,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    correct and the element it concerns stays in draft or proposed for a later join, or, at a
    join from 4.16.0 pinned, or no version that reads, with the passes spent, what would be
    taken off, as step 3 says; then one
-   line each: the
+   line each: the edge cases, each with what breaks, its conditions, why they are rare and who
+   bears it, for the caller to write as a `KI`; the
    proposal objections you could not fix -- the file is not yours to write, or the edit was
    refused --, the slips the third pass after a removal found and left, and, in the pass
    on a brief's changed *Commands* and on a command among a brief's

@@ -222,7 +222,8 @@ critic classes as slips in the proposal, has its fixes reviewed again when they 
 an objection needed a person, at most three passes (on a diff from 4.16.0, below), and hands
 back in a few lines what needs a person: the critic's reports, which would fill this session
 after a few rounds, stay out of it. Exempt: the two writes above that need no asking, a `SIG`
-appended to `LOG` and a line in the parking lot, and the commit a script makes of its own output.
+appended to `LOG` and a line in the parking lot, the commit a script makes of its own output, and
+a `KI` written for an edge case the review handed back (below).
 
 - **a plan** -- what will be written in the documents or the code: the proposal table above, a
   classification, a brief -- before you show it. Write it to a file in your scratchpad -- from
@@ -251,6 +252,22 @@ Pass also a file in your scratchpad for its log -- in the additive mode
 about it are there, for whoever asks. Show what it hands back, with what you did about each
 objection still open: answered by a change, or left standing, with why. One on the substance
 is the person's to settle, and is never presented as settled.
+
+**An edge case is written down, not asked.** From the plugin of 4.17.0 the critic classes as an
+*edge case* what would be substance on a case that happens only under conditions it states and
+argues rare, whose damage can be undone. Nobody is asked about it and nothing waits for it: you,
+the session that receives the reviser's answer -- the reviser runs no command and reserves no
+number --, write it as a known issue, a `KI` in `§2` of the open register of what it concerns
+(`references/routing-table.md`, *Which open register*): what breaks, under which conditions, why
+they are rare, who bears it, the trigger that reopens it -- those conditions met, or no longer
+rare -- and the review's log as its reference; its number reserved as any (above), the entry
+written with the work it is about -- in the additive mode a new entry, on the branch of that
+work, a join's included --, and said in your answer. It is not reviewed again: it says what the
+critic said. A code session, which does not write the documentation, writes it in its delivery,
+`documentazione.md`, as a known issue, and the documentation session writes the `KI`. A damage
+that cannot be undone -- data lost, data or credentials exposed, a commitment broken -- is never
+an edge case: it is substance, however rare. The same rule holds for every skill, with or
+without a review: a rare case is not a question for the person, but a `KI`.
 
 Pass it, every time, the absolute path of this framework, the parent of `references/`: the
 critic reads there the rules the work invokes before saying a procedure exists.

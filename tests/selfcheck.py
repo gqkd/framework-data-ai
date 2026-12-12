@@ -11996,7 +11996,7 @@ def _the_reviser_ships_with_the_plugin():
                         "wrote is read by the critic, not fixed")
     # One set of classes: an objection of a class the reviser does not sort is one nobody acts on.
     critic = (ROOT / "agents" / "critic.md").read_text(encoding="utf-8")
-    for cls in ("proposal", "substance", "out of scope"):
+    for cls in ("proposal", "substance", "edge case", "out of scope"):
         if f"[{cls}]" not in critic or f"*{cls}*" not in text:
             problems.append(f"the class {cls!r} is not both in the critic's output and among "
                             "those the reviser sorts")
@@ -19548,6 +19548,37 @@ def _review_on_what_is_written():
         text = _flat_text(rel)
         if "read:" not in text or ("4.17.0" not in text and rel != "templates/AGENTS.md"):
             problems.append(f"{rel} does not say that a join reads a thread after its last pass")
+    return problems
+
+
+@check("from the plugin of 4.17.0 a rare edge case is a KI, not a question: the critic classes it with its conditions, why they are rare and who bears it, never on a damage that cannot be undone; the session that receives the reviser's answer writes it, its number reserved, unreviewed; the rule written alike in the preamble and the template")
+def _edge_case_is_a_ki():
+    # The owner's request: a rare case found by the review stops nothing. The critic says why
+    # it is rare -- the reopening trigger of the `KI` -- and the exception is the damage that
+    # cannot be undone. The reviser runs no command, so the number is reserved by the session.
+    problems = []
+    critic = _flat_text("agents/critic.md")
+    for words in ("[edge case] <file:line> <what breaks>; when: <the conditions>; rare because: "
+                  "<why>; borne by: <who or what bears it>", "*caso limite*",
+                  "a damage that cannot be undone", "when in doubt, substance"):
+        if words not in critic:
+            problems.append(f"agents/critic.md does not say {words!r}")
+    reviser = _flat_text("agents/reviser.md")
+    if "the edge cases, each with what breaks, its conditions, why they are rare and who bears " \
+            "it, for the caller to write as a `KI`" not in reviser:
+        problems.append("agents/reviser.md does not hand the edge cases back to its caller")
+    for rel in ("references/preamble.md", "templates/AGENTS.md"):
+        text = _flat_text(rel)
+        for words in ("a `KI` written for an edge case the review handed back",
+                      "data lost, data or credentials exposed, a commitment broken"):
+            if words not in text:
+                problems.append(f"{rel} does not say {words!r}")
+    preamble = _flat_text("references/preamble.md")
+    for words in ("the session that receives the reviser's answer", "its number reserved as any",
+                  "`documentazione.md`, as a known issue", "a rare case is not a question for "
+                  "the person, but a `KI`"):
+        if words not in preamble:
+            problems.append(f"references/preamble.md does not say {words!r}")
     return problems
 
 
