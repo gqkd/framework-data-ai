@@ -3943,6 +3943,7 @@
 # `ci/refs.yml` move `ref:` to `v4.16.1`, a copy of `ci/contribution.yml` its sha to the commit
 # `v4.16.1` names; `FW003` sees a copy left behind only where the project writes
 # `framework_commit`.
+#
 # 4.16.1 -> 4.17.0. Less friction. The review reads what is written, not what is asked; a rare case
 # is written down as a known issue instead of asked; a risk a written fact makes false is corrected;
 # one yes lands a join, whose whole review reads what is new; a question is asked so as to be
@@ -3954,38 +3955,40 @@
 # A RULE FOLLOWS THE VERSION PINNED, AND MOST THINGS DO NOT. Three hold where the project pins
 # 4.17.0 or later, or no version that reads: the review of a brief changed after its launch on the
 # parts changed alone, by `CHANGED_BRIEF_SINCE` of `validate.py`, which `exchange.py code` reads
-# through `rules_hold` for what its first call says; and, by the texts that say it --
-# `references/preamble.md`, `templates/AGENTS.md`, `agents/reviser.md`, `references/additive.md`,
-# `references/routing-table.md` --, a rare case written as a `KI` without asking, and a risk no
-# longer true corrected without asking. Below, a brief changed after its launch is reviewed whole,
-# an edge case is substance, and a risk's grade, category and state are substance, as before. These
-# hold at every pin, being tools and the way the skills and the subagents work, not rules of a
-# document, and follow the plugin: what the reviser reads and what it does not, the whole pass of a
-# join reading what is new where the project pins 4.12.0 or later, the critic's class of an edge
-# case, the correction at spent passes and the lightning join of a hotfix, the one yes of a join,
-# how a question is asked; everything of the launched code session -- what a launch grants and
-# keeps, the guard's forms, `review_diff.py`, `validate.py --delivery`, `--claude` and
-# `--claude-config` --, and `lanciato.md` with the parts changed the first call says; the
-# attestation by lot, and `join` settling a conflict all inside an attestation block; the cleanup of
-# a join's worktrees and branches.
+# through `rules_hold` for what its first call says; and, by the texts that say it, a rare case
+# written as a `KI` without asking -- `references/preamble.md`, `templates/AGENTS.md`,
+# `agents/reviser.md` --, and a risk no longer true corrected without asking --
+# `references/preamble.md`, `references/additive.md`, `references/routing-table.md` --. Below, a
+# brief changed after its launch is reviewed whole, an edge case is substance, and a risk's grade,
+# category and state are substance, as before. These hold at every pin, being tools and the way
+# the skills and the subagents work, not rules of a document, and follow the plugin: what the
+# reviser reads and what it does not, the whole pass of a join reading what is new where
+# the project pins 4.12.0 or later, the critic's class of an edge case, the correction at spent
+# passes and the lightning join of a hotfix -- but what its paragraph ties to 4.13.0 pinned --,
+# the one yes of a join, how a question is asked; everything of the launched code session -- what
+# a launch grants and keeps, the guard's forms, `review_diff.py`, `validate.py --delivery`,
+# `--claude` and `--claude-config` --, and `lanciato.md` with the parts changed the first call
+# says; the attestation by lot, and `join` settling a conflict all inside an attestation block;
+# the cleanup of a join's worktrees and branches.
 #
 # THE REVIEW, ON WHAT IS WRITTEN. The reviser reviews the plans of what will be written in the
 # documents or the code -- a proposal of writes, a classification, a brief --, the diffs, the briefs
 # and the joins. A question with options, a mail or a message, an estimate, an outline, which write
 # nothing, are shown at once with no review, at a join too, the facts they cite checked by the
 # session in the files they come from; the reviser and the critic no longer receive a join's
-# `domande.md`, which stays on its branch as the record of the answers, and what an answer changes
-# in a text is a correction the next pass reads. On the branch of a thread or of a parking line the
-# pass reads the branch as committed and opens its block of the log with `read: <commit> whole`. At
-# a join, where the project pins 4.12.0 or later, or no version that reads, the whole pass -- the
-# first, each after a removal, that of a join resumed or built again -- no longer reads the diff of
-# the whole join: it reads what the join writes, `git log -p --remerge-diff --first-parent` from the
-# main line -- its own commits and, of each merge, what differs from the merge git would make --,
-# and of each thread and parking branch the commits after the `read:` line of its log, where whoever
-# holds it, the `who:` of its claims, holds `join` on every area it writes: the trust whoever runs
-# the join has. A contributor's branch, one whose log has no `read:` line or whose commit is not in
-# its head, is read whole, and a merge whose second parent is not on the main line is read whole
-# against its first parent. A git before 2.36 reads the whole join, as before.
+# `domande.md`, which stays as the record of the answers -- on its branch from 4.16.0 pinned, or no
+# version that reads --, and what an answer changes in a text is a correction the next pass reads.
+# On the branch of a thread or of a parking line the pass reads the branch as committed and opens
+# its block of the log with `read: <commit> whole`. At a join, where the project pins 4.12.0 or
+# later, or no version that reads, the whole pass -- the first, each after a removal, that of a
+# join resumed or built again -- no longer reads the diff of the whole join: it reads what the join
+# writes, `git log -p --remerge-diff --first-parent` from the main line -- its own commits and, of
+# each merge, what differs from the merge git would make --, and of each thread and parking branch
+# the commits after the `read:` line of its log, where whoever holds it, the `who:` of its claims,
+# holds `join` on every area it writes: the trust whoever runs the join has. A contributor's
+# branch, a branch whose log has no `read:` line, and one whose `read:` commit is not in its head
+# are read whole, and a merge whose second parent is not on the main line is read whole against
+# its first parent. A git before 2.36 reads the whole join, as before.
 #
 # AT SPENT PASSES, AND A HOTFIX. At a join, once the three passes and the pass more on the
 # corrections of whoever runs it are spent, the substance that pass finds is corrected once more,
@@ -3995,10 +3998,11 @@
 # removal. A hotfix's lightning join holds its approval and its brief: the corrections to the
 # substance of its one pass have one pass on them alone before the approval, the last, which
 # corrects nothing and is read to whoever runs the join, who approves the hotfix or leaves it in
-# draft. A brief changed after its last pass is written again in the session of the hotfix's parking
-# branch, with one pass, never in a second lightning join; the code session is launched after
-# `--merge`, no lightning join stays open while the code is written, and the registration stays with
-# the next join, whose whole review reads it all again.
+# draft. A brief changed after its last pass is written again, from 4.13.0 pinned, or no version
+# that reads, in the session of the hotfix's parking branch, with one pass, never in a second
+# lightning join, and from the same pin the code session is launched after `--merge`: no lightning
+# join stays open while the code is written. The registration stays with the next join, whose
+# whole review reads it all again.
 #
 # A RARE CASE IS A KNOWN ISSUE. The critic has a class of its own, *edge case*: what would be
 # substance on a case that happens only under conditions it states and argues rare, whose damage can
@@ -4024,8 +4028,8 @@
 # as any effect, writing the row of `§events` from it. A risk `accepted` or `transferred` stays a
 # decision of whoever holds `decide` -- transferring a risk is now named among the actions of
 # `decide` --, and a fact that changes under it is a line in the parking lot; the states the rule
-# does not name -- `mitigated`, `expired`, a risk open again -- are asked as before. No check stops
-# `--finish` or `--merge` for it.
+# does not name -- `mitigated`, `expired`, a risk open again -- are asked as before. No check asks
+# for the correction; a `commitment` left out is a `REF006`, as before.
 #
 # ONE YES LANDS A JOIN. Before `--finish` the session reads back to the person, in plain words, the
 # `BR` findings `check` gives -- those `--finish` prints, on the same tree; `check --json` gives
@@ -4068,13 +4072,14 @@
 # its delivery with `validate.py --delivery <folder>`, which prints the findings on that folder and
 # on the exchange alone, and goes with neither `--emit-index`, `--landing` nor a strict profile;
 # `references/contributions.md` gives the forms of the delivery's files. The notice on the sandbox
-# is said once a launch. After a stop `account` a resume may take another Claude Code, `--claude`
-# with `--claude-config`, only where neither lies where the code session writes or may -- its
-# worktree, the exchange, the code repository with `.git/worktrees/`, the folders granted, the
-# system's temporary folders, where a validator the brief names is refused too --, and where its
-# settings differ from those the launch checked on none of `sandbox`, `permissions`, `hooks`,
-# `disableAllHooks`, `env`, `apiKeyHelper` and `enabledPlugins`, and keep the session on the
-# subscription; the session's transcript is carried into its folder, through no link.
+# is said once a launch, again only where the keys it names changed. After a stop `account` a
+# resume may take another Claude Code, `--claude` with `--claude-config`, only where neither lies
+# where the code session writes or may -- its worktree, the exchange, the code repository with
+# `.git/worktrees/`, the folders granted, the system's temporary folders, where a validator the
+# brief names is refused too --, and where its settings differ from those the launch checked on
+# none of `sandbox`, `permissions`, `hooks`, `disableAllHooks`, `env`, `apiKeyHelper` and
+# `enabledPlugins`, and keep the session on the subscription; the session's transcript is carried
+# into its folder, through no link.
 #
 # A BRIEF CHANGED AFTER ITS LAUNCH is still a new launch, its copy put back as always. `--launch`
 # keeps beside the copy the brief it ran on, `lanciato.md`; the first call of the next launch says
@@ -4090,30 +4095,30 @@
 # text it covers, in the copy's git folder, writing no stamp; it prints the lot proposed, each
 # document with its sentence, and a code of eight characters drawn from the fingerprint of the whole
 # list. `--list` prints them again, `--clear` forgets them. The person runs `attest.py --all <code>`
-# from the documentation's root: it attests every document of the lot at one instant, each with its
-# sentence, commits on their own the stamps it wrote, and says the living documents the branch
-# changed and it left out -- or attests none, where one would be refused or its text changed after
-# it was proposed; with another code, or none, it attests nothing and prints the lot of now. The
-# command for one document stays, and no run attests. In a join a conflict all inside an attestation
-# block -- a thread merging in, the main line brought by `sync` or by a resume -- takes the main
-# line's side, and the document goes into the join's one attestation; in a commit a resume takes
-# again, that commit's side, the latest reading; a hunk mixed with text stays the person's, and a
-# thread keeps its own as before.
+# from the documentation's root, or any folder of the copy the lot was proposed in: it attests
+# every document of the lot at one instant, each with its sentence, commits on their own the stamps
+# it wrote, and says the living documents the branch changed and it left out -- or attests none,
+# where one would be refused or its text changed after it was proposed; with another code, or
+# none, it attests nothing and prints the lot of now. The command for one document stays, and no
+# run attests. In a join a conflict all inside an attestation block -- a thread merging in, the
+# main line brought by `sync` or by a resume -- takes the main line's side, and the document goes
+# into the join's one attestation; in a commit a resume takes again, that commit's side, the latest
+# reading; a hunk mixed with text stays the person's, and a thread keeps its own as before.
 #
 # A JOIN REMOVES WHAT IT LANDED. `join --merge`, `--close` and `--abandon`, after their push and the
 # save where there is one, remove the worktrees and the local branches of the join and of the
-# threads it landed, and `join --drop`, where it abandons the join open, shows the line that does
-# it: never with `--force`; never a branch with commits neither the main line nor a saved tip holds;
-# never a worktree with a change or a file no commit has, nor one whose ignored files hold what
-# nothing makes again -- a repository nested in it, a `.env` or `.env.*`, anything under a `.claude`
-# folder --, the ignored files that are made again going with it, named; never one a session may
-# work in -- the one the command runs in or its `--root` lies in, or, where `/proc` tells, one a
-# process of the person's is in, where it cannot be told kept; under WSL a process of Windows is not
-# seen there. What stays is said with the line that removes it. Under the sandbox these steps are
-# the person's, and no exit code changes.
+# threads it landed, and `join --drop` does the same where it abandons the join open: never
+# `git worktree remove --force`; never a branch with commits neither the main line nor a saved tip
+# holds; never a worktree with a change or a file no commit has, nor one whose ignored files hold
+# what nothing makes again -- a repository nested in it, a `.env` or `.env.*`, anything under a
+# `.claude` folder --, the ignored files that are made again going with it, named; never one a
+# session may work in -- the one the command runs in or its `--root` lies in, or, where `/proc`
+# tells, one a process of the person's is in, where it cannot be told kept; under WSL a process of
+# Windows is not seen there. What stays is said with the line that removes it. Under the sandbox
+# these steps are the person's, and no exit code changes.
 #
-# THE LEVEL. MINOR. Things arrive and nothing goes: options of `attest.py`, `--propose`, `--list`,
-# `--all` and `--clear`; `validate.py --delivery`; `exchange.py code --claude` and
+# THE LEVEL. MINOR. Something arrives: options of `attest.py`, `--propose`, `--list`, `--all` and
+# `--clear`; `validate.py --delivery`; `exchange.py code --claude` and
 # `--claude-config`; a script, `review_diff.py`; a class of the critic; a constant,
 # `CHANGED_BRIEF_SINCE`. No type, field or check is new, none changes level, and no document stops
 # validating under the version it pins. What changes from the pin asks less of a person, not more: a
@@ -4126,13 +4131,17 @@
 #
 # ADOPTION: each person updates the plugin first, from a release's tag in a checkout of its own.
 # Then `migrate.py --root <project>` and `--adopt`, in the additive mode on the branch of a join,
-# which brings the section `review` of `AGENTS.md` -- what a plan is, the edge case written as a
-# `KI`, a question asked to be understood, a brief changed after its launch -- where its words are
-# still the framework's; a copy somebody edited is left and named, and `--adopt --replace-section
-# review` replaces it when the person says so. Rule 5 of `AGENTS.md`, on the classes of artifacts,
-# is no framework section: where it is still the template's text a person writes in it the
-# attestation by lot -- `attest.py --all <code>`, and `--propose`, `--list` and `--clear`, which the
-# session runs --, on the same branch, committed before `--adopt`; no check sees it. Commit
+# which brings the section `review` of `AGENTS.md` -- what a plan is, and that a question, a mail,
+# an estimate or an outline is shown with no review; the one pass on the branch of a thread as
+# committed, with its `read:` commit, and the join reading of a thread only what came after it, the
+# thread of somebody who does not hold `join` read whole; the lightning join of a hotfix, with one
+# pass more on the corrections; the edge case written as a `KI`; a question asked to be understood;
+# a brief changed after its launch -- where its words are still the framework's; a copy somebody
+# edited is left and named, and `--adopt --replace-section review` replaces it when the person says
+# so. Rule 5 of `AGENTS.md`, on the classes of artifacts, is no framework section: where it is
+# still the template's text a person writes in it the attestation by lot --
+# `attest.py --all <code>`, and `--propose`, `--list` and `--clear`, which the session runs --, on
+# the same branch, committed before `--adopt`; no check sees it. Commit
 # `AGENTS.md` with `framework.yaml`; a person rereads and attests it -- the session proposes it with
 # `attest.py --propose`, the person runs `attest.py --all <code>` --, and until then `LC006` reports
 # it, `PR005` on a pull request. No file of `ci/` changes in this version: copies of
