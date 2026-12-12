@@ -368,7 +368,10 @@ grants to read, with their output redirected to a file -- Claude Code checks the
 redirection against the rules of `Edit`, which the launch grants whole --, and a commit while a
 merge or a rebase is in progress in the worktree, read from its git folder without git: the
 launch grants the commit, `git commit -F` with a file of the worktree, and the commit of such a
-step stays the documentation session's, a stop as before. After a stop `account`, the resume may
+step stays the documentation session's, a stop as before; and a commit that rewrites the one
+before, passes by the hooks or has git read a file outside the worktree and the folder in the
+exchange -- `--amend`, `--no-verify`, `-n`, `-F`, `-t` or `--pathspec-from-file` elsewhere, or not
+named in full, a word the shell builds as it runs, which may become an option --, which the rule of the commit would let through after its file. After a stop `account`, the resume may
 take another Claude Code of the person's, `--claude <executable> --claude-config <folder>`: the
 documentation session gives it on the person's yes, and it runs, as `code` does, outside the
 sandbox by the third entry of `excludedCommands`; `code` refuses one that lies, or whose settings

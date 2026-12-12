@@ -9838,7 +9838,7 @@ def _framework_copy(place: Path, version: str) -> Path:
     return validator
 
 
-@check("exchange.py code, from the plugin's 4.17.0: a rule approved stays granted for every run of the launch and for no new launch; --allow and --reply go together; a command over several lines is denied with no rule, and --allow refuses one; a read the guard stopped for its redirection said apart, with no rule; the first prompt lists what is granted -- the commit with -F, ls, grep, cat -- and forbids git -C; the guard's stop on a commit is the commit of the merge's step, or said apart; the notice on the sandbox once per launch; a validator of a framework the brief names -- by its folder, a file in it or the validator -- granted only at the version pinned and out of the code session's places; another Claude Code taken after `account` only, on settings that pass the launch's checks, the session's transcript carried")
+@check("exchange.py code, from the plugin's 4.17.0: a rule approved stays granted for every run of the launch and for no new launch; --allow and --reply go together; a command over several lines is denied with no rule, and --allow refuses one; a read the guard stopped for its redirection said apart, with no rule; the first prompt lists what is granted -- the commit with -F, ls, grep, cat -- and forbids git -C; the guard's stop on a commit is the commit of the merge's step, or said apart, and its stop on a form of commit not granted a stop of its own; the validator's --emit-index denied as an option, every prefix its parser takes, and not a --root that holds --e; the notice on the sandbox once per launch; a validator of a framework the brief names -- by its folder, a file in it or the validator -- granted only at the version pinned and out of the code session's places; another Claude Code taken after `account` only, on settings that pass the launch's checks, the session's transcript carried")
 def _code_grants_for_the_launch():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -9872,11 +9872,51 @@ def _code_grants_for_the_launch():
         prompt = argv[argv.index("-p") + 1]
         if f"Bash(python3 {pinned} *)" not in allowed or f"Bash(python3 {other} *)" in allowed \
                 or f"Bash(python3 {inside} *)" in allowed \
-                or f"Bash(python3 {pinned} *--e*)" not in denied \
+                or f"Bash(python3 {pinned} * --e*)" not in denied \
+                or f"Bash(python3 {pinned} --e*)" not in denied \
                 or f"{other} (its framework is at {_BELOW_CODE}" not in r.stdout \
                 or f"{inside} (it lies where the code session writes" not in r.stdout:
             problems.append(f"the validators the brief names: granted {allowed}, denied {denied}, "
                             f"said {r.stdout[:400]!r}")
+        # The rules that deny `--emit-index` hold it as an option, a word of its own: every
+        # prefix the validator's own parser takes for it, first after the script or after
+        # another option, and not a `--root` whose folder holds `--e`, a worktree
+        # `<repo>--e...`. Matched as Claude Code reads a rule, `*` any run of characters.
+        parser: dict = {}
+
+        def grab(self, *args, **kwargs):
+            parser["it"] = self
+            raise SystemExit(0)
+        taken, parse = [], argparse.ArgumentParser.parse_args
+        argparse.ArgumentParser.parse_args = grab
+        try:
+            _load(VALIDATE, "validate_parser").main()
+        except SystemExit:
+            pass
+        finally:
+            argparse.ArgumentParser.parse_args = parse
+        for k in range(1, len("--emit-index") + 1):
+            try:
+                with contextlib.redirect_stderr(io.StringIO()):
+                    if parser["it"].parse_args(["--emit-index"[:k]]).emit_index:
+                        taken.append("--emit-index"[:k])
+            except SystemExit:
+                pass
+
+        def denies(command: str) -> bool:
+            return any(re.fullmatch(re.escape(d[len("Bash("):-1]).replace(r"\*", ".*"),
+                                    command, re.S) for d in denied if d.startswith("Bash("))
+        held = [f"python3 {v} {o}{rest}" for v in (ROOT / "skills" / "audit" / "scripts" /
+                                                   "validate.py", pinned)
+                for o in taken for rest in ("", "=x", " --check")] + \
+               [f"python3 {pinned} --root {w.docs.path} {o} --check" for o in taken]
+        passed = [f"python3 {pinned} --root {w.tmp}/app--e1 --delivery {w.folder}",
+                  f"python3 {pinned} --root={w.tmp}/app--emit-index"]
+        if "--e" not in taken or "--emit-index" not in taken \
+                or [c for c in held if not denies(c)] or [c for c in passed if denies(c)]:
+            problems.append(f"the rules that deny --emit-index: prefixes the parser takes "
+                            f"{taken}, let through {[c for c in held if not denies(c)]}, "
+                            f"denied {[c for c in passed if denies(c)]}")
         if "Granted for the whole launch" not in prompt or f"Bash(git commit -F {w.tree}/*)" \
                 not in prompt or "never with `git -C <folder>`" not in prompt \
                 or f"git commit -F {w.tree}/<file>" not in prompt:
@@ -9943,6 +9983,18 @@ def _code_grants_for_the_launch():
                 or "rule:" in r.stdout:
             problems.append(f"the guard's stop on a commit with a merge in progress is not the "
                             f"commit of its step: {r.stdout[-600:]!r}")
+        # A commit in a form the launch does not grant: a stop with no rule, said as such, a
+        # merge in progress or not -- never the commit of its step.
+        form = ("PreToolUse:Bash hook error: [python3 guard.py]: The framework's guard stops "
+                "this form of commit: git commit --amend")
+        r = w.run("--resume", scene={"deny": [{"tool": "Bash", "input": {
+            "command": f"{commit} --amend"}, "text": form}], "also": merge, "answer": "amended"})
+        (git_dir / "MERGE_HEAD").unlink(missing_ok=True)
+        if "stopped on `negata`" not in r.stdout or "a commit in a form the launch does not " \
+                "grant" not in r.stdout or "rule:" in r.stdout \
+                or "the commit that concludes the merge" in r.stdout:
+            problems.append(f"the guard's stop on a commit in a form not granted is not said as "
+                            f"such: {r.stdout[-600:]!r}")
         # Another Claude Code: after `account` only, on settings that pass the launch's checks.
         second, cfg = w.tmp / "claude-due", w.tmp / "config-due"
         shutil.copy(w.fake, second)
@@ -10048,7 +10100,7 @@ def _launch_then_close(w: _CodeWorld, scene: dict, then=None) -> str | None:
     return "the code session did not end within a minute of its release"
 
 
-@check("exchange.py code, from the plugin's 4.17.0: the first prompt says how the code session works inside claude -p -- ask only what the brief and the change do not say, a long test and the reviser in the foreground, the diff for the reviser in .revisione.diff, the validator on its delivery, the forms of the files in references/contributions.md --; .revisione.diff is the code session's own, no delivery and no EXC006; validate.py --delivery prints the findings on that folder alone and refuses another folder")
+@check("exchange.py code, from the plugin's 4.17.0: the first prompt says how the code session works inside claude -p -- ask only what the brief and the change do not say, a long test and the reviser in the foreground, the diff for the reviser in .revisione.diff by review_diff.py, which the launch grants whole, the validator on its delivery, the forms of the files in references/contributions.md --; review_diff.py writes there what is added in the worktree, from the run's environment alone, and refuses outside a run, from another folder, with an argument, or a folder that is a link; .revisione.diff is the code session's own, no delivery and no EXC006; validate.py --delivery prints the findings on that folder alone and refuses another folder")
 def _code_works_inside_claude_p():
     problems = []
     contributions = (ROOT / "references" / "contributions.md").read_text(encoding="utf-8")
@@ -10064,19 +10116,86 @@ def _code_works_inside_claude_p():
         if r.returncode:
             return problems + [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
         _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
-        r = w.run("--launch", scene={"write": {".revisione.diff": "diff --git a/x b/x\n"},
-                                     "answer": "reviewing"})
-        prompt = w.calls()[-1]["argv"][w.calls()[-1]["argv"].index("-p") + 1]
+        # The code session runs the command granted, as the prompt writes it, from its worktree
+        # and in the environment the launch gives the run: a new file added by name.
+        script = ROOT / "skills" / "audit" / "scripts" / "review_diff.py"
+        said_back = w.tmp / "review-diff.txt"
+        also = ("import subprocess; Path('nuovo.py').write_text('NEW = 1\\n'); "
+                "subprocess.run(['git', 'add', 'nuovo.py'], check=True); "
+                f"r = subprocess.run(['python3', {str(script)!r}], capture_output=True, "
+                "text=True); "
+                f"Path({str(said_back)!r}).write_text(f'{{r.returncode}} {{r.stdout}}{{r.stderr}}')")
+        r = w.run("--launch", scene={"also": also, "answer": "reviewing"})
+        argv = w.calls()[-1]["argv"]
+        prompt = argv[argv.index("-p") + 1]
+        allowed = argv[argv.index("--allowedTools") + 1:]
         for said in ("Ask your person only what neither the brief nor the change",
                      "in the foreground", "never in the background at the end of a turn",
-                     f"> {w.folder / '.revisione.diff'}",
+                     f"`python3 {script}`", str(w.folder / ".revisione.diff"),
                      f"--root {w.docs.path} --delivery {w.folder}",
                      "*The delivery, file by file*"):
             if said not in prompt:
                 problems.append(f"the first prompt does not say {said!r}: {prompt[:1200]!r}")
+        if f"Bash(python3 {script})" not in allowed or "--cached >" in prompt:
+            problems.append(f"review_diff.py is not granted whole, or the prompt still says a "
+                            f"redirection: {allowed}")
+        diff = w.folder / ".revisione.diff"
+        if not diff.is_file() or "+NEW = 1" not in diff.read_text() \
+                or not said_back.is_file() or not said_back.read_text().startswith("0 "):
+            problems.append(f"review_diff.py, run by the code session, does not write the diff "
+                            f"of what it added: {said_back.read_text() if said_back.is_file() else ''!r}")
         if "stopped on `fine`" not in r.stdout:
             problems.append(f"a run that wrote only .revisione.diff is not a `fine`: "
                             f"{r.stdout[-300:]!r}")
+        # The script alone: the places from the run's environment, nothing from its line.
+        names = _load(script, "review_diff_names")
+        guard = _load(ROOT / "hooks" / "guard.py", "guard_names")
+        if (names.NAME, names.TREE, names.FOLDER) != (_load(EXCHANGE, "exchange_names").REVIEW_DIFF,
+                                                      guard.LAUNCH_TREE, guard.LAUNCH_FOLDER):
+            problems.append("review_diff.py names the file or the launch's folders otherwise "
+                            "than exchange.py and the guard")
+        clean = {k: val for k, val in os.environ.items()
+                 if not k.startswith(("FRAMEWORK_DATA_AI_TRANCHE", "GIT_"))}
+        run_env = {**clean, "FRAMEWORK_DATA_AI_TRANCHE": "3f2a0000-1-0123456789abcdef",
+                   "FRAMEWORK_DATA_AI_TRANCHE_COPIA": str(w.tree),
+                   "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO": str(w.folder)}
+        (w.tree / "src").mkdir(exist_ok=True)
+        (w.tree / "src" / "altro.py").write_text("OTHER = 2\n")
+        _git_in(w.tree, "add", "src/altro.py")
+        outside = w.tmp / "fuori.txt"
+        outside.write_text("untouched\n")
+        diff.unlink()
+        diff.symlink_to(outside)
+        link = w.tmp / "link-al-folder"
+        link.symlink_to(w.folder)
+
+        def alone(*args: str, cwd: Path = w.tree, env: dict = run_env):
+            return subprocess.run([sys.executable, str(script), *args], cwd=cwd, env=env,
+                                  capture_output=True, text=True)
+        r = alone(cwd=w.tree / "src", env={**run_env, "GIT_DIR": str(w.docs.path / ".git")})
+        if r.returncode or diff.is_symlink() or outside.read_text() != "untouched\n" \
+                or "+OTHER = 2" not in diff.read_text() or "+NEW = 1" not in diff.read_text():
+            problems.append(f"review_diff.py, from a folder of the worktree: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}, the link followed or another repository read")
+        before = diff.read_text()
+        for args, cwd, env, what in (
+                ((), w.tree, clean, "outside a run"),
+                ((), w.tree, {k: val for k, val in run_env.items()
+                              if k != "FRAMEWORK_DATA_AI_TRANCHE"}, "with the folders and no mark"),
+                ((), w.tmp, run_env, "from a folder outside the worktree"),
+                ((str(w.tmp / "x.diff"),), w.tree, run_env, "with an argument"),
+                ((), w.tree, {**run_env, "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO": str(link)},
+                 "with a folder that is a link"),
+                ((), w.tree, {**run_env, "FRAMEWORK_DATA_AI_TRANCHE_COPIA": "relativa"},
+                 "with a worktree not absolute")):
+            r = alone(*args, cwd=cwd, env=env)
+            if r.returncode != 2 or "Nothing is written" not in r.stderr \
+                    or diff.read_text() != before or (w.tmp / "x.diff").exists():
+                problems.append(f"review_diff.py {what}: exit {r.returncode}, "
+                                f"{r.stderr[-200:]!r}")
+        _git_in(w.tree, "reset", "-q")
+        (w.tree / "src" / "altro.py").unlink()
+        (w.tree / "nuovo.py").unlink()
         _put(w.folder, {"sobrio.txt": "x"})
         _put(w.exchange / "in-arrivo" / "CHG-001", {"altro.txt": "y"})
 
@@ -10267,7 +10386,9 @@ def _code_copy_of_the_brief():
             problems.append("a brief put back is not recorded in the state and the launch file")
         # A read that writes a file (point 8): denied by rule, never proposed.
         if not all(d in denied for d in _BRIEF_DENIES) \
-                or not any(d.startswith("Bash(python3 ") and d.endswith("validate.py *--e*)")
+                or not any(d.startswith("Bash(python3 ") and d.endswith("validate.py * --e*)")
+                           for d in denied) \
+                or not any(d.startswith("Bash(python3 ") and d.endswith("validate.py --e*)")
                            for d in denied):
             problems.append(f"the launch does not deny the reads that write a file: {denied}")
         # Said apart at the stop, the validator's `--emit-index` under its prefixes too, and
@@ -12494,7 +12615,7 @@ def _the_write_guard_holds():
 
 
 
-@check("the write guard stops Write and Edit in a repository's git folder, for every session: the code repository's hooks, its configuration, the files that point a worktree at it, the documentation's own; and, in the code session exchange.py code launched alone, its Write and Edit on Claude Code's settings files and its Bash commands that write a file through an option of a read; from the plugin's 4.17.0 its commit while a merge or a rebase is in progress in its worktree, or with no worktree given, and ls, grep and cat redirected to a file")
+@check("the write guard stops Write and Edit in a repository's git folder, for every session: the code repository's hooks, its configuration, the files that point a worktree at it, the documentation's own; and, in the code session exchange.py code launched alone, its Write and Edit on Claude Code's settings files and its Bash commands that write a file through an option of a read; from the plugin's 4.17.0 its commit while a merge or a rebase is in progress in its worktree, or with no worktree given, or that amends, passes by the hooks or reads a file outside its worktree and its folder, ls, grep and cat redirected to a file, and the validator's --emit-index quoted, but not a --root that holds --e")
 def _the_write_guard_closes_git():
     # git runs a repository's hooks and reads its configuration with the person's whole access,
     # outside any sandbox -- `exchange.py code` runs git in the code session's worktree --, and
@@ -12558,10 +12679,10 @@ def _the_write_guard_closes_git():
         launched = {**mark, "FRAMEWORK_DATA_AI_TRANCHE_COPIA": str(tree),
                     "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO": str(element)}
 
-        def bash(command: str, env: dict) -> tuple[int, str]:
+        def bash(command: str, env: dict, cwd: Path | None = None) -> tuple[int, str]:
             r = subprocess.run([sys.executable, "-I", str(guard)], input=json.dumps(
                 {"tool_name": "Bash", "tool_input": {"command": command}}),
-                capture_output=True, text=True,
+                capture_output=True, text=True, cwd=cwd,
                 env={**clean, "CLAUDE_PROJECT_DIR": str(tree), **env})
             return r.returncode, r.stderr
 
@@ -12592,6 +12713,12 @@ def _the_write_guard_closes_git():
                 (f"python3 {validator} --root . --emit", mark, 2),
                 (f"python3 {validator} --e", mark, 2),
                 (f"python3 {validator} --root . --emit-index", mark, 2),
+                # The option as written in quotes, which the rules that deny no longer catch
+                # (4.17.0), and a `--root` whose folder holds `--e`, which they let through.
+                (f'python3 {validator} --root . "--emit-index"', mark, 2),
+                (f"python3 {validator} --root . '--em'", mark, 2),
+                (f"python3 {validator} --root .\t--emit-index", mark, 2),
+                (f"python3 {validator} --root {work}/app--e1 --delivery {element}", mark, 0),
                 ("git log --oneline -3 && git diff --stat", mark, 0),
                 ("git log --output-indicator-new=+ -1", mark, 0),
                 (f"python3 {validator} --root .", mark, 0),
@@ -12649,6 +12776,41 @@ def _the_write_guard_closes_git():
                                     f"worktree's git folder, expected {want}: "
                                     f"{said.strip()[-200:]}")
             shutil.rmtree(held) if held.is_dir() else held.unlink()
+        # Nor, from the plugin's 4.17.0, a commit the rule `git commit -F <worktree>/*` lets
+        # through after its file that rewrites a commit, passes by the hooks or has git read a
+        # file outside the worktree and the folder in the exchange.
+        (tree / "link").symlink_to(tmp)
+        for command, want in (
+                (f"git commit -F {tree}/msg.txt --amend", 2),
+                (f"git commit -F {tree}/msg.txt --am", 2),
+                (f"git commit -F {tree}/msg.txt --no-verify", 2),
+                (f"git commit -F {tree}/msg.txt --no-verif", 2),
+                (f"git commit -F {tree}/msg.txt -n", 2), (f"git commit -anF {tree}/msg.txt", 2),
+                (f"git commit -F {tree}/msg.txt -F /etc/hostname", 2),
+                (f"git commit -F {tree}/msg.txt --file=/etc/hostname", 2),
+                (f"git commit -F {tree}/msg.txt --fil {tree}/../x", 2),
+                (f"git commit -F{tree}/link/x", 2), (f"git commit -F {tree}/msg.txt -F -", 2),
+                (f"git commit -F {tree}/msg.txt -F msg.txt", 2),
+                (f"git commit -F {tree}/msg.txt $(echo --amend)", 2),
+                (f'git commit -F {tree}/msg.txt "$(echo --amend)"', 2),
+                (f"git commit -F {tree}/msg.txt $X", 2),
+                (f"git commit -F {tree}/msg.txt --author $X", 2),
+                (f"git commit -F {tree}/msg.txt -t /etc/hostname", 2),
+                (f"git commit -F {tree}/msg.txt --pathspec-from-file=/etc/hostname", 2),
+                (f"git commit -F {tree}/$X", 2), (f"git commit -F {tree}/x`echo y`", 2),
+                (f"git add a && sh -c 'git commit -F {tree}/msg.txt --no-verify'", 2),
+                (f"git commit -F {element}/msg.txt", 0),
+                (f"git commit -a -F {tree}/msg.txt -- -n", 0),
+                (f"git commit --no-edit -F {tree}/msg.txt", 0),
+                (f"git commit -F {tree}/msg.txt --author -n", 0)):
+            # From the worktree, where the hook of the code session runs: a file named in part
+            # is stopped there too.
+            got, said = bash(command, launched, cwd=tree)
+            if got != want or (want == 2 and "The framework's guard stops this form of commit"
+                               not in said):
+                problems.append(f"the guard exits {got} on the commit {command!r} of the "
+                                f"launched code session, expected {want}: {said.strip()[-200:]}")
+        (tree / "link").unlink()
         got, said = bash(f"git commit -F {tree}/msg.txt", mark)
         if got != 2 or "did not give this code session the folders" not in said:
             problems.append(f"the guard lets a commit through where the launch gave no worktree: "

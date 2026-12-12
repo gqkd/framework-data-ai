@@ -45,7 +45,9 @@ file through an option of a read -- git's `--output`, the validator's `--emit-in
 since 4.16.0, a command written with what the shell expands before it runs -- `$'...'`,
 `$"..."`, brace expansion --, which it does not read and asks to be written again; since 4.17.0
 a commit while a merge or a rebase is in progress in its worktree -- the launch grants the
-commit, not the one of such a step, which stays the documentation session's -- and `ls`, `grep`
+commit, not the one of such a step, which stays the documentation session's --, a commit that
+rewrites the one before, passes by the hooks or has git read a file outside its worktree and its
+folder -- `--amend`, `--no-verify`, `-n`, `-F` elsewhere --, and `ls`, `grep`
 or `cat`, which the launch grants to read, with their output redirected to a file. Names are
 compared, on the side of what it refuses, without regard to case: a file system that ignores
 it would let `.GIT/config` through. For the rest `references/workstation.md` says what limits
@@ -98,6 +100,20 @@ REWRITE = "The framework's guard cannot read this command as written"
 STEP = "The framework's guard stops this commit"
 # What git leaves in a worktree's git folder while a merge or a rebase is in progress there.
 IN_PROGRESS = ("MERGE_HEAD", "rebase-merge", "rebase-apply")
+# How the guard stops a commit of the launched code session in a form the launch does not grant
+# (4.17.0): the rule `git commit -F <worktree>/*` lets through whatever follows the file, and the
+# guard stops what rewrites a commit, passes by the hooks, or has git read a file elsewhere.
+# `exchange.py` reads it apart (`GUARD_STOPS_A_FORM`), a stop with no rule.
+FORM = "The framework's guard stops this form of commit"
+# `git commit`'s options that take a value (`git commit -h`): a short one the rest of its word or
+# the word after, a long one after `=` or the word after -- skipped, so that a message `-m "-n"`
+# is no option. Of these, the ones whose value is a file git reads.
+COMMIT_SHORT_VALUED = "FmcCtU"
+COMMIT_LONG_VALUED = ("file", "message", "author", "date", "reedit-message", "reuse-message",
+                      "fixup", "squash", "trailer", "template", "cleanup", "unified",
+                      "inter-hunk-context", "pathspec-from-file")
+COMMIT_SHORT_FILES = "Ft"
+COMMIT_LONG_FILES = ("file", "template", "pathspec-from-file")
 # The commands the launch grants to read (`exchange.py`, `READS`, 4.17.0): with a redirection to
 # a file they write, which is not what they are granted for.
 READS = ("ls", "grep", "cat")
@@ -572,6 +588,96 @@ def commits(command: str) -> str | None:
     return None
 
 
+def commit_form(command: str, places: tuple[Path, ...], depth: int = 0) -> str | None:
+    """The first `git commit` of the line, read as `commits` reads it, in a form the launch does
+    not grant (4.17.0): one that rewrites the commit before, `--amend`; one that passes by the
+    hooks, `--no-verify` or `-n`, alone or among other short options; one that has git read a
+    file -- the message of `-F`/`--file`, the template of `-t`/`--template`, the paths of
+    `--pathspec-from-file` -- not named in full inside one of `places`, the worktree and the
+    folder in the exchange, with links and `..` resolved. A long option is read under any prefix
+    of it, one git refuses as ambiguous included: on the side of what the guard stops. A value it
+    cannot tell -- standard input, `-`, or one with `$`, `*`, `?` or `[` --, a word the shell
+    builds as it runs, which may become an option -- one with `$` that is not the value of an
+    option, a value with `$X` or an unquoted `$(...)` --, and a backtick on the line are stopped
+    too. A quoted `"$(...)"` passes as the value of an option, one word whatever it prints, the
+    message of `-m "$(cat <<'EOF' ...)"`. `None` where there is none."""
+    if depth == 0 and "`" in command and commits(command) is not None:
+        return "a backtick on the line of a commit"
+    for words in _commands(command):
+        for i, word in enumerate(words):
+            if depth < 3 and re.search(r"\s", word):
+                found = commit_form(word, places, depth + 1)
+                if found:
+                    return found
+            if word.rsplit("/", 1)[-1] != "git":
+                continue
+            rest, j = words[i + 1:], 0
+            while j < len(rest) and rest[j].startswith("-"):
+                j += 2 if rest[j] in GIT_VALUED else 1
+            if j < len(rest) and rest[j] == "commit":
+                found = _commit_options(rest[j + 1:], places)
+                if found:
+                    return found
+    return None
+
+
+def _commit_options(args: list[str], places: tuple[Path, ...]) -> str | None:
+    k = 0
+    while k < len(args):
+        arg, k = args[k], k + 1
+        if arg == "--":
+            return None
+        if arg.startswith("--"):
+            name, eq, value = arg[2:].partition("=")
+            if "$" in name or (eq and _built(value)):
+                return f"git commit {arg}, which the shell builds as it runs"
+            if "amend".startswith(name) or "no-verify".startswith(name):
+                return f"git commit --{name}"
+            files = any(f.startswith(name) for f in COMMIT_LONG_FILES)
+            if files or name in COMMIT_LONG_VALUED:
+                if not eq:
+                    value, k = (args[k] if k < len(args) else ""), k + 1
+                    if _built(value):
+                        return f"git commit --{name} {value}, which the shell builds as it runs"
+                if files and _elsewhere(value, places):
+                    return f"git commit --{name} {value or '(no file)'}"
+        elif arg.startswith("-") and len(arg) > 1:
+            for m, c in enumerate(arg[1:], 2):
+                if c == "n":
+                    return "git commit -n"
+                if c == "$":
+                    return f"git commit {arg}, which the shell builds as it runs"
+                if c in COMMIT_SHORT_VALUED:
+                    value = arg[m:]
+                    if not value:
+                        value, k = (args[k] if k < len(args) else ""), k + 1
+                    if _built(value):
+                        return f"git commit -{c} {value}, which the shell builds as it runs"
+                    if c in COMMIT_SHORT_FILES and _elsewhere(value, places):
+                        return f"git commit -{c} {value or '(no file)'}"
+                    break
+                if c in "Su":       # a value of their own only joined to them
+                    break
+        elif "$" in arg:
+            return f"git commit {arg}, which the shell builds as it runs"
+    return None
+
+
+def _built(word: str) -> bool:
+    """A word of a commit with what the shell replaces as it runs, `$X` or an unquoted `$(...)`
+    -- which `_commands` cuts at its parenthesis --, and may split into words of their own, an
+    option among them. A whole `$(...)`, which only quotes keep in one word, is one value."""
+    return "$" in word and "$(" not in word
+
+
+def _elsewhere(value: str, places: tuple[Path, ...]) -> bool:
+    """A file named on a commit that is not, named in full, inside one of `places`."""
+    if not value or not os.path.isabs(value) or re.search(r"[$*?\[]", value):
+        return True
+    path = real(value)
+    return not any(inside(path, place) for place in places)
+
+
 def step_in_progress(tree: Path) -> str | None:
     """What says a merge or a rebase is in progress in the worktree, read from files, with no
     git: in the git folder its `.git` names -- the file of a worktree, or the folder of a main
@@ -672,6 +778,15 @@ def decide_bash(data: dict) -> int:
                   "is no longer the folder it named -- a plugin updated during the run does that "
                   "too. Stop, and say so in your final answer: the documentation session resumes "
                   "you.", file=sys.stderr)
+            return 2
+        found = commit_form(command, (folders[0], folders[1]))
+        if found is not None:
+            print(f"{FORM}: {found}. The launch grants the commit of what you changed, with its "
+                  "message in a file of your worktree or your folder in the exchange named in "
+                  "full -- `git commit -F <that file>` --, never one that rewrites a commit "
+                  "(`--amend`), passes by the hooks (`--no-verify`, `-n`) or has git read a file "
+                  "elsewhere. A fix goes in a commit of its own. Do not commit another way: "
+                  "commit so, or stop and say it in your final answer.", file=sys.stderr)
             return 2
         held = step_in_progress(folders[0])
         if held is not None:

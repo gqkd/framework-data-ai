@@ -285,7 +285,7 @@ _scambio/
     contribution-policy.json
     documentazione.md     what the documentation should say, which the code session proposes
     domande.md            the code session's questions to its person, one entry each, dated
-    .revisione.diff       the diff the code session writes for its reviser, no delivery
+    .revisione.diff       the diff for the code session's reviser, by `review_diff.py`, no delivery
     sessione-codice.json  the launch file `exchange.py code` writes: the launch, its runs
     risorse.md            what the work created outside the repositories
     sessioni/2026-10-14-ab12cd34.md   a closing declaration per session that writes one
@@ -362,9 +362,12 @@ it and the options:
 outside the repositories*; `sessioni/<date>-<session>.md`, the closing declaration where
 something is left uncommitted or a review that was due did not run, has the three sections of
 *The closing declaration* (both below). `.revisione.diff` is no delivery: the diff the code
-session writes for its reviser, which runs no command -- the files it changed added by name, new
-ones too, then `git diff --no-ext-diff --no-textconv --cached > <this folder>/.revisione.diff`,
-which the launch grants. The validator with `--delivery <this folder>` prints the findings on the folder
+session gives its reviser, which runs no command -- the files it changed added by name, new ones
+too, then `python3 <framework>/skills/audit/scripts/review_diff.py` from the worktree, which the
+launch grants whole and which takes no argument: it writes what `git diff --no-ext-diff
+--no-textconv --cached` says there in `.revisione.diff` of the folder, both read from the
+environment the launch gives the run, and refuses outside such a run. Not a redirection of the
+shell, whose target Claude Code checks apart from the rule that grants the command. The validator with `--delivery <this folder>` prints the findings on the folder
 alone -- its names, `risorse.md`, the declarations -- and on the exchange as a whole, not the
 documentation's, which are not the code session's.
 
@@ -529,8 +532,13 @@ runs from, the delivery folder, and what the code session may do without asking:
 the guard is the limit --, the reviser, the git commands that read, `git add`, the validator and
 the tests the brief names. From the plugin's 4.17.0 also the commit, `git commit -F <file>` with
 its message in a file of the worktree -- a command over several lines matches no rule of Claude
-Code's, which reads a new line as the end of a command --; `ls`, `grep` and `cat`, no option of
-which writes, the guard stopping them with their output redirected to a file; and the validator
+Code's, which reads a new line as the end of a command --, the guard stopping one that rewrites a
+commit, passes by the hooks or has git read a file outside the worktree and the folder --
+`--amend`, `--no-verify`, `-n`, another `-F`, `-t` or `--pathspec-from-file` elsewhere, a word the
+shell builds as it runs --, which the
+rule would let through after the file; `ls`, `grep` and `cat`, no option of which writes, the
+guard stopping them with their output redirected to a file; `review_diff.py`, whole, which writes
+the diff for the reviser; and the validator
 of another copy of the framework the copy of the brief names by its absolute path, where that copy
 is at the version the documentation pins -- its registry says it -- and lies nowhere the code
 session writes, its `--emit-index` denied as the plugin's is. The first prompt lists what is
@@ -543,7 +551,8 @@ opening the merge request are never the code session's. From the plugin's 4.17.0
 says too how the code session works inside `claude -p`: it asks its person only what neither the
 brief nor the change says; it runs a long test, and the reviser, in the foreground and waits for
 them in the same turn, never in the background at the end of a turn, which `claude -p` ends with
-everything still running; it writes the diff for its reviser in `.revisione.diff`, checks its
+everything still running; it writes the diff for its reviser in `.revisione.diff` with
+`review_diff.py`, never with a redirection, checks its
 delivery with the validator's `--delivery`, and finds the form of each file in *The delivery,
 file by file*.
 
@@ -652,8 +661,9 @@ it:
   carries the mark --, a Bash command that writes a file through an option of a read: git's
   `--output` and `--output-directory`, `-o` for `format-patch` and `archive`, the validator's
   `--emit-index` under any prefix argparse takes for it. The launch also passes rules that deny
-  `git log`, `diff` and `show` with `--output` and the validator with `--emit-index`, a second
-  layer, which alone was not tried. A stop says such a command apart, and proposes no rule;
+  `git log`, `diff` and `show` with `--output` and the validator with `--emit-index` -- from the
+  plugin's 4.17.0 as an option, a word of its own, so that a `--root` like `<repo>--e1` is not
+  denied with it --, a second layer, which alone was not tried. A stop says such a command apart, and proposes no rule;
 - **Claude Code's settings.** The write guard stops the launched code session's Write and Edit on
   the files Claude Code reads at its next run -- `.claude/settings*.json`, `CLAUDE.md`,
   `CLAUDE.local.md`, `.mcp.json`, and from the plugin's 4.16.0 `AGENTS.md`, which Claude Code reads
@@ -749,7 +759,10 @@ the code the code session writes with the person's whole access, the copy includ
   outside its places. From the plugin's 4.17.0 a command over several lines has none either --
   Claude Code reads each line as a command --: the stop says to have it written on one line, a
   commit with its message in a file and `git commit -F`; nor do `ls`, `grep` or `cat` with their
-  output redirected to a file, which the guard stops: the stop says to run them without. A push or a merge request is said apart too, and is no question, being
+  output redirected to a file, which the guard stops: the stop says to run them without; nor a
+  commit in a form the launch does not grant -- `--amend`, `--no-verify`, `-n`, a file git reads
+  outside the worktree and the folder --: the stop says to commit with `git commit -F` and a file
+  of the worktree, a fix in a commit of its own. A push or a merge request is said apart too, and is no question, being
   never the code session's; and so is `git rebase --continue`, or the commit that concludes a
   merge of the base, which the documentation session runs on the person's yes and never grants;
 - `account`: a limit or a credential of the account, the five hours or the week of the

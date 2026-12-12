@@ -685,14 +685,22 @@ GUARD_LOST = "the launch did not give this code session the folders it writes"
 # progress in its worktree, or where it cannot tell (`hooks/guard.py`, `STEP`, 4.17.0): the
 # commit of that step stays the documentation session's, a stop as before the commit was granted.
 GUARD_STOPS_A_COMMIT = "The framework's guard stops this commit"
+# How the guard stops a commit in a form the launch does not grant (`hooks/guard.py`, `FORM`,
+# 4.17.0): `--amend`, `--no-verify`, `-n`, or a file git reads outside the worktree and the folder
+# in the exchange -- whatever follows the file of the rule `git commit -F <worktree>/*`. No rule.
+GUARD_STOPS_A_FORM = "The framework's guard stops this form of commit"
 # How the guard stops `ls`, `grep` or `cat` with their output redirected to a file
 # (`hooks/guard.py`, `REDIRECT`, 4.17.0): no rule, and the stop says to run it without.
 GUARD_STOPS_A_REDIRECT = "The framework's write guard stops this redirection"
 # The diff the launched code session writes for its reviser, which runs no command, in its folder
-# in the exchange (4.17.0): `git diff` redirected there, a command the launch grants. Its name
-# begins with a dot, which the exchange's readers have passed over since 4.6.0: no finding at any
-# version pinned -- a validator of a copy at an earlier version included --, and no delivery.
+# in the exchange (4.17.0): written by `review_diff.py`, a command the launch grants whole, which
+# takes the worktree and the folder from the run's environment -- never a redirection of the
+# shell, whose target Claude Code checks apart from the rule and whose fate under `dontAsk` and
+# the sandbox was not tried. Its name begins with a dot, which the exchange's readers have passed
+# over since 4.6.0: no finding at any version pinned -- a validator of a copy at an earlier
+# version included --, and no delivery. `review_diff.py` holds the same name.
 REVIEW_DIFF = ".revisione.diff"
+REVIEW_DIFF_SCRIPT = Path("skills") / "audit" / "scripts" / "review_diff.py"
 
 
 def _withhold(text: str) -> str:
@@ -1489,15 +1497,17 @@ def granted(framework: Path, commands: dict, tree: Path | None = None,
     the plugin's 4.17.0 (D10), given the worktree, also the commit with its message in a file
     of the worktree -- the guard stops it while a merge or a rebase is in progress there, whose
     commit stays the documentation session's --, `ls`, `grep` and `cat`, which no option of
-    theirs makes write -- the guard stops them with a redirection to a file --, and the
-    validators the brief names of copies of the framework at the version pinned
-    (`brief_validators`)."""
+    theirs makes write -- the guard stops them with a redirection to a file --, `review_diff.py`,
+    whole and with no argument, which writes the diff for the reviser in the folder the run's
+    environment names, and the validators the brief names of copies of the framework at the
+    version pinned (`brief_validators`)."""
     rules = ["Read", "Glob", "Grep", "Write", "Edit", "Agent",
              "Bash(git status *)", "Bash(git diff *)", "Bash(git log *)", "Bash(git show *)",
              "Bash(git add *)",
              f"Bash(python3 {framework / VALIDATOR} *)"]
     if tree is not None:
-        rules += [f"Bash(git commit -F {tree}/*)", *READS]
+        rules += [f"Bash(git commit -F {tree}/*)", *READS,
+                  f"Bash(python3 {framework / REVIEW_DIFF_SCRIPT})"]
     rules += [f"Bash(python3 {p} *)" for p in validators]
     rules += [f"Bash({c})" for c in commands.get("test", []) if c]
     return list(dict.fromkeys(rules))
@@ -1621,12 +1631,16 @@ def forbidden(framework: Path, validators: list[str] = ()) -> list[str]:
     file (point 8 of the review of 4.14.0). git's `--output` -- `log`, `diff` and `show` take it,
     whole, since git refuses a prefix of it, which `--output-indicator-*` makes ambiguous --, and
     the validator's `--emit-index`, which writes the generated registers under the `--root` it is
-    given and follows a link there, under every prefix argparse takes for it, `--e` the shortest.
-    Passed as rules that deny, which Claude Code holds above every rule that allows: a second
-    layer, behind the write guard that stops them in the launched code session
-    (`hooks/guard.py`); that these rules alone hold such a command was not tried."""
+    given and follows a link there, under every prefix argparse takes for it, `--e` the shortest,
+    `=` and a value after it included: as an option, a word of its own -- the first after the
+    script, or one after a space (4.17.0) --, so that a `--root` whose folder holds `--e`, a
+    worktree `<repo>--e...`, is not denied with it. Passed as rules that deny, which Claude Code
+    holds above every rule that allows: a second layer, behind the write guard that stops them in
+    the launched code session, quoted or tab-separated too (`hooks/guard.py`); that these rules
+    alone hold such a command was not tried."""
     return [*(f"Bash(git {c} *--output*)" for c in ("log", "diff", "show")),
-            *(f"Bash(python3 {p} *--e*)" for p in (framework / VALIDATOR, *validators))]
+            *(rule for p in (framework / VALIDATOR, *validators)
+              for rule in (f"Bash(python3 {p} --e*)", f"Bash(python3 {p} * --e*)"))]
 
 
 def _command_line(pid: int) -> str | None:
@@ -4327,10 +4341,12 @@ class Code:
                  "under `claude -p`, which ends with your answer, and what runs in the background "
                  "ends with it, unread."),
                 ("The reviser runs no command, and reads the diff from a file: add the files you "
-                 "changed by name, new ones included, then write it with "
-                 f"`git diff --no-ext-diff --no-textconv --cached > {self.folder / REVIEW_DIFF}`"
-                 " -- a command the launch grants, to that file of your folder, which is no "
-                 "delivery -- and give the reviser that path."),
+                 "changed by name, new ones included, then run, from your worktree and as "
+                 f"written, `python3 {v.FRAMEWORK / REVIEW_DIFF_SCRIPT}` -- a command the launch "
+                 "grants, with no argument: it writes what `git diff --cached` says in "
+                 f"{self.folder / REVIEW_DIFF}, a file of your folder which is no delivery --, "
+                 "and give the reviser that path. Never write the diff with a redirection of "
+                 "the shell."),
                 (f"Check what you deliver with `python3 {validator} --root {self.root} "
                  f"--delivery {self.folder}`: it says the findings on your folder alone. The "
                  "forms of verifica.md, mr.md, risorse.md and sessioni/ are in "
@@ -4807,6 +4823,10 @@ class Code:
                 # its words, which read the line as the shell does -- or a rule that denies
                 # stopped it: no rule, said apart.
                 said["writes"].append(what)
+            elif tool == "Bash" and GUARD_STOPS_A_FORM in text:
+                # A commit in a form the launch does not grant (4.17.0): a stop, step or not,
+                # with no rule.
+                said.setdefault("forma", []).append(what)
             elif tool == "Bash" and GUARD_STOPS_A_COMMIT in text:
                 # A commit the guard stopped with a merge or a rebase in progress (4.17.0, D10):
                 # the commit of its step, the documentation session's; one it stopped where it
@@ -4862,7 +4882,7 @@ class Code:
             said["domanda"] = self._last_question(questions)
         if said["denied"] or said["guard"] or said["hook"] or said["continue"] \
                 or said["writes"] or said["lost"] or said["patterns"] or said.get("lines") \
-                or said.get("commit") or said.get("redirect"):
+                or said.get("commit") or said.get("redirect") or said.get("forma"):
             return "negata", said
         if failed.startswith("error"):
             said["fine"] = (f"the run ended on an error of its own, `{failed}`, not of the "
@@ -5037,6 +5057,13 @@ class Code:
                   "rule is proposed. On the person's yes to the rest, resume with `--reply` "
                   "asking the code session to run it without the redirection, and to write a "
                   "file it needs with Write.")
+        for what in said.get("forma", []):
+            print(f"  stopped by the framework's guard: Bash `{what}`, a commit in a form the "
+                  "launch does not grant -- `--amend`, `--no-verify` or `-n`, or a file git reads "
+                  "outside the worktree and the folder in the exchange (`-F`, `-t`, "
+                  "`--pathspec-from-file`) --: no rule is proposed. On the person's yes to the "
+                  "rest, resume with `--reply` asking the code session to commit with `git commit "
+                  "-F <a file of its worktree, named in full>`, a fix in a commit of its own.")
         for what in said.get("commit", []):
             print(f"  stopped by the framework's guard: Bash `{what}`, a commit, while the guard "
                   "found a merge or a rebase in progress in the worktree, or could not read its "
