@@ -964,8 +964,8 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    reading -- `rereading: required`, or a merge `join` or `sync` says produced a version neither
    side had --, one attestation for them all, before the signature, since an attestation after it
    is a commit `--merge` refuses: the «Da attestare» block of each, its sentence kept with
-   `attest.py --propose`, and the person's one command, `attest.py --all`, which commits them on
-   their own; a conflict all inside an attestation block `join` and `sync` settle by themselves,
+   `attest.py --propose`, and, with the lot and its code that it prints, the person's one
+   command, `attest.py --all <code>`, which commits them on their own; a conflict all inside an attestation block `join` and `sync` settle by themselves,
    from the plugin's 4.17.0 with the main line's, and the document joins the others in this one
    attestation, while a hunk that mixes it with text stays the person's; then `join --finish --who "<name>"
    --review full`, which removes `_filoni/`, signs the branch and writes beside the signature
@@ -986,10 +986,15 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    --who "<name>"` merges it into the main line, by a merge of its own, and releases what it
    landed -- and, from the plugin's 4.17.0, as `--close` and `--abandon` do, removes here the
    worktrees and the local branches of the join and of the threads it landed: never with
-   `--force`, never a branch whose commits the main line or a saved tip does not hold, and never
-   a worktree a session may work in -- this one, started in the join's worktree, or a process
-   whose folder is there, read where `/proc` tells --; what stays it says with the line that
-   removes it, which you give the person for when that session is closed. From 4.13.0 pinned, or no version that reads, `--merge`, after its own refusals,
+   `--force`, never a branch whose commits the main line or a saved tip does not hold, never a
+   worktree that holds a change, a file no commit has, or, of the files git ignores, what nothing
+   makes again -- a repository nested in it such as `_meta/digest/`, a `.env` or `.env.*` file,
+   what is under a `.claude` folder --, and never one a session may work in -- this one, started
+   in the join's worktree, or a process whose folder is there, read where `/proc` tells; under WSL
+   a process of Windows is not seen there, and a worktree that goes loses nothing that is not
+   made again --; the ignored files that are made again, a cache, `__pycache__`, `node_modules`,
+   a build's, go with the worktree, and it names them in one line; what stays it says with the
+   line that removes it, which you give the person for when that is done with. From 4.13.0 pinned, or no version that reads, `--merge`, after its own refusals,
    first merges on the forge the code of each thread step 1 let in -- `gh pr merge` at the
    delivery's commit, `--match-head-commit`, the way step 1 found; one merged there at that
    commit already is not merged again --, then lands the documentation: one yes for both, so
@@ -1456,7 +1461,8 @@ delete a claim, a reservation or a saved tip by hand: no hook stops any, and the
 delegation moved and a work branch pushed with force -- a copy from 4.16.0 also for a saved tip
 `salvataggio/` deleted or moved. **Do not run `attest.py` to attest**, as the preamble says, even
 where the rereading is optional: `--propose`, which keeps your sentence for the person's
-`attest.py --all`, `--clear`, which forgets those kept for an earlier message, and `--commit`
+`attest.py --all <code>`, `--list`, which prints the lot and its code, `--clear`, which forgets
+those kept for an earlier message, and `--commit`
 alone write no stamp, and you run them, `--commit` once the person has attested.
 
 ## Handing back

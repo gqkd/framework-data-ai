@@ -125,8 +125,8 @@ instant it runs at and the sentence. **You do not run that command to attest eit
 `--commit` alone, which writes no stamp and commits on their own the attestations a person
 wrote, is yours to run once they have, in place of writing that commit by hand, and from the
 plugin's 4.17.0 `--propose`, which writes no stamp either and keeps the sentence you offer for
-the person's one command, `--all`, and `--clear`, which forgets those kept for an earlier
-message --, and the
+the person's one command, `--all <code>`, `--list`, which prints them, and `--clear`, which
+forgets those kept for an earlier message --, and the
 rule in `routing-table.md §5`
 about values the repository already contains does not reach it: the clock is in the
 repository, the reading is not. The rule used to read
@@ -167,15 +167,17 @@ and record a reading nobody made --. It refuses what an attestation would refuse
 stamp, and keeps the sentence, with a fingerprint of the text it covers, in this copy's git
 folder.
 
-The block ends with one command for every document, which the person runs: the one `--propose`
-prints, `python3 '<path of attest.py>' --all`, its path written out and nothing else -- no
-`--root`, no `$F` nor any variable a `!` in the session would not carry --, run from the
-documentation's root, with `!` in this session or in a terminal in that folder; where this session
-did not start in that copy, the line begins with `cd '<root>' &&`. It attests every
-document proposed in this copy at one instant, each with its sentence, commits them on their own,
-and says the living documents the branch changed that it left out -- or attests none, where one
-would be refused or its text changed after it was proposed: print that one again and propose it
-again. The command for one document, `--root`, the document and `--scope`, still works, with
+The block ends with the lot and one command for every document, which the person runs, both as
+the last `--propose` prints them -- `--list` prints them again --: each document with its
+sentence, the lot's code, and `python3 '<path of attest.py>' --all <code>`, its path written out
+and nothing else -- no `--root`, no `$F` nor any variable a `!` in the session would not carry --,
+run from the documentation's root, with `!` in this session or in a terminal in that folder; where
+this session did not start in that copy, the line begins with `cd '<root>' &&`. The code binds the
+command to the lot in front of the person: with another, nothing is attested and the lot of now is
+printed. It attests every document of the lot at one instant, each with its sentence, commits on
+their own the stamps it wrote and no other, and says the living documents the branch changed that
+it left out -- or attests none, where one would be refused or its text changed after it was
+proposed: print that one again and propose it again, and give the new code. The command for one document, `--root`, the document and `--scope`, still works, with
 `attest.py --commit` after the last, which you run once the person has attested. The commit whose
 text is attested is not in the message: `attest.py` prints it when the person runs it.
 

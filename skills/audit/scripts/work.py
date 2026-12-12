@@ -192,8 +192,10 @@ forces a push, never deletes a reservation, never decides which of two texts hol
 deduces who is working from `git config`: `--who` is the person's name, as they give it. Nor,
 from the plugin's 4.17.0, does it leave here what `--merge`, `--close` and `--abandon` landed or
 let go: after their push they remove the worktrees and the local branches of the join and of the
-threads it landed, but a worktree a session may work in, one git will not remove without
-`--force`, and a branch whose commits nothing else holds, which they name with the line (`_tidy`).
+threads it landed, but a worktree a session may work in, one that holds a change, a file no
+commit has, a repository nested in it, an environment file or what is under a `.claude` folder --
+the files git ignores that are made again, a cache or a build's, go with it, and are said --, and
+a branch whose commits nothing else holds, which they name with the line (`_tidy`).
 
 Only in a project that declares `.framework/work.yaml`, but `doctor`, which since this script's
 4.13.0 reads a machine in either mode, whatever version the project pins. Exit 0 when done, 1
@@ -5598,8 +5600,9 @@ def _views_or_texts(p: Project, root: Path, tree: Path, where: str, picked: str,
     generator writes whole -- in this tree, or in the commit picked or the one before it -- is
     taken from whichever side holds it where this tree's generator writes it, and regenerated
     after, and removed where it does not: a view an act left created, which a later commit wrote
-    again, goes with the act. A file whose conflicts all fall in regions the generator owns is
-    resolved by `resolve`, which takes those from the commit picked. Where `texts_free` -- after a
+    again, goes with the act. A file whose conflicts all fall in regions the generator owns, or,
+    from the plugin's 4.17.0, inside an attestation block, is resolved by `resolve`, which takes
+    those from the commit picked -- its attestation the latest reading. Where `texts_free` -- after a
     signature left, which took `_filoni/` away -- a conflict confined to `_filoni/` takes the
     commit picked's version of each file there, or its removal. Anything else is left: a commit
     picked never has its content settled."""
@@ -5635,17 +5638,19 @@ def _views_or_texts(p: Project, root: Path, tree: Path, where: str, picked: str,
             raw = (tree / path).read_bytes().decode("utf-8")
             crlf = "\r\n" in raw             # written back CRLF throughout, as `_settle` does
             text = raw.replace("\r\n", "\n")
-            resolved, count, done = resolve(text, rel(path))
+            resolved, count, done = resolve(text, rel(path), picked=True)
         except (UnicodeDecodeError, OSError, Unreadable):
             left.append(rel(path))
             continue
         if {"1", "2", "3"} <= have and not count and done and \
-                all(line.endswith("generated region: the side merged in, regenerated after")
-                    for line in done):
+                all(line.endswith(("generated region: the side merged in, regenerated after",
+                                   PICKED_ATTESTATION)) for line in done):
             (tree / path).write_bytes((resolved.replace("\n", "\r\n") if crlf else resolved)
                                       .encode("utf-8"))
             git(tree, "add", "--", path)
-            say(f"  {rel(path)}: its generated regions written again by the generator")
+            say(f"  {rel(path)}: " + ("its generated regions written again by the generator"
+                                      if all(line.endswith("regenerated after") for line in done)
+                                      else "; ".join(line.partition(": ")[2] for line in done)))
             continue
         left.append(rel(path))
     if threads and (left or not texts_free):
@@ -6653,7 +6658,8 @@ def _owed(root: Path, merge: str) -> None:
     if owed:
         say("The merge produced a version of these living documents that neither side had, "
             "and a merge records no reading: reread each, and have them attested in one command "
-            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all`, "
+            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all "
+            "<code>`, "
             f"which commits them on their own: {', '.join(owed)}.")
 
 
@@ -6894,8 +6900,11 @@ def _front_matter_reads(text: str) -> bool:
     return True
 
 
-def resolve(text: str, rel: str, additive: bool = False,
-            branch_ours: bool = True, main_line: str | None = None) -> tuple[str, int, list[str]]:
+PICKED_ATTESTATION = "attestation block: the commit taken again's, the latest reading"
+
+
+def resolve(text: str, rel: str, additive: bool = False, branch_ours: bool = True,
+            main_line: str | None = None, picked: bool = False) -> tuple[str, int, list[str]]:
     """Resolve the hunks of one file that are mechanical. Returns the text, how many hunks
     are left for a person, and one line per hunk saying what was done with it. Raises
     `Unreadable` for markers it cannot parse, and the file is then left whole for a person.
@@ -6911,7 +6920,10 @@ def resolve(text: str, rel: str, additive: bool = False,
     main line, or the join's branch built on it: a conflict all inside an attestation block takes
     that side's (from the plugin's 4.17.0, D12), and the document is reread after the merge with
     the join's others, in its one attestation (`attest.py --all`). Elsewhere, `None`, this
-    branch's, as before."""
+    branch's, as before. `picked`, in a commit a resume takes again by a cherry-pick: that
+    commit's, the latest reading -- a person's attestation over a merge of the main line a plugin
+    before 4.17.0 settled with the join's block, which the resume merges again with the main
+    line's (4.17.0)."""
     parts = _hunks(text)
     ours = "\n".join(l for p in parts for l in ([p] if isinstance(p, str) else p["ours"]))
     ours_lines = ours.split("\n")
@@ -6940,7 +6952,8 @@ def resolve(text: str, rel: str, additive: bool = False,
         thread = (_thread_added(p, branch_ours, start, inside_fm, ours_lines, after)
                   if additive and register else None)
         if inside_fm and all(_attestation_part(p[k]) for k in ("ours", "base", "theirs")):
-            chosen, why = ((p[main_line], "attestation block: the main line's; the document is "
+            chosen, why = ((p["theirs"], PICKED_ATTESTATION) if picked else
+                           (p[main_line], "attestation block: the main line's; the document is "
                             "reread after the merge, in the join's one attestation")
                            if main_line else
                            (p["ours"], "attestation block: this branch's, to be reread after the "
@@ -6976,7 +6989,7 @@ def resolve(text: str, rel: str, additive: bool = False,
         done.append(f"line {start + 1}: {why}")
     if ruled and not _front_matter_reads("\n".join(probe)):
         # The two rules left keys twice: a person reads it.
-        return resolve(text, rel, main_line=main_line)
+        return resolve(text, rel, main_line=main_line, picked=picked)
     return "\n".join(out), left, done
 
 
@@ -7145,7 +7158,11 @@ def _in_use(path: Path, root: Path) -> str:
     none is: this command's folder, or its `--root`, inside it; else, where `/proc` tells --
     Linux, WSL --, the folder of a process of this user inside it, Claude Code's among them, which
     keeps the folder its session started in, and where the guard reads that session's place from.
-    Where it cannot be told -- no `/proc`, as on macOS -- a session may be there (4.17.0)."""
+    Where it cannot be told -- no `/proc`, as on macOS -- a session may be there (4.17.0). Under
+    WSL a process of Windows -- an editor, a session on `\\wsl$` -- is not in `/proc`, and the
+    worktree goes all the same: it loses nothing that is not made again, since one with a change,
+    a file no commit has, a repository nested in it, an environment file or what is under a
+    `.claude` folder stays (`_tidy`)."""
     target = str(path.resolve())
 
     def inside(where: str) -> bool:
@@ -7172,16 +7189,62 @@ def _in_use(path: Path, root: Path) -> str:
     return ""
 
 
+def _lost(rel: str, tree: Path) -> str:
+    """What a file or folder git ignores at `rel` in the worktree `tree` holds that nothing makes
+    again, and removing the worktree would lose: a repository nested in it -- a folder with a
+    `.git`, folder or file, `_meta/digest/` among them, whose commits may be nowhere else --, an
+    environment file, `.env` or `.env.*` at any depth, or what is under a `.claude` folder; ""
+    for what a build, a run or an install makes again -- a cache, `__pycache__`,
+    `node_modules`, what a build writes."""
+    parts = rel.rstrip("/").split("/")
+    if rel.endswith("/") and (tree / rel / ".git").exists():
+        return "a repository nested in it"
+    if ".claude" in parts[:-1] or parts[-1] == ".claude":
+        return "under a .claude folder"
+    if parts[-1] == ".env" or parts[-1].startswith(".env."):
+        return "an environment file"
+    return ""
+
+
+def _unkept(path: str) -> tuple[str, str]:
+    """Why the worktree at `path` holds what removing it would lose -- a change, a file no commit
+    has, or a file git ignores that nothing makes again (`_lost`) -- or "", and, where it holds
+    none, the files git ignores and that are made again, which `git worktree remove` deletes
+    with it, one entry for each folder that holds them, to be said in one line."""
+    tree = Path(path)
+    r = git(tree, "status", "--porcelain", "--ignored", "--untracked-files=all", check=False)
+    if r.returncode:
+        return "git could not say what it holds", ""
+    kept = []
+    for row in filter(str.strip, r.stdout.splitlines()):
+        rel = row[3:]
+        if row[:2] == "!!":
+            why = _lost(rel, tree)
+            if why:
+                kept.append(f"{rel} ({why})")
+        else:
+            kept.append(f"{rel} ({'in no commit' if row[:2] == '??' else 'changed'})")
+    if kept:
+        return (f"it holds what removing it would lose: {', '.join(kept[:4])}"
+                + (f" and {len(kept) - 4} more" if len(kept) > 4 else "")), ""
+    r = git(tree, "status", "--porcelain", "--ignored", check=False)
+    made = [row[3:] for row in r.stdout.splitlines() if row[:2] == "!!"] if not r.returncode else []
+    return "", (", ".join(made[:6]) + (f" and {len(made) - 6} more" if len(made) > 6 else ""))
+
+
 def _tidy(p: Project, branch: str, held: str | None, force: bool = False) -> str:
     """After a step that landed or let go of `branch`, its copy and its local branch removed here
-    (4.17.0, the plugin's, whatever the pin): the worktree that holds it -- never with `--force`,
-    so that no change and no untracked file goes with it -- the files the repository ignores go,
-    as `git worktree remove` takes them --, and never where a session may be working (`_in_use`)
-    --, then the branch, only where every commit of it is in `held`,
-    the main line or the tip a save keeps; with `held` None, the branch stays. What stays is
-    said with the line that removes it, and why; where git refuses -- the sandbox, which does not
-    let Bash write beside the repository, among the reasons -- the line is the person's. Nothing
-    here changes what the step did, nor its exit."""
+    (4.17.0, the plugin's, whatever the pin): the worktree that holds it, only where it holds
+    nothing that removing it would lose -- no change, no untracked file, and of the files git
+    ignores, which `git worktree remove` deletes, no repository nested in it, no environment file
+    and nothing under a `.claude` folder (`_unkept`); those made again -- a cache, `__pycache__`,
+    `node_modules`, what a build writes -- go with it, and are said in one line -- and never with
+    `--force`, nor where a session may be working (`_in_use`); then the branch, only where every commit of it is in `held`, the main
+    line or the tip a save keeps; with `held` None, the branch stays. What stays is said with the
+    line that removes it, and why -- with `force`, that `git branch -D` drops the commits nothing
+    else holds --; where git refuses -- the sandbox, which does not let Bash write beside the
+    repository, among the reasons -- the line is the person's. Nothing here changes what the step
+    did, nor its exit."""
     main = _main_checkout(p)
     rows = git(main, "worktree", "list", "--porcelain", check=False).stdout.split("\n\n")
     path = next((b.splitlines()[0][len("worktree "):] for b in rows
@@ -7190,34 +7253,38 @@ def _tidy(p: Project, branch: str, held: str | None, force: bool = False) -> str
                 check=False).stdout.strip()
     if path is None and not local:
         return "Nothing of it is left here."
+    held_all = bool(local) and held is not None and git(
+        main, "merge-base", "--is-ancestor", local, held, check=False).returncode == 0
     gone, why = [], []
     if path is not None:
         busy = ("it is the main checkout" if Path(path).resolve() == main.resolve()
                 else _in_use(Path(path), p.root))
+        busy, made = (busy, "") if busy else _unkept(path)
         if busy:
-            why.append(f"{path} stays, {busy}: remove it once that session is closed")
+            why.append(f"{path} stays, {busy}: remove it once that is done with"
+                       + (f", and `git branch -D` then drops any commit made on {branch} since"
+                          if force and held_all else ""))
         else:
             r = git(main, "worktree", "remove", path, check=False)
             if r.returncode:
                 said = (r.stderr or r.stdout).strip().splitlines()
                 why.append(f"git kept {path}: {said[-1] if said else 'no reason given'}")
             else:
-                gone.append(f"its copy {path}")
+                gone.append(f"its copy {path}" + (f" (with what git ignores and is made again: "
+                                                  f"{made})" if made else ""))
                 path = None
-    if local and path is None:
-        if held is not None and git(main, "merge-base", "--is-ancestor", local, held,
-                                    check=False).returncode == 0:
-            r = git(main, "branch", "-D", branch, check=False)
-            if r.returncode:
-                said = (r.stderr or r.stdout).strip().splitlines()
-                why.append(f"git kept {branch}: {said[-1] if said else 'no reason given'}")
-            else:
-                gone.append(f"its branch {branch}")
+    if local and path is None and held_all:
+        r = git(main, "branch", "-D", branch, check=False)
+        if r.returncode:
+            said = (r.stderr or r.stdout).strip().splitlines()
+            why.append(f"git kept {branch}: {said[-1] if said else 'no reason given'}")
         else:
-            why.append(f"{branch} stays, holding commits "
-                       + (f"{held[len('refs/tags/'):] if held.startswith('refs/tags/') else held} "
-                          "does not hold" if held is not None else "kept nowhere else")
-                       + (", which `git branch -D` drops with it" if force else ""))
+            gone.append(f"its branch {branch}")
+    elif local and not held_all:
+        why.append(f"{branch} stays, holding commits "
+                   + (f"{held[len('refs/tags/'):] if held.startswith('refs/tags/') else held} "
+                      "does not hold" if held is not None else "kept nowhere else")
+                   + (", which `git branch -D` drops with it" if force else ""))
     removed = f"Removed here: {' and '.join(gone)}." if gone else ""
     if not why:
         return removed
@@ -7409,7 +7476,8 @@ def cmd_sync(p: Project, args) -> int:
     if owed:
         say("The merge produced a version of these living documents that neither side had, "
             "and a merge records no reading: reread each, and have them attested in one command "
-            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all`, "
+            "-- each proposed with `attest.py --propose`, then the person's `attest.py --all "
+            "<code>`, "
             f"which commits them on their own: {', '.join(owed)}.")
     if not args.no_push:
         outcome, said = p.push([f"refs/heads/{branch}:refs/heads/{branch}"],

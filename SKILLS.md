@@ -179,7 +179,8 @@ first; the
 class rules; never invent a field that attests something; propose `last_review` and the
 `review_scope` sentence to a person, printing the text the sentence covers, never write them because a run read the document, and
 never run `attest.py` to attest, which is how the person writes them -- every document proposed
-in one command, `--all` --: `--propose`, which keeps the sentence for it, `--clear`, which
+in one command, `--all <code>` --: `--propose`, which keeps the sentence for it, `--list`, which
+prints the lot and its code, `--clear`, which
 forgets those kept for an earlier message, and `--commit` alone, which commits what they
 attested, write no stamp, and the session runs them, `--commit` once they have.
 
