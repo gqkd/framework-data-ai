@@ -417,7 +417,7 @@ python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 
     [--join-base [auto|merge|rebase]]
 python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 --launch
 python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 --resume \
-    [--allow <file>]... [--reply <file>]
+    [--allow <file>]... [--reply <file>] [--claude <executable> --claude-config <folder>]
 python3 <framework>/skills/audit/scripts/exchange.py --root <root> code CHG-021 --status
 ```
 
@@ -467,16 +467,36 @@ changes one repository, and a change in another is a change of its own.
 **`--launch`** runs `claude -p` in the worktree, under `dontAsk`, with the plugin the command
 runs from, the delivery folder, and what the code session may do without asking: read, write --
 the guard is the limit --, the reviser, the git commands that read, `git add`, the validator and
-the tests the brief names. Anything else is denied, and is a stop: a commit comes back as a
-question to the person -- where the person's own settings do not allow it
-(`references/workstation.md`) --, and pushing and opening the merge request are never the code
-session's.
+the tests the brief names. From the plugin's 4.17.0 also the commit, `git commit -F <file>` with
+its message in a file of the worktree -- a command over several lines matches no rule of Claude
+Code's, which reads a new line as the end of a command --; `ls`, `grep` and `cat`, no option of
+which writes, the guard stopping them with their output redirected to a file; and the validator
+of another copy of the framework the copy of the brief names by its absolute path, where that copy
+is at the version the documentation pins -- its registry says it -- and lies nowhere the code
+session writes, its `--emit-index` denied as the plugin's is. The first prompt lists what is
+granted, and tells the code session to run git from its worktree, never with `git -C`, which no
+rule grants. While a merge or a rebase is in progress in the worktree the guard stops the commit,
+which concludes it or a step of it, and stays the documentation session's (below). Anything else
+is denied, and is a stop: before 4.17.0 a commit came back as a question to the person -- where
+the person's own settings did not allow it (`references/workstation.md`) --, and pushing and
+opening the merge request are never the code session's.
 
-**`--resume`** resumes the same session with one of three things: the rule the person approved
-now, written whole in a file, for that run only (`--allow`, and only a rule the last stop
-proposed); the answer to its question (`--reply`, a file); or neither, after the documentation
-session ran `git rebase --continue` or the commit that concludes a merge of the base, or after
-a stop with nothing to approve or answer. A brief changed since the stop is put back from the
+**`--resume`** resumes the same session with the rules the person approved now, written whole in a
+file, one per line (`--allow`, and only a rule the last stop proposed), with the answer to its
+question (`--reply`, a file), or both together; or with neither, after the documentation session
+ran `git rebase --continue` or the commit that concludes a merge of the base, or after a stop with
+nothing to approve or answer. From the plugin's 4.17.0 a rule approved is granted for the rest of
+the launch, kept whole in `stato.json` and given again at every run after, until a new launch;
+before, for that run only, and `--allow` and `--reply` went apart. A rule over several lines, which
+a stop of before proposed, `--allow` refuses, with the form in one line. After a stop `account`,
+`--claude` and `--claude-config` take another Claude Code -- another account --, its executable
+and the folder of its settings, given it as its `CLAUDE_CONFIG_DIR`, for the rest of the launch:
+only where neither lies where the code session writes, and the launch's checks pass on those
+settings too -- none takes the code session off the subscription, none declares the sandbox weaker
+than the settings the launch ran with. Claude Code keeps a session under the folder of its
+settings: the resume copies its transcript there, from the folder of the run before; where that
+Claude Code still does not find the session, its run ends on `fine`, with what the command line
+said, and a new launch, the first call, starts from the copy. A brief changed since the stop is put back from the
 copy, said with its lines, and the resume resumes nothing: the brief sits in the delivery folder,
 which the code session writes, and a change of it after the launch is a new launch's; the same
 resume made again goes on (below). **`--status`** says whether it runs and where it stopped. A
@@ -507,7 +527,9 @@ it:
   -- with the day it was kept --, found in the delivery folder below 4.14.0, or the copy;
 - `stato.json` holds the code repository and the branch, the session to resume, the print of the
   copy's *Commands*, the runs and
-  whether each ended, the rules the last stop proposed -- the only ones `--allow` takes --,
+  whether each ended, the rules the last stop proposed -- the only ones `--allow` takes --, from
+  the plugin's 4.17.0 the rules approved during the launch, whole, and another Claude Code a
+  resume took after a stop `account`,
   each run's process group, and what the worktree's settings files said of the sandbox at the
   first call; from the plugin's 4.16.0 also the inventory of what Claude Code loads from the
   worktree (*Claude Code's settings*, below), the keys of the code repository's
@@ -617,7 +639,8 @@ it:
   worktree nothing is held, until it concludes. A file as the base has it is the project's, joined
   with `--join-base` or brought by a fast-forward of the branch to a remote that joined it, and the
   person's settings and the organisation's are theirs: weaker there, only the first call's notice
-  says it, again at `--launch` and `--resume`, as a fact -- never an alarm nor a refusal, so the
+  says it, again at `--launch` and `--resume` -- from the plugin's 4.17.0 only where the keys it
+  names changed since, once per launch --, as a fact -- never an alarm nor a refusal, so the
   sandbox stays recommended and not required. A brief's `link:` under `.claude` is never made;
 - **a launch with no copy**, made with a plugin before 4.14.0, or whose state folder was removed,
   has no state: from the plugin's 4.16.0 `--launch` and `--resume` refuse it before any git and
@@ -643,7 +666,8 @@ How far it is out of the code session's reach is the subject of `references/work
 folder -- nor, before the plugin's 4.16.0, which leaves them out at the launch, the person's
 `allowed_dirs`. The first call says it, as a fact, where the settings the
 code session reads do not declare the three, and `--launch` and `--resume` say it again while
-they do not. Without them, a `test:` the launch grants runs
+they do not -- from the plugin's 4.17.0 once per launch, again only where the keys missing
+changed. Without them, a `test:` the launch grants runs
 the code the code session writes with the person's whole access, the copy included.
 
 **The stops.** Each run ends on one, said in a few lines and written in the launch file, exit 0:
@@ -655,7 +679,10 @@ the code the code session writes with the person's whole access, the copy includ
   file named in full, with `--reply`. A write the
   framework's guard stopped, or a hook of the person's, is said apart and has no rule: the code
   session proposes what the documentation should say in `documentazione.md`, and writes nothing
-  outside its places. A push or a merge request is said apart too, and is no question, being
+  outside its places. From the plugin's 4.17.0 a command over several lines has none either --
+  Claude Code reads each line as a command --: the stop says to have it written on one line, a
+  commit with its message in a file and `git commit -F`; nor do `ls`, `grep` or `cat` with their
+  output redirected to a file, which the guard stops: the stop says to run them without. A push or a merge request is said apart too, and is no question, being
   never the code session's; and so is `git rebase --continue`, or the commit that concludes a
   merge of the base, which the documentation session runs on the person's yes and never grants;
 - `account`: a limit or a credential of the account, the five hours or the week of the
@@ -670,21 +697,27 @@ the code the code session writes with the person's whole access, the copy includ
 
 **What the documentation session answers.** It says each stop to the person in plain words, and
 approves nothing by itself: every approval is the person's yes, for the command written whole
-and for the next run alone.
+and, from the plugin's 4.17.0, for the rest of the launch -- before, for the next run alone.
 
 - An action denied is the question: the command, why the code session says it needs it,
   approve? On the yes, the resume with its rule; several rules together where the person
-  approves them together. For a commit the question shows what would enter it, read by the
-  documentation session, with the options above: `git -C <worktree> -c core.hooksPath=/dev/null
-  -c core.fsmonitor=false -c protocol.ext.allow=never status --short`, and the same `diff
-  --no-ext-diff --no-textconv --cached --stat`.
+  approves them together, and the answer to a question of the same stop with them. For a commit
+  -- below the plugin's 4.17.0, and from it the commit of a step of a rebase or of a merge of the
+  base -- the question shows what would enter it, read by the documentation session, with the
+  options above: `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c
+  protocol.ext.allow=never status --short`, and the same `diff --no-ext-diff --no-textconv
+  --cached --stat`. `git -C` is the documentation session's own reading of the worktree, from
+  outside it: never passed to the code session, whose rules match the commands it runs from its
+  worktree.
 - A question of the code session: where the documentation holds the answer, the documentation
   session gives it itself, with the file and the section it comes from, and tells the person
   what was asked and what it answered; where it does not, or the answer is a decision, the
   question goes to the person, and a new decision takes its own road (`requirement`,
   `resolve`). The answer goes back with `--reply`.
 - An error of the account is said, and nothing is resumed until the account allows it: it is
-  the one limit on what a code session uses.
+  the one limit on what a code session uses. From the plugin's 4.17.0, on the person's yes, the
+  resume may take another Claude Code of theirs -- another account --, with `--claude` and
+  `--claude-config` (above).
 - The delivery: the documentation session pushes the code session's commits and opens the merge
   request of the code with the text of `mr.md`, on the person's yes -- on GitHub with `gh pr
   create`, and on another forge, which nothing here calls, the person opens it with that text

@@ -43,7 +43,10 @@ an error of its own stops the call instead of letting it pass. It sees the shell
 session alone, since 4.14.0: the launched code session, and there only a command that writes a
 file through an option of a read -- git's `--output`, the validator's `--emit-index` --, and,
 since 4.16.0, a command written with what the shell expands before it runs -- `$'...'`,
-`$"..."`, brace expansion --, which it does not read and asks to be written again. Names are
+`$"..."`, brace expansion --, which it does not read and asks to be written again; since 4.17.0
+a commit while a merge or a rebase is in progress in its worktree -- the launch grants the
+commit, not the one of such a step, which stays the documentation session's -- and `ls`, `grep`
+or `cat`, which the launch grants to read, with their output redirected to a file. Names are
 compared, on the side of what it refuses, without regard to case: a file system that ignores
 it would let `.GIT/config` through. For the rest `references/workstation.md` says what limits
 Bash.
@@ -88,6 +91,18 @@ SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
 # How the guard asks the launched code session to write a command again (4.16.0): not a denied
 # action, and `exchange.py` reads it apart (`GUARD_ASKS_A_REWRITE`), never as a stop.
 REWRITE = "The framework's guard cannot read this command as written"
+# How the guard stops a commit of the launched code session while a merge or a rebase is in
+# progress in its worktree (4.17.0): the launch grants the commit, and the commit that concludes
+# a merge of the base, or a step of a rebase, stays the documentation session's, on the person's
+# yes. `exchange.py` reads it apart (`GUARD_STOPS_A_COMMIT`), as the stop on that commit.
+STEP = "The framework's guard stops this commit"
+# What git leaves in a worktree's git folder while a merge or a rebase is in progress there.
+IN_PROGRESS = ("MERGE_HEAD", "rebase-merge", "rebase-apply")
+# The commands the launch grants to read (`exchange.py`, `READS`, 4.17.0): with a redirection to
+# a file they write, which is not what they are granted for.
+READS = ("ls", "grep", "cat")
+# How the guard stops one so redirected: `exchange.py` reads it apart (`GUARD_STOPS_A_REDIRECT`).
+REDIRECT = "The framework's write guard stops this redirection"
 
 
 def real(path: Path | str) -> Path:
@@ -538,6 +553,100 @@ def writes_a_file(command: str, depth: int = 0) -> str | None:
     return None
 
 
+def commits(command: str) -> str | None:
+    """A git command of the line that commits: `git commit`, `git merge --continue`, `git rebase
+    --continue`, read as `writes_a_file` reads git, a word that holds a space read again as a
+    command. `None` where there is none."""
+    for words in _commands(command):
+        for i, word in enumerate(words):
+            if re.search(r"\s", word) and commits(word):
+                return commits(word)
+            if word.rsplit("/", 1)[-1] != "git":
+                continue
+            rest, j = words[i + 1:], 0
+            while j < len(rest) and rest[j].startswith("-"):
+                j += 2 if rest[j] in GIT_VALUED else 1
+            sub = rest[j] if j < len(rest) else ""
+            if sub == "commit" or (sub in ("merge", "rebase") and "--continue" in rest[j + 1:]):
+                return f"git {sub}"
+    return None
+
+
+def step_in_progress(tree: Path) -> str | None:
+    """What says a merge or a rebase is in progress in the worktree, read from files, with no
+    git: in the git folder its `.git` names -- the file of a worktree, or the folder of a main
+    checkout --, one of `IN_PROGRESS`. Where that folder cannot be read, it cannot be told, and
+    that is said too."""
+    git = tree / ".git"
+    try:
+        folder = git if git.is_dir() and not git.is_symlink() else \
+            _pointed(_text(git), tree, "gitdir:") if git.is_file() else None
+    except OSError:
+        folder = None
+    if folder is None or not folder.is_dir():
+        return f"the git folder of {tree} cannot be read"
+    for name in IN_PROGRESS:
+        if (folder / name).exists():
+            return f"{folder / name} says a {'merge' if name == 'MERGE_HEAD' else 'rebase'} " \
+                   "is in progress"
+    return None
+
+
+def _unquoted(command: str) -> str:
+    """The line with what quotes and backslashes hold blanked, character for character: what is
+    left is what the shell reads as operators."""
+    out, i, n = list(command), 0, len(command)
+    while i < n:
+        c = command[i]
+        if c == "\\":
+            out[i:i + 2] = "_" * len(out[i:i + 2])
+            i += 2
+        elif c == "'":
+            end = command.find("'", i + 1)
+            end = n - 1 if end < 0 else end
+            out[i:end + 1] = "_" * (end + 1 - i)
+            i = end + 1
+        elif c == '"':
+            j = i + 1
+            while j < n and command[j] != '"':
+                j += 2 if command[j] == "\\" else 1
+            j = min(j, n - 1)
+            out[i:j + 1] = "_" * (j + 1 - i)
+            i = j + 1
+        else:
+            i += 1
+    return "".join(out)
+
+
+def read_redirected(command: str) -> str | None:
+    """A command the launch grants to read -- `ls`, `grep`, `cat` -- with its output sent to a
+    file by the shell: `>`, `>>`, `>|`, `&>`, `<>`, outside quotes, to anything but `/dev/null`
+    or another descriptor. No option of theirs writes; a redirection does, and Claude Code
+    checks its target against the rules of `Edit`, which the launch grants whole. `None` where
+    there is none."""
+    plain = _unquoted(command)
+    start = 0
+    for m in re.finditer(r"&&|\|\||[;|()`\n]|(?<![<>])&(?!>)", plain):
+        found = _redirected(command[start:m.start()], plain[start:m.start()])
+        if found:
+            return found
+        start = m.end()
+    return _redirected(command[start:], plain[start:])
+
+
+def _redirected(text: str, plain: str) -> str | None:
+    words = (_commands(text) or [[]])[0]
+    name = words[0].rsplit("/", 1)[-1] if words else ""
+    if name not in READS:
+        return None
+    for m in re.finditer(r"(?<![<>&])(?:\d*|&)(>>|>\||>|<>)(?!&)\s*(\S*)", plain):
+        target = text[m.start(2):m.end(2)]
+        if m.group(1) != "<>" and target in ("/dev/null", "/dev/stdout", "/dev/stderr"):
+            continue
+        return f"{name} {m.group(1)}"
+    return None
+
+
 def decide_bash(data: dict) -> int:
     """A command of the launched code session: one written with what the shell expands before it
     runs is asked to be written again (4.16.0), one that writes a file through an option of a
@@ -553,6 +662,29 @@ def decide_bash(data: dict) -> int:
               "`$\"...\"` or brace expansion (`{a,b}`, `{1..3}`) outside quotes, nor in a quoted "
               "command another shell runs -- each word in full, quoted where it holds them -- and go on: this is not a denied action, and "
               "writing it so is not doing it another way.", file=sys.stderr)
+        return 2
+    if commits(command) is not None:
+        # The launch grants the commit (4.17.0): not the one of a step of a merge or a rebase.
+        folders = launch_folders()
+        if folders is None:
+            print(f"The framework's write guard stops this commit: the launch did not give this "
+                  f"code session the folders it writes ({LAUNCH_TREE}, {LAUNCH_FOLDER}), or one "
+                  "is no longer the folder it named -- a plugin updated during the run does that "
+                  "too. Stop, and say so in your final answer: the documentation session resumes "
+                  "you.", file=sys.stderr)
+            return 2
+        held = step_in_progress(folders[0])
+        if held is not None:
+            print(f"{STEP}: {held}. With a merge or a rebase in progress in your worktree, the "
+                  "commit that concludes it, or a step of it, is not yours: the documentation "
+                  "session makes it, on your person's yes. Do not commit another way: stop, and "
+                  "say in your final answer what you resolved.", file=sys.stderr)
+            return 2
+    found = read_redirected(command)
+    if found is not None:
+        print(f"{REDIRECT}: `{found}` writes a file, and the launch grants `ls`, `grep` and "
+              "`cat` to read. Run it without the redirection and read its output; a file you "
+              "need, write it with Write.", file=sys.stderr)
         return 2
     found = writes_a_file(command)
     if found is None:

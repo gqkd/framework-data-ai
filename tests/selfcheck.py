@@ -8589,7 +8589,9 @@ calls.append({"argv": argv, "cwd": os.getcwd(),
               # What the launch gives the guard (4.16.0), apart: `env` is to be all empty.
               "guard": {k: os.environ.get(k) for k in (
                   "FRAMEWORK_DATA_AI_TRANCHE_COPIA", "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO",
-                  "FRAMEWORK_DATA_AI_TRANCHE_CARTELLE")}})
+                  "FRAMEWORK_DATA_AI_TRANCHE_CARTELLE")},
+              # Which Claude Code ran, on which folder of settings (4.17.0).
+              "exe": sys.argv[0], "config": os.environ.get("CLAUDE_CONFIG_DIR")})
 record.write_text(json.dumps(calls))
 scene = json.loads(Path(os.environ["FINTO_SCENA"]).read_text())
 sid = argv[argv.index("--session-id") + 1] if "--session-id" in argv else argv[argv.index("--resume") + 1]
@@ -8706,7 +8708,7 @@ class _CodeWorld:
                                *args], capture_output=True, text=True, env=e)
 
 
-@check("exchange.py code prepares, launches and resumes the code session: the worktree, the links and risorse.md, the options passed, each stop said and written, a fetch proposed by its domain, the rule approved for one run and no other, the answer, values withheld, the output removed, and the brief's Commands granted as they were at the launch")
+@check("exchange.py code prepares, launches and resumes the code session: the worktree, the links and risorse.md, the options passed, each stop said and written, a fetch proposed by its domain, the rule approved for the rest of the launch and no other, the answer, values withheld, the output removed, and the brief's Commands granted as they were at the launch")
 def _code_launch_and_stops():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -8752,7 +8754,11 @@ def _code_launch_and_stops():
             problems.append(f"the launch lets a sandbox approve a command by itself: {settings}")
         if "--session-id" not in argv or "stream-json" not in argv:
             problems.append("the launch chooses no session id, or reads no first event")
-        if any("commit" in g or "push" in g for g in granted) or "Bash(./test.sh)" not in granted \
+        # From the plugin's 4.17.0 the commit with its message in a file of the worktree, and the
+        # three reads (D10); never a push, nor another commit.
+        if any("push" in g for g in granted) or "Bash(./test.sh)" not in granted \
+                or [g for g in granted if "commit" in g] != [f"Bash(git commit -F {w.tree}/*)"] \
+                or any(g not in granted for g in ("Bash(ls *)", "Bash(grep *)", "Bash(cat *)")) \
                 or "Bash(git add *)" not in granted or "Agent" not in granted:
             problems.append(f"the rules granted are not the list: {granted}")
         if any(call["env"].values()):
@@ -8790,9 +8796,12 @@ def _code_launch_and_stops():
         if "--resume" not in argv or f"Bash({denied})" not in argv \
                 or argv[argv.index("--resume") + 1] != data["lanci"][-1]["sessione"]:
             problems.append(f"the resume does not carry the session and the rule: {argv[:6]}")
+        # Granted for the rest of the launch, from the plugin's 4.17.0 (D10): the next resume,
+        # with nothing approved, grants it again.
         r = w.run("--resume", scene={"answer": "next"})
-        if f"Bash({denied})" in w.calls()[-1]["argv"]:
-            problems.append("a rule approved once is granted again at the next resume (S-5)")
+        if f"Bash({denied})" not in w.calls()[-1]["argv"]:
+            problems.append("a rule approved once is not granted at the next run of the launch "
+                            "(D10)")
         # W-9: the brief sits in the delivery folder, which the code session writes. A `test:`
         # line added there after the launch is not granted: the resume puts the brief back from
         # its copy, says the line, and resumes nothing; the resume after goes on.
@@ -9818,6 +9827,181 @@ def _copy_state(w: _CodeWorld) -> dict:
     return json.loads((_copy_place(w) / "stato.json").read_text())
 
 
+def _framework_copy(place: Path, version: str) -> Path:
+    """A copy of the framework at `version`, as a brief may name it: its validator and its
+    registry, which says the version. The validator's path."""
+    validator = place / "skills" / "audit" / "scripts" / "validate.py"
+    validator.parent.mkdir(parents=True)
+    validator.write_text("print('ok')\n")
+    (place / "schemas").mkdir()
+    (place / "schemas" / "artifact-types.yaml").write_text(f'version: "{version}"\n')
+    return validator
+
+
+@check("exchange.py code, from the plugin's 4.17.0: a rule approved stays granted for every run of the launch and for no new launch; --allow and --reply go together; a command over several lines is denied with no rule, and --allow refuses one; a read the guard stopped for its redirection said apart, with no rule; the first prompt lists what is granted -- the commit with -F, ls, grep, cat -- and forbids git -C; the guard's stop on a commit is the commit of the merge's step, or said apart; the notice on the sandbox once per launch; a validator of a framework the brief names -- by its folder, a file in it or the validator -- granted only at the version pinned and out of the code session's places; another Claude Code taken after `account` only, on settings that pass the launch's checks, the session's transcript carried")
+def _code_grants_for_the_launch():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        # Named as `cycle` writes the brief, by a file in the framework's folder; by its
+        # validator; and one at the version pinned where the code session writes.
+        pinned = _framework_copy(w.tmp / "fw-al-pin", _CODE_SINCE)
+        other = _framework_copy(w.tmp / "fw-altro", _BELOW_CODE)
+        inside = _framework_copy(w.folder / "evidenze" / "fw", _CODE_SINCE)
+        _put(w.folder, {"brief.md": _CODE_BRIEF + f"Done when          reviewed as "
+                        f"{w.tmp / 'fw-al-pin'}/agents/reviser.md says\n                   and "
+                        f"`python3 {other} --root {w.docs.path}`, "
+                        f"`python3 {inside} --root {w.docs.path}`\n"})
+        r = w.run("--repo", str(w.code))
+        if r.returncode or "do not declare" not in r.stdout:
+            return [f"the first call: exit {r.returncode}, {r.stdout[-300:]!r} "
+                    f"{r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        lines = 'git commit -m "the change\n\nwhy"'
+        redirected = ("PreToolUse:Bash hook error: [python3 guard.py]: The framework's write guard "
+                      "stops this redirection: `cat >` writes a file")
+        r = w.run("--launch", scene={"deny": [{"tool": "Bash", "input": {"command": lines}},
+                                              {"tool": "Bash", "input": {"command": "make lint"}},
+                                              {"tool": "Bash", "input": {
+                                                  "command": "cat a.txt > b.txt"},
+                                               "text": redirected}],
+                                     "answer": "need lint"})
+        argv = w.calls()[-1]["argv"]
+        allowed = argv[argv.index("--allowedTools") + 1:]
+        denied = argv[argv.index("--disallowedTools") + 1:argv.index("--allowedTools")]
+        prompt = argv[argv.index("-p") + 1]
+        if f"Bash(python3 {pinned} *)" not in allowed or f"Bash(python3 {other} *)" in allowed \
+                or f"Bash(python3 {inside} *)" in allowed \
+                or f"Bash(python3 {pinned} *--e*)" not in denied \
+                or f"{other} (its framework is at {_BELOW_CODE}" not in r.stdout \
+                or f"{inside} (it lies where the code session writes" not in r.stdout:
+            problems.append(f"the validators the brief names: granted {allowed}, denied {denied}, "
+                            f"said {r.stdout[:400]!r}")
+        if "Granted for the whole launch" not in prompt or f"Bash(git commit -F {w.tree}/*)" \
+                not in prompt or "never with `git -C <folder>`" not in prompt \
+                or f"git commit -F {w.tree}/<file>" not in prompt:
+            problems.append(f"the first prompt does not list what is granted, or allows git -C: "
+                            f"{prompt[:900]!r}")
+        if "do not declare" in r.stdout:
+            problems.append(f"--launch says again the notice the first call said: "
+                            f"{r.stdout[-400:]!r}")
+        if "spans several lines" not in r.stdout or "Bash(make lint)" not in r.stdout \
+                or f"Bash({lines})" in r.stdout \
+                or _copy_state(w)["lancio"]["tranche"][-1]["proposte"] != ["Bash(make lint)"]:
+            problems.append(f"a command over several lines is proposed as a rule, or not said: "
+                            f"{r.stdout[-700:]!r}")
+        if "with its output redirected" not in r.stdout or "rule: Bash(cat" in r.stdout:
+            problems.append(f"a read the guard stopped for its redirection is not said apart, or "
+                            f"has a rule: {r.stdout[-700:]!r}")
+        # A rule over several lines that a stop of before proposed: refused by --allow, which
+        # says the form in one line.
+        state, launch_file = _copy_place(w) / "stato.json", w.folder / "sessione-codice.json"
+        for path, runs in ((state, lambda d: d["lancio"]["tranche"]),
+                           (launch_file, lambda d: d["lanci"][-1]["tranche"])):
+            data = json.loads(path.read_text())
+            runs(data)[-1]["proposte"].append(f"Bash({lines})")
+            path.write_text(json.dumps(data))
+        whole = w.tmp / "regola-su-righe.txt"
+        whole.write_text(f"Bash({lines})\n")
+        before = len(w.calls())
+        r = w.run("--resume", "--allow", str(whole))
+        if r.returncode != 2 or "spans several lines" not in r.stderr \
+                or "git commit -F" not in r.stderr or len(w.calls()) != before:
+            problems.append(f"--allow with a rule over several lines: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        rule, answer = w.tmp / "regola.txt", w.tmp / "risposta.txt"
+        rule.write_text("Bash(make lint)\n")
+        answer.write_text("The threshold is five.")
+        r = w.run("--resume", "--allow", str(rule), "--reply", str(answer),
+                  scene={"answer": "linted"})
+        argv = w.calls()[-1]["argv"]
+        if r.returncode or "Bash(make lint)" not in argv \
+                or "The threshold is five." not in argv[argv.index("-p") + 1] \
+                or "rest of this launch" not in argv[argv.index("-p") + 1]:
+            problems.append(f"a resume with --allow and --reply together: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}, {argv[:3]!r}")
+        # The guard's stop on a commit: with a merge in progress, the commit of its step, the
+        # documentation session's; with none any more, said apart, and no rule.
+        git_dir = Path(_git_in(w.tree, "rev-parse", "--absolute-git-dir").stdout.strip())
+        head = _git_in(w.tree, "rev-parse", "HEAD").stdout.strip()
+        stop = ("PreToolUse:Bash hook error: [python3 guard.py]: The framework's guard stops "
+                "this commit: a merge is in progress")
+        commit = f"git commit -F {w.tree}/msg.txt"
+        r = w.run("--resume", scene={"deny": [{"tool": "Bash", "input": {"command": commit},
+                                               "text": stop}], "answer": "committing"})
+        if "Bash(make lint)" not in w.calls()[-1]["argv"] or "a commit, while the guard found" \
+                not in r.stdout or "rule:" in r.stdout:
+            problems.append(f"a rule approved is not granted at the next run, or a commit the "
+                            f"guard stopped with no merge left is not said apart: "
+                            f"{r.stdout[-500:]!r}")
+        merge = (f"(Path({str(git_dir)!r}) / 'MERGE_HEAD').write_text({head!r} + '\\n')")
+        r = w.run("--resume", scene={"deny": [{"tool": "Bash", "input": {"command": commit},
+                                               "text": stop}], "also": merge,
+                                     "answer": "resolved"})
+        (git_dir / "MERGE_HEAD").unlink(missing_ok=True)
+        if "the commit that concludes the merge of the base" not in r.stdout \
+                or "rule:" in r.stdout:
+            problems.append(f"the guard's stop on a commit with a merge in progress is not the "
+                            f"commit of its step: {r.stdout[-600:]!r}")
+        # Another Claude Code: after `account` only, on settings that pass the launch's checks.
+        second, cfg = w.tmp / "claude-due", w.tmp / "config-due"
+        shutil.copy(w.fake, second)
+        cfg.mkdir()
+        before = len(w.calls())
+        r = w.run("--resume", "--claude", str(second), "--claude-config", str(cfg))
+        if r.returncode != 2 or "did not stop on `account`" not in r.stderr \
+                or len(w.calls()) != before:
+            problems.append(f"another Claude Code taken with no stop `account`: exit "
+                            f"{r.returncode}, {r.stderr[-200:]!r}")
+        w.config.mkdir(exist_ok=True)
+        full = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUnavailable": True}
+        (w.config / "settings.json").write_text(json.dumps({"sandbox": full}))
+        r = w.run("--resume", scene={"error": True, "answer": "You've hit your limit"})
+        if "stopped on `account`" not in r.stdout:
+            problems.append(f"the stop `account`: {r.stdout[-300:]!r}")
+        sid = _copy_state(w)["lancio"]["sessione"]
+        transcript = w.config / "projects" / "-x-app-chg-002" / f"{sid}.jsonl"
+        transcript.parent.mkdir(parents=True)
+        transcript.write_text("{}\n")
+        for settings, want in (({"env": {"ANTHROPIC_API_KEY": "sk-x"}, "sandbox": full},
+                                "subscription"),
+                               ({"sandbox": {"enabled": True}}, "sandbox would be weaker")):
+            (cfg / "settings.json").write_text(json.dumps(settings))
+            before = len(w.calls())
+            r = w.run("--resume", "--claude", str(second), "--claude-config", str(cfg))
+            if r.returncode != 2 or want not in r.stderr or len(w.calls()) != before:
+                problems.append(f"another Claude Code whose settings {settings}: exit "
+                                f"{r.returncode}, {r.stderr[-300:]!r}")
+        (w.tree / "cfg").mkdir()
+        r = w.run("--resume", "--claude", str(second), "--claude-config", str(w.tree / "cfg"))
+        (w.tree / "cfg").rmdir()
+        if r.returncode != 2 or "where the code session writes" not in r.stderr:
+            problems.append(f"another Claude Code's settings in the worktree: exit "
+                            f"{r.returncode}, {r.stderr[-300:]!r}")
+        (cfg / "settings.json").write_text(json.dumps({"sandbox": full}))
+        r = w.run("--resume", "--claude", str(second), "--claude-config", str(cfg),
+                  scene={"answer": "on"})
+        call = w.calls()[-1]
+        carried = cfg / "projects" / transcript.parent.name / transcript.name
+        if r.returncode or call["exe"] != str(second) or call["config"] != str(cfg) \
+                or not carried.is_file() or "transcript copied" not in r.stdout:
+            problems.append(f"another Claude Code after `account`: exit {r.returncode}, ran "
+                            f"{call.get('exe')} on {call.get('config')}, transcript "
+                            f"{carried.is_file()}, {r.stdout[-300:]!r} {r.stderr[-300:]!r}")
+        r = w.run("--resume", scene={"answer": "still"})
+        if w.calls()[-1]["exe"] != str(second) or w.calls()[-1]["config"] != str(cfg):
+            problems.append("the next resume does not keep the other Claude Code")
+        # A new launch: none of the rules approved, and the person's Claude Code again.
+        r = w.run("--repo", str(w.code))
+        r = w.run("--launch", scene={"answer": "again"})
+        call = w.calls()[-1]
+        if r.returncode or "Bash(make lint)" in call["argv"] or call["exe"] != str(w.fake) \
+                or call["config"] != str(w.config):
+            problems.append(f"a new launch keeps what the launch before approved, or its Claude "
+                            f"Code: exit {r.returncode}, {call['exe']}, {r.stderr[-300:]!r}")
+    return problems
+
+
 def _code_env(w: _CodeWorld, scene: dict) -> dict:
     """The environment `w.run` gives `code`, for a launch run in the background."""
     scene_file = w.tmp / f"scena-{len(w.calls())}-{time.time_ns()}.json"
@@ -10432,11 +10616,12 @@ def _code_git_without_hooks():
                 or "-c protocol.ext.allow=never push" not in r.stdout:
             problems.append(f"the push printed for the worktree runs its hooks, or the `ext` "
                             f"protocol: {r.stdout[-300:]!r}")
-        # Never as recommended: the notice said again at --launch.
+        # Never as recommended, and said once per launch from the plugin's 4.17.0: the first
+        # call said it, and --launch, with the same keys missing, does not say it again.
         r = w.run("--launch", scene={"answer": "ok"})
-        if r.returncode or "do not declare `sandbox.enabled: true`" not in r.stdout:
-            problems.append(f"--launch with no sandbox declared does not say it again: "
-                            f"{r.stdout[-300:]!r}")
+        if r.returncode or "do not declare" in r.stdout:
+            problems.append(f"--launch with no sandbox declared says again what the first call "
+                            f"said: {r.stdout[-300:]!r}")
         w.config.mkdir(exist_ok=True)
         settings = w.config / "settings.json"
         full = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUnavailable": True}
@@ -10665,12 +10850,12 @@ def _code_settings_held_to_the_base():
             problems.append(f"the base's own settings weaker, joined, are not the notice alone: "
                             f"exit {r.returncode}, {r.stdout[-400:]!r}, {r.stderr[-300:]!r}")
         _git_in(w.tree, "push", "-q", "origin", "chg-002", env=own)
+        # The notice the first call said, not again at --launch (4.17.0).
         r = w.run("--launch", scene={"answer": "ok"})
-        if r.returncode or "ALARM" in r.stdout + r.stderr \
-                or "do not declare `sandbox.enabled: true`" not in r.stdout:
-            problems.append(f"--launch on the base's own settings weaker is not the notice "
-                            f"alone: exit {r.returncode}, {r.stdout[-300:]!r}, "
-                            f"{r.stderr[-300:]!r}")
+        if r.returncode or "ALARM" in r.stdout + r.stderr or "do not declare" in r.stdout:
+            problems.append(f"--launch on the base's own settings weaker is not quiet once the "
+                            f"first call said the notice: exit {r.returncode}, "
+                            f"{r.stdout[-300:]!r}, {r.stderr[-300:]!r}")
         # The code session's commit weakening it further: the alarm, then put back.
         mine = json.dumps({"sandbox": {"enabled": False}})
         project.write_text(mine)
@@ -12186,7 +12371,7 @@ def _the_write_guard_holds():
 
 
 
-@check("the write guard stops Write and Edit in a repository's git folder, for every session: the code repository's hooks, its configuration, the files that point a worktree at it, the documentation's own; and, in the code session exchange.py code launched alone, its Write and Edit on Claude Code's settings files and its Bash commands that write a file through an option of a read")
+@check("the write guard stops Write and Edit in a repository's git folder, for every session: the code repository's hooks, its configuration, the files that point a worktree at it, the documentation's own; and, in the code session exchange.py code launched alone, its Write and Edit on Claude Code's settings files and its Bash commands that write a file through an option of a read; from the plugin's 4.17.0 its commit while a merge or a rebase is in progress in its worktree, or with no worktree given, and ls, grep and cat redirected to a file")
 def _the_write_guard_closes_git():
     # git runs a repository's hooks and reads its configuration with the person's whole access,
     # outside any sandbox -- `exchange.py code` runs git in the code session's worktree --, and
@@ -12272,7 +12457,15 @@ def _the_write_guard_closes_git():
                 ("git format-patch -ko out HEAD~1", mark, 2),
                 (f'python3 {validator} --pr-text "a (b)" --emit-index', mark, 2),
                 ("git log --format='%h|%s' -3", mark, 0),
-                ("git commit -m \"$(cat <<'EOF'\nDon't stop (here)\nEOF\n)\"", mark, 0),
+                # A commit, with the folders the launch gives: no merge nor rebase in progress.
+                ("git commit -m \"$(cat <<'EOF'\nDon't stop (here)\nEOF\n)\"", launched, 0),
+                (f"git commit -F {tree}/msg.txt", launched, 0),
+                # Granted to read (4.17.0): a redirection to a file makes them write.
+                ("cat a.txt > b.txt", mark, 2), ("grep -rn x src >> out.txt", mark, 2),
+                ("ls -la &> list.txt", mark, 2), ("git log -1 && cat a.txt >| b", mark, 2),
+                ("cat a.txt 2>/dev/null", mark, 0), ("grep '>' a.txt 2>&1", mark, 0),
+                ('grep -c "a > b" f.txt', mark, 0), ("cat < a.txt", mark, 0),
+                (f"git diff --cached > {element}/revisione.diff", mark, 0),
                 (f"python3 {validator} --root . --emit", mark, 2),
                 (f"python3 {validator} --e", mark, 2),
                 (f"python3 {validator} --root . --emit-index", mark, 2),
@@ -12316,6 +12509,27 @@ def _the_write_guard_closes_git():
                 problems.append(f"the guard exits {r.returncode} on {path.relative_to(tree)}"
                                 f"{' from the launched code session' if env else ''}, expected "
                                 f"{want}: {r.stderr.strip()[-200:]}")
+        # The launch grants the commit (4.17.0), never the one of a step of a merge or a rebase
+        # in progress in the worktree, which stays the documentation session's; nor one where
+        # the launch gave no worktree, whose state the guard cannot read.
+        for marker in ("MERGE_HEAD", "rebase-merge", "rebase-apply"):
+            held = admin / marker
+            held.mkdir() if marker != "MERGE_HEAD" else held.write_text("0" * 40 + "\n")
+            for command, want in ((f"git commit -F {tree}/msg.txt", 2),
+                                  ("git merge --continue", 2), ("git rebase --continue", 2),
+                                  ('git add a.py && git commit -m "x"', 2),
+                                  ("git log -1", 0), ("git add a.py", 0)):
+                got, said = bash(command, launched)
+                if got != want or (want == 2 and ("The framework's guard stops this commit"
+                                                  not in said or marker not in said)):
+                    problems.append(f"the guard exits {got} on {command!r} with {marker} in the "
+                                    f"worktree's git folder, expected {want}: "
+                                    f"{said.strip()[-200:]}")
+            shutil.rmtree(held) if held.is_dir() else held.unlink()
+        got, said = bash(f"git commit -F {tree}/msg.txt", mark)
+        if got != 2 or "did not give this code session the folders" not in said:
+            problems.append(f"the guard lets a commit through where the launch gave no worktree: "
+                            f"exit {got}, {said.strip()[-200:]}")
         for command in ("git log $'--outp\\x75t=x'", 'git log $"--output=x"',
                         "git log {--output=x,}", "git log --{output=x,}",
                         "git add src/{a,b}.py", "git log -{1..3}",

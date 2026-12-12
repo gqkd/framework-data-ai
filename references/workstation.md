@@ -352,7 +352,8 @@ command it blocks is retried outside, or where a sandbox that cannot start leave
 `test:` the launch grants runs the code the code session writes with the person's whole access, and
 that code can write the copy. The first call of each launch says so, as a fact, where the settings
 the code session reads -- the organisation's, the person's, the worktree's -- do not declare the
-three, and `--launch` and `--resume` say it again while they do not. Even with the sandbox, what
+three, and `--launch` and `--resume` say it again while they do not -- from the plugin's 4.17.0
+once per launch, again only where the keys missing changed. Even with the sandbox, what
 the person runs outside it in the code session's worktree runs what the branch holds, the code
 session's lines included -- the `prepare:` of a new launch on the same branch, say --, as a `test:`
 without the sandbox would; the hooks there are off. The reads that write a file through an option,
@@ -362,7 +363,18 @@ from the plugin's 4.14.0 a hook on Bash too, which in every other session return
 before Python starts; it reads the line as the shell splits it, quotes and backslashes taken off,
 and an option a variable, an alias or `eval` builds it does not see. The launch also passes rules
 that deny them, a second layer which alone was not tried. A stop says such a command apart, and
-proposes no rule. The guard stops, besides, the launched code session's Write and Edit on what Claude Code reads at
+proposes no rule. From the plugin's 4.17.0 it stops too `ls`, `grep` and `cat`, which the launch
+grants to read, with their output redirected to a file -- Claude Code checks the target of a
+redirection against the rules of `Edit`, which the launch grants whole --, and a commit while a
+merge or a rebase is in progress in the worktree, read from its git folder without git: the
+launch grants the commit, `git commit -F` with a file of the worktree, and the commit of such a
+step stays the documentation session's, a stop as before. After a stop `account`, the resume may
+take another Claude Code of the person's, `--claude <executable> --claude-config <folder>`: the
+documentation session gives it on the person's yes, and it runs, as `code` does, outside the
+sandbox by the third entry of `excludedCommands`; `code` refuses one that lies, or whose settings
+lie, where the code session writes, or whose settings take the code session off the subscription
+or declare the sandbox weaker than the launch's -- which executable it is, the person chooses.
+The guard stops, besides, the launched code session's Write and Edit on what Claude Code reads at
 its next run -- from the plugin's 4.16.0 anything in a folder named `.claude`, its skills, rules,
 agents and commands with its settings, and `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`
 --, and `code` compares the files Claude Code loads from the worktree by their names, which the code session's shell can

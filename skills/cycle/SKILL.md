@@ -620,17 +620,27 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    only: a setting of Claude Code's that gives it a key or another provider is refused, with its
    file and line, and one its first event shows stops it on `account`.
 4. Each run ends on a stop, said in a few lines, which you tell in plain words. `negata`: "the code
-   session asks to run `<command>`, because <its why>: approve?" -- for a commit, with `git -C
-   <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.ext.allow=never
-   status --short` and the same
-   `diff --no-ext-diff --no-textconv --cached --stat` beside --; on the yes, each rule the stop
-   proposes that the person approves, whole, in a file of your scratchpad, `--resume --allow
-   <file>`, for that run only; a read that writes a file -- `git log --output`, the validator's
-   `--emit-index` -- is never granted, and has no rule. A `git rebase --continue`, or the commit
+   session asks to run `<command>`, because <its why>: approve?" -- for a commit, below the
+   plugin's 4.17.0, with `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
+   -c protocol.ext.allow=never status --short` and the same
+   `diff --no-ext-diff --no-textconv --cached --stat` beside: that `git -C` is your own reading of
+   the worktree from outside it, beside the question, a defence outside the sandbox
+   (`references/workstation.md`), and never a form to pass to the code session, whose rules match
+   the commands it runs from its worktree --; on the yes, each rule the stop proposes that the
+   person approves, whole, in a file of your scratchpad, `--resume --allow <file>`, from the
+   plugin's 4.17.0 for the rest of the launch -- before, for that run only --, with `--reply
+   <file>` beside where the same stop asked a question too; a read that writes a file -- `git
+   log --output`, the validator's `--emit-index` -- is never granted, and has no rule, nor, from
+   the plugin's 4.17.0, a command over several lines, which the stop asks written on one line. From
+   that version the launch grants the commit with its message in a file of the worktree, `git
+   commit -F <file>`, `ls`, `grep` and `cat`, and the validator of a copy of the framework the
+   brief names at the version pinned; the first prompt lists them. A `git rebase --continue`, or the commit
    that concludes a merge of the base and its push, at once, is yours to run on the yes, in view,
    as the stop says, and then `--resume` with nothing; a push or a merge request is never the code
    session's, and no question; a block of the framework's guard is approved by no rule. `account`:
-   a limit or a credential of the account, said; resume when it allows. `domanda`: where the
+   a limit or a credential of the account, said; resume when it allows, or, on the person's yes,
+   from the plugin's 4.17.0, with another Claude Code of theirs, `--resume --claude <executable>
+   --claude-config <the folder of its settings>`, which the launch checks as its own. `domanda`: where the
    documentation has the answer, give it yourself, with the file and the section it comes from, and
    tell the person what was asked and what you answered; where it is not written, or is a decision,
    ask the person, and a new decision goes its way in the documentation (`requirement`, `resolve`);

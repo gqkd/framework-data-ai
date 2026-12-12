@@ -195,11 +195,13 @@ the thread is the gesture, and each step after it is a command of yours, in view
 
 Each stop is said to the person in plain words, and no approval is ever yours:
 - `negata`: "the code session asks to run `<command>`, because <the reason it wrote>:
-  approve?". On the yes, `code <CHG> --resume --allow <file>`, the rule written whole, for that
-  run alone, several together where the person approves them together; for a commit, show
-  first what would enter, `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
-  -c protocol.ext.allow=never status --short` and the same `diff --no-ext-diff --no-textconv
-  --cached --stat`. A step of a
+  approve?". On the yes, `code <CHG> --resume --allow <file>`, the rule written whole -- from the
+  plugin's 4.17.0 for the rest of the launch, before for that run alone --, several together where
+  the person approves them together; for a commit -- below the plugin's 4.17.0, which grants it,
+  and the commit of a step of a rebase or a merge of the base --, show first what would enter,
+  `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c
+  protocol.ext.allow=never status --short` and the same `diff --no-ext-diff --no-textconv
+  --cached --stat`, your own reading, never passed to the code session. A step of a
   rebase, and the commit that concludes a merge of the base, you run on the yes, as the stop
   prints them, and the resume then carries no rule. A push or a merge request is never the code
   session's and is no question; a block of the framework's guard, or of a hook of the person's,
