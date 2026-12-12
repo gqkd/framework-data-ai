@@ -813,6 +813,15 @@ read --; the first call says so ahead. A `CLAUDE_CODE_USE_*` set to a value that
 no provider. The settings read are the organisation's, the person's and the worktree's
 (`references/workstation.md`).
 
+**Apart from the other sessions**, from the plugin's 4.16.1. The code session neither sends nor
+takes a message of another session's: the launch denies `SendMessage` and `ListAgents`, by their
+bare names, passes `crossSessionInbound: refuse` in the settings it gives, and takes out of its
+environment what Claude Code puts there for the documentation session that launches it -- its
+`CLAUDE_CODE_SESSION_ID` and `CLAUDE_PID`, the `CLAUDE_CODE_MESSAGING_*` socket and token by
+which a session is reached, and every `CLAUDE_CODE_CHILD_*` --: kept, the code session, or a
+command it runs, would speak as the session that launched it. The names are Claude Code's, read
+in its 2.1.346; a version that renames them is to be read again.
+
 **Windows.** On Windows outside WSL `code` refuses: it watches the code session's process with
 POSIX calls, and there asking whether a process runs ends it. There `integrate` refuses too an
 element a code session ran on, since whether the run's process has gone cannot be told there:

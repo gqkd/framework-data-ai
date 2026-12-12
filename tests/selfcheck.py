@@ -8589,7 +8589,10 @@ calls.append({"argv": argv, "cwd": os.getcwd(),
               # What the launch gives the guard (4.16.0), apart: `env` is to be all empty.
               "guard": {k: os.environ.get(k) for k in (
                   "FRAMEWORK_DATA_AI_TRANCHE_COPIA", "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO",
-                  "FRAMEWORK_DATA_AI_TRANCHE_CARTELLE")}})
+                  "FRAMEWORK_DATA_AI_TRANCHE_CARTELLE")},
+              # Of Claude Code's variables, the names that arrived, never their values: where
+              # the checks run inside a session, the real ones are in the environment too.
+              "claude": sorted(k for k in os.environ if k.startswith("CLAUDE"))})
 record.write_text(json.dumps(calls))
 scene = json.loads(Path(os.environ["FINTO_SCENA"]).read_text())
 sid = argv[argv.index("--session-id") + 1] if "--session-id" in argv else argv[argv.index("--resume") + 1]
@@ -8691,6 +8694,15 @@ class _CodeWorld:
                  GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com",
                  ANTHROPIC_API_KEY="sk-not-to-pass", ANTHROPIC_AUTH_TOKEN="not-to-pass",
                  CLAUDECODE="1", CLAUDE_PROJECT_DIR=str(self.docs.path),
+                 # The documentation session's own, as Claude Code gives them to what it starts
+                 # (4.16.1): none reaches the code session. Set here whatever the environment
+                 # of the checks holds, a session's or none.
+                 CLAUDE_CODE_MESSAGING_SOCKET=str(self.tmp / "messaggi.sock"),
+                 CLAUDE_CODE_MESSAGING_TOKEN="tok-not-to-pass",
+                 CLAUDE_CODE_SESSION_ID="00000000-0000-4000-8000-000000000000",
+                 CLAUDE_PID="1", CLAUDE_CODE_CHILD_SESSION="1",
+                 CLAUDE_CODE_CHILD_NOTES_DIR=str(self.tmp / "note"),
+                 CLAUDE_CODE_CHILD_ENV_FUTURE="x",
                  # The person's settings of whoever runs the checks are not read: a provider
                  # there would refuse every launch here. The organisation's file, at its fixed
                  # path, is read, as wherever `code` runs: a provider there refuses here too.
@@ -8902,6 +8914,45 @@ def _code_launch_and_stops():
                 or not (w.tmp / "app-chg-009").is_dir():
             problems.append(f"a hotfix without its change, outside the mode: exit "
                             f"{r.returncode}, {r.stderr[-300:]!r}")
+    return problems
+
+
+@check("exchange.py code launches and resumes the code session cut off from the other sessions (4.16.1): SendMessage and ListAgents denied by their bare names, crossSessionInbound refuse in the settings it passes, and none of the documentation session's variables of session and messages in its environment, CLAUDE_CODE_CHILD_ by prefix")
+def _code_launch_alone():
+    problems = []
+    dropped = {"CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
+               "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDE_CODE_CHILD_SESSION",
+               "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_CODE_CHILD_ENV_FUTURE"}
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        # A variable of the person's that only begins like one of Claude Code's is passed.
+        kept = {"CLAUDE_CONFIG_DIR"}
+        for how, args in (("--launch", ("--launch",)), ("--resume", ("--resume",))):
+            r = w.run(*args, scene={"answer": "I need the commit.", "deny": [
+                {"tool": "Bash", "input": {"command": "git commit -m x"}}]})
+            if r.returncode or len(w.calls()) != (1 if how == "--launch" else 2):
+                problems.append(f"{how}: exit {r.returncode}, {r.stderr[-300:]!r}")
+                continue
+            call = w.calls()[-1]
+            argv = call["argv"]
+            denied = argv[argv.index("--disallowedTools") + 1:argv.index("--allowedTools")] \
+                if "--disallowedTools" in argv and "--allowedTools" in argv else []
+            if "SendMessage" not in denied or "ListAgents" not in denied:
+                problems.append(f"{how} does not deny the tools of the messages between "
+                                f"sessions: {denied}")
+            settings = json.loads(argv[argv.index("--settings") + 1]) \
+                if "--settings" in argv else {}
+            if settings.get("crossSessionInbound") != "refuse":
+                problems.append(f"{how} does not refuse what other sessions send: {settings}")
+            names = set(call["claude"])
+            if names & dropped or not kept <= names:
+                problems.append(f"{how}: of Claude Code's variables the code session got "
+                                f"{sorted(names & dropped)}, and of the person's lacks "
+                                f"{sorted(kept - names)}")
     return problems
 
 

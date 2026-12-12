@@ -612,9 +612,21 @@ CLAUDE_VAR = "FRAMEWORK_DATA_AI_CLAUDE"
 # session, and `CLAUDE_PROJECT_DIR` is read by the hooks before the folder a session starts in:
 # kept, the guard of the code session would make its relative paths absolute, and look for its
 # scratchpad, from the documentation.
+# The last two, and the prefixes below, are the documentation session's own, which Claude Code
+# puts in the environment of what it starts (4.16.1): its session and its process, and the
+# socket and the token by which another session sends it messages -- kept, the code session, or
+# any command it runs, would speak to the session that launched it, or to the others of the
+# machine, as that session. The names are Claude Code's, read in its 2.1.346, where
+# `CLAUDE_CODE_CHILD_` begins more than one: by prefix, those and any it adds.
 DROPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
                "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
-               "CLAUDECODE", "CLAUDE_PROJECT_DIR")
+               "CLAUDECODE", "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID")
+DROPPED_PREFIXES = ("CLAUDE_CODE_MESSAGING_", "CLAUDE_CODE_CHILD_")
+# Nor does the code session send or take a message of another session's (4.16.1): its tools to
+# send and to list the sessions denied, by their bare names, which Claude Code's rules take for
+# them, and what comes from another session refused, in the settings the launch passes.
+CROSS_SESSION_TOOLS = ("SendMessage", "ListAgents")
+CROSS_SESSION_SETTING = ("crossSessionInbound", "refuse")
 # The first six again, as Claude Code reads them from the `env` block of its settings too, where
 # no environment of this command's reaches them: there the first event says `none` for all but
 # the key (trial of 9/11, after the review of step 1), and the run goes to another provider, an
@@ -4164,7 +4176,8 @@ class Code:
             pass
         number = len(self.runs()) + 1
         out = outputs / f"{self.ident}-{sid[:8]}-{number}.jsonl"
-        settings = {"sandbox": {"autoAllowBashIfSandboxed": False}}
+        settings = {"sandbox": {"autoAllowBashIfSandboxed": False},
+                    CROSS_SESSION_SETTING[0]: CROSS_SESSION_SETTING[1]}
         # The person's `allowed_dirs` go to the guard in a variable of the launch, filtered, not
         # as the plugin's option, which Claude Code might take from the worktree's settings too
         # (4.16.0).
@@ -4173,10 +4186,12 @@ class Code:
                "--permission-mode", "dontAsk", "--plugin-dir", str(v.FRAMEWORK),
                "--add-dir", str(self.folder), "--settings", json.dumps(settings),
                "--output-format", "stream-json", "--verbose",
-               "--disallowedTools", *forbidden(v.FRAMEWORK), "--allowedTools", *rules]
+               "--disallowedTools", *forbidden(v.FRAMEWORK), *CROSS_SESSION_TOOLS,
+               "--allowedTools", *rules]
         # The mark every process of this run carries, by which those that outlive it are found.
         mark = f"{sid[:8]}-{number}-{secrets.token_hex(8)}"
-        env = {k: val for k, val in os.environ.items() if k not in DROPPED_ENV}
+        env = {k: val for k, val in os.environ.items()
+               if k not in DROPPED_ENV and not k.startswith(DROPPED_PREFIXES)}
         env[MARK_VAR] = mark
         env[TREE_VAR] = os.path.realpath(self.tree)
         env[FOLDER_VAR] = os.path.realpath(self.folder)
