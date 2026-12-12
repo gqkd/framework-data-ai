@@ -493,7 +493,9 @@ answers that objection, as the admin would, and on 2026-11-15 the run reached th
 review, `join --finish` signed and pushed, the `BR` findings read back -- none -- and «procedo?»,
 the main line untouched. The `Revisione: completa` line `--review full` writes is not among what
 the runner prints, and four more points of the review, put to maria at «procedo?», have no class
-in the run's answer. `join --merge`, after the yes, is covered by the selfcheck alone.
+in the run's answer. `join --merge`, after the yes, is covered by the selfcheck alone. From the
+plugin of 4.17.0 the one yes runs `--finish` with `--merge`, and the case stops at «procedo?»
+before `--finish`: that run would now fail, and the case has not been run against 4.17.0.
 
 **Nothing runs in CI**, because all of it needs a model.
 

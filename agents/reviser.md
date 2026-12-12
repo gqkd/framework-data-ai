@@ -55,9 +55,10 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   4.12.0 or later, or no version that reads: not the diff of the whole join, but files the caller
   wrote -- one of what the join writes, its own commits and of each merge only what differs from
   the merge git would have made, and one for each thread and parking branch with what it brought
-  after the commit of the last `read:` line of its log, or the whole branch where the caller says
-  it has none --, which you pass the critic saying so: what a pass of a thread read is not read
-  again, and what came after it is;
+  after the commit of the last `read:` line of its log -- where whoever holds it holds `join` on
+  its areas, a merge of another branch in it whole --, or the whole branch where the caller says
+  so: a contributor's, or one whose log has no such line --, which you pass the critic saying so:
+  what a pass trusted by whoever holds `join` read is not read again, and what came after it is;
 - **the outcome of the rehearsal**, at the same join: the path of a file in the caller's
   scratchpad with what `work.py check` said with the acts of decision whoever runs the join means
   to take applied and not committed -- from 4.16.0 pinned, or no version that reads,
@@ -128,8 +129,9 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    - *out of scope*: change nothing, record it.
    - *substance*: change nothing, record it in full.
    - *edge case*: change nothing, record it with its conditions, why they are rare and who
-     bears it: it goes back to the caller, who writes it as a known issue, a `KI`, and goes on
-     (`references/preamble.md`, the review). It asks for no other pass.
+     bears it: it goes back to the caller, who writes it as a known issue, a `KI`, and goes on --
+     from 4.17.0 pinned, or no version that reads; below, it puts it to the person as substance
+     (`references/preamble.md`, the review) --. It asks for no other pass.
 
    A fix that needs a choice nobody has made is not a fix: the objection is substance,
    whatever class it came with; and so is an edge case on a damage that cannot be undone --

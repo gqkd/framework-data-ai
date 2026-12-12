@@ -231,7 +231,8 @@ whether to set them up, as `cycle` does the first time --; a join that leaves th
 they were asks nothing. What is substance stays a question, on the thread as before: a
 contradiction with what is written, what must not change, the strength of a piece of
 information -- but a risk no longer true, corrected without asking from 4.17.0 pinned, or no
-version that reads (`references/preamble.md`, *How to propose a write*) --, a real decision, a
+version that reads, where nobody accepted or transferred it (`references/preamble.md`, *How to
+propose a write*) --, a real decision, a
 content of the product no source gives. `join` shows the
 choices of each thread beside its effects, with what it brought with no anchor and the to-do's
 whole list to anchor; whoever runs the join confirms or changes them on its branch, where the
@@ -356,7 +357,8 @@ the substance left to whoever holds the thread or to the join --, and the join's
 three passes, before anybody decides: on everything the threads and parking branches bring and on
 the substance their logs left open -- from the plugin of 4.17.0 on what the join writes and, of
 each branch, on what it brought after the last pass of its log, the commit its `read:` line
-names, a pass of the thread having read the rest --, with the outcome of the join's rehearsal -- the acts of
+names, where whoever holds it holds `join` on its areas, a pass so trusted having read the rest,
+and otherwise on the whole branch --, with the outcome of the join's rehearsal -- the acts of
 decision applied without a commit and checked -- and the corrections of whoever runs the join read
 again, an element still found wanting left in draft or proposed for a later join -- from 4.16.0
 pinned on the join's branch, or no version that reads, a whole pass and three at most after it,

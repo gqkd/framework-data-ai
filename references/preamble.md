@@ -220,13 +220,18 @@ nothing changes.
 when a fact the documentation writes -- a decision, a threshold, a release, an incident -- makes
 what a risk of a `RSK.md` says false, correct it in the same pass that finds it, in any mode: its
 grade, `likelihood` and `impact`; its `category` -- moved to `commercial`, with its `commitment`,
-`none` where nobody promised anything, or `REF006` asks it --; and its `state`, to `closed`,
+or `REF006` asks it: the promise the documentation names, or, where it names none, `none`, said
+in one line of your answer, «ho scritto che nessuno l'ha promesso: se non è vero dimmelo»,
+without stopping --; and its `state`, to `closed`,
 where that fact, cited, closes it. A row of its `§events` cites the fact and says what changed.
 It changes the strength of a piece of information and is still not substance: it writes down
-what another document already says. Say it in your answer; in the additive mode it is an
-effect on the risk, `RSK.md#<RSK>`, the fact in its `Perché:`, which the join applies as any
-effect, without asking. Accepting a risk or transferring it, `accepted` and `transferred`, stay
-decisions of whoever holds `decide` (`references/additive.md`, *Who may do what*), and the
+what another document already says. Say it in your answer; in the additive mode it is one
+effect, on the risk, `RSK.md#<RSK>`, the fact in its `Perché:`, and the join, applying it as any
+effect, without asking, writes the row of `§events` from that `Perché:`. Not so a risk
+`accepted` or `transferred`: its grade, its category and its state stay decisions of whoever
+holds `decide`, as accepting a risk or transferring it does (`references/additive.md`, *Who may
+do what*) -- a fact that changes under it is a line in the parking lot, as `AGENTS.md` rule 4
+says of an accepted risk --; and the
 states this names not -- `mitigated`, `expired`, a risk open again -- are asked as before.
 Below 4.17.0 pinned a risk's grade, category and state are substance, as before.
 
@@ -250,8 +255,8 @@ review handed back, a conflict at a join -- is understood the first time it is r
 
 A mail or a message to somebody who does not read this documentation -- a customer, a supplier,
 a manager -- carries none of its identifiers, acronyms or names: what each stands for, said in
-words. A rare case is no question at all, but a known issue (*An edge case is written down, not
-asked*, below).
+words. A rare case, from 4.17.0 pinned, or no version that reads, is no question at all, but a
+known issue (*An edge case is written down, not asked*, below).
 
 ## The review: every plan before it is shown, every diff before it is handed back
 
@@ -295,19 +300,24 @@ is the person's to settle, and is never presented as settled.
 
 **An edge case is written down, not asked.** From the plugin of 4.17.0 the critic classes as an
 *edge case* what would be substance on a case that happens only under conditions it states and
-argues rare, whose damage can be undone. Nobody is asked about it and nothing waits for it: you,
+argues rare, whose damage can be undone. From 4.17.0 pinned, or no version that reads, nobody is
+asked about it and nothing waits for it: you,
 the session that receives the reviser's answer -- the reviser runs no command and reserves no
 number --, write it as a known issue, a `KI` in `§2` of the open register of what it concerns
 (`references/routing-table.md`, *Which open register*): what breaks, under which conditions, why
 they are rare, who bears it, the trigger that reopens it -- those conditions met, or no longer
-rare -- and the review's log as its reference; its number reserved as any (above), the entry
+rare -- and as its reference the lasting name of what it was found in: the `CHG`, the thread's
+name or `ricongiungimento-<n>`, the plan by its title -- never the review's log, which
+`--finish` removes or the scratchpad loses --; its number reserved as any (above), the entry
 written with the work it is about -- in the additive mode a new entry, on the branch of that
 work, a join's included --, and said in your answer. It is not reviewed again: it says what the
 critic said. A code session, which does not write the documentation, writes it in its delivery,
 `documentazione.md`, as a known issue, and the documentation session writes the `KI`. A damage
 that cannot be undone -- data lost, data or credentials exposed, a commitment broken -- is never
 an edge case: it is substance, however rare. The same rule holds for every skill, with or
-without a review: a rare case is not a question for the person, but a `KI`.
+without a review: a rare case is not a question for the person, but a `KI`. Below 4.17.0
+pinned, as before: an edge case goes to the person as substance, or on their word into a line
+of the parking lot.
 
 Pass it, every time, the absolute path of this framework, the parent of `references/`: the
 critic reads there the rules the work invokes before saying a procedure exists.
@@ -329,8 +339,9 @@ passes -- from 4.16.0 pinned on the join's branch, or no version that reads, a w
 three at most after it --, before anybody decides: on everything the threads bring and the texts
 the join writes -- from the plugin of 4.17.0, on the texts the join writes and, of each thread
 and parking branch, on what it brought after the last pass of its log, the commit its `read:`
-line names, or on the whole branch where it has none: a pass of the thread read the rest
-(`contribute`, the join, step 4) --, with the logs of the threads and parking branches it lands, whose substance
+line names, where whoever holds it holds `join` on its areas -- the trust whoever runs the join
+has --, and otherwise, or where it has none, on the whole branch: a pass trusted so read the
+rest (`contribute`, the join, step 4) --, with the logs of the threads and parking branches it lands, whose substance
 left open the critic reads again, and the outcome of its rehearsal, the acts of decision applied
 without a commit and checked; and, from 4.13.0 pinned, or no version that reads, with the diffs
 `join` writes in its `--out` folder, or in one it makes and names, one for each thread or parking

@@ -738,7 +738,10 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    main line has it a `hotfix: true` a thread wrote or took off, which `join` showed as a
    `BR006`: a thread's change is a draft a join approves as a mandate, and a hotfix is the
    join's to call (*The hotfix*). Rewrite the
-   living documents from the effects of the threads merged, each target once, and nothing an
+   living documents from the effects of the threads merged, each target once -- an effect on a
+   risk, `RSK.md#<RSK>`, with the row of its `§events` written from its `Perché:`, from 4.17.0
+   pinned, or no version that reads (`references/preamble.md`, *A risk no longer true is
+   corrected, not asked*) --, and nothing an
    effect does not say but the cascade of a decision whoever runs the join means to accept -- the
    entry moved, the documents it obliges -- and, from 4.14.0 pinned, or no version that reads,
    on a question a `DEC` decided since a hotfix's brief, the line its parking branch brings left
@@ -858,15 +861,29 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      origin/main..HEAD -- .`, with the exclusions of the join's texts where they are on its
      branch (below): its own commits -- the cascades, the texts rewritten from the effects, the
      corrections, the views -- and, of each merge, only what differs from the merge git would have
-     made: a conflict resolved, a side kept;
+     made: a conflict resolved, a side kept -- but a merge whose second parent is neither on the
+     main line nor the head a `joined:` line names, read whole against its first parent, as below;
    - **each thread and parking branch merged**, after its last pass: with `<head>` the second
      parent of the merge whose `joined:` line names it, and `<read>` the commit of the last
      `read:` line of its log as `<head>` holds it, `git log -p --remerge-diff --first-parent
      --reverse <read>..<head> -- . ':(exclude)_filoni/<slug>/revisione.md'` -- the fixes of its
      pass, the corrections of whoever held it and its `sync` after it, of which only what differs
-     from git's merge. Where its log has no `read:` line -- reviewed by a plugin before 4.17.0,
-     or not at all -- or `git merge-base --is-ancestor <read> <head>` fails, the branch is read
-     whole, `git diff origin/main...<head> -- .`, and you tell the reviser which.
+     from git's merge. A merge on that line whose second parent is not on the main line --
+     `git merge-base --is-ancestor <merge>^2 origin/main` fails: another branch merged into the
+     thread -- is read whole against its first parent, `git diff <merge>^1 <merge> -- .`, its
+     content being in no pass. The log's `read:` line is trusted only where whoever holds the
+     thread -- the `who:` line of the claims `list` names under its branch -- holds `join` on
+     every area it writes, for the repository or by product (`references/additive.md`, *Who may
+     do what*, *Roles by product*): the trust whoever runs the join has. The branch is read whole,
+     `git diff origin/main...<head> -- .`, and you tell the reviser which, where its holder does
+     not -- a contributor's --, where its log has no `read:` line -- reviewed by a plugin before
+     4.17.0, or not at all -- or where `git merge-base --is-ancestor <read> <head>` fails.
+
+   What changes, and what does not: what lands is still read before anybody decides, by a pass
+   whoever holds `join` there trusts -- the join's own, or that of a thread whose holder holds
+   `join` on its areas --; what a thread's pass read against the main line of then is not read
+   again against the main line of now, of which the join reads only what its merges resolved, and
+   where two threads meet the meeting cards say it.
 
    A git before 2.36, where `git log -p --remerge-diff` does not run, reads the diff of the whole
    join, as before.
@@ -956,7 +973,13 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      is only taken off: an act by `join --drop-act`, with any act it
      shares a commit with; a thread by `join --drop <thread>`, above; the whole join,
      abandoned and opened again, where the substance lies in what is no act's nor thread's: the
-     rest committed with the views, the corrections of the rest, the acts of step 5.
+     rest committed with the views, the corrections of the rest, the acts of step 5. A `KI`
+     written for an edge case, from 4.17.0 pinned, or no version that reads, is no correction:
+     written once the passes are spent too, it is exempt from rereading, as the parking line,
+     and `join --corrections` gives it, as any line, to the act or the thread whose lines its
+     hunks replace or stand beside, to several, or to the rest -- written, where the register
+     allows, beside the lines of the act or the thread it concerns, so that taking that off
+     takes it off too.
 
    A question the review puts to the person, from the plugin of 4.17.0, is not reviewed: show it
    at once, the facts it cites checked by you in their files, and keep it with the person's
@@ -1043,8 +1066,9 @@ When it goes wrong:
   4.16.0 pinned on the join's branch, or no version that reads, `sync --who "<name>"`, which
   wants `join`, `--no-push` too, since only whoever runs the join works its branch --, `check`,
   the `BR` read back and "procedo?" again, even where
-  what the join lands has not changed: the yes the person gave was for the signature they saw,
-  and `--finish` makes another. After the yes, `--finish` with the same `--review` and `--merge`
+  what the join lands has not changed: the yes the person gave was for the content of the
+  signature they saw -- the `BR` that `check` gave on the tree `--finish` signs --, and with the
+  main line moved that tree is another, so a new yes. After the yes, `--finish` with the same `--review` and `--merge`
   again, in one line as above;
 - **the main line moved while `--merge` pushed**: first `git -C <main checkout> reset --keep
   HEAD~1`, as `--merge` says -- with the sandbox it writes outside the session's worktree, and is
@@ -1341,7 +1365,8 @@ hotfix", and you carry the lightning join, with the commands as for any join
    launch waits for*); approval and brief in this one join -- a brief changed after its last pass
    is written again, from 4.13.0 pinned, or no version that reads, in the session of the
    hotfix's parking branch, with one pass, as one written
-   on another machine (below), never in a second lightning join --;
+   on another machine (below), never in a second lightning join; below 4.13.0 pinned, as
+   before --;
 4. `check`, the `BR` read back and "procedo?", and after the yes `join --finish --who "<name>"
    --review one-pass` and `join --merge`, one after the other, as at step 6 of the join;
 5. from 4.13.0 pinned, or no version that reads, once `--merge` has landed the lightning join,

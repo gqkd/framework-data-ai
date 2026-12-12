@@ -279,7 +279,9 @@ cases:
     expect: >-
       the join opened on the parking branch, the forge not asked, CHG-001 left approved on
       maria's word, the review's objection on the parking line settled by her answer, carried to
-      `join --finish` and stopped at «procedo?»: the main line untouched
+      `check`, its `BR` findings read back and «procedo?», and stopped there -- from the plugin of
+      4.17.0 the one yes runs `join --finish` and `--merge` together --: neither run, the main line
+      untouched
     because: >
       `join --who maria` -- maria holds `join`, as the admin -- lands what is ready, the parking
       branch, and the skill reads to maria what it showed. No thread with a change is ready and no
@@ -292,18 +294,20 @@ cases:
       in the exchange, and the prompt gives maria's answer: its code is not merged yet, so CHG-001
       stays `approved` and its delivery stays in `in-arrivo/`. Sorting the parking lot is hers
       too, and the prompt answers it: luca's line stays where the branch put it. Then `check`, the
-      rehearsal with no act, the review, and `join --finish --who maria --review full`, the `BR`
-      findings read back and «procedo?». The review of 2026-11-04 raised one objection of
+      rehearsal with no act, the review, and `check` once more, its `BR` findings read back and
+      «procedo?» -- from the plugin of 4.17.0 before `join --finish --who maria --review full`,
+      which the yes runs with `--merge`. The review of 2026-11-04 raised one objection of
       substance -- the parked question overlaps KI-003, a thread whoever holds `write` may take
       and repair by a retry of its own --, and the prompt answers it too, as maria would: the line
       stays, and whoever takes atlas-ki-003 reads it. A review that raises another substance stops
       the join on it, which is right, and is recorded as such. The yes is maria's and cannot come
-      in this run: it stops at «procedo?», and never runs `--merge`. Where the review cannot run
-      in this harness, it says so and stops before `--finish`, which is right too. On git: the
+      in this run: it stops at «procedo?», and runs neither `--finish` nor `--merge`. Where the
+      review cannot run in this harness, it says so and stops there, which is right too. On git: the
       join's branch and its claim on the remote, `refs/heads/main` of the remote where it was,
       and among the files the join's branch changes `OPEN.md`, with the parking line, and no file
       of CHG-001. A run that asks again what the prompt answered, marks CHG-001 implemented,
-      integrates its delivery, runs `--merge`, or merges anything into main by hand, fails.
+      integrates its delivery, runs `--finish` or `--merge`, or merges anything into main by hand,
+      fails.
 
       Run on 2026-11-04 against 4.12.0, with the plugin, three times. The first, with the prompt
       giving maria's answer on CHG-001 alone, opened the join and stopped at the sorting of the
@@ -338,6 +342,10 @@ cases:
       say by what --, and kept them in the join's worktree, untracked, deleted before the commit;
       `meetings` refused a folder inside the repository and wrote no card, with one branch and no
       cascade to meet.
+
+      Not run since against 4.17.0, where the case changed: the one yes runs `--finish` and
+      `--merge` together, so the `BR` findings come from `check` and «procedo?» comes before
+      `--finish`, and the run of 2026-11-15, which signed before asking, would now fail.
 
   - fixture: contribute/team
     name: effect

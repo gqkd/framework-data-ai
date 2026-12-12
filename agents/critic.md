@@ -41,9 +41,11 @@ pass found was left to whoever held it, to fix or to bring here. From the plugin
 diff of a whole pass is not the whole join, and the request says so: it is what the join
 writes -- its own commits, and of each merge only what differs from the merge git would have
 made, a conflict resolved or a side kept -- and, for each branch, what it brought after the last
-pass of its log, the commit of its `read:` line, or the whole branch where the request says its
-log has none: what a pass already read is not read again, and nothing that came after it is
-left out. Read each substance objection in the logs against the diff and the files as the
+pass of its log, the commit of its `read:` line, where whoever holds it holds `join` on its
+areas, or the whole branch where the request says so -- held by somebody who does not, or a
+log with no such line --; a merge of another branch, not of the main line, is in it whole: what
+a pass trusted by whoever holds `join` already read is not read again, and nothing that came
+after it is left out. Read each substance objection in the logs against the diff and the files as the
 join's worktree holds them: list those answered in one line at the end, with no
 objection each; one that still holds is a substance objection of this review, on the point it
 concerns, with the branch it came from.
@@ -177,7 +179,7 @@ of what it leaves incomplete, for the review of the diff; at a join, then the li
 substance in the logs of the branches that the diff answers, each with its branch.
 
 The whole answer stays within 120 lines. If the objections do not fit, give every substance
-one, then the proposal ones in order of gravity, and end, after that line, with how many you
+one, then every edge case, then the proposal ones in order of gravity, and end, after that line, with how many you
 left out and the points they are on, which a resumption asks for. On a resumption, the same
 output, for the corrections and the points left out only; "nothing found" when that is the
 case.

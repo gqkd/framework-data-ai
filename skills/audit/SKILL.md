@@ -457,6 +457,11 @@ here, not the reviser the preamble runs on your own work: the reviser fixes what
 finds, and a pull request somebody else wrote is not yours to fix. Say what it found, and
 say so if it did not run;
 the items it says it could not judge from the diff alone are not read, and are said as such.
+An edge case it gives -- a rare case, with its conditions, whose damage can be undone --, from
+4.17.0 pinned, or no version that reads, is said as one, not as a reason to stop the merge, and
+proposed as the `KI` it would be, for whoever holds the change to write
+(`references/preamble.md`, *An edge case is written down, not asked*); below, it is said as
+substance.
 If it says it left objections out, ask a new critic for a resumption with no corrections: the
 diff, the `CHG`, the framework's path, its objections and the points it names. What is still
 left out after that was not read, and is said as such.

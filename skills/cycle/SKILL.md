@@ -409,8 +409,9 @@ Done when          CHG-NNN §how-we-know-it-worked
                    <framework>/agents/reviser.md says; if files changed after the review,
                    the checks above run again; what it hands back, each objection
                    answered or left with why, in the verification handed back
-                   (verifica.md, with an exchange); an edge case it hands back
-                   not asked, but a known issue in documentazione.md
+                   (verifica.md, with an exchange); an edge case it hands back,
+                   from 4.17.0 pinned, not asked, but a known issue in
+                   documentazione.md
 ```
 
 **The commands.** *Commands* names what the launch of the code session runs or grants, one item per

@@ -209,8 +209,10 @@ objection answered or left with why, and none on the substance presented as sett
 the parking-lot line, the `SIG` appended to `LOG`, the commit a script makes of its own
 output, and a `KI` written for an edge case the review handed back. An edge case -- a case that
 happens only under rare conditions, which the critic states, and whose damage can be undone --
-is not asked: write it as a `KI` in the open register of what it concerns, its number reserved,
-and go on; a damage that cannot be undone -- data lost, data or credentials exposed, a
+is not asked, where this project pins 4.17.0 or later, or no version that reads: write it as a
+`KI` in the open register of what it concerns, its number reserved, its reference the lasting
+name of what it was found in -- the `CHG`, the thread, the join, the plan --, never the review's
+log, and go on; below that pin it is substance. A damage that cannot be undone -- data lost, data or credentials exposed, a
 commitment broken -- is substance, however rare. Not reviewed: a question with options, a mail or a message, an estimate, an outline,
 which write nothing -- show it at once, the facts it cites checked by you in the files they
 come from. A question says the problem in plain words, with a case and the options, each with
@@ -221,7 +223,8 @@ later, or no version that reads, ask it for one pass, on the branch as committed
 commit the log's `read:` line names: the substance it hands back is yours to
 fix or to bring to the join, whose review is whole and comes before anybody decides -- whole on
 what the join writes and on what each thread brought after that commit, not again on what the
-pass read. A brief
+pass read, where whoever holds the thread holds `join` on its areas; a thread of somebody who
+does not is read whole there. A brief
 keeps up to three passes: it reaches no join. A hotfix takes one lightning join, for its
 approval and its brief: one pass before the approval, and one more on the corrections to what it
 found, on them alone. A hotfix's brief, written in its lightning join,
@@ -245,7 +248,7 @@ the absolute path of `FRAMEWORK_PATH`, or a general-purpose agent told to follow
 `FRAMEWORK_PATH/agents/critic.md` with read-only tools, and say so; fix the objections on the
 proposal -- none in the pass on a brief's changed *Commands*, nor on a command among a brief's
 answers, whose objections go to the person --, show the others -- an edge case written as a `KI`,
-not asked --, and ask again on your corrections
+not asked, at the pin above --, and ask again on your corrections
 and on the points it left out only when `FRAMEWORK_PATH/agents/reviser.md` would, with the passes
 it would have. If you cannot run a subagent at all, say that the review did not run. A review that
 did not run is said, never skipped in silence.

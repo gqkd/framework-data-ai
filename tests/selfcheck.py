@@ -19539,7 +19539,14 @@ def _review_on_what_is_written():
                   "':(exclude)_filoni/<slug>/revisione.md'",
                   "git merge-base --is-ancestor <read> <head>",
                   "git diff origin/main...<head>",
-                  "A git before 2.36, where `git log -p --remerge-diff` does not run"):
+                  "A git before 2.36, where `git log -p --remerge-diff` does not run",
+                  # The trust: a thread's pass counts only where whoever holds it holds `join`
+                  # on its areas, and a merge of another branch is read whole.
+                  "The log's `read:` line is trusted only where whoever holds the thread",
+                  "`git merge-base --is-ancestor <merge>^2 origin/main` fails",
+                  "is read whole against its first parent, `git diff <merge>^1 <merge> -- .`",
+                  "What changes, and what does not: what lands is still read before anybody "
+                  "decides, by a pass whoever holds `join` there trusts"):
         if words not in contribute:
             problems.append(f"skills/contribute/SKILL.md, the join's review, does not give {words!r}")
     # The project's copy of the rule says no version: it travels with the adoption. Each phrase
@@ -19551,6 +19558,15 @@ def _review_on_what_is_written():
                        ("templates/AGENTS.md", "its head the commit the log's `read:` line names")):
         if words not in _flat_text(rel):
             problems.append(f"{rel} does not say that a join reads a thread after its last pass")
+    for rel, words in (("agents/critic.md", "where whoever holds it holds `join` on its areas"),
+                       ("agents/reviser.md", "where whoever holds it holds `join` on its areas"),
+                       ("references/preamble.md", "where whoever holds it holds `join` on its "
+                                                  "areas"),
+                       ("references/additive.md", "where whoever holds it holds `join` on its "
+                                                  "areas"),
+                       ("templates/AGENTS.md", "a thread of somebody who does not is read whole")):
+        if words not in _flat_text(rel):
+            problems.append(f"{rel} does not trust a thread's pass only from whoever holds `join`")
     return problems
 
 
@@ -19566,6 +19582,18 @@ def _edge_case_is_a_ki():
                   "a damage that cannot be undone", "is never an edge case, however rare"):
         if words not in critic:
             problems.append(f"agents/critic.md does not say {words!r}")
+    if "is not asked, where this project pins 4.17.0 or later, or no version that reads: write " \
+            "it as a `KI`" not in _flat_text("templates/AGENTS.md"):
+        problems.append("templates/AGENTS.md writes an edge case as a `KI` at every pin")
+    if "give every substance one, then every edge case, then the proposal ones" not in critic:
+        problems.append("agents/critic.md does not keep the edge cases in its 120 lines")
+    if "is said as one, not as a reason to stop the merge, and proposed as the `KI` it would be" \
+            not in _flat_text("skills/audit/SKILL.md"):
+        problems.append("skills/audit/SKILL.md does not say what an edge case is in a pull request")
+    if "A `KI` written for an edge case, from 4.17.0 pinned, or no version that reads, is no " \
+            "correction" not in _flat_text("skills/contribute/SKILL.md"):
+        problems.append("skills/contribute/SKILL.md does not say a `KI` written at a join with "
+                        "the passes spent")
     reviser = _flat_text("agents/reviser.md")
     if "the edge cases, each with what breaks, its conditions, why they are rare and who bears " \
             "it, for the caller to write as a `KI`" not in reviser:
@@ -19577,7 +19605,11 @@ def _edge_case_is_a_ki():
             if words not in text:
                 problems.append(f"{rel} does not say {words!r}")
     preamble = _flat_text("references/preamble.md")
-    for words in ("the session that receives the reviser's answer", "its number reserved as any",
+    for words in ("From 4.17.0 pinned, or no version that reads, nobody is asked about it",
+                  "Below 4.17.0 pinned, as before: an edge case goes to the person as substance",
+                  "the lasting name of what it was found in: the `CHG`, the thread's name or "
+                  "`ricongiungimento-<n>`, the plan by its title -- never the review's log",
+                  "the session that receives the reviser's answer", "its number reserved as any",
                   "`documentazione.md`, as a known issue", "a rare case is not a question for "
                   "the person, but a `KI`"):
         if words not in preamble:
@@ -19601,34 +19633,52 @@ def _risk_register(risks: str, events: str = "") -> str:
             "| Date | `RSK` | Event | `SIG` | Consequence |\n|---|---|---|---|---|\n" + events)
 
 
-@check("from 4.17.0 pinned a risk no longer true is corrected, not asked -- its grade, its category and its state closed on a fact cited, never accepted nor transferred -- and no check stops the join that lands it: --finish signs it and --merge lands it, under require_all too, once a risk moved to commercial names its commitment")
+@check("from 4.17.0 pinned a risk no longer true is corrected, not asked -- its grade, its category and its state closed on a fact cited, never one accepted or transferred, `commitment: none` where the documentation names no promise, in the additive mode one effect whose Perché: the join writes as a row of §events -- and nothing stops the join that lands it but a risk moved to commercial with no commitment, under require_all")
 def _a_risk_no_longer_true():
     # D7: the owner's request, a risk whose grade rested on a threshold that no longer blocks.
-    # The rule is the texts'; what is measured is that nothing in the tools stops it. The one
-    # finding a correction can bring is `REF006`, on a risk moved to `commercial` with no
-    # `commitment` -- an `AN003` under `require_all`, which stops `--merge` --, so the rule has
-    # the correction write the field, and this join does.
+    # The rule is the texts'; what is measured is that nothing in the tools stops it, through
+    # the way the additive mode writes it: one effect on `RSK.md#<RSK>` on a parking branch,
+    # which its checks take as such, applied at the join with the row of `§events` from its
+    # `Perché:`. The one finding a correction can bring is `REF006`, on a risk moved to
+    # `commercial` with no `commitment` -- an `AN003` under `require_all`, which stops `--merge`
+    # -- so the rule has the correction write the field, `none` where nothing names a promise.
     problems = []
     preamble = _flat_text("references/preamble.md")
     for words in ("**A risk no longer true is corrected, not asked.** From 4.17.0 pinned",
                   "`likelihood` and `impact`", "with its `commitment`", "to `closed`, where that "
                   "fact, cited, closes it", "A row of its `§events` cites the fact",
-                  "`accepted` and `transferred`, stay decisions of whoever holds `decide`",
+                  "the promise the documentation names, or, where it names none, `none`",
+                  "«ho scritto che nessuno l'ha promesso: se non è vero dimmelo», without stopping",
+                  "in the additive mode it is one effect, on the risk, `RSK.md#<RSK>`",
+                  "writes the row of `§events` from that `Perché:`",
+                  "Not so a risk `accepted` or `transferred`: its grade, its category and its "
+                  "state stay decisions of whoever holds `decide`",
                   "Below 4.17.0 pinned a risk's grade, category and state are substance"):
         if words not in preamble:
             problems.append(f"references/preamble.md does not say {words!r}")
+    if "with the row of its `§events` written from its `Perché:`, from 4.17.0 pinned" not in \
+            _flat_text("skills/contribute/SKILL.md"):
+        problems.append("skills/contribute/SKILL.md, the join, does not write the row of "
+                        "`§events` from the effect on a risk")
     for rel in ("references/additive.md", "references/routing-table.md"):
         if "a risk no longer true, corrected without asking from 4.17.0 pinned" not in \
                 _flat_text(rel):
             problems.append(f"{rel} still has every change of a risk's strength asked")
+        elif "where nobody accepted or transferred it" not in _flat_text(rel):
+            problems.append(f"{rel} corrects without asking a risk accepted or transferred")
     if "accepting a risk, or transferring it" not in _flat_text("references/additive.md"):
         problems.append("references/additive.md does not keep transferring a risk to `decide`")
     before = ("  RSK-001:\n    category: technical\n    state: open\n    likelihood: M\n"
               "    impact: H\n  RSK-002:\n    category: technical\n    state: open\n"
               "    likelihood: H\n    impact: H\n")
-    after = ("  RSK-001:\n    category: commercial\n    state: open\n    likelihood: L\n"
-             "    impact: M\n    commitment: none\n  RSK-002:\n    category: technical\n"
-             "    state: closed\n    likelihood: H\n    impact: H\n")
+    unsaid = ("  RSK-001:\n    category: commercial\n    state: open\n    likelihood: L\n"
+              "    impact: M\n  RSK-002:\n    category: technical\n"
+              "    state: closed\n    likelihood: H\n    impact: H\n")
+    after = unsaid.replace("    impact: M\n", "    impact: M\n    commitment: none\n", 1)
+    effects = ("# Effetti\n\n## RSK.md#RSK-001\n- Da: DEC-001\n- Diventa vero: commercial, "
+               "likelihood L, impact M, no promise behind it\n- Perché: DEC-001 drops the "
+               "second supplier\n\n## RSK.md#RSK-002\n- Da: DEC-001\n- Diventa vero: closed\n"
+               "- Perché: DEC-001 takes the threshold off the release\n")
     events = ("| 2026-06-02 | RSK-001 | DEC-001 drops the second supplier | | commercial, L/M |\n"
               "| 2026-06-02 | RSK-002 | DEC-001 takes the threshold off the release | | closed |\n")
     expected = "".join(f"  - code: {c}\n    path: {p}\n    reason: >\n      the ground of the case."
@@ -19655,22 +19705,54 @@ def _a_risk_no_longer_true():
         a = tmp / "projects" / "docs"
         a.parent.mkdir()
         subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
-        rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+        # On a parking branch the correction is one effect for each risk, and its checks take it
+        # as one: no `BR005`, which a change of the register itself would be, and no `EFF001`.
+        rc, out = _work(a, "open", "--who", "Owner", "--branch", "rischi")
+        park = a.parent / "docs--parcheggio-rischi"
+        if rc or not park.is_dir():
+            return problems + [f"open --branch (exit {rc}): {out[-300:]}"]
+        (park / "_filoni" / "parcheggio-rischi").mkdir(parents=True)
+        (park / "_filoni" / "parcheggio-rischi" / "effetti.md").write_text(effects,
+                                                                            encoding="utf-8")
+        _commit_all(park, "the risks no longer true, as effects")
+        rc, out = _work(park, "check", "--json")
+        try:
+            report = json.JSONDecoder().raw_decode(out[out.index("{"):])[0]
+            new = {f.get("code") for f in report.get("new", [])}
+        except ValueError:
+            new = {"unread"}
+        if new & {"BR005", "EFF001", "unread"}:
+            problems.append(f"the effects on the risks, on a parking branch: {sorted(new)}")
+        _g(park, "push", "-q", "origin", "work/parcheggio-rischi")
+        rc, out = _work(a, "join", "--who", "Owner")
         tree = tmp / "projects" / "docs--ricongiungimento-1"
         if rc or not tree.is_dir():
-            return problems + [f"join --no-threads (exit {rc}): {out[-300:]}"]
-        (tree / "RSK.md").write_text(_risk_register(after, events), encoding="utf-8")
-        _commit_all(tree, "the risks no longer true, corrected")
-        _work(tree, "check")
-        if _g(tree, "status", "--porcelain").stdout.strip():
-            _commit_all(tree, "the views")
-        rc, out = _work(tree, "join", "--finish", "--who", "Owner", "--review", "full")
-        if rc:
-            problems.append(f"--finish refused a join that corrects its risks: {out[-300:]}")
-        rc, out = _work(tree, "join", "--merge", "--who", "Owner")
+            return problems + [f"join of the parking branch (exit {rc}): {out[-300:]}"]
+
+        def land(text: str, subject: str) -> tuple[int, str]:
+            (tree / "RSK.md").write_text(text, encoding="utf-8")
+            _commit_all(tree, subject)
+            _work(tree, "check")
+            if _g(tree, "status", "--porcelain").stdout.strip():
+                _commit_all(tree, "the views")
+            rc, out = _work(tree, "join", "--finish", "--who", "Owner", "--review", "full")
+            if rc:
+                problems.append(f"--finish refused a join that corrects its risks: {out[-300:]}")
+            return _work(tree, "join", "--merge", "--who", "Owner")
+
+        # The effects applied with no `commitment` on the risk moved to `commercial`: `REF006`,
+        # an `AN003` under `require_all`, and `--merge` lands nothing.
+        rc, out = land(_risk_register(unsaid, events), "the effects applied, the promise unsaid")
+        _g(a, "fetch", "-q", "origin")
+        if rc != 2 or "REF006" not in out or \
+                "category: commercial" in _g(a, "show", "origin/main:RSK.md", ok=False).stdout:
+            problems.append(f"a commercial risk with no commitment, under require_all: exit {rc}, "
+                            f"{out[-300:]}")
+        rc, out = land(_risk_register(after, events), "commitment: none, said to the person")
         _g(a, "fetch", "-q", "origin")
         landed = _g(a, "show", "origin/main:RSK.md", ok=False).stdout
-        if rc or "state: closed" not in landed or "category: commercial" not in landed:
+        if rc or "state: closed" not in landed or "commitment: none" not in landed \
+                or "DEC-001 takes the threshold off the release" not in landed:
             problems.append(f"--merge did not land a join that corrects its risks (exit {rc}): "
                             f"{out[-400:]}")
     return problems
@@ -19695,7 +19777,8 @@ def _a_last_pass_on_one_correction():
                                    "second"),
         "skills/contribute/SKILL.md": ("what the one more found of substance you may correct once",
                                        "one more pass on those corrections alone, the last",
-                                       "never in a second lightning join",
+                                       "never in a second lightning join; below 4.13.0 "
+                                       "pinned, as before",
                                        "so that none stays open while the code is written"),
         "skills/cycle/SKILL.md": ("so that approval and brief take one lightning join and never a "
                                   "second",),
@@ -19736,6 +19819,12 @@ def _one_yes_for_a_join():
     if "`work.py reserve`, with the name of the person you work for, as `audit` describes --, " \
             "without asking them" not in _flat_text("references/preamble.md"):
         problems.append("references/preamble.md does not have a number reserved without asking")
+    if "read back before the yes that lands it, `--finish` and `join{J} --merge`" not in \
+            (ROOT / "skills/audit/scripts/work.py").read_text(encoding="utf-8"):
+        problems.append("work.py `--finish` still has its findings read after it, before `--merge`")
+    case = _flat_text("evals/behaviour/contribute/cases.yaml")
+    if "runs neither `--finish` nor `--merge`" not in case:
+        problems.append("the case join-stops still runs `--finish` before «procedo?»")
     if "Read the `BR` findings it prints back to the person" in text:
         problems.append("skills/contribute/SKILL.md still asks the yes after `--finish`")
     return problems
@@ -26665,8 +26754,11 @@ def _p14_texts():
                                        "after ricongiungimento-<n>", "join --join <n>",
                                        "approved by", "has no branch on", "behind its base",
                                        "Nothing was merged on the forge",
-                                       # D-1 (a): the yes is for the signature the person saw.
-                                       "the yes the person gave was for the signature they saw",
+                                       # D-1 (a): the yes is for the signature the person saw --
+                                       # from the plugin of 4.17.0, for what it signs, read
+                                       # from `check` on the same tree before `--finish`.
+                                       "the yes the person gave was for the content of the "
+                                       "signature they saw",
                                        "and so do `area: tutto` and a landing with no `area:` "
                                        "line"),
         "references/additive.md": ("one per area at a time", "at the first join on its areas",
