@@ -340,7 +340,11 @@ they are spent, and none after it -- a hotfix's brief, which has one, one more o
 alone --, and a command among them is not fixed there: its objections go to the person, as in the
 pass on changed *Commands*. What it finds of substance goes back to the person, with the launch
 proposed; a brief changed after it, but for a command at the launch proposed, is reviewed again
-whole.
+whole -- but, from 4.17.0 pinned, or no version that reads, a brief changed after its launch, for a
+new launch on the same branch, whose parts changed are reviewed alone, as its answers are -- the
+session gives the reviser the parts it changed, and the first call of that launch says after the
+parts it finds changed, one the review did not read reviewed before the launch (`cycle`, Step 6,
+*The launch*).
 
 If the reviser is not in this session, or says it could not launch the critic, run the
 critic yourself, with this framework's path: fix the objections on the proposal -- none in the

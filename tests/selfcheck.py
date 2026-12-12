@@ -10110,6 +10110,67 @@ def _code_works_inside_claude_p():
     return problems
 
 
+@check("exchange.py code, from the plugin's 4.17.0: --launch keeps the brief it ran on; the first call of the next launch says the parts of its brief changed since, by their lines and blocks, with the review that reads them alone from 4.17.0 pinned and whole below; a first call made again before the launch says them still; the first prompt of the new launch names them first, and a launch with no change names none")
+def _code_changed_brief_parts():
+    problems = []
+    since = re.search(r'^CHANGED_BRIEF_SINCE = "([0-9.]+)"$', VALIDATE.read_text(encoding="utf-8"),
+                      re.M).group(1)
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _copy_world(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code), "--brief", str(w.given))
+        if r.returncode or "differs from the one the last launch ran on" in r.stdout:
+            return [f"the first call: exit {r.returncode}, {r.stdout[-300:]!r} "
+                    f"{r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        r = w.run("--launch", scene={"answer": "done"})
+        launched = _copy_place(w) / "lanciato.md"
+        if r.returncode or not launched.is_file() or launched.read_text() != _CODE_BRIEF:
+            problems.append(f"--launch does not keep the brief it ran on: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        changed = w.tmp / "scratchpad" / "brief-2.md"
+        changed.write_text(_CODE_BRIEF.replace(
+            "Commands", "Guardrails         keep the public API\nCommands", 1)
+            + "\nAfter the review: rename the option.\n")
+        r = w.run("--repo", str(w.code), "--brief", str(changed))
+        said = "line 2 (Guardrails)"
+        if r.returncode or said not in r.stdout or "After the review: rename the option." \
+                not in r.stdout or f"Below {since} pinned it is reviewed again whole" \
+                not in r.stdout:
+            problems.append(f"the first call after a launch does not say the parts changed, or "
+                            f"the review below {since}: exit {r.returncode}, "
+                            f"{r.stdout[-700:]!r} {r.stderr[-300:]!r}")
+        r = w.run("--repo", str(w.code))
+        if r.returncode or said not in r.stdout:
+            problems.append(f"a first call made again before the launch forgets the parts "
+                            f"changed: {r.stdout[-500:]!r}")
+        r = w.run("--launch", scene={"answer": "again"})
+        prompt = w.calls()[-1]["argv"][w.calls()[-1]["argv"].index("-p") + 1]
+        first = prompt.split("\n\n")
+        if r.returncode or len(first) < 2 or "Your brief changed since the launch before" \
+                not in first[1] or said not in first[1]:
+            problems.append(f"the first prompt of the new launch does not name the parts changed "
+                            f"first: {prompt[:900]!r}")
+        # From the version pinned, the review reads them alone.
+        w.docs.write("framework.yaml", f"framework_version: {since}\n")
+        w.docs.commit("pinned the version of the parts", "2026-10-05T09:00:00+02:00")
+        third = w.tmp / "scratchpad" / "brief-3.md"
+        third.write_text(changed.read_text().replace("rename the option", "rename the flag"))
+        r = w.run("--repo", str(w.code), "--brief", str(third))
+        if r.returncode or f"From {since} pinned its review reads these parts alone" \
+                not in r.stdout or "After the review: rename the flag." not in r.stdout \
+                or said in r.stdout:
+            problems.append(f"the first call from {since} pinned: exit {r.returncode}, "
+                            f"{r.stdout[-700:]!r} {r.stderr[-300:]!r}")
+        r = w.run("--launch", scene={"answer": "third"})
+        r = w.run("--repo", str(w.code))
+        r = w.run("--launch", scene={"answer": "fourth"})
+        prompt = w.calls()[-1]["argv"][w.calls()[-1]["argv"].index("-p") + 1]
+        if r.returncode or "Your brief changed" in prompt:
+            problems.append(f"a launch with no change of the brief names parts changed: exit "
+                            f"{r.returncode}, {prompt[:400]!r}")
+    return problems
+
+
 @check("exchange.py code, from 4.14.0 pinned, takes the brief only from the documentation session: kept reviewed with --brief alone, written by the first call with its copy from the same text, refused with neither; the brief put back from the copy and said, without saying who, at --launch, at a stop, at --resume -- which then resumes nothing -- and at a new first call; the rules and the lines to run from the copy; which brief the first call took, said; a read that writes a file never granted; a launch after the close from the copy; a copy removed once its change is closed on the main line and its folder gone, not for its folder gone alone, a kept brief once its change is closed, and a resume on a copy removed refused")
 def _code_copy_of_the_brief():
     problems = []

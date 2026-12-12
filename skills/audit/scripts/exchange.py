@@ -572,6 +572,10 @@ BRIEF_SINCE = "4.14.0"
 # not hold.
 COPY, REVIEWED, FOLDER_NAME, STATE, FOUND = ("brief.md", "rivisto.md", "cartella.txt",
                                              "stato.json", "trovati")
+# Beside them, from the plugin's 4.17.0, the brief the last launch ran on, written at `--launch`:
+# a first call after it says the parts of its brief changed since, and the new launch's first
+# prompt names them first (D11).
+LAUNCHED = "lanciato.md"
 # Every process of a run carries it in its environment, so that those still alive when the run
 # ends are found and stopped: the code session's children that left its process group too,
 # unless they cleared their environment.
@@ -1647,6 +1651,49 @@ def _command_line(pid: int) -> str | None:
 def _word(value) -> bool:
     """A string a path or a name can be made of: not empty, no null byte."""
     return isinstance(value, str) and bool(value) and "\0" not in value
+
+
+def changed_parts(before: str | None, after: str) -> list[dict]:
+    """The parts of a brief changed since the brief the last launch ran on (4.17.0, D11): each run
+    of lines new or changed, by its numbers in the brief, and each place where lines were taken
+    away, with the part of the brief it falls in -- the name of the block, or the title of the
+    heading, that opens the nearest line not indented above. None with no launch before."""
+    if before is None or before == after:
+        return []
+    lines = after.splitlines()
+
+    def part(n: int) -> str:
+        for line in reversed(lines[:n + 1]):
+            head = re.match(r"^#{1,6}\s+(.+?)\s*#*\s*$", line)
+            if head:
+                return head.group(1)[:60]
+            if line.strip() and not line[:1].isspace():
+                return re.split(r"\s{2,}", line.strip())[0][:60]
+        return "its start"
+    found = []
+    for tag, _, _, j1, j2 in difflib.SequenceMatcher(None, before.splitlines(), lines,
+                                                      autojunk=False).get_opcodes():
+        if tag in ("replace", "insert"):
+            first = next((n for n in range(j1, j2) if lines[n].strip()), j1)
+            found.append({"righe": [j1 + 1, j2], "parte": part(first)})
+        elif tag == "delete":
+            found.append({"tolte_dopo": j1, "parte": part(j1 - 1) if j1 else "its start"})
+    return found
+
+
+def parts_said(parts) -> str:
+    """The parts `changed_parts` found, as a line says them."""
+    said = []
+    for p in parts if isinstance(parts, list) else []:
+        if not isinstance(p, dict):
+            continue
+        where = p.get("righe")
+        if isinstance(where, list) and len(where) == 2:
+            a, b = where
+            said.append((f"lines {a}-{b}" if b > a else f"line {a}") + f" ({p.get('parte')})")
+        elif isinstance(p.get("tolte_dopo"), int):
+            said.append(f"lines taken away after line {p['tolte_dopo']} ({p.get('parte')})")
+    return "; ".join(said)
 
 
 def commands_print(commands: dict) -> str:
@@ -3673,6 +3720,18 @@ class Code:
         self.lan["config_principale"] = config_keys(repo / ".git" / "config.worktree")[0]
         # The notice on the sandbox, said in the notes below: once per launch (4.17.0).
         self.lan["avviso_sandbox"] = missing
+        # The parts of the brief changed since the brief the last launch ran on (4.17.0, D11):
+        # said here, for the review to read them alone, and named first by the first prompt.
+        self.lan["cambiate"] = changed_parts(self.copy_text(LAUNCHED), text)
+        if self.lan["cambiate"]:
+            notes.append("The brief of this launch differs from the one the last launch ran on, "
+                         f"in: {parts_said(self.lan['cambiate'])}. "
+                         + (f"From {v.CHANGED_BRIEF_SINCE} pinned its review reads these parts "
+                            "alone, each line as it was and as it is"
+                            if v.rules_hold(v.load_project(self.root), v.CHANGED_BRIEF_SINCE)
+                            else f"Below {v.CHANGED_BRIEF_SINCE} pinned it is reviewed again "
+                                 "whole")
+                         + "; the first prompt of the launch names them first.")
         if self.config_taken and isinstance(self.config_before, list) \
                 and self.lan["config_principale"] != self.config_before:
             notes.append(f"{repo / '.git' / 'config.worktree'}, which git reads for the main "
@@ -4057,6 +4116,8 @@ class Code:
         # written again.
         refuse_spelled(spelled(commands), "Nothing is launched.")
         launch["sessione"] = self.lan["sessione"] = str(uuid.uuid4())
+        # The brief this launch runs on, which the next first call compares with (D11).
+        _write_whole(self.place / LAUNCHED, self.copy_text())
         rules = self.launch_rules(commands, say=True)
         # History, and withheld as every value: a test the brief names may carry one.
         launch["concessi"] = [_withhold(r) for r in rules]
@@ -4236,6 +4297,12 @@ class Code:
                  "`{1..3}`) outside quotes: the guard refuses them before reading what they do. "
                  "Such a refusal is not a denied action: write the same command without them and "
                  "go on."]
+        changed = parts_said(self.lan.get("cambiate")) if self.decides else ""
+        if changed:
+            # Named first, after the step of a rebase or a merge alone (D11).
+            lines.insert(1, "Your brief changed since the launch before on this branch: read "
+                            f"first the parts changed -- {changed} --; the rest is as it was then, "
+                            "and the branch holds the work done on it.")
         links = self.launch.get("collegati") or []
         if links:
             lines.append("Linked from the main checkout, read and never written: "
@@ -5268,7 +5335,7 @@ def sweep_copies(exchange: Path, root: Path) -> list[str]:
                                           f"its delivery folder is in neither `{X.INCOMING}/` "
                                           f"nor `{X.INTEGRATED}/`."))
         if copy_may_go(state, ident) and ident in closed:
-            for name in (COPY, FOLDER_NAME):
+            for name in (COPY, FOLDER_NAME, LAUNCHED):
                 (place / name).unlink(missing_ok=True)
             shutil.rmtree(place / FOUND, ignore_errors=True)
             state["tolta"] = date.today().isoformat()

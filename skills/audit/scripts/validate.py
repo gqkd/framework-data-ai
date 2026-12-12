@@ -330,6 +330,14 @@ PRODUCT_ROLES_SINCE = "4.16.0"
 # version does not change the form of its own locks, which stays for the join's life. Below, one
 # join at a time, and `--join` and `--widen` are refused.
 AREA_LOCKS_SINCE = "4.16.0"
+# From this version pinned, or no version that reads, a brief changed after its launch -- a change
+# asked for after it, a new launch on the same branch -- has a review of the parts changed alone,
+# each line as it was and as it is, as the pass on a brief's answers (4.14.0): one of its passes
+# where one is left, one more where they are spent (D11). `exchange.py code` says those parts at
+# the first call, against the brief the last launch ran on, and names them first to the new
+# launch's code session, at every version. Below, a brief changed after its review is reviewed
+# again whole.
+CHANGED_BRIEF_SINCE = "4.17.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:

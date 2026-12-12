@@ -573,7 +573,8 @@ in the person's state folder, `$XDG_STATE_HOME/framework-data-ai/brief/<key>/` -
 `~/.local/state` where the variable is not set --, `<key>` the first sixteen characters of the
 sha-256 of the delivery folder's absolute path, one per delivery folder and per machine:
 `brief.md`, the copy; `rivisto.md`, a brief reviewed and not launched yet, which the first call
-taking it deletes, and any first call given another with `--brief`; `cartella.txt`, the
+taking it deletes, and any first call given another with `--brief`; from the plugin's 4.17.0
+`lanciato.md`, the brief the last `--launch` ran on; `cartella.txt`, the
 delivery folder it is for; `stato.json`, the state the launch is decided from; `trovati/`, each
 text of the brief found different from the copy, as it was found, and each settings file of the
 worktree, or `.claude`, a first call put back or set aside (*Claude Code's settings*, below). From
@@ -805,7 +806,16 @@ asked for after -- the review's remarks on the merge request -- is a new launch 
 change, worktree and branch: the brief with what to change and why added at its end, which the
 review reads, reviewed and given to the first call with `--brief` -- below 4.14.0 pinned it may
 go back in `in-arrivo/<CHG>/` instead, as before. Its commits go into the same merge request,
-and its delivery joins the first in `integrati/` (above).
+and its delivery joins the first in `integrati/` (above). From 4.17.0 pinned, or no version that
+reads, the review of a brief changed after its launch reads the parts changed alone, as the
+review of a brief's answers does (`cycle`, Step 6); below it, the brief whole. At every version,
+from the plugin's 4.17.0, `--launch` keeps beside the copy the brief it ran on, `lanciato.md`; the
+first call of the next launch says the parts of its brief changed since, by their lines and the
+block each falls in -- a check on the parts the review read, given it by the documentation session:
+one it names that the review did not read is reviewed before `--launch` --, and the first prompt
+of that launch names them to the code session first. A launch made with a plugin before 4.17.0
+keeps no `lanciato.md`: the next first call says no part, and the documentation session's list
+stands.
 
 **The branch already on the remote.** The first call compares the branch with the remote's, as
 its fetch left it, outside the additive mode too:

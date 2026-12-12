@@ -223,7 +223,11 @@ person's answers to its review rewrite has a pass on the new parts alone, once i
 answer -- one of its passes where one is left, one more where they are spent, a hotfix's one
 more, and none after it --, which fixes nothing in a command among them and hands its objections
 to the person; a brief changed after it, but for a command at the launch proposed, is reviewed
-again whole (the framework's `cycle`, Step 6, *The answers to its review*).
+again whole (the framework's `cycle`, Step 6, *The answers to its review*). Where this project pins
+4.17.0 or later, or no version that reads, a brief changed after its launch, for a new launch on
+the same branch, has a pass on the parts changed alone, as its answers do: the session gives the
+reviser the parts it changed, and a part the first call of that launch says changed that the pass
+did not read is reviewed before the launch.
 
 If the reviser is not available, or cannot launch the critic, run the critic yourself, with
 the absolute path of `FRAMEWORK_PATH`, or a general-purpose agent told to follow

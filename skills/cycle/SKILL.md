@@ -504,7 +504,9 @@ where one is left, one more where they are spent, and none after it; a hotfix's 
 one, has one more, on the answers alone. What it finds of substance goes back to the person, shown
 with the launch proposed, who decides whether to launch on it. A brief changed after that pass
 -- an answer to what it handed back, a decision taken otherwise --, but for a command changed at
-the launch proposed, below, is a brief written again, reviewed whole, with the passes of a brief.
+the launch proposed, below, is a brief written again, reviewed whole, with the passes of a brief
+-- but one changed after its launch, from 4.17.0 pinned, which has the parts changed reviewed
+alone (*The launch*, step 5).
 A command among the answers is read in
 that pass, which fixes nothing in it and hands back what it finds, as the pass of *The commands*
 does; a command the person changes after it, at the launch proposed, has the pass of
@@ -674,7 +676,18 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    launch. A change asked after -- what the review of the merge request asks, say -- is a new
    launch on the same branch: the brief with what to change and why at its end, reviewed, kept or
    given with `--brief` to the first call; a new launch with no change of the brief -- to bring
-   the code up to its base -- starts from the copy by itself. A launch made with a plugin before
+   the code up to its base -- starts from the copy by itself. From 4.17.0 pinned, or no version that reads, a brief changed after its launch --
+   what to change asked after it, for a new launch on the same branch -- has a review of the parts
+   changed alone, as its answers do (Step 6, *The answers to its review*): relaunch the reviser
+   with each part you changed, as it was -- in `lanciato.md`, the brief the last launch ran on,
+   beside the copy `--status` names, or in that copy for a launch made with a plugin before
+   4.17.0 -- and as it is, with its line; one of the brief's passes where one is left, one more
+   where they are spent or the log of its passes is gone, a command among them with the pass of
+   *The commands*. The first call then says the parts it finds changed against `lanciato.md`, a
+   check on what the review read: one it names that the review did not read is reviewed the same
+   way before `--launch`; with no `lanciato.md` it says none, and your list stands. The first
+   prompt of the new launch names them to the code session first. Below 4.17.0 pinned, the brief
+   changed is reviewed whole. A launch made with a plugin before
    4.14.0 has no copy: below 4.14.0 pinned, the brief goes back in `in-arrivo/<CHG>/` first; from
    4.14.0 pinned, or no version that reads, it is written in a file of your session, reviewed
    whole, and given with `--brief`.
