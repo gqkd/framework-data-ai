@@ -115,7 +115,8 @@ opens a parking branch, written and checked as a thread is. It is one short piec
 4.16.0 pinned on the main line, or no version that reads, the next on its areas (*When the thread
 is done*) -- lands it whole -- but, from 4.13.0, a hotfix's, `hotfix-...`, which is ready with
 the line of its merge request and lands once its code is merged (*The hotfix*). So commit, and
-bring the main line in with `sync --no-push`, until it is complete, and push then. Given up,
+bring the main line in with `sync --no-push`, until it is complete, and push then: the person
+saying it complete is the yes, and no push of it is asked again line by line. Given up,
 delete it on the remote (`git push origin --delete <branch>`) and here. It forecasts nothing, so
 the join shows every effect it wrote as outside the forecast.
 
@@ -526,7 +527,7 @@ the approvals, a conflict, the choices of form, the list to anchor, which mandat
 holds have their code merged, the stages of a roadmap, and from 4.13.0 whether code on a forge
 `join` does not call is merged and how to merge where the project does not say -- and gives the
 yes that lands it. Without the sandbox you run every command below, `--merge`
-only after that yes. With it, the commands that reach the remote or write beside the repository --
+-- from the plugin of 4.17.0 `--finish` with it -- only after that yes. With it, the commands that reach the remote or write beside the repository --
 `join` and its `--finish`, `--merge`, `--close` and `--abandon`, `sync` and, from 4.16.0 pinned,
 or no version that reads, `join --from <n>`, the resumption of a join abandoned,
 `join --from <n> --without <thread>` with it, and on the join's branch `join --drop <thread>`,
@@ -534,9 +535,10 @@ which takes a thread off the join open (*When it goes wrong*, below), and `sync 
 and from 4.16.0 pinned on the main line, or no version that reads, `join --widen <area>`, which
 takes the lock of an area on the remote (*Joins side by side*, below) --
 are the person's: give each as a line ready to paste and wait for them to say it ran
-(`references/workstation.md`); `--join <n>`, which says which join a step is for, goes with
+(`references/workstation.md`) -- `--finish` and `--merge`, from the plugin of 4.17.0, in one line
+on one yes (step 6) --; `--join <n>`, which says which join a step is for, goes with
 each step where more than one join is open and does not change whose step it is; `reserve` and
-`renumber` stay yours, each run alone with the absolute path, where the settings let them out of
+`renumber` stay yours, run without asking the person, each alone with the absolute path, where the settings let them out of
 the sandbox, and a line to paste where it stops one anyway; from 4.16.0 pinned on the join's
 branch, or no version that reads, `join --corrections` and `join --drop-act` alone are yours too,
 run inside the sandbox in the join's worktree, since neither fetches nor pushes -- `--drop-act`
@@ -1002,11 +1004,19 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    the locks of the areas its true diff does not write -- a `--widen` of more than it wrote, a
    thread left out once its areas were taken -- so that another join may take them, and `check`
    and `list` name them before; a join that writes no area keeps its locks.
-   Read the `BR` findings it prints back to the
-   person, in plain words, and ask "procedo?". The person's yes in the chat is the gesture that
-   lands the join, with their name, and you never give it in their place: then `join --merge
-   --who "<name>"` merges it into the main line, by a merge of its own, and releases what it
-   landed. From 4.13.0 pinned, or no version that reads, `--merge`, after its own refusals,
+   From the plugin of 4.17.0 one yes lands the join, `--finish` and `--merge` together: before
+   `--finish`, read the `BR` findings of `check` back to the
+   person, in plain words -- the same `--finish` prints, on the same tree; `check --json` gives
+   them all, under `new` --, with what `--merge` will merge, and ask "procedo?" once. The person's yes in the chat is the gesture that
+   lands the join, with their name, and you never give it in their place: then `--finish` and,
+   at once, `join --merge
+   --who "<name>"`, which merges it into the main line, by a merge of its own, and releases what it
+   landed -- with the sandbox, one line for the person to paste, the two joined by `&&`, each
+   with the absolute path written out:
+   `python3 '<F>/work.py' --root '<join worktree>' join --finish --who "<name>" --review full &&
+   python3 '<F>/work.py' --root '<join worktree>' join --merge --who "<name>"`. Where `--finish`
+   refuses, or `--merge` does, nothing more runs: read back what it said, and after the way out
+   ask "procedo?" again. From 4.13.0 pinned, or no version that reads, `--merge`, after its own refusals,
    first merges on the forge the code of each thread step 1 let in -- `gh pr merge` at the
    delivery's commit, `--match-head-commit`, the way step 1 found; one merged there at that
    commit already is not merged again --, then lands the documentation: one yes for both, so
@@ -1031,9 +1041,10 @@ When it goes wrong:
   other has landed --: `sync` in the join's worktree -- from
   4.16.0 pinned on the join's branch, or no version that reads, `sync --who "<name>"`, which
   wants `join`, `--no-push` too, since only whoever runs the join works its branch --, `check`,
-  `--finish` again with the same `--review`, the `BR` read back and "procedo?" again, even where
+  the `BR` read back and "procedo?" again, even where
   what the join lands has not changed: the yes the person gave was for the signature they saw,
-  and `--finish` has made another. After the yes, `--merge` again;
+  and `--finish` makes another. After the yes, `--finish` with the same `--review` and `--merge`
+  again, in one line as above;
 - **the main line moved while `--merge` pushed**: first `git -C <main checkout> reset --keep
   HEAD~1`, as `--merge` says -- with the sandbox it writes outside the session's worktree, and is
   the person's --, then as above;
@@ -1328,8 +1339,8 @@ hotfix", and you carry the lightning join, with the commands as for any join
    launch waits for*); approval and brief in this one join -- a brief changed after its last pass
    is written again in the session of the hotfix's parking branch, with one pass, as one written
    on another machine (below), never in a second lightning join --;
-4. `check`, `join --finish --who "<name>" --review one-pass`, the `BR` read back and "procedo?",
-   and after the yes `join --merge`;
+4. `check`, the `BR` read back and "procedo?", and after the yes `join --finish --who "<name>"
+   --review one-pass` and `join --merge`, one after the other, as at step 6 of the join;
 5. from 4.13.0 pinned, or no version that reads, once `--merge` has landed the lightning join,
    so that none stays open while the code is written, the launch on the hotfix's brief, proposed as
    for a thread (*A thread with a change, and its code*), to whoever ran the join, who carried

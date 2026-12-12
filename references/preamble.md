@@ -95,8 +95,8 @@ and who may do what is in its table.
 
 **A new identifier is reserved by the skill that writes it.** Where `.framework/work.yaml`
 exists, reserve each new identifier before writing it, from the branch that will write it --
-`work.py reserve`, with the name of the person you work for, as `audit` describes --: it is a
-step of the writing, not one anybody has to remember. A number the branch created and found
+`work.py reserve`, with the name of the person you work for, as `audit` describes --, without
+asking them: it is a step of the writing, not one anybody has to remember. A number the branch created and found
 taken -- `BR001`, `BR003`, `sync` refusing it -- is renumbered by the skill of whoever holds the
 branch, `work.py renumber`, without asking, since a number is form, and said in its answer;
 never a thread's number at a join, where it is for whoever runs the join, as `contribute` says.

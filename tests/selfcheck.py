@@ -19711,6 +19711,33 @@ def _a_last_pass_on_one_correction():
     return problems
 
 
+@check("from the plugin of 4.17.0 one yes lands a join: the BR findings of check read back before --finish, then --finish and --merge one after the other, under the sandbox one line joined by &&; a hotfix's lightning join the same; reserve and renumber run without asking, and a parking branch pushed once the person says it complete")
+def _one_yes_for_a_join():
+    # D9: the person said yes twice for every join, once for the signature and once for the
+    # landing, and under the sandbox pasted two lines. The findings `--finish` prints are the
+    # validator's with `--base` on the same tree, which `check` gives before it; no new entry of
+    # `excludedCommands`: the line is still the person's to paste.
+    problems = []
+    text = _flat_text("skills/contribute/SKILL.md")
+    for words in ("From the plugin of 4.17.0 one yes lands the join, `--finish` and `--merge` "
+                  "together", "read the `BR` findings of `check` back to the person",
+                  "`python3 '<F>/work.py' --root '<join worktree>' join --finish --who \"<name>\" "
+                  "--review full && python3 '<F>/work.py' --root '<join worktree>' join --merge "
+                  "--who \"<name>\"`",
+                  "`--finish` and `--merge`, from the plugin of 4.17.0, in one line on one yes",
+                  "`join --finish --who \"<name>\" --review one-pass` and `join --merge`, one "
+                  "after the other", "`renumber` stay yours, run without asking the person",
+                  "the person saying it complete is the yes"):
+        if words not in text:
+            problems.append(f"skills/contribute/SKILL.md does not say {words!r}")
+    if "`work.py reserve`, with the name of the person you work for, as `audit` describes --, " \
+            "without asking them" not in _flat_text("references/preamble.md"):
+        problems.append("references/preamble.md does not have a number reserved without asking")
+    if "Read the `BR` findings it prints back to the person" in text:
+        problems.append("skills/contribute/SKILL.md still asks the yes after `--finish`")
+    return problems
+
+
 # --- 4.16.0 passo 6, Q5: join --abandon keeps the tip, join --from resumes it ---
 
 def _resume_views(tree: Path) -> None:
