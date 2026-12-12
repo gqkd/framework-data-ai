@@ -307,9 +307,11 @@ def update_road(kind: str, market: str, here: Path,
                                        "HEAD"]).strip():
         # A checkout of its own at a release's tag, as `references/workstation.md` recommends
         # from 4.16.1, follows no branch: `git pull` there fails, and the next tag is checked
-        # out.
+        # out. A HEAD detached at any other commit reads the same, and the same road leads it
+        # to the latest release.
         tag = f"v{shown(latest)}" if latest else "<the tag of the latest release>"
-        return (f"It is read in place from {here}, at a tag: to update, the person runs "
+        return (f"It is read in place from {here}, following no branch -- at a tag, as "
+                "recommended, or at another commit --: to update, the person runs "
                 f"`git -C {here} fetch --tags`, then `git -C {here} checkout {tag}`, then starts "
                 "a new session or runs `/reload-plugins`; no reinstalling.")
     if kind == "remote":

@@ -112,8 +112,8 @@ def main():
         pin = git(FRAMEWORK, "rev-parse", "HEAD").decode().strip()
         commit(FRAMEWORK, pin)
         control, text = prepare(repository, info, pull, branch, args.project, pin)
-        with tempfile.TemporaryDirectory(prefix=temporary.prefix("contribution")) as temporary:
-            directory = Path(temporary)
+        with tempfile.TemporaryDirectory(prefix=temporary.prefix("contribution")) as scratch:
+            directory = Path(scratch)
             (directory / "input.json").write_bytes(canonical(control))
             (directory / "pr.txt").write_text(text, encoding="utf-8", newline="\n")
             # No hosting token, PYTHONPATH or other job secrets reach the verifier.

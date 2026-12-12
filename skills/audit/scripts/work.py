@@ -7318,6 +7318,9 @@ def cmd_sync(p: Project, args) -> int:
 
 # ── What a machine has ───────────────────────────────────────────────────────
 
+# The commands that only read, which sweep no temporary folder (4.16.1).
+READ_ONLY = ("doctor", "list", "check")
+
 # The first version whose plugin brings the hooks: below it a project needs none.
 SINCE_HOOKS = (4, 9, 0)
 
@@ -7875,6 +7878,11 @@ def main() -> int:
     d.add_argument("--who", help="the name you work under, to check it is among the people")
 
     args = ap.parse_args()
+    # The framework's temporary folders an interrupted command left, a day old, each worktree
+    # they held removed by git; never the diffs a join leaves for its review (4.16.1). By the
+    # commands that write already: `doctor`, `list` and `check` only read.
+    if args.command not in READ_ONLY:
+        v._temporary.sweep()
     p = Project(args, need_work=args.command != "doctor")
     return {"open": cmd_open, "reserve": cmd_reserve, "renumber": cmd_renumber,
             "meetings": cmd_meetings,
@@ -7884,7 +7892,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    # The framework's temporary folders an interrupted command left, a day old, and the
-    # worktrees they held; never the diffs a join leaves for its review (4.16.1).
-    v._temporary.sweep()
     sys.exit(main())

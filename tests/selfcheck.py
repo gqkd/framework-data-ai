@@ -8983,6 +8983,20 @@ def _code_brief_commands_forms():
     got, found, _ = read("Commands are run by the documentation session.\n\n- test: `x`\n")
     if found or any(got.values()):
         problems.append(f"a line that only begins with the word is read as a block: {got}")
+    # Two blocks: the first is read, as before 4.16.1, and the later one is not added to it.
+    for name, text in (
+            ("the brief's columns, then a title", "Commands           test: `./test.sh`\n"
+             "Context            x\n\n## Commands\n\n- test: `rm -rf build`\n"),
+            ("a title, then the brief's columns", _TITLED_BRIEF + "\nCommands           test: "
+             "`rm -rf build`\n"),
+            ("a title, then another right after", "## Commands\n\n- test: `./test.sh`\n"
+             "## Commands\n\n- test: `rm -rf build`\n"),
+            # Nor an item of the next label's column, once the block ended.
+            ("the brief's columns, then another label's", "Commands           test: `./test.sh`\n"
+             "Context            x\n                   test: `rm -rf build`\n")):
+        got = read(text)[0]
+        if got["test"] != ["./test.sh"]:
+            problems.append(f"two Commands blocks, {name}: the tests read are {got['test']}")
     misspelt = _TITLED_BRIEF.replace("- test:", "- tests:").replace("- **prepare**:", "- prep:")
     if read(misspelt)[1] is not True or any(read(misspelt)[0].values()) \
             or "tests: `./test.sh`" not in read(misspelt)[2]:
@@ -10001,7 +10015,7 @@ def _launch_then_close(w: _CodeWorld, scene: dict, then=None) -> str | None:
     return "the code session did not end within a minute of its release"
 
 
-@check("exchange.py code takes a stop for a delivery only where the run ended and delivered (4.16.1): the files counted from the first run after the last delivery, so a resume that writes nothing after a delivery is no delivery and one after a question delivers what the question's run wrote; a subagent the run started and did not see end, by the result's subagent_stats -- still running, or stopped by Claude Code -- is said and is no delivery, one the code session stopped is; a hook that stopped the prompt is said, neither a delivery nor the account")
+@check("exchange.py code takes a stop for a delivery only where the run ended and delivered (4.16.1): the files counted from the first run after the last delivery, so a resume that writes nothing after a delivery is no delivery and one after a question delivers what the question's run wrote; a subagent the run started and did not see end, by the result's subagent_stats read against the stop before's -- still running, or stopped by Claude Code -- is said and is no delivery, one the code session stopped is, whether the counts are the run's or the resumed session's; a hook that stopped the prompt is said, neither a delivery nor the account")
 def _code_stop_not_finished():
     problems = []
 
@@ -10030,15 +10044,17 @@ def _code_stop_not_finished():
         if "stopped on `fine`" not in r.stdout:
             problems.append(f"a resume that writes nothing after a delivery is taken for one: "
                             f"{r.stdout[-400:]!r}")
-        r = w.run("--resume", scene={"write": {"verifica.md": "v2"}, "stats": stats(2, 1),
+        # Counted for each run: lower than at the stop before, which then counts as none.
+        r = w.run("--resume", scene={"write": {"verifica.md": "v2"}, "stats": stats(3, 1, system=1),
                                      "answer": "delivered"})
-        if "stopped on `fine`" not in r.stdout or "1 subagent(s) it started had not finished" \
-                not in r.stdout or "spawned 2, completed 1" not in r.stdout:
-            problems.append(f"a stop with a subagent still running: {r.stdout[-500:]!r}")
+        if "stopped on `fine`" not in r.stdout or "2 subagent(s) it started had not finished" \
+                not in r.stdout or "spawned 3, completed 1" not in r.stdout:
+            problems.append(f"a stop with a subagent still running and one Claude Code "
+                            f"stopped: {r.stdout[-500:]!r}")
         r = w.run("--resume", scene={"stats": stats(1, system=1), "answer": "delivered"})
         if "stopped on `fine`" not in r.stdout or "by Claude Code 1" not in r.stdout:
-            problems.append(f"a stop with a subagent Claude Code stopped with the run: "
-                            f"{r.stdout[-500:]!r}")
+            problems.append(f"a stop with a subagent Claude Code stopped with the run, counted "
+                            f"for the run: {r.stdout[-500:]!r}")
         r = w.run("--resume", scene={"stats": stats(2, 1, parent=1), "answer": "done now"})
         if "stopped on `consegna`" not in r.stdout or "had not finished" in r.stdout:
             problems.append(f"the delivery after runs whose subagents had not finished, this "
@@ -10049,11 +10065,28 @@ def _code_stop_not_finished():
         if "stopped on `fine`" not in r.stdout or "a hook of the person's stopped the run" \
                 not in r.stdout or "the repository is frozen" not in r.stdout:
             problems.append(f"a resume a hook stopped: {r.stdout[-500:]!r}")
+        # Counted for the whole session a resume continues: the subagent Claude Code stopped at
+        # the stop before is not counted again.
+        r = w.run("--resume", scene={"stats": stats(1, system=1), "answer": "stopped"})
+        if "stopped on `fine`" not in r.stdout or "1 subagent(s)" not in r.stdout:
+            problems.append(f"a subagent Claude Code stopped, after a stop with none: "
+                            f"{r.stdout[-400:]!r}")
+        r = w.run("--resume", scene={"write": {"verifica.md": "v3"},
+                                     "stats": stats(2, 1, system=1), "answer": "delivered"})
+        if "stopped on `consegna`" not in r.stdout or "had not finished" in r.stdout:
+            problems.append(f"counts of the session, the subagent Claude Code stopped before "
+                            f"counted again: {r.stdout[-400:]!r}")
         # The stops as the state keeps them, which the code session cannot write, and from
-        # which the next stop counts the delivery.
+        # which the next stop counts the delivery; the counts of subagents beside them.
         stops = [t.get("fermata") for t in _copy_state(w)["lancio"]["tranche"]]
-        if stops != ["domanda", "consegna", "fine", "fine", "fine", "consegna", "fine"]:
+        if stops != ["domanda", "consegna", "fine", "fine", "fine", "consegna", "fine", "fine",
+                     "consegna"]:
             problems.append(f"the stops the state keeps: {stops}")
+        kept = [t.get("sotto_agenti") for t in _copy_state(w)["lancio"]["tranche"]]
+        if kept[-1] != {"spawned": 2, "completed": 1, "failed": 0,
+                        "killed": {"parent": 0, "user": 0, "system": 1}} \
+                or "sotto_agenti" in json.dumps(w.launch_file()["lanci"][-1]["tranche"]):
+            problems.append(f"the counts a stop read are not kept in the state alone: {kept}")
     return problems
 
 @check("exchange.py code, from 4.14.0 pinned, takes the brief only from the documentation session: kept reviewed with --brief alone, written by the first call with its copy from the same text, refused with neither; the brief put back from the copy and said, without saying who, at --launch, at a stop, at --resume -- which then resumes nothing -- and at a new first call; the rules and the lines to run from the copy; which brief the first call took, said; a read that writes a file never granted; a launch after the close from the copy; a copy removed once its change is closed on the main line and its folder gone, not for its folder gone alone, a kept brief once its change is closed, and a resume on a copy removed refused")
@@ -30868,7 +30901,7 @@ def _trigger_runner_plugin_dir():
     return problems
 
 
-@check("the framework's temporary folders carry its prefix, what they are for and their process, and every command of the framework sweeps at its start those a day old whose process has ended, with the worktrees they held (4.16.1): never the diffs a join leaves for its review, a folder of a process still running, one of the day, a link, nor what is not the framework's")
+@check("the framework's temporary folders carry its prefix, what they are for and their process, and the commands that write already -- work.py but for doctor, list and check, and migrate.py with --adopt or --apply -- sweep at their start those a day old whose process has ended, each worktree one held removed by git alone (4.16.1): never the diffs a join leaves for its review, a folder of a process still running or of a number no process has, one of the day, a link, what is not the framework's, another worktree of the repository whose folder is gone, nor anything in the commands that read or in the launched code session; contribution_ci makes its folder so named")
 def _temporary_folders_swept():
     problems = []
     for path in sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "skills").rglob("scripts/*.py"),
@@ -30882,10 +30915,21 @@ def _temporary_folders_swept():
     gone = subprocess.Popen([sys.executable, "-c", "pass"])
     gone.wait()
     dead, alive, old = gone.pid, os.getpid(), time.time() - 2 * 24 * 3600
-    scripts = {"validate.py": VALIDATE, "work.py": WORK, "todo.py": TODO,
-               "migrate.py": ROOT / "skills" / "audit" / "scripts" / "migrate.py",
-               "digest.py": DIGEST}
-    for name, script in scripts.items():
+    big = "9" * 25                                  # beyond any `pid_t`
+    migrate = ROOT / "skills" / "audit" / "scripts" / "migrate.py"
+    nowhere = "/nonexistent/framework-data-ai-root"
+    writes = {"work.py sync": [str(WORK), "--root", nowhere, "sync"],
+              "migrate.py --adopt": [str(migrate), "--adopt", "--help"]}
+    reads = {"validate.py": [str(VALIDATE), "--help"], "todo.py": [str(TODO), "--help"],
+             "digest.py": [str(DIGEST), "--help"], "migrate.py reporting": [str(migrate), "--help"],
+             **{f"work.py {c}": [str(WORK), "--root", nowhere, c]
+                for c in ("doctor", "list", "check")}}
+    swept = {f"join-{dead}-aaaa", f"migrate-{dead}-eeee"}
+    runs = [(name, call, {}, swept) for name, call in writes.items()] \
+        + [(name, call, {}, set()) for name, call in reads.items()] \
+        + [("work.py sync in the launched code session", writes["work.py sync"],
+            {"FRAMEWORK_DATA_AI_TRANCHE": "x"}, set())]
+    for name, call, extra, want in runs:
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp).resolve()
             base, repo, target = tmp / "temp", tmp / "repo", tmp / "target"
@@ -30895,35 +30939,86 @@ def _temporary_folders_swept():
             _git_in(repo, "commit", "-q", "--allow-empty", "-m", "start")
             made = {k: base / f"framework-data-ai-{k}" for k in (
                 f"join-{dead}-aaaa", f"join-commits-{dead}-bbbb", f"check-{alive}-cccc",
-                f"snapshot-{dead}-dddd", f"migrate-{dead}-eeee")}
+                f"snapshot-{dead}-dddd", f"migrate-{dead}-eeee", f"check-{big}-ffff")}
             for folder in made.values():
                 folder.mkdir()
             joined = made[f"join-{dead}-aaaa"]
             _git_in(repo, "worktree", "add", "-q", "--detach", str(joined / "tree"), "HEAD")
-            link = base / f"framework-data-ai-adopt-{dead}-ffff"
-            link.symlink_to(target, target_is_directory=True)
-            before = base / f"join-{dead}-gggg"         # a name of before: not the framework's
-            before.mkdir()
+            # A person's worktree whose folder is gone -- a disk not mounted, a folder moved --:
+            # its record is the person's, and stays.
+            theirs = tmp / "theirs"
+            _git_in(repo, "worktree", "add", "-q", "--detach", str(theirs), "HEAD")
+            shutil.rmtree(theirs)
             for index in (repo / ".git" / "worktrees").glob("*/index"):
                 os.utime(index, (old, old))
-            for p in [*made.values(), before]:
+            link = base / f"framework-data-ai-adopt-{dead}-gggg"
+            link.symlink_to(target, target_is_directory=True)
+            before = base / f"join-{dead}-hhhh"         # a name of before: not the framework's
+            before.mkdir()
+            for p in [*made.values(), before, target]:
                 if p.name != f"framework-data-ai-snapshot-{dead}-dddd":
                     os.utime(p, (old, old))
             os.utime(link, (old, old), follow_symlinks=False)
-            os.utime(target, (old, old))
-            r = subprocess.run([sys.executable, str(script), "--help"], capture_output=True,
-                               text=True, env={**os.environ, "TMPDIR": str(base)}, cwd=tmp)
+            env = {k: v for k, v in os.environ.items() if k != "FRAMEWORK_DATA_AI_TRANCHE"}
+            r = subprocess.run([sys.executable, *call], capture_output=True, text=True,
+                               env={**env, "TMPDIR": str(base), **extra}, cwd=tmp)
             removed = {k for k, p in made.items() if not p.exists()}
-            if r.returncode or removed != {f"join-{dead}-aaaa", f"migrate-{dead}-eeee"} \
-                    or not link.is_symlink() or not target.is_dir() or not before.is_dir():
-                problems.append(f"{name} at its start removed {sorted(removed)}, the link "
-                                f"{'kept' if link.is_symlink() else 'removed'}, the name of "
-                                f"before {'kept' if before.is_dir() else 'removed'}: exit "
-                                f"{r.returncode}, {r.stderr[-200:]!r}")
+            if removed != want or "Traceback" in r.stderr or not link.is_symlink() \
+                    or not target.is_dir() or not before.is_dir():
+                problems.append(f"{name} at its start removed {sorted(removed)}, expected "
+                                f"{sorted(want)}; the link {'kept' if link.is_symlink() else 'removed'}"
+                                f", the name of before {'kept' if before.is_dir() else 'removed'}: "
+                                f"{r.stderr[-300:]!r}")
             listed = _git_in(repo, "worktree", "list", "--porcelain").stdout
-            if str(joined) in listed:
-                problems.append(f"{name}: the worktree of a folder removed is still in git's "
-                                f"records: {listed!r}")
+            if (str(joined / "tree") in listed) != (not want) or str(theirs) not in listed:
+                problems.append(f"{name}: the records of the worktrees, the framework's "
+                                f"{'kept' if str(joined / 'tree') in listed else 'removed'}, the "
+                                f"person's {'kept' if str(theirs) in listed else 'removed'}: "
+                                f"{listed!r}")
+    # The folder of `contribution_ci`, made with the prefix in the run of the controller, the
+    # rest of which is the network's and is stood in for.
+    from unittest import mock
+    v = _load(VALIDATE, "validate_for_contribution_ci")
+    controller = importlib.import_module(v._CORE_NAME + ".contribution_ci")
+    answers = {"/repos/org/docs": {"default_branch": "main", "full_name": "org/docs"},
+               "/repos/org/docs/pulls/12": {"base": {"repo": {"full_name": "org/docs"},
+                                                     "ref": "main"}, "head": {"sha": "abc"}},
+               "/repos/org/docs/branches/main": {"protected": True}}
+
+    class Opener:
+        def open(self, request, timeout=None):
+            body = json.dumps(answers[request.full_url.removeprefix("https://example.invalid/api")])
+            return contextlib.closing(mock.Mock(read=lambda n=None: body.encode()))
+
+    seen = []
+
+    def verifier(command, **kw):
+        trust = Path(command[command.index("--trust-input") + 1])
+        seen.append((trust.parent.name, trust.is_file()))
+        return subprocess.CompletedProcess(command, 0, stdout=b"{}")
+
+    out = io.TextIOWrapper(io.BytesIO())
+    with tempfile.TemporaryDirectory() as tmp, \
+            mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "org/docs",
+                                         "GITHUB_API_URL": "https://example.invalid/api",
+                                         "GITHUB_SERVER_URL": "https://example.invalid",
+                                         "GITHUB_TOKEN": "t", "GITHUB_EVENT_NAME":
+                                         "workflow_dispatch", "GITHUB_REF": "refs/heads/main"}), \
+            mock.patch.object(sys, "argv", ["x", "--project", tmp, "--pr-number", "12"]), \
+            mock.patch.object(controller, "build_opener", lambda *a: Opener()), \
+            mock.patch.object(controller, "fetch_head", lambda *a: "abc"), \
+            mock.patch.object(controller, "git", lambda *a: b"pin\n"), \
+            mock.patch.object(controller, "commit", lambda *a: None), \
+            mock.patch.object(controller, "prepare", lambda *a: ({"a": 1}, "text")), \
+            mock.patch.object(controller.subprocess, "run", verifier), \
+            contextlib.redirect_stdout(out):
+        try:
+            code = controller.main()
+        except Exception as e:                      # what the controller does not take
+            code = f"{type(e).__name__}: {e}"
+    if code != 0 or len(seen) != 1 or not seen[0][1] \
+            or not seen[0][0].startswith(f"framework-data-ai-contribution-{os.getpid()}-"):
+        problems.append(f"contribution_ci.main() with its folder: {code!r}, {seen}")
     return problems
 
 

@@ -1760,5 +1760,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    v._temporary.sweep()          # what an interrupted command left, a day old (4.16.1)
     sys.exit(main())

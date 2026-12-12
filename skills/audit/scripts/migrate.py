@@ -2324,5 +2324,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    _temporary().sweep()          # what an interrupted command left, a day old (4.16.1)
+    if {"--adopt", "--apply"} & set(sys.argv[1:]):
+        _temporary().sweep()      # where it writes: what an interrupted command left (4.16.1)
     sys.exit(main())

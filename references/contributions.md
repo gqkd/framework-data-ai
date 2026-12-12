@@ -433,7 +433,7 @@ backticks too; before, a block in the second form gave no item and nothing said 
 is there and gives nothing -- its kinds misspelt -- is refused by the first call and by `--launch`
 with the form expected; a line of the block that is none of the four is said. A launch made with
 the reading before 4.16.1 keeps it until a new launch: its resumes grant what it granted, and
-each says so; `--resume` refuses only *Commands* that neither reading gives as launched.
+a resume says so where the brief reads otherwise today; `--resume` refuses only *Commands* that neither reading gives as launched.
 
 **The brief reaches the exchange only from the documentation session.** It is written and
 reviewed in a file of the documentation session's, its scratchpad, never in the exchange, which
@@ -683,10 +683,13 @@ the code the code session writes with the person's whole access, the copy includ
   is, and never a delivery nor the account: a run whose prompt a hook of the person's stopped
   before the code session read it -- Claude Code's `<event> operation blocked by hook`, a text
   read in its 2.1.346 and not seen in a run --, and a run whose result says, in its
-  `subagent_stats`, subagents spawned and neither completed, failed, nor stopped by the code
-  session or the person -- still running at the stop, or stopped by Claude Code with the run --:
-  its work is not finished, and the code session is resumed. `subagent_stats` was seen in a
-  result of 2.1.346; a result without it says nothing of the subagents.
+  `subagent_stats`, subagents not finished: those spawned and neither completed, failed nor
+  stopped, open when the result was written, and those Claude Code stopped since the stop before
+  -- its work is not finished, and the code session is resumed. Whether the counts are the run's
+  or the whole session's a resume continues is not known: the stop reads them against those of
+  the stop before, which the state keeps, and where one is lower, they are the run's and the stop
+  before counts as none. `subagent_stats` was seen in a result of 2.1.346; a result without it
+  says nothing of the subagents.
 
 **What the documentation session answers.** It says each stop to the person in plain words, and
 approves nothing by itself: every approval is the person's yes, for the command written whole

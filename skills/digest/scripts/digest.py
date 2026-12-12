@@ -2873,10 +2873,4 @@ def main(argv: list[str] | None = None) -> int:
 
 
 if __name__ == "__main__":
-    # What an interrupted command of the framework left in the temporary folder, a day old
-    # (4.16.1); a validator that does not load is said by `main`, as before.
-    try:
-        load_validator()._temporary.sweep()
-    except Exception:
-        pass
     sys.exit(main())

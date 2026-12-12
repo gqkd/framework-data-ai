@@ -180,6 +180,10 @@ claude plugin marketplace add ~/framework-data-ai-release
 claude plugin install framework-data-ai@framework-data-ai
 ```
 
+Where you added it before from the folder where you change the framework, as this page said up
+to 4.16.0, take that one off first, with the two commands below that undo the install, and then
+run these four.
+
 Claude Code reads a plugin from a marketplace added from a local folder in place, hooks
 included: an edit there reaches the next session, or the running one after `/reload-plugins`,
 with nothing to reinstall, and `claude plugin list --json` shows the folder as

@@ -693,12 +693,15 @@ GUARD_LOST = "the launch did not give this code session the folders it writes"
 # -- `UserPromptSubmit operation blocked by hook: <why>`, a text of its 2.1.346, not seen in a
 # run --: the run did nothing, and its stop is no delivery and no limit of the account (4.16.1).
 HOOK_BLOCKED = re.compile(r"\b([A-Z][A-Za-z]+) operation blocked by hook:?\s*(.*)", re.S)
-# What the result of a run says of the subagents the code session started in it, seen in a run
-# of Claude Code's 2.1.346: `subagent_stats`, with `spawned`, `completed`, `failed` and `killed`
-# by `parent`, `user` and `system`, as they stood when the result was written. One spawned and
-# neither completed, failed nor stopped by the code session or the person still ran at the stop,
-# or Claude Code stopped it with the run (4.16.1). A result without it says nothing of them.
+# What the result of a run says of the subagents the code session started, seen in a run of
+# Claude Code's 2.1.346: `subagent_stats`, with `spawned`, `completed`, `failed` and `killed` by
+# `parent`, `user` and `system`, as they stood when the result was written. Whether they count
+# the run or the whole session a resume continues is not known: the stop reads them so as to be
+# right either way, against the counts of the stop before, which the state keeps (4.16.1). A
+# result without them says nothing of the subagents.
 SUBAGENT_STATS = "subagent_stats"
+SUBAGENT_COUNTS = ("spawned", "completed", "failed")
+SUBAGENT_KILLED = ("parent", "user", "system")
 
 
 def _withhold(text: str) -> str:
@@ -1481,27 +1484,31 @@ def read_commands(text: str) -> tuple[dict[str, list], bool, list[str]]:
         - **prepare**: `uv sync`
 
     One item per line; the block ends at the first line that is neither indented, a list item,
-    nor empty -- a title, the next label of the brief. A command or a file is what is between
+    nor empty -- a title, the next label of the brief --, and only the first block of the brief
+    is read, as before 4.16.1. A command or a file is what is between
     backticks; a line without them is taken whole. Before 4.16.1 only the first form was read,
     and a block written in the second gave no item, with nothing said (`_commands_before`)."""
     out: dict[str, list] = {k: [] for k in COMMAND_KINDS}
     found, unread, inside = False, [], False
     for line in text.splitlines():
         label = _COMMANDS_LABEL.match(line)
-        if _COMMANDS_TITLE.match(line):
+        title = _COMMANDS_TITLE.match(line)
+        if found and (title or label):
+            break                       # one block, the first, as `_commands_before` reads
+        if title:
             inside, found, rest = True, True, ""
         elif label:
             rest = _LIST_MARK.sub("", label.group(1).strip())
             if rest and not _ITEM_LIKE.match(rest):
-                inside = False          # prose that begins with the word
-                continue
+                continue                # prose that begins with the word
             inside, found = True, True
         elif inside and not line.strip():
             continue
         elif inside and (line[:1] in (" ", "\t") or _LIST_MARK.match(line)):
             rest = _LIST_MARK.sub("", line.strip())
+        elif found:
+            break                       # the block ended: a later one in the brief is not read
         else:
-            inside = False
             continue
         if not rest:
             continue
@@ -4501,6 +4508,11 @@ class Code:
             self.decides and self.pointers_problem(repo, self.tree) is not None)
         stop, said = self.classify(events, kept or run, credential, tree_ok, other)
         result = next((e for e in reversed(events) if e.get("type") == "result"), {})
+        # The counts of subagents this stop read, for the stop after (4.16.1): in the state where
+        # there is one, which the code session cannot write.
+        counts = self._subagent_counts(result)
+        if counts is not None:
+            (kept if kept is not None else run)["sotto_agenti"] = counts
         # With no answer, what the command line wrote outside its events -- an option it
         # refused, an error at its start -- is the only word of the run, and the output that
         # holds it is deleted below.
@@ -4675,7 +4687,7 @@ class Code:
         # A subagent the code session started and did not see end -- still running when the run
         # stopped, or stopped by Claude Code with it --: its work is not done, and the stop is no
         # delivery (4.16.1).
-        unfinished, stats = self._subagents_unfinished(result)
+        unfinished, stats = self._subagents_unfinished(result, self._stats_before())
         if unfinished:
             said["vivi"] = unfinished
             said["fine"] = (f"the code session stopped while {unfinished} subagent(s) it started "
@@ -4738,28 +4750,55 @@ class Code:
         return None
 
     @staticmethod
-    def _subagents_unfinished(result: dict | None) -> tuple[int, str]:
-        """How many subagents the run started and did not see end, from its result's
-        `subagent_stats` -- spawned, less those completed, failed, or stopped by the code session
-        or the person; those Claude Code stopped count --, and the counts as said. A foreground
-        subagent ends before the result, and is not counted; a background one the code session
-        waited for, neither."""
+    def _subagent_counts(result: dict | None) -> dict | None:
+        """The result's `subagent_stats` as whole numbers, the ones the stop reads: `None` where
+        the result has none."""
         stats = (result or {}).get(SUBAGENT_STATS)
         if not isinstance(stats, dict):
-            return 0, ""
+            return None
 
         def n(value) -> int:
             return value if isinstance(value, int) and not isinstance(value, bool) \
                 and value > 0 else 0
 
         killed = stats.get("killed") if isinstance(stats.get("killed"), dict) else {}
-        left = n(stats.get("spawned")) - n(stats.get("completed")) - n(stats.get("failed")) \
-            - n(killed.get("parent")) - n(killed.get("user"))
-        said = (f"spawned {n(stats.get('spawned'))}, completed {n(stats.get('completed'))}, "
-                f"failed {n(stats.get('failed'))}, stopped by the code session "
-                f"{n(killed.get('parent'))}, by the person {n(killed.get('user'))}, by Claude Code "
-                f"{n(killed.get('system'))}")
-        return max(0, left), said
+        return {**{k: n(stats.get(k)) for k in SUBAGENT_COUNTS},
+                "killed": {k: n(killed.get(k)) for k in SUBAGENT_KILLED}}
+
+    def _stats_before(self) -> dict | None:
+        """The counts the stop before this one read, as the state keeps them, which the code
+        session cannot write; `None` for the first run, or a stop that read none."""
+        runs = self.runs()
+        before = runs[-2].get("sotto_agenti") if len(runs) >= 2 else None
+        return self._subagent_counts({SUBAGENT_STATS: before}) if isinstance(before, dict) \
+            else None
+
+    @classmethod
+    def _subagents_unfinished(cls, result: dict | None,
+                              before: dict | None = None) -> tuple[int, str]:
+        """How many subagents of this run it did not see end, and the counts as said: those open
+        when the result was written -- spawned, less those completed, failed or stopped, by the
+        code session, the person or Claude Code -- and those Claude Code stopped since the stop
+        before. Where one of the counts is lower than at the stop before, they are the run's, and
+        the stop before counts as none; counts of a run that are none of them lower are read as
+        the session's, and a subagent Claude Code stopped in such a run goes uncounted. A
+        foreground subagent ends before the result, and is not counted; nor is a background one
+        the code session waited for."""
+        now = cls._subagent_counts(result)
+        if now is None:
+            return 0, ""
+        zero = {**{k: 0 for k in SUBAGENT_COUNTS}, "killed": {k: 0 for k in SUBAGENT_KILLED}}
+        before = before or zero
+        if any(now[k] < before[k] for k in SUBAGENT_COUNTS) \
+                or any(now["killed"][k] < before["killed"][k] for k in SUBAGENT_KILLED):
+            before = zero               # counted for the run alone
+        killed = now["killed"]
+        still = now["spawned"] - now["completed"] - now["failed"] - sum(killed.values())
+        stopped = killed["system"] - before["killed"]["system"]
+        said = (f"spawned {now['spawned']}, completed {now['completed']}, failed "
+                f"{now['failed']}, stopped by the code session {killed['parent']}, by the person "
+                f"{killed['user']}, by Claude Code {killed['system']}")
+        return max(0, still) + max(0, stopped), said
 
     @staticmethod
     def _last_question(path: Path) -> str:

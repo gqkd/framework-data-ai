@@ -67,16 +67,23 @@ its identifier, and the `CHG-021` of one would land on the `CHG-021` of the othe
 repository in the parent folder is under the guard, those that have nothing to do with the
 project included.
 
-**The temporary folders.** The framework's commands make folders in the system's temporary
-folder -- a worktree detached to run the validator on a branch, the files of a commit -- and
-remove each when they are done with it; one interrupted leaves them. From the plugin's 4.16.1
-each is named `framework-data-ai-<what>-<process>-<random>`, and every command of the framework
--- `validate.py`, `work.py`, `todo.py`, the hook at the start of a session with it, `migrate.py`,
-`digest.py` -- removes at its start those a day old whose process has ended, and with one that
-held a worktree runs `git worktree prune --expire 1.day.ago` in its repository; never those of
-`join-commits`, the diffs a join leaves for its review, nor a link, nor another user's. Those
-an older plugin left -- `check-*`, `join-*`, `join-commits-*`, `tmp*` -- carry no name of the
-framework's, and are removed by hand: `git worktree prune` in the documentation repository after.
+**The temporary folders.** The framework's commands make folders in the system's temporary folder
+-- a worktree detached to run the validator on a branch, the files of a commit -- and remove each
+when they are done with it; one interrupted leaves them. From the plugin's 4.16.1 each is named
+`framework-data-ai-<what>-<process>-<random>`, and the commands that write already -- `work.py` but
+for `doctor`, `list` and `check`, and `migrate.py` with `--adopt` or `--apply` -- remove at their
+start those a day old whose process has ended, a worktree one held removed first by `git worktree
+remove --force` on that worktree alone, which leaves every other record of its repository as it is;
+never those of `join-commits`, the diffs a join leaves for its review, nor a link, nor another
+user's, and never in the code session `exchange.py code` launches. The commands that only read --
+`validate.py`, `todo.py` and with it the hook at the start of a session, `digest.py`, `doctor`,
+`list`, `check` -- remove nothing. Those an older plugin left -- `check-*`, `join-*`,
+`join-commits-*`, `framework-adopt-*`, `framework-migrate-*`, `framework-contribution-*`, and among
+the `tmp*` that any program in Python makes those of a snapshot or of `migrate.py` -- carry no name
+the sweep reads, and are removed by hand, with no command of the framework running: in the
+documentation repository after, `git worktree prune --dry-run --verbose` says what `git worktree
+prune` would drop -- every worktree whose folder is gone, not only the framework's --, before it is
+run.
 
 You work under one name: the one `--who` takes, among the `people` of `.framework/work.yaml`.
 
@@ -172,8 +179,9 @@ sessions as in anybody's. The commands it gives, for the person
 to run, follow the way the plugin was installed, read from Claude Code's
 `known_marketplaces.json` and from where the plugin's files are: from a marketplace added by URL,
 `claude plugin marketplace update` and `claude plugin update`; from a local folder that is a git
-checkout, read in place, `git fetch --tags` and `git checkout v<latest>` there where it stands at
-a tag, from the plugin's 4.16.1, and `git pull` where it follows a branch; from one that is not, as
+checkout, read in place, `git fetch --tags` and `git checkout v<latest>` there where it follows
+no branch -- at a tag, as recommended, or at another commit --, from the plugin's 4.16.1, and `git
+pull` where it follows a branch; from one that is not, as
 from a URL; with `--plugin-dir`, none. Then a new session or `/reload-plugins`.
 
 In a project in the additive mode, read as above, whose pin is the version that brought the mode

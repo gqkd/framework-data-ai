@@ -6857,6 +6857,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    # The framework's temporary folders an interrupted command left, a day old (4.16.1).
-    _temporary.sweep()
     sys.exit(main())
