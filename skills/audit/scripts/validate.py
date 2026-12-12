@@ -87,6 +87,7 @@ _references = importlib.import_module(f"{_CORE_NAME}.references")
 _exchange = importlib.import_module(f"{_CORE_NAME}.exchange")
 _branches = importlib.import_module(f"{_CORE_NAME}.branches")
 _effects = importlib.import_module(f"{_CORE_NAME}.effects")
+_temporary = importlib.import_module(f"{_CORE_NAME}.temporary")
 
 # Public compatibility aliases: old callers keep importing validate.py directly.
 Artifact = _artifacts.Artifact
@@ -6856,4 +6857,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # The framework's temporary folders an interrupted command left, a day old (4.16.1).
+    _temporary.sweep()
     sys.exit(main())

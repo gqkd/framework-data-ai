@@ -1332,7 +1332,7 @@ def _findings_at(p: Project, ref: str) -> list[dict] | None:
     branch's findings are told apart from. None when it cannot be read. Without
     `GITHUB_HEAD_REF`, which the validator reads for the branch where HEAD is detached: the
     base is no branch of the mode."""
-    with tempfile.TemporaryDirectory(prefix="check-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=v._temporary.prefix("check")) as tmp:
         tree = Path(tmp) / "tree"
         if git(p.root, "worktree", "add", "-q", "--detach", str(tree), ref,
                check=False).returncode:
@@ -2315,7 +2315,7 @@ def _branch_findings(p: Project, name: str, ref: str) -> list[str]:
     with `--base` in a worktree of its own, detached at the remote branch, because git does not
     check one branch out twice, and with the branch's name in `GITHUB_HEAD_REF`, which the
     validator reads when HEAD is detached."""
-    with tempfile.TemporaryDirectory(prefix="join-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=v._temporary.prefix("join")) as tmp:
         tree = Path(tmp) / "tree"
         if git(p.root, "worktree", "add", "-q", "--detach", str(tree), ref, check=False).returncode:
             return ["its branch could not be checked out to run the validator on it"]
@@ -2866,7 +2866,7 @@ def _merged_elsewhere(p: Project, name: str, link: str, sha: str, head: str,
     commits = [(str(c.get("sha") or ""), str((c.get("commit") or {}).get("message") or "")
                 .split("\n", 1)[0]) for c in listed.get("commits") or [] if isinstance(c, dict)]
     if not out:
-        out.append(Path(tempfile.mkdtemp(prefix="join-commits-")))
+        out.append(Path(tempfile.mkdtemp(prefix=v._temporary.prefix("join-commits"))))
     out[0].mkdir(parents=True, exist_ok=True)
     file = out[0] / f"{name.replace('/', '--')}.diff"
     file.write_text("\n".join([f"# {name}: {link}", f"# delivered at {sha}, merged at {head}",
@@ -7844,4 +7844,7 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    # The framework's temporary folders an interrupted command left, a day old, and the
+    # worktrees they held; never the diffs a join leaves for its review (4.16.1).
+    v._temporary.sweep()
     sys.exit(main())

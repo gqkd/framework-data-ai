@@ -38,6 +38,8 @@ from typing import Callable
 
 import yaml
 
+from . import temporary
+
 from .artifacts import Artifact, as_list, as_map, discover, parse_front_matter
 from .references import ReferenceIndex, canonical_repo
 from .references import product_dirs as _declared_dirs
@@ -704,7 +706,7 @@ def snapshot(root: Path, ref: str, registry: dict, scan: dict,
         mode, kind, oid = head.decode("ascii").split()
         if kind == "blob" and mode in ("100644", "100755"):
             blobs.append((name.decode("utf-8", "replace"), oid))
-    with tempfile.TemporaryDirectory() as tmp:
+    with tempfile.TemporaryDirectory(prefix=temporary.prefix("snapshot")) as tmp:
         if blobs:
             data = git(root, "cat-file", "--batch", binary=True,
                        stdin=b"".join(f"{oid}\n".encode() for _, oid in blobs))

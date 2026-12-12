@@ -11,6 +11,7 @@ import tempfile
 from urllib.parse import quote, urlsplit
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
+from . import temporary
 from .branches import product_policy
 from .git_snapshot import GitSnapshot, git, commit
 from .memory.models import canonical, FRAMEWORK
@@ -111,7 +112,7 @@ def main():
         pin = git(FRAMEWORK, "rev-parse", "HEAD").decode().strip()
         commit(FRAMEWORK, pin)
         control, text = prepare(repository, info, pull, branch, args.project, pin)
-        with tempfile.TemporaryDirectory(prefix="framework-contribution-") as temporary:
+        with tempfile.TemporaryDirectory(prefix=temporary.prefix("contribution")) as temporary:
             directory = Path(temporary)
             (directory / "input.json").write_bytes(canonical(control))
             (directory / "pr.txt").write_text(text, encoding="utf-8", newline="\n")

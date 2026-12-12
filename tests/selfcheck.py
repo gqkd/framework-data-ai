@@ -30795,6 +30795,65 @@ def _trigger_runner_plugin_dir():
     return problems
 
 
+@check("the framework's temporary folders carry its prefix, what they are for and their process, and every command of the framework sweeps at its start those a day old whose process has ended, with the worktrees they held (4.16.1): never the diffs a join leaves for its review, a folder of a process still running, one of the day, a link, nor what is not the framework's")
+def _temporary_folders_swept():
+    problems = []
+    for path in sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "skills").rglob("scripts/*.py"),
+                        *(ROOT / "hooks").glob("*.py"), *(ROOT / "ci").glob("*.py")]):
+        text = path.read_text(encoding="utf-8")
+        for m in re.finditer(r"(?:TemporaryDirectory|mkdtemp)\(", text):
+            line = text[m.end():].split("\n", 1)[0]
+            if ".prefix(" not in line and "dir=" not in line:
+                problems.append(f"{path.relative_to(ROOT)}:{text.count(chr(10), 0, m.start()) + 1}"
+                                f": a temporary folder without the framework's prefix")
+    gone = subprocess.Popen([sys.executable, "-c", "pass"])
+    gone.wait()
+    dead, alive, old = gone.pid, os.getpid(), time.time() - 2 * 24 * 3600
+    scripts = {"validate.py": VALIDATE, "work.py": WORK, "todo.py": TODO,
+               "migrate.py": ROOT / "skills" / "audit" / "scripts" / "migrate.py",
+               "digest.py": DIGEST}
+    for name, script in scripts.items():
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp).resolve()
+            base, repo, target = tmp / "temp", tmp / "repo", tmp / "target"
+            for d in (base, repo, target):
+                d.mkdir()
+            _git_in(repo, "init", "-q", "-b", "main")
+            _git_in(repo, "commit", "-q", "--allow-empty", "-m", "start")
+            made = {k: base / f"framework-data-ai-{k}" for k in (
+                f"join-{dead}-aaaa", f"join-commits-{dead}-bbbb", f"check-{alive}-cccc",
+                f"snapshot-{dead}-dddd", f"migrate-{dead}-eeee")}
+            for folder in made.values():
+                folder.mkdir()
+            joined = made[f"join-{dead}-aaaa"]
+            _git_in(repo, "worktree", "add", "-q", "--detach", str(joined / "tree"), "HEAD")
+            link = base / f"framework-data-ai-adopt-{dead}-ffff"
+            link.symlink_to(target, target_is_directory=True)
+            before = base / f"join-{dead}-gggg"         # a name of before: not the framework's
+            before.mkdir()
+            for index in (repo / ".git" / "worktrees").glob("*/index"):
+                os.utime(index, (old, old))
+            for p in [*made.values(), before]:
+                if p.name != f"framework-data-ai-snapshot-{dead}-dddd":
+                    os.utime(p, (old, old))
+            os.utime(link, (old, old), follow_symlinks=False)
+            os.utime(target, (old, old))
+            r = subprocess.run([sys.executable, str(script), "--help"], capture_output=True,
+                               text=True, env={**os.environ, "TMPDIR": str(base)}, cwd=tmp)
+            removed = {k for k, p in made.items() if not p.exists()}
+            if r.returncode or removed != {f"join-{dead}-aaaa", f"migrate-{dead}-eeee"} \
+                    or not link.is_symlink() or not target.is_dir() or not before.is_dir():
+                problems.append(f"{name} at its start removed {sorted(removed)}, the link "
+                                f"{'kept' if link.is_symlink() else 'removed'}, the name of "
+                                f"before {'kept' if before.is_dir() else 'removed'}: exit "
+                                f"{r.returncode}, {r.stderr[-200:]!r}")
+            listed = _git_in(repo, "worktree", "list", "--porcelain").stdout
+            if str(joined) in listed:
+                problems.append(f"{name}: the worktree of a folder removed is still in git's "
+                                f"records: {listed!r}")
+    return problems
+
+
 @check("contribution authority, artifact resolution and code-observation contracts")
 def _contracts_suite():
     r = subprocess.run([sys.executable, "-B", "-m", "unittest", "discover",

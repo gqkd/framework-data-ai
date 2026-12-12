@@ -63,6 +63,17 @@ its identifier, and the `CHG-021` of one would land on the `CHG-021` of the othe
 repository in the parent folder is under the guard, those that have nothing to do with the
 project included.
 
+**The temporary folders.** The framework's commands make folders in the system's temporary
+folder -- a worktree detached to run the validator on a branch, the files of a commit -- and
+remove each when they are done with it; one interrupted leaves them. From the plugin's 4.16.1
+each is named `framework-data-ai-<what>-<process>-<random>`, and every command of the framework
+-- `validate.py`, `work.py`, `todo.py`, the hook at the start of a session with it, `migrate.py`,
+`digest.py` -- removes at its start those a day old whose process has ended, and with one that
+held a worktree runs `git worktree prune --expire 1.day.ago` in its repository; never those of
+`join-commits`, the diffs a join leaves for its review, nor a link, nor another user's. Those
+an older plugin left -- `check-*`, `join-*`, `join-commits-*`, `tmp*` -- carry no name of the
+framework's, and are removed by hand: `git worktree prune` in the documentation repository after.
+
 You work under one name: the one `--who` takes, among the `people` of `.framework/work.yaml`.
 
 ## The hooks the plugin brings

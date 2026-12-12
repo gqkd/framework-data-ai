@@ -356,7 +356,7 @@ def compared_tree(root: Path):
                            "names, and this project has none: commit, then compare")
     sha = head.stdout.strip()
     inside = root.resolve().relative_to(Path(top.stdout.strip()).resolve())
-    with tempfile.TemporaryDirectory(prefix="framework-adopt-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=_temporary().prefix("adopt")) as tmp:
         tree = Path(tmp) / "tree"
         r = git(["worktree", "add", "-q", "--detach", str(tree), sha], root)
         if r.returncode:
@@ -417,7 +417,7 @@ def previous_framework(args, declared, root, framework):
         if sha is None:
             raise RuntimeError(why)
         origin = "version-history"
-    with tempfile.TemporaryDirectory(prefix="framework-migrate-") as tmp:
+    with tempfile.TemporaryDirectory(prefix=_temporary().prefix("migrate")) as tmp:
         yield export(sha, framework, Path(tmp)), {"kind": origin, "version": declared,
                                                 "commit": sha, "commit_verified": True}
 
@@ -675,6 +675,12 @@ def _framework_module(framework: Path, name: str):
         sys.modules[space] = core
         spec.loader.exec_module(core)
     return importlib.import_module(f"{space}.{name}")
+
+
+def _temporary():
+    """The framework's temporary folders (`src/framework_data_ai/temporary.py`), of this
+    checkout: named with its prefix, and swept at the start of the command (4.16.1)."""
+    return _framework_module(FRAMEWORK, "temporary")
 
 
 def _find(have: list[dict], sid: str | None, heading: str) -> dict | None:
@@ -1776,7 +1782,7 @@ def _split_unchanged(root: Path, V, B, texts: dict, before, after, rows_before: 
             return "the policy, read as its readers read it, would not be the same"
     moved = {(m["key"], m["to"]) for m in out["moved"] if m["what"] == "annotation"}
     if moved:
-        with tempfile.TemporaryDirectory() as tmp:
+        with tempfile.TemporaryDirectory(prefix=_temporary().prefix("annotations")) as tmp:
             copy = Path(tmp)
             for f, rel in annotation_files(root):
                 if f.is_file():
@@ -2318,4 +2324,5 @@ def main() -> int:
 
 
 if __name__ == "__main__":
+    _temporary().sweep()          # what an interrupted command left, a day old (4.16.1)
     sys.exit(main())
