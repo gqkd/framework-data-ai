@@ -21,8 +21,9 @@ own folder, is what the launch can promise.
 The name begins with a dot, which the readers of the exchange pass over since 4.6.0: no finding at
 any version pinned, and no delivery. git runs as `exchange.py` runs it -- no hook, no fsmonitor, no
 `ext` protocol --, and with none of the `GIT_*` variables that would point it at another
-repository, nor colour, whatever the person's configuration says. The file is written in place
-of the one before, never through a link. Standard
+repository, nor colour, whatever the person's configuration says. The file is written through the
+folder's descriptor, opened not through a link, in place of the one before -- taken away, never
+written through a link nor a second name of another file. Standard
 library alone.
 """
 
@@ -75,13 +76,30 @@ def main(argv: list[str]) -> int:
     if r.returncode != 0:
         refuse(f"git diff failed in {tree}: "
                f"{r.stderr.decode('utf-8', 'replace').strip()[:300]}")
+    # Through the folder's descriptor, never a path checked and then opened: the folder opened
+    # not through a link, and the same the path names; the file before taken away and made new,
+    # never written through a link nor a second name of another file.
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    try:
+        top = os.open(folder, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | nofollow)
+    except OSError as e:
+        refuse(f"{folder} cannot be opened as a folder ({e.strerror}).")
+    try:
+        held, named = os.fstat(top), os.stat(folder, follow_symlinks=False)
+        if (held.st_dev, held.st_ino) != (named.st_dev, named.st_ino):
+            refuse(f"{folder} is no longer the folder the launch gave.")
+        try:
+            os.unlink(NAME, dir_fd=top)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            refuse(f"{folder / NAME} cannot be replaced ({e.strerror}).")
+        fd = os.open(NAME, os.O_WRONLY | os.O_CREAT | os.O_EXCL | nofollow, 0o600, dir_fd=top)
+        with os.fdopen(fd, "wb") as f:
+            f.write(r.stdout)
+    finally:
+        os.close(top)
     target = folder / NAME
-    if target.is_symlink():
-        target.unlink()
-    fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_NOFOLLOW", 0),
-                 0o600)
-    with os.fdopen(fd, "wb") as f:
-        f.write(r.stdout)
     lines = r.stdout.count(b"\n")
     print(f"{target}: the diff of what is added in {tree}, {lines} line(s)"
           + (" -- nothing is added: add the files you changed by name, new ones included, and "

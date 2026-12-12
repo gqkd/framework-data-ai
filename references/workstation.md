@@ -256,8 +256,9 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
 - an `allow` rule in the person's own settings adds to what the launch grants: one that covers
   `git commit` lets the code session commit without the question, and the documentation session
   then shows the commits before it pushes them. From the plugin's 4.17.0 the launch itself grants
-  `git commit -F` with a file of the worktree, and the forms of commit the guard stops are said
-  below. A hook of the person's that stops a write of the
+  `git commit -F <folder>/.messaggio-commit`, whole, with the message in that file of the delivery
+  folder, and the git commands the guard stops are said below: with them, whatever an `allow` rule
+  of the person's says. A hook of the person's that stops a write of the
   code session is said apart, at its stop.
 
 **Nothing stops the code session physically.** What it may do without asking is a list it
@@ -365,20 +366,29 @@ from the plugin's 4.14.0 a hook on Bash too, which in every other session return
 before Python starts; it reads the line as the shell splits it, quotes and backslashes taken off,
 and an option a variable, an alias or `eval` builds it does not see. The launch also passes rules
 that deny them, a second layer which alone was not tried. A stop says such a command apart, and
-proposes no rule. From the plugin's 4.17.0 it stops too `ls`, `grep` and `cat`, which the launch
-grants to read, with their output redirected to a file -- Claude Code checks the target of a
-redirection against the rules of `Edit`, which the launch grants whole --, and a commit while a
-merge or a rebase is in progress in the worktree, read from its git folder without git: the
-launch grants the commit, `git commit -F` with a file of the worktree, and the commit of such a
-step stays the documentation session's, a stop as before; and a commit that rewrites the one
-before, passes by the hooks or has git read a file outside the worktree and the folder in the
-exchange -- `--amend`, `--no-verify`, `-n`, `-F`, `-t` or `--pathspec-from-file` elsewhere, or not
-named in full, a word the shell builds as it runs, which may become an option --, which the rule of the commit would let through after its file. After a stop `account`, the resume may
+proposes no rule. From the plugin's 4.17.0 it stops too every command whose output the shell
+sends to a file -- `>`, `>>`, `&>`, `>&<file>`, at the head of the command too, inside `$(...)`, a
+backtick or the quoted command of `bash -c` --, but to `/dev/null` or a descriptor, `2>&1`:
+Claude Code checks the target of a redirection against the rules of `Edit`, which the launch
+grants whole; the validator with a word the shell builds as it runs, `$` or a backtick; a commit
+while a merge or a rebase is in progress in the worktree, read from its git folder without git:
+the launch grants the commit, `git commit -F <folder>/.messaggio-commit`, and the commit of such a
+step stays the documentation session's, a stop as before; every git command but `status`,
+`diff`, `log`, `show`, `add` and `commit` -- an alias, which the guard cannot tell from git's own,
+among them --, an option of git's before its command (`-c`, `--config-env`, `-C`, `--git-dir`,
+`--work-tree`), a `GIT_...=` on the line and `--continue` with no step in progress; and a commit
+that rewrites the one before, passes by the hooks or has git read a file outside the worktree and
+the folder in the exchange -- `--amend`, `--no-verify`, `-n`, `-F`, `-t` or `--pathspec-from-file`
+elsewhere, or not named in full, a word the shell builds as it runs, which may become an option.
+`code` proposes no rule for git beyond those the launch grants. After a stop `account`, the resume may
 take another Claude Code of the person's, `--claude <executable> --claude-config <folder>`: the
 documentation session gives it on the person's yes, and it runs, as `code` does, outside the
 sandbox by the third entry of `excludedCommands`; `code` refuses one that lies, or whose settings
-lie, where the code session writes, or whose settings take the code session off the subscription
-or declare the sandbox weaker than the launch's -- which executable it is, the person chooses.
+lie, where the code session writes, or may -- the worktree, the exchange, the code repository and
+its worktrees' folders, a folder the launch grants, a temporary folder of the system --, or whose
+settings take the code session off the subscription or differ from those the launch checked on
+`sandbox`, `permissions`, `hooks`, `disableAllHooks`, `env`, `apiKeyHelper` or `enabledPlugins` --
+which executable it is, the person chooses.
 The guard stops, besides, the launched code session's Write and Edit on what Claude Code reads at
 its next run -- from the plugin's 4.16.0 anything in a folder named `.claude`, its skills, rules,
 agents and commands with its settings, and `CLAUDE.md`, `CLAUDE.local.md`, `AGENTS.md`, `.mcp.json`

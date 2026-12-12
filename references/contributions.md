@@ -286,6 +286,7 @@ _scambio/
     documentazione.md     what the documentation should say, which the code session proposes
     domande.md            the code session's questions to its person, one entry each, dated
     .revisione.diff       the diff for the code session's reviser, by `review_diff.py`, no delivery
+    .messaggio-commit     the message of the code session's next commit, no delivery
     sessione-codice.json  the launch file `exchange.py code` writes: the launch, its runs
     risorse.md            what the work created outside the repositories
     sessioni/2026-10-14-ab12cd34.md   a closing declaration per session that writes one
@@ -367,7 +368,9 @@ too, then `python3 <framework>/skills/audit/scripts/review_diff.py` from the wor
 launch grants whole and which takes no argument: it writes what `git diff --no-ext-diff
 --no-textconv --cached` says there in `.revisione.diff` of the folder, both read from the
 environment the launch gives the run, and refuses outside such a run. Not a redirection of the
-shell, whose target Claude Code checks apart from the rule that grants the command. The validator with `--delivery <this folder>` prints the findings on the folder
+shell, whose target Claude Code checks apart from the rule that grants the command.
+`.messaggio-commit` is no delivery either: the message of the code session's commit, written with
+Write before `git commit -F <this folder>/.messaggio-commit`, the one commit the launch grants. The validator with `--delivery <this folder>` prints the findings on the folder
 alone -- its names, `risorse.md`, the declarations -- and on the exchange as a whole, not the
 documentation's, which are not the code session's.
 
@@ -530,18 +533,24 @@ changes one repository, and a change in another is a change of its own.
 **`--launch`** runs `claude -p` in the worktree, under `dontAsk`, with the plugin the command
 runs from, the delivery folder, and what the code session may do without asking: read, write --
 the guard is the limit --, the reviser, the git commands that read, `git add`, the validator and
-the tests the brief names. From the plugin's 4.17.0 also the commit, `git commit -F <file>` with
-its message in a file of the worktree -- a command over several lines matches no rule of Claude
-Code's, which reads a new line as the end of a command --, the guard stopping one that rewrites a
-commit, passes by the hooks or has git read a file outside the worktree and the folder --
-`--amend`, `--no-verify`, `-n`, another `-F`, `-t` or `--pathspec-from-file` elsewhere, a word the
-shell builds as it runs --, which the
-rule would let through after the file; `ls`, `grep` and `cat`, no option of which writes, the
-guard stopping them with their output redirected to a file; `review_diff.py`, whole, which writes
-the diff for the reviser; and the validator
+the tests the brief names. From the plugin's 4.17.0 also the commit, `git commit -F
+<folder>/.messaggio-commit`, whole, with its message in that file of the delivery folder, written
+with Write -- a command over several lines matches no rule of Claude Code's, which reads a new line
+as the end of a command, and the worktree stays clean --; `ls`, `grep` and `cat`, no option of
+which writes; `review_diff.py`, whole, which writes the diff for the reviser; and the validator
 of another copy of the framework the copy of the brief names by its absolute path, where that copy
 is at the version the documentation pins -- its registry says it -- and lies nowhere the code
-session writes, its `--emit-index` denied as the plugin's is. The first prompt lists what is
+session writes, or may: the worktree, the whole exchange, the code repository and the folders of
+its worktrees under `.git/worktrees/`, a folder the launch grants, a temporary folder of the
+system (`/tmp`, `$TMPDIR`) --, its `--emit-index` denied as the plugin's is. The guard stops, in
+the launched code session, every git command but `git status`, `diff`, `log`, `show`, `add` and
+`commit` -- an alias among them --, an option of git's before its command (`-c`, `--config-env`,
+`-C`, `--git-dir`, `--work-tree`), a `GIT_...=` on the line, `--continue` of a merge or a rebase
+with none in progress, and a commit that rewrites one, passes by the hooks or has git read a file
+outside the worktree and the folder -- `--amend`, `--no-verify`, `-n`, another `-F`, `-t` or
+`--pathspec-from-file` elsewhere, a word the shell builds as it runs --; and every command whose
+output the shell sends to a file, `>`, `>>`, `&>`, `>&<file>`, at its head too, but to `/dev/null`
+or a descriptor, `2>&1`: a `test:` of the brief so written is stopped at every run. The first prompt lists what is
 granted, and tells the code session to run git from its worktree, never with `git -C`, which no
 rule grants. While a merge or a rebase is in progress in the worktree the guard stops the commit,
 which concludes it or a step of it, and stays the documentation session's (below). Anything else
@@ -566,10 +575,13 @@ before, for that run only, and `--allow` and `--reply` went apart. A rule over s
 a stop of before proposed, `--allow` refuses, with the form in one line. After a stop `account`,
 `--claude` and `--claude-config` take another Claude Code -- another account --, its executable
 and the folder of its settings, given it as its `CLAUDE_CONFIG_DIR`, for the rest of the launch:
-only where neither lies where the code session writes, and the launch's checks pass on those
-settings too -- none takes the code session off the subscription, none declares the sandbox weaker
-than the settings the launch ran with. Claude Code keeps a session under the folder of its
-settings: the resume copies its transcript there, from the folder of the run before; where that
+only where neither lies where the code session writes, or may -- as for a validator the brief
+names, above --, and the launch's checks pass on those settings too: none takes the code session
+off the subscription, and its `settings.json` differs from the one the launch checked on none of
+`sandbox`, `permissions`, `hooks`, `disableAllHooks`, `env`, `apiKeyHelper`, `enabledPlugins`,
+whole -- the refusal names the key. Claude Code keeps a session under the folder of its
+settings: the resume copies its transcript there, from the folder of the run before, never
+through a link on either side; where that
 Claude Code still does not find the session, its run ends on `fine`, with what the command line
 said, and a new launch, the first call, starts from the copy. A brief changed since the stop is put back from the
 copy, said with its lines, and the resume resumes nothing: the brief sits in the delivery folder,
@@ -662,7 +674,8 @@ it:
   `--output` and `--output-directory`, `-o` for `format-patch` and `archive`, the validator's
   `--emit-index` under any prefix argparse takes for it. The launch also passes rules that deny
   `git log`, `diff` and `show` with `--output` and the validator with `--emit-index` -- from the
-  plugin's 4.17.0 as an option, a word of its own, so that a `--root` like `<repo>--e1` is not
+  plugin's 4.17.0 as an option, a word of its own, the guard stopping the validator with a word
+  the shell builds, `"$(printf -)-e"`, or a backtick on the line, so that a `--root` like `<repo>--e1` is not
   denied with it --, a second layer, which alone was not tried. A stop says such a command apart, and proposes no rule;
 - **Claude Code's settings.** The write guard stops the launched code session's Write and Edit on
   the files Claude Code reads at its next run -- `.claude/settings*.json`, `CLAUDE.md`,
@@ -758,11 +771,13 @@ the code the code session writes with the person's whole access, the copy includ
   session proposes what the documentation should say in `documentazione.md`, and writes nothing
   outside its places. From the plugin's 4.17.0 a command over several lines has none either --
   Claude Code reads each line as a command --: the stop says to have it written on one line, a
-  commit with its message in a file and `git commit -F`; nor do `ls`, `grep` or `cat` with their
-  output redirected to a file, which the guard stops: the stop says to run them without; nor a
-  commit in a form the launch does not grant -- `--amend`, `--no-verify`, `-n`, a file git reads
-  outside the worktree and the folder --: the stop says to commit with `git commit -F` and a file
-  of the worktree, a fix in a commit of its own. A push or a merge request is said apart too, and is no question, being
+  commit with its message in `.messaggio-commit` and `git commit -F`; nor does a command with its
+  output redirected to a file, which the guard stops: the stop says to run it without; nor a git
+  command the launch does not grant, in a form the guard stops or denied by Claude Code: no rule
+  is proposed for git beyond those the launch grants, and the stop says to do without it, and to
+  commit with `git commit -F <folder>/.messaggio-commit`, a fix in a commit of its own; nor a
+  command the guard read as the commit of a step where git is not its first word, `grep "git
+  commit" f`, which the stop says to write without that text. A push or a merge request is said apart too, and is no question, being
   never the code session's; and so is `git rebase --continue`, or the commit that concludes a
   merge of the base, which the documentation session runs on the person's yes and never grants;
 - `account`: a limit or a credential of the account, the five hours or the week of the
