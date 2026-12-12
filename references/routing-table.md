@@ -185,11 +185,16 @@ destination, close an open decision or satisfy a cascade obligation.
 
 **Autonomy is inversely proportional to the breadth of the cascade.**
 
-**Apply directly**, without asking: one destination, append-only class, no interpretation,
-no conflict. In practice that is recording a `SIG` in `LOG`, or an entry in the parking lot
-in `§3` of the root `OPEN.md` -- from 4.16.0 pinned, or no version that reads, of
-`products/<p>/OPEN.md` when the line is about that product alone (§1). These destroy nothing,
-and asking would only make them annoying.
+**Apply directly**, without asking: one destination, append-only class, no interpretation, no
+conflict. In practice that is recording a `SIG` in `LOG`, or an entry in the parking lot in `§3` of
+the root `OPEN.md` -- from 4.16.0 pinned, or no version that reads, of `products/<p>/OPEN.md` when
+the line is about that product alone (§1). These destroy nothing, and asking would only make them
+annoying. From 4.17.0 pinned, or no version that reads, two more, in any mode
+(`references/preamble.md`): a risk a fact the documentation writes makes false, corrected in the
+same pass -- its grade, its category, its state `closed` where that fact, cited, closes it, with a
+row of its `§events` --, where nobody accepted or transferred it, and in the additive mode as an
+effect on it; and a `KI` for an edge case the review handed back, written in the open register of
+what it concerns, its number reserved. Below that pin both are substance, and wait as below.
 
 **One write is excluded from this whatever shape it takes:** `last_review` and
 `review_scope`, and `skills/audit/scripts/attest.py`, which is how a person writes them. The
