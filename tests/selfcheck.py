@@ -19495,6 +19495,62 @@ def _passes_from_partial_landing():
     return problems
 
 
+# --- 4.17.0: the review on what is written, and the questions understood ---
+
+def _flat_text(rel: str) -> str:
+    """The words of a text of the framework, however its lines break."""
+    return " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+
+
+@check("from the plugin of 4.17.0 the review is on what is written: a question with options, a mail, an estimate or an outline is shown with no review, at a join too, the reviser no longer reads the join's questions, and a whole pass of a join reads what the join writes and each thread after the commit its log's read: line names")
+def _review_on_what_is_written():
+    # D2 (a) of the owner: the reviser reads plans of what will be written, diffs, briefs and
+    # joins, not what asks or tells and writes nothing; the session checks the facts a question
+    # cites itself. D6: the join does not read again what a thread's pass read -- the thread's
+    # log names the commit its pass read, and the join reads after it.
+    problems = []
+    for rel in ("references/preamble.md", "templates/AGENTS.md", "agents/reviser.md",
+                "agents/critic.md"):
+        text = _flat_text(rel)
+        for words in ("a question with options", "a mail", "an estimate", "an outline"):
+            if words not in text:
+                problems.append(f"{rel} does not say that {words!r} is not reviewed")
+    preamble = _flat_text("references/preamble.md")
+    if "any work you are about to ask the person to approve" in preamble:
+        problems.append("references/preamble.md still has every work put to the person reviewed")
+    if "the facts it cites you check yourself" not in preamble:
+        problems.append("references/preamble.md does not have the session check the facts a "
+                        "question cites")
+    reviser = _flat_text("agents/reviser.md")
+    if "pass the critic with them the file of the questions" in reviser \
+            or "**not the questions**" not in reviser:
+        problems.append("agents/reviser.md still passes the join's questions to the critic")
+    contribute = _flat_text("skills/contribute/SKILL.md")
+    if "which the reviser receives with your corrections and reads with the person's answers" \
+            in contribute or "The reviser does not read it" not in contribute:
+        problems.append("skills/contribute/SKILL.md still has the join's questions reviewed")
+    # D6: the commit a thread's pass read, and what a whole pass of a join reads after it.
+    for rel in ("agents/reviser.md", "skills/contribute/SKILL.md"):
+        if "read: <commit> whole" not in _flat_text(rel):
+            problems.append(f"{rel} does not give the line a thread's pass opens its log with, "
+                            "`read: <commit> whole`")
+    for words in ("git log -p --remerge-diff --first-parent --reverse origin/main..HEAD",
+                  "git log -p --remerge-diff --first-parent --reverse <read>..<head> -- . "
+                  "':(exclude)_filoni/<slug>/revisione.md'",
+                  "git merge-base --is-ancestor <read> <head>",
+                  "git diff origin/main...<head>",
+                  "A git before 2.36, where `git log -p --remerge-diff` does not run"):
+        if words not in contribute:
+            problems.append(f"skills/contribute/SKILL.md, the join's review, does not give {words!r}")
+    # The project's copy of the rule says no version: it travels with the adoption.
+    for rel in ("agents/critic.md", "agents/reviser.md", "references/preamble.md",
+                "references/additive.md", "templates/AGENTS.md"):
+        text = _flat_text(rel)
+        if "read:" not in text or ("4.17.0" not in text and rel != "templates/AGENTS.md"):
+            problems.append(f"{rel} does not say that a join reads a thread after its last pass")
+    return problems
+
+
 # --- 4.16.0 passo 6, Q5: join --abandon keeps the tip, join --from resumes it ---
 
 def _resume_views(tree: Path) -> None:

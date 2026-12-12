@@ -450,7 +450,11 @@ made on the thread.
 Then the review the preamble asks for, on the diff of the
 branch against `origin/main`, effects included, with `_filoni/<slug>/revisione.md` as its log:
 one pass, where the project pins 4.12.0 or later, or no version that reads, and the substance it
-leaves is yours and the person's to fix, or to bring to the join.
+leaves is yours and the person's to fix, or to bring to the join. From the plugin of 4.17.0 the
+pass reads the branch as committed, and you give the reviser its head, `git rev-parse HEAD`, as
+the commit read, which opens its block of the log, `read: <commit> whole`: the join reads this
+branch only after that commit, the fixes of the pass and your corrections among it (*The join*,
+step 4).
 Then the push, and `work.py --root <thread worktree> sync` whenever the main line has moved --
 on a parking branch not yet complete, `sync --no-push`:
 never `git merge` and never a rebase, which `audit` explains.
@@ -844,6 +848,28 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
    log, from 4.16.0 with the other texts of the join, is all `_filoni/` holds, and `--finish`
    removes only what is tracked.
 
+   **What a whole pass reads**, from the plugin of 4.17.0, where the project pins 4.12.0 or
+   later, or no version that reads: not again what a pass of a thread read. In place of the diff
+   of the whole join, the whole pass -- the first, each after a removal, that of a join resumed or
+   built again -- reads files you write in your scratchpad, which you give the reviser saying so:
+   - **what the join writes**: `git log -p --remerge-diff --first-parent --reverse
+     origin/main..HEAD -- .`, with the exclusions of the join's texts where they are on its
+     branch (below): its own commits -- the cascades, the texts rewritten from the effects, the
+     corrections, the views -- and, of each merge, only what differs from the merge git would have
+     made: a conflict resolved, a side kept;
+   - **each thread and parking branch merged**, after its last pass: with `<head>` the second
+     parent of the merge whose `joined:` line names it, and `<read>` the commit of the last
+     `read:` line of its log as `<head>` holds it, `git log -p --remerge-diff --first-parent
+     --reverse <read>..<head> -- . ':(exclude)_filoni/<slug>/revisione.md'` -- the fixes of its
+     pass, the corrections of whoever held it and its `sync` after it, of which only what differs
+     from git's merge. Where its log has no `read:` line -- reviewed by a plugin before 4.17.0,
+     or not at all -- or `git merge-base --is-ancestor <read> <head>` fails, the branch is read
+     whole, `git diff origin/main...<head> -- .`, and you tell the reviser which.
+
+   A git before 2.36, where `git log -p --remerge-diff` does not run, reads the diff of the whole
+   join, as before.
+   The passes after the whole one read the diff from the commit the log last read, as below.
+
    From 4.16.0 pinned, or no version that reads -- the pin of the join's branch, which `join`
    reads for what is left, so that the join that adopts 4.16.0 works this way already --, the
    review goes by commits, and what is taken off goes by a command, as `agents/reviser.md` says:
@@ -851,7 +877,8 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      `revisione.md`; the outcome of the rehearsal, `_filoni/ricongiungimento-<n>/prova.md`
      (step 3); the questions with the person's answers, `domande.md` (below); and the meeting
      cards, `_filoni/ricongiungimento-<n>/incontri/` (step 2). They go to the reviser as inputs,
-     by their paths in the join's worktree, and stay out of every diff it reads, which leaves
+     by their paths in the join's worktree -- but `domande.md`, from the plugin of 4.17.0, which
+     it does not read (below) --, and stay out of every diff it reads, which leaves
      them out with
      `':(exclude)_filoni/ricongiungimento-<n>/revisione.md'`,
      `':(exclude)_filoni/ricongiungimento-<n>/prova.md'`,
@@ -926,14 +953,14 @@ pin, one join at a time, as before: `--join <n>` and `--widen <area>` are refuse
      abandoned and opened again, where the substance lies in what is no act's nor thread's: the
      rest committed with the views, the corrections of the rest, the acts of step 5.
 
-   At every pin, a question the review puts to the person is written before the pass that reads
-   it: the advice, the costs and the sentences you propose to the person go in a file -- from
-   4.16.0 pinned on the join's branch, or no version that reads,
+   A question the review puts to the person, from the plugin of 4.17.0, is not reviewed: show it
+   at once, the facts it cites checked by you in their files, and keep it with the person's
+   answer -- the advice, the costs and the sentences you propose -- in a file: from 4.16.0
+   pinned on the join's branch, or no version that reads,
    `_filoni/ricongiungimento-<n>/domande.md`, a text of the join, each round of questions added
    at its end under a heading that names the pass that put it; below, one in your scratchpad for
-   each round --, which the reviser receives with your corrections and reads with the person's
-   answers, and after that pass nothing more is written on what it read. No answer is carried
-   out before that pass is back -- neither the acts of step 5 nor `--finish`. A sentence proposed for a
+   each round. The reviser does not read it: what an answer changes in a text is a correction,
+   which the next pass reads, and the acts of step 5 and `--finish` wait for that pass. A sentence proposed for a
    text is neutral -- "the join accepts it or leaves it" --, so that no text outside the
    cascade gives the act as done.
 5. **The acts of decision**, committed with the views `check` regenerates -- from 4.16.0 pinned

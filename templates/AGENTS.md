@@ -193,8 +193,9 @@ document. If this session did not start with the to-do in its context, run it:
 > Write for `FRAMEWORK_PATH` where this project's framework checkout or plugin lives,
 > relative to this repository when the two sit side by side. No check reads it.
 
-Every plan is reviewed before it is presented, and every diff before it is committed or
-merged, by the framework plugin's `framework-data-ai:reviser` subagent: it runs the read-only
+Every plan is reviewed before it is presented -- a plan is what will be written in the
+documents or the code: a proposal of writes, a classification, a brief --, and every diff
+before it is committed or merged, by the framework plugin's `framework-data-ai:reviser` subagent: it runs the read-only
 `framework-data-ai:critic`, fixes by itself the objections that are slips in the text, and
 hands back in a few lines what a person has to settle, with a diff that cites a `CHG` held to
 what must not change. Give it the diff as a file, new files included
@@ -206,9 +207,14 @@ scratchpad for its log. Whenever its fixes or yours change files, run the tests 
 validator again and write the diff again. Present the work with what it hands back, each
 objection answered or left with why, and none on the substance presented as settled. Exempt:
 the parking-lot line, the `SIG` appended to `LOG`, and the commit a script makes of its own
-output. On the branch of a thread or of a parking line, where this project pins 4.12.0 or
-later, or no version that reads, ask it for one pass: the substance it hands back is yours to
-fix or to bring to the join, whose review is whole and comes before anybody decides. A brief
+output. Not reviewed: a question with options, a mail or a message, an estimate, an outline,
+which write nothing -- show it at once, the facts it cites checked by you in the files they
+come from. On the branch of a thread or of a parking line, where this project pins 4.12.0 or
+later, or no version that reads, ask it for one pass, on the branch as committed, its head the
+commit the log's `read:` line names: the substance it hands back is yours to
+fix or to bring to the join, whose review is whole and comes before anybody decides -- whole on
+what the join writes and on what each thread brought after that commit, not again on what the
+pass read. A brief
 keeps up to three passes: it reaches no join. A hotfix's brief, written in its lightning join,
 has one, and keeps it -- where this project pins 4.13.0 or later, or no version that reads, also
 one written again on another machine that launches an approved hotfix, and one with `no-chg`,

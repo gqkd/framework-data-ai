@@ -352,7 +352,9 @@ history when `--finish` removes the folder. Where the project pins 4.12.0 or lat
 version that reads, the review on a thread or on a parking line is one pass -- the slips fixed,
 the substance left to whoever holds the thread or to the join --, and the join's is whole, up to
 three passes, before anybody decides: on everything the threads and parking branches bring and on
-the substance their logs left open, with the outcome of the join's rehearsal -- the acts of
+the substance their logs left open -- from the plugin of 4.17.0 on what the join writes and, of
+each branch, on what it brought after the last pass of its log, the commit its `read:` line
+names, a pass of the thread having read the rest --, with the outcome of the join's rehearsal -- the acts of
 decision applied without a commit and checked -- and the corrections of whoever runs the join read
 again, an element still found wanting left in draft or proposed for a later join -- from 4.16.0
 pinned on the join's branch, or no version that reads, a whole pass and three at most after it,

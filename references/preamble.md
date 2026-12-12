@@ -221,10 +221,11 @@ runs `framework-data-ai:critic`, which only reads; it fixes by itself the object
 critic classes as slips in the proposal, has its fixes reviewed again when they were many or
 an objection needed a person, at most three passes (on a diff from 4.16.0, below), and hands
 back in a few lines what needs a person: the critic's reports, which would fill this session
-after a few rounds, stay out of it.
+after a few rounds, stay out of it. Exempt: the two writes above that need no asking, a `SIG`
+appended to `LOG` and a line in the parking lot, and the commit a script makes of its own output.
 
-- **a plan** -- the proposal table above, a classification, a brief, any work you are about to
-  ask the person to approve -- before you show it. Write it to a file in your scratchpad -- from
+- **a plan** -- what will be written in the documents or the code: the proposal table above, a
+  classification, a brief -- before you show it. Write it to a file in your scratchpad -- from
   4.13.0 pinned a brief too, given to `exchange.py code` with `--brief` --, pass its path as the
   one file the reviser may write, with the root of its repository, and show the plan as that file
   holds it afterwards. Its rows or its numbered points are what the critic answers on: on a plan,
@@ -240,14 +241,16 @@ after a few rounds, stay out of it.
   it with `git diff --no-index /dev/null <file>`, which leaves the index alone and exits 1
   whenever it writes a diff. When the reviser says it changed files, or you change them after
   the review, run the validator again and write the diff again.
+- **not what asks or tells and writes nothing** -- from the plugin of 4.17.0: a question with
+  options, a mail or a message, an estimate, an outline. Show it at once, at a join too, with no
+  review; the facts it cites you check yourself first, each in the file it comes from. What an
+  answer then changes in the documents or the code is written, and reviewed as any write.
 
 Pass also a file in your scratchpad for its log -- in the additive mode
 `_filoni/<slug>/revisione.md` on the branch --: every objection and what the reviser did
 about it are there, for whoever asks. Show what it hands back, with what you did about each
 objection still open: answered by a change, or left standing, with why. One on the substance
-is the person's to settle, and is never presented as settled. Exempt: the two writes above
-that need no asking, a `SIG` appended to `LOG` and a line in the parking lot, and the commit
-a script makes of its own output.
+is the person's to settle, and is never presented as settled.
 
 Pass it, every time, the absolute path of this framework, the parent of `references/`: the
 critic reads there the rules the work invokes before saying a procedure exists.
@@ -267,7 +270,10 @@ the thread's log. A plan there is the rows of substance of the proposal table an
 choice of form is noted in `scelte.md`, not shown. The join has the review whole, up to three
 passes -- from 4.16.0 pinned on the join's branch, or no version that reads, a whole pass and
 three at most after it --, before anybody decides: on everything the threads bring and the texts
-the join writes, with the logs of the threads and parking branches it lands, whose substance
+the join writes -- from the plugin of 4.17.0, on the texts the join writes and, of each thread
+and parking branch, on what it brought after the last pass of its log, the commit its `read:`
+line names, or on the whole branch where it has none: a pass of the thread read the rest
+(`contribute`, the join, step 4) --, with the logs of the threads and parking branches it lands, whose substance
 left open the critic reads again, and the outcome of its rehearsal, the acts of decision applied
 without a commit and checked; and, from 4.13.0 pinned, or no version that reads, with the diffs
 `join` writes in its `--out` folder, or in one it makes and names, one for each thread or parking
