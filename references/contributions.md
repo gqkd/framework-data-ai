@@ -426,7 +426,13 @@ documentation repository outside the mode. What the launch grants and prepares c
 brief's `Commands` block, which `cycle` writes and its review reads: `test:` the tests the code
 session may run, `prepare:` the preparation of the worktree, `generated: <file>, by <command>`
 the files only the documentation session regenerates, `link:` the files git ignores that are
-linked from the main checkout.
+linked from the main checkout. The plugin reads it in the brief's columns and, from 4.16.1, under
+a markdown title, `## Commands`, or a label alone, with list items, the kinds bold or between
+backticks too; before, a block in the second form gave no item and nothing said so. A block that
+is there and gives nothing -- its kinds misspelt -- is refused by the first call and by `--launch`
+with the form expected; a line of the block that is none of the four is said. A launch made with
+the reading before 4.16.1 keeps it until a new launch: its resumes grant what it granted, and
+each says so; `--resume` refuses only *Commands* that neither reading gives as launched.
 
 **The brief reaches the exchange only from the documentation session.** It is written and
 reviewed in a file of the documentation session's, its scratchpad, never in the exchange, which
@@ -443,8 +449,9 @@ write. The first call takes the brief given with
 version that reads, it refuses with none of them, and below it, with none given nor kept, it takes
 the brief found in `in-arrivo/<CHG>/` before the copy, as 4.13.0 did. It writes that text into
 `in-arrivo/<CHG>/` and keeps it as the copy of the launch, the two from the same text; it prints
-the preparation and the generated files, not the tests, which the documentation session shows the
-person at "launch?".
+the preparation and the generated files to run, and, from the plugin's 4.16.1, as a fact apart and
+never among them, the rules the launch will grant, the brief's tests among them, or that it grants
+none; the documentation session shows the person the tests at "launch?".
 
 **The first call**, `--repo`, prepares the worktree, and launches nothing nor runs the preparation
 the brief names. It reads the mandate -- the version pinned, the brief, the change `approved` at

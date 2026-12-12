@@ -8956,6 +8956,90 @@ def _code_launch_alone():
     return problems
 
 
+_TITLED_BRIEF = ("## Mandate\n\nCHG-002 §what-changes\n\n## Commands\n\n- test: `./test.sh`\n"
+                 "- **prepare**: `python3 prepara.py`\n\n## Context\n\nAGENTS.md\n")
+
+
+@check("exchange.py code reads a brief's Commands in every form or refuses them (4.16.1): the brief's columns as before, a markdown title with list items, a label in bold; a line that only begins with the word is no block, and a block that gives nothing -- its kinds misspelt -- is refused at the first call and at --launch with the form expected; the first call and --launch say what the launch grants; a launch made with the reading before keeps it at --resume")
+def _code_brief_commands_forms():
+    problems = []
+    x = _load(EXCHANGE, "exchange_commands_forms")
+    read = x.read_commands
+    if read(_CODE_BRIEF)[0] != x._commands_before(_CODE_BRIEF) or not read(_CODE_BRIEF)[1]:
+        problems.append(f"the brief's columns read otherwise than before: {read(_CODE_BRIEF)}")
+    want = {"test": ["./test.sh"], "prepare": ["python3 prepara.py"], "generated": [],
+            "link": []}
+    for name, text in (
+            ("a markdown title with list items", _TITLED_BRIEF),
+            ("a label in bold, alone", "**Commands**\n\n* test: `./test.sh`\n"
+                                       "* `prepare`: `python3 prepara.py`\n\nContext  x\n"),
+            ("a label with a colon and a numbered list", "Commands:\n1. Test: `./test.sh`\n"
+                                                         "2. prepare: `python3 prepara.py`\n")):
+        got, found, unread = read(text)
+        if got != want or not found or unread:
+            problems.append(f"{name}: read {got}, block {found}, not read {unread}")
+    got, found, _ = read("Commands are run by the documentation session.\n\n- test: `x`\n")
+    if found or any(got.values()):
+        problems.append(f"a line that only begins with the word is read as a block: {got}")
+    misspelt = _TITLED_BRIEF.replace("- test:", "- tests:").replace("- **prepare**:", "- prep:")
+    if read(misspelt)[1] is not True or any(read(misspelt)[0].values()) \
+            or "tests: `./test.sh`" not in read(misspelt)[2]:
+        problems.append(f"a block with its kinds misspelt: {read(misspelt)}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        brief = w.folder / "brief.md"
+        brief.write_text(misspelt)
+        r = w.run("--repo", str(w.code))
+        if r.returncode != 2 or "gives no item" not in r.stderr \
+                or "`tests: `./test.sh``" not in r.stderr \
+                or "Commands           test: `<command>`" not in r.stderr or w.tree.exists():
+            problems.append(f"the first call with a block that gives nothing: exit "
+                            f"{r.returncode}, {r.stderr[-500:]!r}")
+        # Prepared by a plugin before 4.16.1, which took it: --launch refuses it.
+        r = w.run("--repo", str(w.code), patched="x.refuse_empty_commands = lambda *a: None")
+        if r.returncode:
+            problems.append(f"the first call of before: exit {r.returncode}, {r.stderr[-300:]!r}")
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        r = w.run("--launch")
+        if r.returncode != 2 or "gives no item" not in r.stderr or w.calls():
+            problems.append(f"--launch with a block that gives nothing: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}, {len(w.calls())} call(s)")
+        # No block at all is not refused, and said: no test is granted.
+        brief.write_text("## Mandate\n\nCHG-002 §what-changes\n")
+        r = w.run("--repo", str(w.code))
+        if r.returncode or "No test of the brief's among them" not in r.stdout:
+            problems.append(f"the first call with no Commands: exit {r.returncode}, "
+                            f"{r.stdout[-400:]!r} {r.stderr[-300:]!r}")
+        brief.write_text(_TITLED_BRIEF)
+        r = w.run("--repo", str(w.code))
+        if r.returncode or "Bash(./test.sh)" not in r.stdout:
+            problems.append(f"the first call with a titled block: exit {r.returncode}, "
+                            f"{r.stdout[-400:]!r} {r.stderr[-300:]!r}")
+        # Launched as a plugin before 4.16.1 launched it -- with the reading before, which gave
+        # nothing --: the resume keeps that reading, and grants what the launch granted.
+        r = w.run("--launch", scene={"answer": "I need the commit.", "deny": [
+            {"tool": "Bash", "input": {"command": "git commit -m x"}}]},
+            patched="x.brief_commands = x._commands_before")
+        granted = w.calls()[-1]["argv"] if w.calls() else []
+        if r.returncode or "Bash(./test.sh)" in granted:
+            problems.append(f"the launch of before: exit {r.returncode}, {r.stderr[-300:]!r}")
+        r = w.run("--resume", scene={"answer": "done"})
+        argv = w.calls()[-1]["argv"] if len(w.calls()) > 1 else []
+        if r.returncode or "made with the reading before 4.16.1" not in r.stdout \
+                or not argv or "Bash(./test.sh)" in argv:
+            problems.append(f"a launch made with the reading before, resumed: exit "
+                            f"{r.returncode}, {r.stdout[-300:]!r} {r.stderr[-300:]!r}")
+        # A new launch reads them as today, and says what it grants.
+        r = w.run("--repo", str(w.code))
+        r = w.run("--launch", scene={"answer": "done"})
+        argv = w.calls()[-1]["argv"]
+        if r.returncode or "Bash(./test.sh)" not in argv[argv.index("--allowedTools"):] \
+                or "The launch grants the code session" not in r.stdout:
+            problems.append(f"a new launch with a titled block: exit {r.returncode}, "
+                            f"{r.stdout[-400:]!r} {r.stderr[-300:]!r}")
+    return problems
+
+
 @check("exchange.py code refuses, with exit 2 and nothing launched, what it must: below 4.13.0, no brief, a change not approved, a repository not beside the documentation or the documentation itself, or another than the launch's, claude missing, a launch running, and integrate meanwhile, a branch or a folder that is not the launch's, a worktree off its branch, a resume before a launch")
 def _code_refuses():
     problems = []
@@ -9970,9 +10054,13 @@ def _code_copy_of_the_brief():
                 or "the one kept at the end of its review, on 20" not in r.stdout:
             problems.append(f"the first call does not write the brief kept and its copy: exit "
                             f"{r.returncode}, {r.stdout[-300:]!r} {r.stderr[-200:]!r}")
-        if "./test.sh" in r.stdout:
-            problems.append("the first call prints the tests the launch grants: the skill shows "
-                            "them at \"launch?\"")
+        # From 4.16.1 it says what the launch grants, the tests among them, as a fact and never
+        # among the commands it lists to run next.
+        said, _, then = r.stdout.partition("Next, each as a command of yours")
+        if "The launch grants the code session, without asking:" not in said \
+                or "Bash(./test.sh)" not in said or "./test.sh" in then:
+            problems.append(f"the first call does not say the tests the launch grants, or lists "
+                            f"one to run: {r.stdout[-600:]!r}")
         _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
         # Prepared with no copy -- by a plugin before it, or its folder removed since --: the
         # launch wants the first call again.

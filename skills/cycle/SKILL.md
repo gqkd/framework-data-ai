@@ -412,7 +412,10 @@ Done when          CHG-NNN §how-we-know-it-worked
 ```
 
 **The commands.** *Commands* names what the launch of the code session runs or grants, one item per
-line, each command or file between backticks: `test:` a test the code session may run without
+line, each command or file between backticks, in the brief's columns as above or, from the
+plugin's 4.16.1, as list items under `## Commands`: a block that gives no item is refused by the
+first call, with the form expected, and the first call and `--launch` say the rules the launch
+grants, or that it grants no test. `test:` a test the code session may run without
 asking; `prepare:` what its worktree needs before the tests run -- installing the dependencies, a
 build --, which the documentation session runs, in view, before the launch, and never one that
 writes the worktree's git files, as `git config --worktree` or `git sparse-checkout`, or what

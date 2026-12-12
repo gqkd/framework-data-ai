@@ -1439,18 +1439,123 @@ def claude_binary() -> str | None:
     return named if named else shutil.which("claude")
 
 
-def brief_commands(text: str) -> dict[str, list]:
+# The *Commands* of a brief as 4.16.1 reads them: the label of the brief's columns, with its
+# first item or alone, bold or not, or a markdown title; an item indented under it or a list
+# item, its kind bold or between backticks too. A line that only begins with the word --
+# "Commands are run by ..." -- is no block.
+_COMMANDS_TITLE = re.compile(r"^\s{0,3}#{1,6}[ \t]+[*_`]*Commands[*_`]*[ \t]*:?[*_`]*[ \t]*#*\s*$")
+_COMMANDS_LABEL = re.compile(r"^\s{0,3}[*_`]*Commands(?!\w)[*_`]*[ \t]*:?[*_`]*[ \t]*(.*)$")
+_LIST_MARK = re.compile(r"^\s*(?:[-*+]|\d+[.)])[ \t]+")
+_COMMAND_ITEM = re.compile(r"^[*_`]*(test|prepare|generated|link)[*_`]*[ \t]*:[*_`]*[ \t]*(.+)$",
+                           re.I)
+# What looks like an item, of a kind read or not: `<word>: ...`.
+_ITEM_LIKE = re.compile(r"^[*_`]*[A-Za-z][\w -]{0,30}[*_`]*[ \t]*:")
+
+
+def read_commands(text: str) -> tuple[dict[str, list], bool, list[str]]:
     """The `Commands` block of a brief: the tests the launch grants, the preparation of the
     worktree that the documentation session runs, the generated files with the command that
-    regenerates them, and the files git ignores that are linked from the main checkout.
+    regenerates them, and the files git ignores that are linked from the main checkout; whether
+    the brief has such a block; and the lines of the block that are none of the four.
 
         Commands           test: `pytest -q`
                            prepare: `uv sync`
                            generated: `uv.lock`, by `uv lock`
                            link: `.env`
 
-    One item per line, the block ending at the first line not indented. A command or a file is
-    what is between backticks; a line without them is taken whole."""
+    or, from 4.16.1, under a markdown title or a label alone, with list items:
+
+        ## Commands
+
+        - test: `pytest -q`
+        - **prepare**: `uv sync`
+
+    One item per line; the block ends at the first line that is neither indented, a list item,
+    nor empty -- a title, the next label of the brief. A command or a file is what is between
+    backticks; a line without them is taken whole. Before 4.16.1 only the first form was read,
+    and a block written in the second gave no item, with nothing said (`_commands_before`)."""
+    out: dict[str, list] = {k: [] for k in COMMAND_KINDS}
+    found, unread, inside = False, [], False
+    for line in text.splitlines():
+        label = _COMMANDS_LABEL.match(line)
+        if _COMMANDS_TITLE.match(line):
+            inside, found, rest = True, True, ""
+        elif label:
+            rest = _LIST_MARK.sub("", label.group(1).strip())
+            if rest and not _ITEM_LIKE.match(rest):
+                inside = False          # prose that begins with the word
+                continue
+            inside, found = True, True
+        elif inside and not line.strip():
+            continue
+        elif inside and (line[:1] in (" ", "\t") or _LIST_MARK.match(line)):
+            rest = _LIST_MARK.sub("", line.strip())
+        else:
+            inside = False
+            continue
+        if not rest:
+            continue
+        item = _COMMAND_ITEM.match(rest)
+        if not item:
+            unread.append(rest)
+            continue
+        kind, value = item.group(1).lower(), item.group(2)
+        ticked = re.findall(r"`([^`]+)`", value)
+        if kind == "generated":
+            if ticked:
+                out[kind].append((ticked[0], ticked[1] if len(ticked) > 1 else None))
+            else:
+                unread.append(rest)
+        else:
+            out[kind].append((ticked[0] if ticked else value).strip())
+    return out, found, unread
+
+
+def brief_commands(text: str) -> dict[str, list]:
+    """What the `Commands` block of a brief gives, as `read_commands` reads it."""
+    return read_commands(text)[0]
+
+
+def refuse_empty_commands(text: str | None, what: str) -> None:
+    """A brief whose `Commands` block is there and gives nothing -- written in a form no reader
+    takes, its kinds misspelt -- would launch a code session granted no test, and before 4.16.1
+    nothing said so: refused, with the form expected. A brief with no block is not refused."""
+    commands, found, unread = read_commands(text or "")
+    if found and not any(commands.values()):
+        v.refuse("\n".join(
+            ["the brief's *Commands* block gives no item: none of its lines reads as `test:`, "
+             "`prepare:`, `generated:` or `link:`, and the launch would grant no test without "
+             "saying so (4.16.1)."]
+            + (["  Its lines not read: " + "; ".join(f"`{u}`" for u in unread[:10]) + "."]
+               if unread else [])
+            + ["  Expected, one item per line, each command or file between backticks:",
+               "    Commands           test: `<command>`",
+               "                       prepare: `<command>`",
+               "                       generated: `<file>`, by `<command>`",
+               "                       link: `<file>`",
+               "  or a title `## Commands` with list items, `- test: `<command>``. The "
+               "documentation session writes the block again, has the brief reviewed again and "
+               f"gives it with `--brief`, and makes the first call again. {what}"]))
+
+
+def granted_said(rules: list[str], commands: dict, unread: list[str]) -> list[str]:
+    """What the first call and `--launch` say of what the launch grants (4.16.1): every rule,
+    the tests of the brief among them, said apart where there is none, and the lines of the
+    block that were not read."""
+    lines = [f"The launch grants the code session, without asking: {', '.join(rules)}."
+             + ("" if any(commands.get("test") or []) else
+                " No test of the brief's among them: its *Commands* name none.")]
+    if unread:
+        lines.append("Of the brief's *Commands*, not read -- none of `test:`, `prepare:`, "
+                     "`generated:` with its file between backticks, `link:` --: "
+                     + "; ".join(f"`{u}`" for u in unread[:10]) + ".")
+    return lines
+
+
+def _commands_before(text: str) -> dict[str, list]:
+    """The `Commands` block as 4.16.0 and before read it, the brief's columns alone: kept for a
+    launch made with it, whose print is of that reading, so that a resume grants what its launch
+    granted (4.16.1)."""
     out: dict[str, list] = {k: [] for k in COMMAND_KINDS}
     inside = False
     for line in text.splitlines():
@@ -2210,14 +2315,33 @@ class Code:
     def commands(self) -> dict:
         """The brief's *Commands* as the launch was given them: from the copy, which the code
         session cannot write; from the brief in the delivery folder only for a launch with
-        none."""
+        none. Read as 4.16.1 reads them, unless the launch was made with the reading before --
+        the print it keeps is of that one, and not of this --: then with that one, at every
+        resume and every stop of the launch, so that nothing it grants or prints changes under
+        a code session already running (4.16.1). A new launch reads them as 4.16.1 does."""
         text = self.copy_text() if self.state is not None else None
         if text is None:
             try:
                 text = (self.folder / X.BRIEF).read_text(encoding="utf-8")
             except OSError:
                 return {k: [] for k in COMMAND_KINDS}
-        return brief_commands(text)
+        read = brief_commands(text)
+        held = self.launched_print()
+        if held and commands_print(read) != held:
+            before = _commands_before(text)
+            if commands_print(before) == held:
+                return before
+        return read
+
+    def launched_print(self) -> str | None:
+        """The print of the *Commands* the launch was given, the state's where it decides, which
+        the code session cannot write; `None` before `--launch`."""
+        try:
+            held = self.lan.get("comandi") if self.decides else \
+                (self.data.get("lanci") or [{}])[-1].get("comandi")
+        except (AttributeError, KeyError, TypeError):
+            return None
+        return held if isinstance(held, str) else None
 
     # The launch file ─────────────────────────────────────────────────────────
 
@@ -2997,6 +3121,7 @@ class Code:
                 join_base: str | None = None, given: str | None = None) -> int:
         mandate = self.check_mandate(no_chg)
         text, source = self.brief_for_launch(given)
+        refuse_empty_commands(text, "Nothing is done.")
         refuse_spelled(spelled(brief_commands(text)), "Nothing is done.")
         # Before any git in a code repository (4.16.0): the one given and, made again, the
         # launch's, which the state names, each checked reading files alone -- before the run
@@ -3390,7 +3515,9 @@ class Code:
                          "conflicts with it -- `work.py join` says so at its first step --, the "
                          "base is joined into it on the person's yes: this call again with "
                          "`--join-base`.")
-        commands = brief_commands(text)
+        commands, _, not_read = read_commands(text)
+        # Said as a fact (4.16.1): what the launch will grant, a test of the brief's or none.
+        notes += granted_said(granted(v.FRAMEWORK, commands), commands, not_read)
         # The settings files of the worktree, which the code session can write, held to the base
         # and put back here, as the brief is: said as a fact, and the call goes on. Before the
         # brief's links are made and the settings read for the subscription, so that neither
@@ -3835,10 +3962,13 @@ class Code:
             print(line)
         commands = self.commands()
         # A launch prepared by a plugin before 4.16.0 may grant a test its guard now asks to be
-        # written again.
+        # written again; one prepared before 4.16.1, a block that gives nothing.
         refuse_spelled(spelled(commands), "Nothing is launched.")
+        refuse_empty_commands(self.copy_text(), "Nothing is launched.")
         launch["sessione"] = self.lan["sessione"] = str(uuid.uuid4())
         rules = granted(v.FRAMEWORK, commands)
+        for line in granted_said(rules, commands, read_commands(self.copy_text() or "")[2]):
+            print(f"{self.ident}: {line}", flush=True)
         # History, and withheld as every value: a test the brief names may carry one.
         launch["concessi"] = [_withhold(r) for r in rules]
         launch["comandi"] = self.lan["comandi"] = commands_print(commands)
@@ -3951,6 +4081,12 @@ class Code:
                      "its launch: a command changed after the launch is a new launch's -- the "
                      "first call again --, its brief reviewed whole, since no copy of the brief "
                      "as launched is kept to tell what changed. Nothing is resumed.")
+        if commands_print(brief_commands(self.copy_text() or "")) != launch["comandi"]:
+            # Launched with the reading before 4.16.1, which the launch keeps.
+            print(f"{self.ident}: its brief's *Commands* read today otherwise than at its "
+                  "launch, made with the reading before 4.16.1: the launch keeps that one, and "
+                  "grants what it granted; a new launch, the first call again, reads them as "
+                  "they read today.", flush=True)
         base = granted(v.FRAMEWORK, commands)
         refuse_spelled(spelled(commands, rules), "Nothing is resumed.")
         # What comes after, with a rebase in progress, is its step, not the brief.
