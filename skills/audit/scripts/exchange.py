@@ -195,8 +195,10 @@ merge of the base in progress the commit that concludes it -- `git commit` or `g
 said with its command; a push or a merge request, never the code session's, said apart and no
 question, and with other commands on its line no rule), `account` (a limit or a credential of
 the account), `domanda` (the last entry of `domande.md`, said with any stop of its run),
-`consegna` (the fixed names delivered since the launch began, never with a rebase or a merge of
-the base in progress) and `fine` (with an error of the run, if one ended it). The
+`consegna` (the fixed names delivered since the first run after the last stop on `consegna` --
+from the launch's start where none was, 4.16.1 --, never with a rebase or a merge of the base in
+progress) and `fine` (with an error of the run, if one ended it; a hook that stopped the prompt,
+or a subagent not finished, from 4.16.1). The
 launch file, `sessione-codice.json`, holds no value: one beside a name is withheld. The output of
 a run waits in the person's outputs folder, the person's alone, until its stop is written.
 `--allow` takes only the rules the last stop proposed, and none holding `*`, `?` or `[` -- a
