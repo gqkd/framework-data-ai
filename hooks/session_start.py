@@ -301,7 +301,17 @@ def latest_release(kind: str, record: dict, here: Path) -> tuple[tuple[int, ...]
     return None, "it could not be read today"
 
 
-def update_road(kind: str, market: str, here: Path) -> str:
+def update_road(kind: str, market: str, here: Path,
+                latest: tuple[int, ...] | None = None) -> str:
+    if kind == "folder" and not quiet(["git", *SAFE_GIT, "-C", str(here), "symbolic-ref", "-q",
+                                       "HEAD"]).strip():
+        # A checkout of its own at a release's tag, as `references/workstation.md` recommends
+        # from 4.16.1, follows no branch: `git pull` there fails, and the next tag is checked
+        # out.
+        tag = f"v{shown(latest)}" if latest else "<the tag of the latest release>"
+        return (f"It is read in place from {here}, at a tag: to update, the person runs "
+                f"`git -C {here} fetch --tags`, then `git -C {here} checkout {tag}`, then starts "
+                "a new session or runs `/reload-plugins`; no reinstalling.")
     if kind == "remote":
         return (f"To update, the person runs `claude plugin marketplace update {market}`, then "
                 f"`claude plugin update {PLUGIN}@{market}`, then starts a new session or runs "
@@ -352,7 +362,7 @@ def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str) -> l
                 "alone": "Nobody attends this session -- Claude Code says so, as under `claude "
                          "-p` --, so nobody can answer: do not ask; say it, with the three "
                          "versions, at the top of your final answer."}[how])
-    out.append(update_road(kind, market, here))
+    out.append(update_road(kind, market, here, latest))
     return out
 
 

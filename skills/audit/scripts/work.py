@@ -7367,6 +7367,36 @@ def pinned(p: Project) -> tuple[str, str]:
     return str((data if isinstance(data, dict) else {}).get("framework_version") or ""), where
 
 
+def plugin_folder(folder: Path) -> str | None:
+    """What makes `folder` -- the framework the plugin is read from, the one `exchange.py code`
+    gives the code session with `--plugin-dir` -- a folder where the framework is developed
+    rather than a release (4.16.1): changes not committed, commits that no remote branch of
+    its holds as the last fetch left them. `None` for a folder that is not a git checkout, or
+    is clean and published. Read offline, with no hook, no fsmonitor and no index written."""
+    if not (folder / ".git").exists():
+        return None
+    env = {**ENV, "GIT_OPTIONAL_LOCKS": "0"}
+
+    def run(*args: str) -> subprocess.CompletedProcess | None:
+        try:
+            return subprocess.run(["git", "-c", f"core.hooksPath={os.devnull}", "-c",
+                                   "core.fsmonitor=false", "-C", str(folder), *args],
+                                  capture_output=True, text=True, env=env, timeout=60)
+        except (OSError, subprocess.SubprocessError):
+            return None
+
+    status = run("status", "--porcelain")
+    changed = len([l for l in status.stdout.splitlines() if l.strip()]) \
+        if status is not None and status.returncode == 0 else 0
+    ahead = run("rev-list", "--count", "HEAD", "--not", "--remotes")
+    unpublished = int(ahead.stdout.strip()) if ahead is not None and ahead.returncode == 0 \
+        and ahead.stdout.strip().isdigit() else 0
+    said = [f"{changed} file(s) changed and not committed" if changed else "",
+            f"{unpublished} commit(s) that no remote branch holds" if unpublished else ""]
+    said = [x for x in said if x]
+    return " and ".join(said) if said else None
+
+
 def cmd_doctor(p: Project, args) -> int:
     """What this machine has of what `references/workstation.md` asks: read only and offline.
 
@@ -7423,7 +7453,17 @@ def cmd_doctor(p: Project, args) -> int:
              "guard and the one at the start of a session, the versions and the to-do, are two"),
              needed=bool(want and want >= SINCE_HOOKS))
     say("      A plugin loaded with `--plugin-dir` replaces the one installed for that session "
-        "alone, and is not seen here.")
+        "alone, and is not seen here; the folder this command runs from is.")
+    # The framework this command runs from, which is the plugin the documentation session reads
+    # and the one `exchange.py code` gives the code session with `--plugin-dir` (4.16.1): the
+    # folder where the framework is developed changes under a session, and under a launch.
+    developed = plugin_folder(framework)
+    line(developed is None, f"the framework is read from {framework}"
+         + (f", a git checkout with {developed}: a folder where the framework is developed, "
+            "whose every edit reaches the sessions that read it, and the code session "
+            "`exchange.py code` launches with it, in the middle of a run. Install the plugin "
+            "from a release's tag, in a checkout of its own (references/workstation.md)"
+            if developed else ""), needed=False)
     # The roles of the main line as the last fetch left it, this checkout's where it does not
     # read: whoever may run a join is asked what a join needs.
     main = main_roles(p)

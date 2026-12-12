@@ -12,7 +12,11 @@ one the to-do and the validator apply (`validate.rules_hold`).
 - **Claude Code**, with the framework installed as a plugin at the version the project pins in
   `framework.yaml` at the root of the documentation or a later one, the latest release best: the
   hook at the start of a session says where it stands. The README says how to install it and how to
-  update it. The symlink into `~/.claude/skills/` the README also describes brings the skills and
+  update it: from a release's tag, in a checkout of its own. Not from the folder where the
+  framework is developed, read in place: each of its edits reaches every session that reads it,
+  and the code session `exchange.py code` launches, which loads the same folder with
+  `--plugin-dir`, in the middle of its run -- a guard changed under a launch. `work.py doctor`
+  says it, from the plugin's 4.16.1. The symlink into `~/.claude/skills/` the README also describes brings the skills and
   not the hooks: no guard. Tested with Claude Code 2.1.310 on Linux, the hook at the start of a
   session with 2.1.317, the launch of a code session with 2.1.319 and 2.1.321 on Linux under
   WSL2; the earliest version that works is not known. Where the project pins 4.13.0 or later,
@@ -168,8 +172,9 @@ sessions as in anybody's. The commands it gives, for the person
 to run, follow the way the plugin was installed, read from Claude Code's
 `known_marketplaces.json` and from where the plugin's files are: from a marketplace added by URL,
 `claude plugin marketplace update` and `claude plugin update`; from a local folder that is a git
-checkout, read in place, `git pull` there, and from one that is not, as from a URL; with
-`--plugin-dir`, none. Then a new session or `/reload-plugins`.
+checkout, read in place, `git fetch --tags` and `git checkout v<latest>` there where it stands at
+a tag, from the plugin's 4.16.1, and `git pull` where it follows a branch; from one that is not, as
+from a URL; with `--plugin-dir`, none. Then a new session or `/reload-plugins`.
 
 In a project in the additive mode, read as above, whose pin is the version that brought the mode
 or a later one -- or none --, it also runs `skills/audit/scripts/todo.py --summary` and puts its
@@ -468,7 +473,11 @@ working in one is for the agent to know and for this rule to hold, not for the g
   Since the plugin's 4.13.0 it runs in a project with no `.framework/work.yaml` too, without the
   lines of the branches, the claims and the workflows. A `todo` line is what the framework
   needs, and makes it exit 1; a `note` is what it recommends, or only tells. It does not see the
-  settings an organisation manages, nor a plugin loaded with `--plugin-dir`.
+  settings an organisation manages, nor a plugin a session loaded with `--plugin-dir`. From the
+  plugin's 4.16.1 it reads the framework it runs from -- the plugin the session that runs it
+  reads, and the one the code session is launched with, by `--plugin-dir` --, and says in a
+  `note` where it is a git checkout with changes not committed or commits that no remote branch
+  holds, a folder where the framework is developed.
 - `claude plugin details framework-data-ai` shows the version installed and where it is read
   from; it should be the version the project pins or a later one. `doctor`, for the plugin, and
   the hook at the start of a session read the pin as the to-do does: in the additive mode on the

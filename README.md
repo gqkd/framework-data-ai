@@ -170,22 +170,30 @@ python3 tests/selfcheck.py      # green means the tree is consistent right now
 ```
 
 **2. Install it as a plugin.** Also local: a marketplace can be a directory on your own disk,
-so this publishes nothing either.
+so this publishes nothing either. Install it from a release's tag, in a checkout of its own,
+not from the folder where you change the framework:
 
 ```bash
-claude plugin marketplace add $PWD
+git clone <this repository> ~/framework-data-ai-release
+git -C ~/framework-data-ai-release checkout v<N>     # the latest release's tag
+claude plugin marketplace add ~/framework-data-ai-release
 claude plugin install framework-data-ai@framework-data-ai
 ```
 
 Claude Code reads a plugin from a marketplace added from a local folder in place, hooks
-included: an edit to a skill reaches the next session, or the running one after
-`/reload-plugins`, with nothing to reinstall, and `claude plugin list --json` shows the folder
-as `readFromFolder`. Having both is safe: installing the plugin disables the symlink,
-uninstalling re-enables it, and `claude plugin details framework-data-ai` shows which one is
-live under `Source:`.
+included: an edit there reaches the next session, or the running one after `/reload-plugins`,
+with nothing to reinstall, and `claude plugin list --json` shows the folder as
+`readFromFolder`. That is why it is not the folder where the framework is developed: every
+edit there would reach every session at once -- and the code session `exchange.py code`
+launches, which loads the same folder, in the middle of its run, as happened to the write
+guard. From 4.16.1 `work.py doctor` says when the plugin is read from a folder with changes not
+committed or commits not published. Having both is safe: installing the plugin disables the
+symlink, uninstalling re-enables it, and `claude plugin details framework-data-ai` shows which
+one is live under `Source:`.
 
-**To pick up a release**, bring the folder to it -- `git pull` there -- and start a new session
-or run `/reload-plugins`. Installed from a URL instead, as in step 3, the plugin is a copy in
+**To pick up a release**, bring that checkout to its tag -- `git -C ~/framework-data-ai-release
+fetch --tags`, then `checkout v<N>` there -- and start a new session or run `/reload-plugins`.
+Installed from a URL instead, as in step 3, the plugin is a copy in
 `~/.claude/plugins/cache/`, keyed on the `version` in `plugin.json`, which every release
 changes:
 

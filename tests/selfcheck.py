@@ -28541,6 +28541,12 @@ def _doctor_reads_a_machine():
         if rc or "todo" in out or not compared or "the Bash sandbox is declared" not in out \
                 or "brings 2 hook(s)" not in out or "the reservation leaves the sandbox" not in out:
             problems.append(f"a machine with everything: exit {rc}, {out[-600:]!r}")
+        # The framework it runs from, which the code session is launched with (4.16.1): said,
+        # this checkout's state whatever it is, and never a `todo`.
+        if f"the framework is read from {ROOT}" not in out \
+                or f"todo  the framework is read from" in out:
+            problems.append(f"doctor does not say the folder the plugin is read from, or owes "
+                            f"it: {out[-600:]!r}")
         # One fault at a time, each with the exit code it owes: 0 for a note, 1 for a todo.
         local = repo.path / ".claude" / "settings.local.json"
         hooks_owed = (migrate.semver(pin) or (0,)) >= work.SINCE_HOOKS
@@ -28654,6 +28660,54 @@ def _doctor_reads_a_machine():
         if f"ok    the plugin installed is {pin}, and the project pins {pin} on origin/main" \
                 not in out:
             problems.append(f"the pin of a checkout behind its main line: {out[-500:]!r}")
+    return problems
+
+
+@check("work.py doctor says, in a note, when the framework it runs from -- the plugin the session reads and the one the code session is launched with -- is a folder where the framework is developed, with changes not committed or commits no remote branch holds (4.16.1); the hook at the start of a session gives, for a checkout of its own at a release's tag, the fetch and the checkout of the tag")
+def _doctor_plugin_folder():
+    problems = []
+    work = _load(WORK, "work_for_plugin_folder")
+    hook = _load(ROOT / "hooks" / "session_start.py", "session_start_for_tags")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        remote, folder = tmp / "remote.git", tmp / "plugin"
+        _git_in(tmp, "init", "-q", "--bare", "-b", "main", str(remote))
+        folder.mkdir()
+        _git_in(folder, "init", "-q", "-b", "main")
+        _put(folder, {"README.md": "x\n"})
+        _git_in(folder, "add", "-A")
+        _git_in(folder, "commit", "-qm", "start")
+        if work.plugin_folder(tmp / "nothing") is not None:
+            problems.append("a folder that is no git checkout is said to be a development one")
+        said = work.plugin_folder(folder)
+        if said != "1 commit(s) that no remote branch holds":
+            problems.append(f"a checkout with no remote: {said!r}")
+        _git_in(folder, "remote", "add", "origin", str(remote))
+        _git_in(folder, "push", "-q", "-u", "origin", "main")
+        if work.plugin_folder(folder) is not None:
+            problems.append(f"a clean, published checkout: {work.plugin_folder(folder)!r}")
+        _put(folder, {"README.md": "y\n", "nuovo.py": "z\n"})
+        _git_in(folder, "commit", "-qam", "local")
+        # Read only: the index, which a `git status` may write, is left as it is.
+        os.utime(folder / "README.md", None)
+        index = (folder / ".git" / "index").stat().st_mtime_ns
+        said = work.plugin_folder(folder)
+        if said != "1 file(s) changed and not committed and 1 commit(s) that no remote branch " \
+                   "holds":
+            problems.append(f"a checkout with a change and a commit of its own: {said!r}")
+        if (folder / ".git" / "index").stat().st_mtime_ns != index:
+            problems.append("doctor wrote the index of the plugin's checkout")
+        # The hook's road for a checkout at a tag, and for one on a branch.
+        _git_in(folder, "tag", "v9.9.8")
+        _git_in(folder, "checkout", "-q", "--detach", "v9.9.8")
+        road = hook.update_road("folder", "framework-data-ai", folder, (9, 9, 9))
+        if f"`git -C {folder} fetch --tags`" not in road \
+                or f"`git -C {folder} checkout v9.9.9`" not in road or " pull`" in road:
+            problems.append(f"the road of a checkout at a tag: {road!r}")
+        _git_in(folder, "checkout", "-q", "main")
+        road = hook.update_road("folder", "framework-data-ai", folder, (9, 9, 9))
+        if f"`git -C {folder} pull`" not in road:
+            problems.append(f"the road of a checkout on a branch: {road!r}")
     return problems
 
 
@@ -28841,13 +28895,18 @@ def _hook_says_the_versions():
                 "this checkout." not in out or "Before anything else" in out:
             problems.append(f"a plugin at the latest release and at the pin: {out!r}")
         kept(str(ROOT), "99.0.0")
+        # The road of this checkout as it stands (4.16.1): a branch is pulled, a tag -- a
+        # checkout of its own at a release, or a detached one in CI -- fetched and checked out.
+        road = f"the person runs `git -C {ROOT} pull`" if _git_in(
+            ROOT, "symbolic-ref", "-q", "HEAD").returncode == 0 else \
+            f"the person runs `git -C {ROOT} fetch --tags`, then `git -C {ROOT} checkout v99.0.0`"
         for source, asks in (("startup", True), (None, True), ("resume", False),
                              ("clear", False), ("compact", False), ("fork", False)):
             out = run(hook, source)
             if "older than the latest release" not in out \
                     or ("Before anything else, tell the person" in out) != asks \
                     or ("do not ask the person to accept it" in out) == asks \
-                    or f"the person runs `git -C {ROOT} pull`" not in out \
+                    or road not in out \
                     or "/reload-plugins" not in out:
                 problems.append(f"a plugin read in place, behind the latest release, source "
                                 f"{source}: {out!r}")
