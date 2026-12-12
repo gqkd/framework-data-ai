@@ -125,7 +125,8 @@ instant it runs at and the sentence. **You do not run that command to attest eit
 `--commit` alone, which writes no stamp and commits on their own the attestations a person
 wrote, is yours to run once they have, in place of writing that commit by hand, and from the
 plugin's 4.17.0 `--propose`, which writes no stamp either and keeps the sentence you offer for
-the person's one command, `--all` --, and the
+the person's one command, `--all`, and `--clear`, which forgets those kept for an earlier
+message --, and the
 rule in `routing-table.md §5`
 about values the repository already contains does not reach it: the clock is in the
 repository, the reading is not. The rule used to read

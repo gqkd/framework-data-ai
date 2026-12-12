@@ -7216,7 +7216,8 @@ def _tidy(p: Project, branch: str, held: str | None, force: bool = False) -> str
         else:
             why.append(f"{branch} stays, holding commits "
                        + (f"{held[len('refs/tags/'):] if held.startswith('refs/tags/') else held} "
-                          "does not hold" if held is not None else "kept nowhere else"))
+                          "does not hold" if held is not None else "kept nowhere else")
+                       + (", which `git branch -D` drops with it" if force else ""))
     removed = f"Removed here: {' and '.join(gone)}." if gone else ""
     if not why:
         return removed

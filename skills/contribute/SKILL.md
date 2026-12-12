@@ -1456,8 +1456,8 @@ delete a claim, a reservation or a saved tip by hand: no hook stops any, and the
 delegation moved and a work branch pushed with force -- a copy from 4.16.0 also for a saved tip
 `salvataggio/` deleted or moved. **Do not run `attest.py` to attest**, as the preamble says, even
 where the rereading is optional: `--propose`, which keeps your sentence for the person's
-`attest.py --all`, and `--commit` alone write no stamp, and you run them, the second once the
-person has attested.
+`attest.py --all`, `--clear`, which forgets those kept for an earlier message, and `--commit`
+alone write no stamp, and you run them, `--commit` once the person has attested.
 
 ## Handing back
 

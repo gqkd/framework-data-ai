@@ -47,9 +47,10 @@ instant it produces is "already in the repository" only in the sense that a cloc
 fact it records is that a named person finished reading, which no run can supply. A run that
 has read a document lists it, prints the text the sentence covers, offers the sentence for
 `review_scope`, and stops. `--commit`
-alone is the exception, and the reason it exists: it writes no stamp, so the session that used
-to write that commit by hand runs it, once the person has attested -- the script does not tell
-their stamp from anybody else's.
+alone, `--propose` and `--clear` are the exceptions, and none of them writes a stamp: the
+session that used to write that commit by hand runs `--commit`, once the person has attested --
+the script does not tell their stamp from anybody else's --, and `--propose` and `--clear`
+below.
 
 ONE COMMAND FOR EVERY DOCUMENT, from the plugin's 4.17.0. A join that brings five to thirteen
 documents asked for as many commands, each with two absolute paths and a sentence between
@@ -227,10 +228,17 @@ def attestations_only(root: Path, repo: v.Repository) -> tuple[list[tuple[str, s
     return readings, others
 
 
-def commit_attestations(root: Path, repo: v.Repository) -> None:
+def commit_attestations(root: Path, repo: v.Repository, only: set[str] | None = None,
+                        kept: str = "") -> None:
     """Commit the attestations written and not committed, on their own, with a message made of
-    their paths and sentences. Exit 2 when there is none: an empty commit records no reading."""
+    their paths and sentences. Exit 2 when there is none: an empty commit records no reading.
+
+    `only`, for `--all`: the documents it attested, and no other stamp found written -- what the
+    person did not have in front of them is named and left for `--commit`. `kept`, what a refused
+    commit leaves behind, said with the refusal."""
     readings, others = attestations_only(root, repo)
+    aside = [rel for rel, _ in readings if only is not None and rel not in only]
+    readings = [(rel, scope) for rel, scope in readings if only is None or rel in only]
     if not readings:
         v.refuse("no file differs from HEAD only in `last_review` and `review_scope`: there is no "
                  "attestation to commit. Attest first, one document at a time, then `--commit`."
@@ -246,7 +254,7 @@ def commit_attestations(root: Path, repo: v.Repository) -> None:
     if r is None or r.returncode != 0:
         v.refuse("git refused the commit: "
                  + ((r.stderr or r.stdout).strip() if r is not None else "git did not run")
-                 + ". Nothing is committed.")
+                 + ". Nothing is committed." + kept)
     sha = v._git(["rev-parse", "--short=12", "HEAD"], root)
     print(f"Committed {sha.stdout.strip() if sha is not None else 'the attestations'}: {title}.")
     for rel, scope in readings:
@@ -254,6 +262,9 @@ def commit_attestations(root: Path, repo: v.Repository) -> None:
     if others:
         print("Not committed, because they change more than their attestation: "
               + ", ".join(others) + ".")
+    if aside:
+        print("Not committed, attested and not proposed in this copy: " + ", ".join(aside)
+              + ". `--commit` commits them, once the person has attested them.")
 
 
 class Refused(Exception):
@@ -384,16 +395,17 @@ def current_branch(root: Path) -> str:
     return r.stdout.strip() if r is not None and r.returncode == 0 else ""
 
 
-def left_out(root: Path, repo: v.Repository, attested: set[str]) -> list[str]:
+def left_out(root: Path, repo: v.Repository, attested: set[str]) -> list[str] | None:
     """The living documents whose attested text this branch changed since it left the main line
     (`origin/main`, else `main`), and that are not in `attested`: said, never refused -- where
-    `rereading: optional` holds, a join's text owes no reading."""
+    `rereading: optional` holds, a join's text owes no reading. None where neither ref is here,
+    a main line of another name: then it is said that they are not told."""
     for ref in ("refs/remotes/origin/main", "refs/heads/main"):
         base = v._git(["merge-base", ref, "HEAD"], root)
         if base is not None and base.returncode == 0 and base.stdout.strip():
             break
     else:
-        return []
+        return None
     base_sha = base.stdout.strip()
     changed = v._git(["diff", "--name-only", "-z", "--relative", "--no-renames", base_sha,
                       "HEAD"], root, repo.plain)
@@ -413,6 +425,10 @@ def left_out(root: Path, repo: v.Repository, attested: set[str]) -> list[str]:
         if before is None or v.attested_text(before, rel) != v.attested_text(head, rel):
             out.append(rel)
     return out
+
+
+NO_MAIN_LINE = ("Neither `origin/main` nor `main` is here: the living documents this branch "
+                "changed and left out are not told -- `LC006` names those that owe a reading.")
 
 
 def copies_with_proposals(start: Path, path: Path) -> list[str]:
@@ -492,6 +508,8 @@ def propose(root: Path, doc: Path, scope: str) -> int:
     if others:
         print("Changed on this branch since it left the main line, living, and not proposed: "
               f"{', '.join(others)}.")
+    elif others is None:
+        print(NO_MAIN_LINE)
     print(f"The person attests them all, each with its sentence, by one command run in {root}: "
           f"{command_for_all(root)}")
     return 0
@@ -536,6 +554,13 @@ def attest_all(start: Path) -> int:
                 and v.split_attestation(text)[0] == v.split_attestation(head)[0]):
             # Attested since with this sentence: committed, or written by a run of this command
             # whose commit git refused, which this one commits.
+            # The text it covers checked as for the others: a stamp this command did not write,
+            # over a text changed since the proposal, is not committed in the person's name.
+            if fingerprint(head, rel) != (entry or {}).get("text"):
+                problems.append(f"{rel}: its text changed after it was proposed, and the sentence "
+                                "covers the text the proposal printed. The session prints it "
+                                "again and proposes it again.")
+                continue
             (done if text == head else written).append(rel)
             continue
         try:
@@ -563,9 +588,18 @@ def attest_all(start: Path) -> int:
                    "more, forgets them all with `attest.py --clear` and proposes those of the "
                    "message in front of you.")
     stamp = now_stamp()
+    stamped: list[str] = []
     for rel, text, _, scope in ready:
-        said_written(rel, text, write_stamp(root, rel, text, stamp, scope),
-                     content_commit(repo, rel))
+        try:
+            new_text = write_stamp(root, rel, text, stamp, scope)
+        except OSError as e:
+            v.refuse(f"{rel} could not be written ({e}). "
+                     + (f"Stamped already, and not committed: {', '.join(stamped)}. "
+                        if stamped else "")
+                     + "The proposals stay: once the file writes, `--all` again attests the rest "
+                       "and commits them all.")
+        stamped.append(rel)
+        said_written(rel, text, new_text, content_commit(repo, rel))
     if done:
         print(f"Attested already with the sentence proposed, and committed: {', '.join(done)}.")
     if written:
@@ -574,7 +608,9 @@ def attest_all(start: Path) -> int:
     repo.close()
     if ready or written:
         repo = repository(root)
-        commit_attestations(root, repo)
+        commit_attestations(root, repo, only={rel for rel, _, _, _ in ready} | set(written),
+                            kept=" The stamps stay written in the documents and the proposals "
+                                 "stay: once git accepts the commit, `--all` again commits them.")
         repo.close()
     path.unlink(missing_ok=True)
     repo = repository(root)
@@ -584,6 +620,8 @@ def attest_all(start: Path) -> int:
         print("Changed on this branch since it left the main line, living, and not attested "
               f"here: {', '.join(others)}. Where one owes a reading -- `LC006` names it --, the "
               "session proposes it, and this command attests it.")
+    elif others is None:
+        print(NO_MAIN_LINE)
     return 0
 
 
