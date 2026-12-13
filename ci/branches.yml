@@ -18,7 +18,8 @@
 # the main line outside a pull request, or a merge that produced text neither side had, opens
 # an issue. In the additive mode so does whatever reached the main line other than by the join
 # of somebody who holds `join` on the areas it writes -- a pull request included -- and rules, or
-# what is under `.github/`, changed by somebody who does not hold `administer`: the roles of
+# what is under `.github/` or, from 4.18.0, the commands of `.framework/consult.yaml`, changed by
+# somebody who does not hold `administer`: the roles of
 # `.framework/work.yaml` before the commit, `roles` where that commit pins 4.14.0 or later, or no
 # version that reads, and `admins` and `deputies` read as the built-in roles otherwise, as
 # `skills/audit/scripts/work.py` reads them; and, where it pins 4.16.0 or later, or no version
@@ -340,8 +341,11 @@ jobs:
           # one with `"`, `\` or a control character -- read without its quotes; a file moved,
           # listed at both its names (`--no-renames`). Five named of each list, and how many more.
           files = [n[1:-1] if len(n) > 1 and n[0] == n[-1] == '"' else n for n in lines(changed)]
+          # And, from 4.18.0, `.framework/consult.yaml`: the commands `consult` runs on the
+          # machine of everyone who takes questions to a team outside the project.
           rules = sorted(set(files) & {".framework/work.yaml", "framework.yaml",
-                                       ".framework/expected-findings.yaml"})
+                                       ".framework/expected-findings.yaml",
+                                       ".framework/consult.yaml"})
           annotated = sorted(f for f in files
                              if re.fullmatch(r"products/[^/]+/expected-findings\.yaml", f))
           rules += annotated[:5] + (
@@ -353,8 +357,9 @@ jobs:
           if additive and by and rules and not set(by) & admins:
               print(f"- `{sha}` changes {', '.join(rules)} in a join by {', '.join(by)}, who does "
                     "not hold `administer`: the people and their roles, the framework's version, "
-                    "the expected findings and what is under `.github/`, the workflows among it, "
-                    "are changed by whoever holds it only.")
+                    "the expected findings, the commands of a team outside the project and what "
+                    "is under `.github/`, the workflows among it, are changed by whoever holds "
+                    "it only.")
           JOIN
             # The tree after this commit, validated whole and against the main line before it,
             # and the tree before it, so that only what this commit brought is said: a new error

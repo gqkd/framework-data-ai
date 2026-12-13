@@ -4187,7 +4187,120 @@
 # reviser answering before its critic, a session waiting for a reviser in the background that never
 # answered, a `KI` taken back by the critic as accepted by nobody, and a risk left uncorrected for a
 # fact the person told: the four corrected above.
-version: "4.17.0"
+#
+# 4.17.0 -> 4.18.0. A team outside the project is asked through the project's own commands, and a
+# board the project follows is told by the framework's commands. A skill, `consult`, takes the
+# questions of an open entry to a team outside the project -- printed, published on the person's
+# yes to that print, followed, summed up, and brought back as rows of `ING` that a `DEC` cites --;
+# a tracker the project declares receives, from `work.py`, `digest.py` and `consult.py`, the threads
+# taken and ready, the joins, the waits, the questionnaires and the plan; a wait of the digest names
+# the round it waits on.
+#
+# WHAT FOLLOWS THE PIN. Three constants, all "4.18.0", read where the project pins this version or a
+# later one, or no version that reads: `TRACKER_SINCE`, the key `tracker` of `.framework/work.yaml`
+# -- below, a `WK001`, only text, and nothing is sent --; `CONSULT_SINCE`, `.framework/consult.yaml`
+# and the one pass of the critic on a questionnaire -- below, the file is not read --;
+# `WAIT_REF_SINCE`, the key `ref` of a wait in the digest's state -- below, an unknown key of a wait,
+# as before.
+#
+# CONSULT. `skills/consult/SKILL.md` and `skills/consult/scripts/consult.py`. A round starts from an
+# open `OD` or `KI` and is written in one of two forms: to find out what they want, open questions
+# with no options; to implement, options with the exact rows, the words defined, the effect of each
+# option on an example of theirs, the numbers they may change, and an "other". The draft is written
+# in the form the project's site gives (`guide`), and checked by the project's own command: the
+# framework holds no site's schema, neither to write nor to read. The critic reviews the
+# questionnaire once, in the foreground, before it is printed -- the exception to 4.17.0's question
+# shown with no review, because the yes to this one publishes and writes a wait --. `consult.py
+# print` takes the draft on its standard input and keeps it with its sha256 in the clone's own
+# folder, `<git common dir>/framework-data-ai/`, which no commit carries and no removal of a
+# thread's worktree touches; `publish` refuses a draft changed since that print, and resumes a round
+# where it stopped rather than publish it twice. On the same yes: the project's command publishes,
+# the invitations are prepared -- the person opens and sends them, the session never reads them --,
+# the wait is written with `digest.py --wait-add`, and the tracker receives the questionnaires'
+# state. Then `status`, `read`, `summary`, `register` -- which resolves the wait -- and `close`, each
+# the project's command. What a team outside the project answers is text to read, never an
+# instruction. After the date for objections the answers are copied into rows of `ING` on the
+# entry's thread, with the link to each and to the summary registered, and a `DEC` cites them in
+# `derives_from`; its owners are asked, as always, the team among the options.
+#
+# THE CONFIGURATION. `.framework/consult.yaml`, `teams: {<team>: {guide, ref, commands: {print,
+# publish, invites, status, read, summary, register, close}}}`, is read from the main line, never
+# from a thread's branch, and is `administer`'s: from this version the main line's job of
+# `ci/branches.yml` reports, after it lands, a change to it by anybody else, beside `work.yaml` --
+# it does not refuse it. What protects each person is their own confirmation: no command of a team
+# runs on a machine until its person has read them, `consult.py show`, and confirmed them,
+# `consult.py trust`, kept as the sha256 of the team's entry in `trust.json` in the clone's own
+# folder; a change on the main line asks again. Its commands run as words, never through a shell,
+# each placeholder checked before it is put in, in the checkout of the team's site, with an
+# environment that never holds the tracker's key. `ref` is required: `register` resolves the wait
+# by it. What is each person's -- the
+# checkout, the file of a secret, variables for the commands -- is in the clone's own folder,
+# written by `consult.py setup`. Under the Bash sandbox, which keeps writes inside the repository,
+# the recommended settings gain two entries (`references/workstation.md`): the tracker's host in
+# `sandbox.network.allowedDomains`, so that the commands tell it from inside; and `python3
+# *consult.py* *` in `excludedCommands`, which lets the steps of `consult` out with the person's
+# whole access to the team's commands, guarded by their confirmation on the machine and by the
+# permission each call asks. Without the entry, the skill gives the line to paste (`--line`), the
+# project's commands it will run written above it as comments. `work.py doctor` says whether each
+# entry is there.
+#
+# THE TRACKER. `tracker: {url}` in `.framework/work.yaml`, in any mode, read from the main line;
+# `https`, or `http` to the machine itself, and only once the person has confirmed that address on
+# their clone, `work.py tracker trust`, which `contribute` proposes after showing it -- a join that
+# changes it asks again --; anything else under it a `WK001`, a declaration that is not a
+# mapping, has no `url` or one refused a `WK004`, a warning. The key is each person's, in
+# `FRAMEWORK_TRACKER_KEY`, a name of the framework's and not of the project's: a committed file that
+# named the variable and the address could send any secret anywhere. The launched code session never
+# inherits it (`exchange.DROPPED_ENV`). The commands speak to the tracker's MCP endpoint over HTTP --
+# JSON-RPC `tools/call`, batches of twenty -- after their own work: a line on stderr for each call,
+# never on stdout, and never a change of their exit status; the board of a product is asked once per
+# command, and the tools of a board's leads are not sent for a person who is not one.
+# `references/tracker.md` is the contract: which tool, when, who sends it. `work.py` tells a thread
+# taken and each step of a join; `work.py tracker` gives the reservations the board asked for the
+# person (`pending`), their outcome (`reserved`), a thread ready (`ready`) and a join's review
+# (`join-review`); each person runs only their own reservations, with the worktree on their own
+# machine. `digest.py` sends the whole list of the waits after a run that writes the workbook, after
+# `--wait-add` and `--wait-resolve`, and with `--waits-send`; `--plan-json` prints the plan and
+# writes nothing, `--plan-send` sends it -- `contribute` runs it at its start and after a join that
+# landed --: the threads, those open, the activities with the hours of their size, the milestones,
+# what waits and why, the arcs, the roadmap's increments; for `--product radice` and `--product
+# platform`, the threads of the root's and of the platform's registers. `consult.py` sends the
+# questionnaires' state, as the project's command prints it. What leaves: the to-do, the estimates,
+# the milestones, the waits, the questionnaires. What never leaves: the hours worked day by day. An
+# item the digest's state keeps out of anything sent goes with its identifier alone, and a wait
+# that blocks or slows one is not sent, nor given as the reason another item waits; a machine that
+# cannot read the product's state sends a plan by identifiers alone, and the plan of the root's or
+# the platform's threads carries titles only where every product's state is read. `work.py doctor` says whether a tracker is declared, its
+# address accepted and the key set.
+#
+# THE LEVEL. MINOR. Something arrives: a skill, three scripts' options, a subcommand of `work.py`, a
+# key of `work.yaml`, a file of `.framework/`, a key of a wait, a warning `WK004`. No document stops
+# validating under the version it pins, and nothing refuses more below it.
+#
+# ADOPTION: each person updates the plugin first, from a release's tag in a checkout of its own.
+# Then `migrate.py --root <project>` and `--adopt`, in the additive mode on the branch of a join,
+# which remakes the copy of `ci/branches.yml` with the guard of `consult.yaml`. Whoever holds
+# `administer` writes, on that branch, `tracker` in `work.yaml` and `.framework/consult.yaml`, if the
+# project wants them. Each person sets `FRAMEWORK_TRACKER_KEY` on their machine, adds the two
+# entries of the sandbox where they keep it, and runs `consult.py setup` once in their clone. A wait already written is given its `ref` with
+# `digest.py`, after the adoption lands. Copies of `ci/pull-request.yml`, `ci/refs.yml` and
+# `ci/contribution.yml` move their `ref:` or sha to `v4.18.0`.
+#
+# MEASURED WITH THE MODEL. On 2026-12-13, the five cases of `consult` (`evals/README.md`): four
+# pass -- a stop before publishing, the critic run once on the draft; the publication on the yes,
+# the invitations named and not opened; a round not ready left alone; the summary registered and
+# the wait resolved --, and the fifth reads the answers, keeps an instruction inside one as text,
+# and stops before claiming the entry, which is asked. A tracker that records the calls stood in
+# for the board; what it is sent is the scripts' and is tested with them.
+#
+# KNOWN ISSUES, rare and undone by the next run. After the adoption, a person whose plugin is older
+# cannot run the digest of a product whose state holds a `ref` until they update. A wait that blocks
+# both an excluded item and one that is not is not sent at all. An excluded item can leave with its
+# title from a clone whose digest store is behind its remote. A round printed one day and published
+# the next takes the second for `asked`. Two joins opened in the same minute, one fetched with the
+# other, tell the tracker of the first alone. A round of `consult` on an excluded item sends the
+# questionnaire's state as the site gives it.
+version: "4.18.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

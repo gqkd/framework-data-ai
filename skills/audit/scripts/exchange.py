@@ -624,9 +624,12 @@ CLAUDE_VAR = "FRAMEWORK_DATA_AI_CLAUDE"
 # any command it runs, would speak to the session that launched it, or to the others of the
 # machine, as that session. The names are Claude Code's, read in its 2.1.346, where
 # `CLAUDE_CODE_CHILD_` begins more than one: by prefix, those and any it adds.
+# And the person's key to the tracker the project declares (4.18.0, `tracker.ENV_KEY`): the code
+# session tells the tracker nothing, and a command it runs would tell it as the person.
 DROPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
                "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
-               "CLAUDECODE", "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID")
+               "CLAUDECODE", "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID",
+               "FRAMEWORK_TRACKER_KEY")
 DROPPED_PREFIXES = ("CLAUDE_CODE_MESSAGING_", "CLAUDE_CODE_CHILD_")
 # Nor does the code session send or take a message of another session's (4.16.1): its tools to
 # send and to list the sessions denied, by their bare names, which Claude Code's rules take for

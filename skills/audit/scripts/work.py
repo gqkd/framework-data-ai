@@ -27,6 +27,10 @@ what, release a claim, and bring a branch up to date with the main line.
     python3 work.py --root . join --drop THREAD --who "Admin" [--drop-act DEC-012]  # from 4.16.0
     python3 work.py --root . meetings [--out <scratchpad>]            # at a join, offline
     python3 work.py --root . doctor [--who "Name"]                    # read only: this machine
+    python3 work.py --root . tracker pending --who "Name"             # from 4.18.0: a tracker
+    python3 work.py --root . tracker reserved --thread beta-od-042 --ok [--board B]
+    python3 work.py --root . tracker ready --thread beta-od-042
+    python3 work.py --root . tracker join-review [--join 2] [--who "Admin"]
 
 ONE PIECE OF WORK, ONE BRANCH, ONE PULL REQUEST, for everybody who writes the documentation,
 the person who owns it included. A session that already ran beside two others on one working
@@ -224,6 +228,7 @@ import types
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
+from urllib.parse import urlsplit
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import validate as v  # noqa: E402  (the validator's helpers, not its main)
@@ -231,6 +236,7 @@ import todo as T  # noqa: E402  (the threads, computed as the to-do computes the
 
 B = v._branches
 S = importlib.import_module(f"{v._CORE_NAME}.strict_yaml")
+TR = importlib.import_module(f"{v._CORE_NAME}.tracker")
 E = v._effects
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 # Git's own words are read below -- a refusal, a lease that failed -- so git speaks one language.
@@ -520,6 +526,8 @@ def _computed_thread(p: Project, name: str) -> dict:
                      "on the same code waits for it.")
         v.refuse(f"{name} is not a thread the to-do computes now. The threads to take: "
                  f"{', '.join(t['name'] for t in r.get('threads', [])) or 'none'}.")
+    # The titles of its elements, for the tracker (`_tell_taken`).
+    found["titles"] = {i: r["tree"].titles.get(i, "") for n in found["nodes"] for i in n.ids}
     return found
 
 
@@ -545,6 +553,218 @@ def _main_areas(p: Project, ident: str) -> frozenset:
     arts = p.view(p.base).arts
     tree = T.Tree(arts, p.registry)
     return T.element_areas(tree, ident, B.side_at(p.root, p.base, arts))
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# the tracker (4.18.0)
+#
+# Where the main line declares `tracker` and pins 4.18.0 or later, or no version that reads
+# (`v.TRACKER_SINCE`, `src/framework_data_ai/tracker.py`), the commands that change what the
+# tracker's board shows tell it, after their own work: `open --thread`, a thread taken; `join`, a
+# join opened, `--merge` landed, `--abandon` abandoned. What `contribute` knows and no command
+# does -- a reservation the tracker asked for, done or refused; a thread pushed and ready; a join
+# whose review starts -- it tells with `work.py tracker`. Never a reason to stop: a tracker that
+# does not answer, refuses or is not declared is a line on stderr, and the exit status is the
+# command's own.
+
+
+def _tracker_on(p: "Project") -> bool:
+    """Whether the main line declares a tracker read at its pin: cheap, no network, so that a
+    command reads what it would send only where something is sent."""
+    try:
+        return (TR.at_main(p.root, B.WORK, p.base).get("tracker") is not None
+                and TR.holds(TR.at_main(p.root, "framework.yaml", p.base).get("framework_version")))
+    except Exception:  # noqa: BLE001 -- never a reason to stop
+        return False
+
+
+def _connect(p: "Project", quiet: bool = False):
+    """The tracker of this command's main line, `p.base`, named by `p.remote`."""
+    return TR.connect(p.root, quiet=quiet, base=p.base, remote=p.remote)
+
+
+def _tell(p: "Project", build, products) -> list[dict]:
+    """Send what `build(repo)` gives -- a list of `(tool, arguments)` -- for each of `products`,
+    or once for none; never raising, never on stdout."""
+    try:
+        t = _connect(p)
+        if t is None:
+            return []
+        out: list[dict] = []
+        for product in (sorted(products) if products else [None]):
+            out += t.send(build(t.repo), product)
+        return out
+    except Exception as e:  # noqa: BLE001 -- the tracker never changes a command's outcome
+        print(f"tracker: not sent ({type(e).__name__}: {e})", file=sys.stderr)
+        return []
+
+
+def _product_folders(p: "Project") -> list[str]:
+    """The products of the main line, by their folders under `products/`."""
+    r = git(p.root, "ls-tree", "-d", "--name-only", f"{p.base}:{B.prefix(p.root)}products",
+            check=False)
+    return sorted(x.strip() for x in r.stdout.splitlines() if x.strip()) if r.returncode == 0 \
+        else []
+
+
+def _thread_products(p: "Project", name: str, thread: dict | None = None) -> list[str]:
+    """The products whose boards follow the thread `name`: the product its name starts with --
+    a thread is named after its first element's home --; for a thread of the root or the
+    platform, the products of its areas, else of its elements; else those `open` recorded in this
+    clone when it took the thread."""
+    folders = _product_folders(p)
+    named = [f for f in folders if name.startswith(f + "-")]
+    if named:
+        return [max(named, key=len)]
+    if thread is not None:
+        found = {a[len(B.AREA_PRODUCT):] for a in thread.get("areas") or ()
+                 if a.startswith(B.AREA_PRODUCT)}
+        if not found:
+            found = {str(x) for n in thread.get("nodes") or () for x in (n.products or ())}
+        return sorted(f for f in found if f in folders)
+    try:
+        record = json.loads((TR.local_dir(p.root) / "tracker-threads.json").read_text())
+        return [f for f in record.get(name, []) if f in folders]
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def _record_products(p: "Project", name: str, products: list[str]) -> None:
+    """What `open` sent a thread to, kept in the clone for `tracker ready` and `reserved`."""
+    try:
+        path = TR.local_dir(p.root) / "tracker-threads.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        try:
+            record = json.loads(path.read_text())
+        except (OSError, ValueError):
+            record = {}
+        record[name] = products
+        path.write_text(json.dumps(record, indent=1, sort_keys=True) + "\n")
+    except OSError:
+        pass
+
+
+def _digest_state(p: "Project", product: str) -> dict | None:
+    """The digest's state of `product` as this machine's store holds it (`_meta/digest/`, beside
+    the main checkout or this one), or None where there is none that reads. Read as it is: the
+    digest brings the store up to date, not this."""
+    tops = [p.root]
+    common = git(p.root, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False)
+    if common.returncode == 0 and common.stdout.strip():
+        tops.append(Path(common.stdout.strip()).parent)
+    for top in tops:
+        f = top / B.prefix(p.root) / "_meta" / "digest" / f"state-{product}.yaml"
+        try:
+            data = v.yaml.safe_load(f.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, v.yaml.YAMLError):
+            continue
+        if isinstance(data, dict):
+            return data
+    return None
+
+
+def _titles_that_leave(p: "Project", thread: dict) -> set[str]:
+    """The elements of `thread` whose title may go to the tracker: those of a product whose
+    digest state this machine reads and does not keep them out (`excluded`). Where it reads none
+    -- no store, a product without its state, an element of the root or the platform -- the
+    element goes by its id alone: a title once on a board is not taken back."""
+    folders = set(_product_folders(p))
+    states: dict[str, dict | None] = {}
+    out: set[str] = set()
+    for n in thread["nodes"]:
+        if n.home not in folders:
+            continue
+        if n.home not in states:
+            states[n.home] = _digest_state(p, n.home)
+        state = states[n.home]
+        if state is None:
+            continue
+        items = state.get("items") if isinstance(state.get("items"), dict) else {}
+        out |= {i for i in n.ids
+                if not (isinstance(items.get(i), dict) and items[i].get("excluded"))}
+    return out
+
+
+def _tell_taken(p: "Project", name: str, thread: dict, who: str, branch: str,
+                resume: bool) -> None:
+    """`framework_thread_taken`, after `open --thread`: the thread, who, the branch, what taking
+    it wanted and its elements -- by their id alone where `_titles_that_leave` does not let the
+    title go."""
+    if not _tracker_on(p):
+        return
+    products = _thread_products(p, name, thread)
+    _record_products(p, name, products)
+    leave = _titles_that_leave(p, thread)
+    titles = thread.get("titles") or {}
+    nodes = [{"id": i, **({"title": titles[i]} if titles.get(i) and i in leave else {})}
+             for n in thread["nodes"] for i in n.ids]
+    shown = next((x["title"] for x in nodes if x.get("title")), None)
+    effects = 0
+    if resume:
+        try:
+            effects = len(T.effects_on(p.root, f"refs/remotes/{p.remote}/{branch}"))
+        except Exception:  # noqa: BLE001
+            effects = 0
+    _tell(p, lambda repo: [("framework_thread_taken", {
+        "thread": name, "who": who, "branch": branch, "needs": T.needs(thread),
+        "nodes": nodes, "effects": effects, **({"title": shown} if shown else {})})], products)
+
+
+def _join_named(p: "Project", branch: str) -> tuple[str, list[str]]:
+    """A join's name as the tracker knows it, and the threads its line merged, by their names:
+    the parking branches left out, which are no threads."""
+    name = branch[len(p.prefix):] if branch.startswith(p.prefix) else branch
+    threads: dict[str, None] = {}
+    # The local branch, where the join merged its threads before pushing, and the remote's.
+    for ref in (f"refs/heads/{branch}", f"refs/remotes/{p.remote}/{branch}"):
+        if git(p.root, "rev-parse", "--verify", "-q", ref, check=False).returncode == 0:
+            try:
+                for x, _ in _joined(p, ref):
+                    threads[x[len(p.prefix):] if x.startswith(p.prefix) else x] = None
+            except Exception:  # noqa: BLE001
+                pass
+    # A parking branch is no thread, and no board shows it.
+    return name, [x for x in threads if not x.startswith(B.PARKING)]
+
+
+def _join_before(p: "Project", which: int | None, who: str, step: str):
+    """The join a step is about to land, close or abandon, read before it does -- after it, its
+    branch may be gone --: its name, its threads and its branch. None where no tracker is
+    declared or the step would refuse anyway."""
+    if not _tracker_on(p):
+        return None
+    try:
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            branch = _the_join(p, which, step, who).branch
+            tip = next((s for s in (git(p.root, "rev-parse", "--verify", "-q",
+                                        f"{ref}^{{commit}}", check=False).stdout.strip()
+                                    for ref in (f"refs/remotes/{p.remote}/{branch}",
+                                                f"refs/heads/{branch}")) if s), "")
+            return (*_join_named(p, branch), branch, tip)
+    except (SystemExit, Exception):  # noqa: BLE001
+        return None
+
+
+def _tip_landed(p: "Project", tip: str) -> bool:
+    """Whether the main line holds `tip`, the join's branch as it was before the step: landed,
+    whatever the step said after -- a thread kept, a branch not deleted."""
+    return bool(tip) and git(p.root, "merge-base", "--is-ancestor", tip, p.base,
+                             check=False).returncode == 0
+
+
+def _tell_join(p: "Project", told, state: str, who: str) -> None:
+    if not told:
+        return
+    name, threads = told[0], told[1]
+    _tell(p, lambda repo: [("framework_join", {"join": name, "repo": repo, "state": state,
+                                               "threads": threads, "who": who})], None)
+
+
+def _joins_opened(p: "Project", before: set, who: str) -> None:
+    """`open` for each join that `who` opened since `before`, the joins open then."""
+    for branch, j in sorted(_open_joins(p).items()):
+        if branch not in before and j.who == who:
+            _tell_join(p, _join_named(p, branch), "open", who)
 
 
 def cmd_open(p: Project, args) -> int:
@@ -808,6 +1028,8 @@ def cmd_open(p: Project, args) -> int:
         say(f"Worktree: {path / where if where else path}. Open the session there: the main "
             "checkout stays on the main line, and nothing is written in it.")
     say("Reserve every new number from the branch before writing it: work.py reserve <PREFIX>")
+    if additive and args.thread:
+        _tell_taken(p, args.thread, thread, who, branch, resume)
     return 0
 
 
@@ -4543,6 +4765,11 @@ SANDBOX_EXCLUDED = ("python3 *work.py* reserve *", "python3 *work.py* renumber *
 # From 4.13.0 the third: every call of `exchange.py code`, whose first call creates the code
 # session's worktree beside the code repository and whose `--launch` starts it (trial of 9/11).
 CODE_EXCLUDED = "python3 *exchange.py* code *"
+# From 4.18.0 the fourth, by the owner's choice: every call of `consult.py`, whose steps run the
+# commands of a team's site -- in its checkout, outside the repository -- on the person's yes, and
+# only once the person confirmed them on this machine (`consult.py trust`). Let out, they have the
+# person's whole access; left in, each step is a line to paste.
+CONSULT_EXCLUDED = "python3 *consult.py* *"
 CASCADE = "join: the cascade of "      # the subject of a cascade's commit of its own (step 2)
 # From `v.PARTIAL_LANDING_SINCE`, the commits `join --corrections` and `join --drop-act` make on a
 # join's line, and the lines their bodies carry. No subject starts with `CASCADE`: `meetings`
@@ -6717,7 +6944,11 @@ def cmd_join(p: Project, args) -> int:
         for flag in ("merged", "merged_elsewhere"):
             setattr(args, flag, {x if x.startswith(p.prefix) else p.prefix + x
                                  for x in getattr(args, flag) or []})
-        return _join_resume(p, who, args, roles)
+        before = set(_open_joins(p)) if _tracker_on(p) else None
+        done = _join_resume(p, who, args, roles)
+        if done == 0 and before is not None:
+            _joins_opened(p, before, who)
+        return done
     # A thread left out of the open join (4.16.0, Q6): the resume built, the join abandoned and
     # the resume opened, so it fetches and pushes, `--drop-act` with it included.
     if getattr(args, "drop", None):
@@ -6735,7 +6966,15 @@ def cmd_join(p: Project, args) -> int:
         for flag in ("merged", "merged_elsewhere"):
             setattr(args, flag, {x if x.startswith(p.prefix) else p.prefix + x
                                  for x in getattr(args, flag) or []})
-        return _join_leave(p, who, args, roles)
+        # The tracker (4.18.0): the join left is abandoned, its resume opened.
+        left = _join_before(p, getattr(args, "which", None), who, "--drop")
+        before = set(_open_joins(p)) if left else None
+        done = _join_leave(p, who, args, roles)
+        if done == 0 and left:
+            if left[2] not in _open_joins(p):
+                _tell_join(p, left, "abandoned", who)
+            _joins_opened(p, before, who)
+        return done
     # The two steps of the review that work on the join's copy alone: no fetch, no push, so that
     # under the sandbox they are the session's (`v.PARTIAL_LANDING_SINCE`).
     local = getattr(args, "corrections", False) or getattr(args, "drop_act", None)
@@ -6766,10 +7005,24 @@ def cmd_join(p: Project, args) -> int:
     for flag, step in (("merge", _join_merge), ("close", _join_close),
                        ("abandon", _join_abandon)):
         if getattr(args, flag):
-            return step(p, who, which)
+            # The tracker (4.18.0): the join landed or abandoned, read before the step, after
+            # which its branch may be gone; told only once the step did its work.
+            told = _join_before(p, which, who, f"--{flag}")
+            done = step(p, who, which)
+            if told and flag == "abandon" and done == 0:
+                _tell_join(p, told, "abandoned", who)
+            elif told and flag != "abandon" and _tip_landed(p, told[3]):
+                # Landed, whatever the step said after: a `--close` finishing one, or a `--merge`
+                # whose close kept a thread.
+                _tell_join(p, told, "landed", who)
+            return done
     if getattr(args, "widen", None) and not args.threads and not args.no_threads:
         return _join_widen(p, who, args, roles)
-    return _join_start(p, who, args, roles)
+    before = set(_open_joins(p)) if _tracker_on(p) else None
+    done = _join_start(p, who, args, roles)
+    if done == 0 and before is not None:
+        _joins_opened(p, before, who)
+    return done
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -7585,6 +7838,133 @@ def plugin_folder(folder: Path) -> str | None:
     return " and ".join(said) if said else None
 
 
+def cmd_tracker(p: Project, args) -> int:
+    """What `contribute` tells the tracker and no command knows, from 4.18.0 where the main line
+    declares one (`v.TRACKER_SINCE`): `pending`, the reservations it asked for the person, as
+    JSON on stdout for the skill; `reserved`, one of them done or refused; `ready`, a thread
+    pushed and ready; `join-review`, the review of a join starting; `trust`, the address the main
+    line declares confirmed on this machine, once the person has seen it -- the key goes to no
+    other (`tracker.connect`). Each line of what was sent goes to stderr, and the exit status is 0
+    whatever the tracker said or did: it never stops the work. Where no tracker is declared,
+    `pending` is an empty list and the others send nothing.
+
+    What `pending` gives is the tracker's, and the skill writes it into a command line: an entry
+    with a thread named as the to-do names threads and a board id of letters, digits and `-_.:`
+    is given, with those keys alone and `who` the person `--who` names -- the tracker gave only
+    the reservations asked for the key's owner (`mine`), whatever name it holds for them, and a
+    name that differs is said, not a reason to leave the entry out; any other entry is left out,
+    and said."""
+    act = args.action
+    if act in ("reserved", "ready") and not args.thread:
+        v.refuse(f"`tracker {act}` wants `--thread <name>`, the thread as the to-do names it.")
+    if args.thread and not SLUG.match(args.thread):
+        v.refuse(f"`--thread {args.thread}`: lower case letters, digits and dashes.")
+    if act == "pending" and not args.who:
+        v.refuse("`tracker pending` wants `--who \"<name>\"`: the reservations given are those "
+                 "asked for the person you work for, and no one else's.")
+    if act == "reserved" and bool(args.ok) == bool(args.error):
+        v.refuse("`tracker reserved` says the reservation done, `--ok` with its `--branch`, or "
+                 "refused, `--error \"<why, in plain words>\"`: one of the two.")
+    if act != "reserved" and (args.ok or args.error or args.branch or args.board):
+        v.refuse("`--ok`, `--error`, `--branch` and `--board` go with `tracker reserved`.")
+    if act != "join-review" and args.which is not None:
+        v.refuse("`--join` goes with `tracker join-review`.")
+    if act == "trust":
+        return _tracker_trust(p)
+    try:
+        return _tracker_step(p, args, act)
+    except Exception as e:  # noqa: BLE001 -- the tracker never stops the work
+        print(f"tracker: not sent ({type(e).__name__}: {e})", file=sys.stderr)
+        if act == "pending":
+            print(json.dumps({"pending": []}))
+        return 0
+
+
+BOARD_ID = re.compile(r"^[A-Za-z0-9_.:-]{1,100}$")
+
+
+def _tracker_trust(p: Project) -> int:
+    """Confirm on this machine the tracker's address the main line declares: the session shows
+    it to the person first, and runs this on their yes."""
+    url = TR.declared_url(p.root, p.base) if _tracker_on(p) else None
+    if not url:
+        print(f"tracker: no tracker declared on {p.base}, at a version that reads it: nothing to "
+              "confirm", file=sys.stderr)
+        return 0
+    why = TR.valid_url(url)
+    if why:
+        v.refuse(f"`tracker.url` {url}: {why}. Not confirmed.")
+    path = TR.confirm(p.root, tracker_url=url)
+    print(f"the tracker at {url} confirmed on this machine ({path})")
+    return 0
+
+
+def _tracker_step(p: Project, args, act: str) -> int:
+    if not _tracker_on(p):
+        print(f"tracker: no tracker declared on {p.base}, at a version that reads it: nothing "
+              "sent", file=sys.stderr)
+        if act == "pending":
+            print(json.dumps({"pending": []}))
+        return 0
+    t = _connect(p)
+    if t is None:
+        if act == "pending":
+            print(json.dumps({"pending": []}))
+        return 0
+    if act == "pending":
+        who = p.who(args.who)
+        got = t.send([("framework_pending_reservations", {"repo": t.repo, "mine": True})])
+        res = got[0].get("result") if got and got[0]["ok"] else None
+        listed = res.get("pending") if isinstance(res, dict) else res
+        kept, left = [], 0
+        for e in listed if isinstance(listed, list) else []:
+            if (isinstance(e, dict) and isinstance(e.get("thread"), str)
+                    and SLUG.match(e["thread"]) and len(e["thread"]) <= 100
+                    and isinstance(e.get("boardId"), str) and BOARD_ID.match(e["boardId"])):
+                if e.get("who") not in (None, who):
+                    t.say(f"the tracker names {e.get('who')!r} for {e['thread']}, asked for this "
+                          f"key's owner: reserved as {who}. Where the two names should agree: on "
+                          "the board, the name it links to the framework's people, which a lead "
+                          "of the board changes; or the name in work.yaml, if that one is wrong")
+                kept.append({"boardId": e["boardId"], "thread": e["thread"], "who": who})
+            else:
+                left += 1
+        if left:
+            t.say(f"{left} reservation(s) left out: a thread or a board not named as the "
+                  "framework names them")
+        print(json.dumps({"pending": kept}, ensure_ascii=False, indent=1))
+        return 0
+    if act == "join-review":
+        with contextlib.redirect_stdout(io.StringIO()):
+            join = _the_join(p, args.which, "join-review", args.who or "")
+        name, threads = _join_named(p, join.branch)
+        t.send([("framework_join", {"join": name, "repo": t.repo, "state": "review",
+                                    "threads": threads, **({"who": args.who} if args.who else {})})])
+        return 0
+    if act == "reserved":
+        result = {"thread": args.thread, "ok": bool(args.ok),
+                  **({"branch": args.branch or p.prefix + args.thread} if args.ok else
+                     {"error": args.error})}
+        if args.board:
+            if not BOARD_ID.match(args.board):
+                t.say(f"`--board {args.board}` is not a board's id: nothing sent")
+                return 0
+            for o in t.rpc([("framework_reservation_result", {"boardId": args.board, **result})]):
+                t.say(f"{o['tool']} {'sent' if o['ok'] else 'not sent: ' + o['error']}")
+            return 0
+        calls = [("framework_reservation_result", result)]
+    else:
+        calls = [("framework_thread_ready", {"thread": args.thread})]
+    products = list(args.product or []) or _thread_products(p, args.thread)
+    if not products:
+        t.say(f"{args.thread} names no product, and this clone did not take it: give "
+              "`--product <folder>` for each board that follows it. Nothing sent.")
+        return 0
+    for product in products:
+        t.send(calls, product)
+    return 0
+
+
 def cmd_doctor(p: Project, args) -> int:
     """What this machine has of what `references/workstation.md` asks: read only and offline.
 
@@ -7700,16 +8080,47 @@ def cmd_doctor(p: Project, args) -> int:
                 if method else f"note  no `merge_method` in {B.WORK}: a join merges the code the "
                 "one way its repository admits, or asks whoever runs the join once")
 
+    # The tracker (4.18.0): what the main line declares, whether its address is one the framework
+    # sends a key to, and whether this machine holds the key. No network: whether the tracker
+    # answers, each command says when it tells it.
+    declared = TR.at_main(p.root, B.WORK, p.base).get("tracker") if p.declares_work else None
+    tracker_host = None
+    if declared is not None:
+        if not TR.holds(TR.at_main(p.root, "framework.yaml", p.base).get("framework_version")):
+            say(f"note  `tracker` in {B.WORK} on the main line is read from {v.TRACKER_SINCE} "
+                "pinned: until the project declares it, nothing is told to it")
+        else:
+            url = declared.get("url") if isinstance(declared, dict) else None
+            why = TR.valid_url(url) if url else "it gives no `url`"
+            has_key = bool(os.environ.get(TR.ENV_KEY, "").strip())
+            confirmed = TR.trusted(p.root).get("tracker_url") == str(url) if url else False
+            line(why is None and has_key and confirmed,
+                 f"the tracker of {B.WORK}: " + (f"its address refused, {why}" if why else
+                                                 f"{url}")
+                 + ("" if why else "; " + ("confirmed on this machine" if confirmed else
+                                           "not confirmed on this machine, `work.py tracker "
+                                           "trust` once the person has seen it"))
+                 + ("; " + (f"{TR.ENV_KEY} is set" if has_key else
+                            f"{TR.ENV_KEY} is not set, so the commands tell it nothing"))
+                 + ". Under the Bash sandbox the commands reach it only where the person's "
+                 "settings let its host through, which the framework does not set "
+                 "(references/workstation.md)", needed=False)
+            tracker_host = urlsplit(str(url)).hostname if url and not why else None
     # The settings files: the sandbox and the bypass mode, recommended and not required.
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     found: dict[str, tuple[object, Path]] = {}
     excluded: dict[str, Path] = {}       # a list, which every settings file adds to
+    domains: set[str] = set()            # `sandbox.network.allowedDomains`, every file's
+    keyed: list[Path] = []               # the settings whose `env` holds the tracker's key
     for f in (config / "settings.json", top / ".claude" / "settings.json",
               top / ".claude" / "settings.local.json"):      # later ones win, as in Claude Code
         try:
             data = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        env_block = data.get("env") if isinstance(data, dict) else None
+        if isinstance(env_block, dict) and str(env_block.get(TR.ENV_KEY) or "").strip():
+            keyed.append(f)
         box = data.get("sandbox") if isinstance(data, dict) else None
         perms = data.get("permissions") if isinstance(data, dict) else None
         for key, holder, field in (("sandbox", box, "enabled"),
@@ -7718,12 +8129,21 @@ def cmd_doctor(p: Project, args) -> int:
                                    ("bypass", perms, "disableBypassPermissionsMode")):
             if isinstance(holder, dict) and field in holder:
                 found[key] = (holder[field], f)
+        net = box.get("network") if isinstance(box, dict) else None
+        if isinstance(net, dict) and isinstance(net.get("allowedDomains"), list):
+            domains |= {str(d).strip().lower() for d in net["allowedDomains"]}
         if isinstance(box, dict) and isinstance(box.get("excludedCommands"), list):
             for e in box["excludedCommands"]:
                 # Held where a thread's worktree sees it too, when a file other than the local
                 # one holds it: the local one is not in a thread's worktree.
                 if str(e) not in excluded or excluded[str(e)].name == "settings.local.json":
                     excluded[str(e)] = f
+
+    # The tracker's key in a settings file's `env`, which a code session started on this machine
+    # reads too: the launch drops it from the environment it hands over, not from there (4.18.0).
+    if keyed:
+        line(False, f"{TR.ENV_KEY} is set in the `env` of {', '.join(map(str, keyed))}, which a "
+             "code session started on this machine reads: keep it in the shell profile")
 
     def where(key: str) -> str:
         if key not in found:
@@ -7773,6 +8193,24 @@ def cmd_doctor(p: Project, args) -> int:
                        "runs as any command, with no sandbox declared")
                     + f": `{CODE_EXCLUDED}` in `sandbox.excludedCommands` is recommended")
         line(CODE_EXCLUDED in excluded, said, needed=False)
+    # `consult` (4.18.0): where the main line declares the commands of a team outside the project,
+    # whether its calls leave the sandbox; and the tracker's host among those the sandbox reaches.
+    if found.get("sandbox", (None,))[0] is True:
+        if TR.at_main(p.root, ".framework/consult.yaml", p.base):
+            line(CONSULT_EXCLUDED in excluded,
+                 ("the steps of `consult` leave the sandbox: " if CONSULT_EXCLUDED in excluded
+                  else "the steps of `consult` stay in the sandbox, where each is a line to "
+                       "paste: ")
+                 + f"`{CONSULT_EXCLUDED}` in `sandbox.excludedCommands` is recommended where the "
+                 "project uses `consult`, with the whole access of the person to its commands",
+                 needed=False)
+        if tracker_host:
+            ok = tracker_host.lower() in domains or any(
+                d.startswith("*.") and tracker_host.lower().endswith(d[1:]) for d in domains)
+            line(ok, f"the tracker's host, {tracker_host}, is "
+                 + ("among" if ok else "not among")
+                 + " `sandbox.network.allowedDomains`: recommended, or the commands under the "
+                 "sandbox tell the tracker nothing", needed=False)
     line(found.get("bypass", (None,))[0] == "disable", "the mode that skips the permissions is "
          + ("disabled" if found.get("bypass", (None,))[0] == "disable" else "not disabled")
          + f"{where('bypass')}: `permissions.disableBypassPermissionsMode: disable` is recommended",
@@ -8058,6 +8496,25 @@ def main() -> int:
     rv = sub.add_parser("revoke", help="take a delegation back, or give one's own up")
     rv.add_argument("--to", required=True, help="the person holding it")
     rv.add_argument("--who", required=True, help="who holds `administer`, or the delegate")
+    tk = sub.add_parser("tracker", help="from 4.18.0, where the main line declares a tracker: "
+                                        "what contribute tells it and no command knows")
+    tk.add_argument("action", choices=("pending", "reserved", "ready", "join-review", "trust"),
+                    help="pending: the reservations asked for you, as JSON; reserved: one done "
+                         "(--ok) or refused (--error); ready: a thread pushed and ready; "
+                         "join-review: a join's review starting; trust: the address the main "
+                         "line declares confirmed on this machine, once the person has seen it")
+    tk.add_argument("--thread", help="the thread, as the to-do names it")
+    tk.add_argument("--ok", action="store_true", help="with reserved: the branch was opened")
+    tk.add_argument("--branch", help="with reserved --ok: the branch; the thread's if not given")
+    tk.add_argument("--error", help="with reserved: why it was not, in plain words")
+    tk.add_argument("--board", help="with reserved: the board the reservation came from")
+    tk.add_argument("--product", action="append", metavar="FOLDER",
+                    help="a product whose board follows a thread of the root or the platform "
+                         "this clone did not take; repeated for more")
+    tk.add_argument("--join", dest="which", type=int, metavar="N",
+                    help="with join-review: which open join")
+    tk.add_argument("--who", help="with pending: the person you work for, whose reservations "
+                                  "alone are given; with join-review: who runs the join")
     d = sub.add_parser("doctor", help="what this machine has of what references/workstation.md "
                                       "asks; read only and offline")
     d.add_argument("--who", help="the name you work under, to check it is among the people")
@@ -8073,7 +8530,8 @@ def main() -> int:
             "meetings": cmd_meetings,
             "list": cmd_list, "check": cmd_check,
             "release": cmd_release, "sync": cmd_sync, "delegate": cmd_delegate,
-            "revoke": cmd_revoke, "join": cmd_join, "doctor": cmd_doctor}[args.command](p, args)
+            "revoke": cmd_revoke, "join": cmd_join, "tracker": cmd_tracker,
+            "doctor": cmd_doctor}[args.command](p, args)
 
 
 if __name__ == "__main__":

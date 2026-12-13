@@ -1896,9 +1896,9 @@ checks:
   # nothing move. At `error`, like the `PR` checks -- all but `BR004`, `BR005` and `BR006`,
   # warnings because `approvers` is declared and not proven, and because what a thread or a
   # join changes is read again at the join -- and MINOR for the same reason they were: they
-  # run only when somebody asks for the comparison. `WK001`, `WK002` and, from 4.16.0 pinned,
-  # or no version that reads, `WK003` are warnings and run on every run where
-  # `.framework/work.yaml` exists. What they compare is what a branch adds -- never
+  # run only when somebody asks for the comparison. `WK001`, `WK002`, from 4.16.0 pinned,
+  # or no version that reads, `WK003` and, from 4.18.0 pinned, or no version that reads,
+  # `WK004` are warnings and run on every run where `.framework/work.yaml` exists. What they compare is what a branch adds -- never
   # the history both sides share, where several decisions on one entry and numbers declared
   # twice before anybody reserved them are facts that nobody can undo.
   BR001:
@@ -2091,6 +2091,24 @@ checks:
       the repository. The code of a repository is a product's by the manifests of the tree the
       join left the main line at, not of its tip. Below 4.16.0 pinned the key is a `WK001`, and
       nothing here is said.
+  WK004:
+    level: warn
+    title: a tracker in .framework/work.yaml that tells nothing
+    prevents: >
+      A tracker read as told when it is told nothing. From 4.18.0 pinned, or no version that
+      reads, `tracker` in `.framework/work.yaml` gives the address of the board the commands of
+      the framework tell what they did -- a thread taken, a join opened, landed or abandoned, the
+      waits, the plan, the questionnaires (`references/tracker.md`) --: `tracker: {url: https://...}`.
+      What tells nothing, this says: `tracker` that is not a mapping, one with no `url`, and an
+      address the framework does not send a key to -- anything but `https`, or `http` to the
+      machine itself. The key is each person's, in `FRAMEWORK_TRACKER_KEY`, and the file never
+      names it nor the variable: a committed file that named the variable to read could make a
+      command send any secret of the person's environment to any address; a key of `tracker`
+      this version does not read is a `WK001`. A warning and not a stop: a tracker read as
+      nothing only keeps a board from being told, and a stop would halt every validation over
+      a setting that only adds. What reads it is `src/framework_data_ai/tracker.py`, from the
+      `.framework/work.yaml` of the main line the command reads, so that a branch does not point
+      the tracker at an address of its choosing. Below 4.18.0 pinned the key is a `WK001`, and nothing here is said.
 
 # ON THE PROSE COUPLED CHECKS. There are none left. REG002 and REG003 used to read the body
 # of `OPEN.md` -- the `### OD-NNN` headings and the "Cost to reverse" and "Default in force"

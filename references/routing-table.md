@@ -24,6 +24,7 @@ apart, **ask**: it is the question that pays best in the whole skill.
 | **Definition** | "an X is", "it is computed as", "by Y we mean" | `GLOSSARY.md` | living |
 | **Observation about the present** | "today it works like this", "the data arrives hourly" | `WF.md#current` | living |
 | **Evidence gathered** | "I interviewed", "I queried the table" | `EVD-NNN` or `DFB-NNN` | immutable |
+| **Answers of a team outside the project** | a round of `consult`, from 4.18.0 pinned: "the team answered", "the questionnaire came back" | `ING.md` -- one row per answer, copied with its link and the registered summary's, its `Destination` the item --; the decision then by `resolve` or the item's thread, its `DEC` citing the rows in `derives_from` and its owners asked | append-only |
 | **Customer problem** | "the problem is that", "they waste time on" | `PRB-NNN` | immutable |
 | **Hypothesis** | "if we did X then Y" | `HYP-NNN` | immutable |
 | **Request or feedback** | "the customer wants", "they asked for" | `LOG.md` → `SIG-NNN`, type `feedback` / `request` | append-only |
@@ -111,6 +112,10 @@ A correction is the most delicate operation, because the class of the document d
 
 In the additive mode a living document is edited in place only on the branch of a join:
 anywhere else the correction is a pending effect, `references/additive.md`.
+
+A tracker the main line declares in `.framework/work.yaml`, from 4.18.0 pinned, or no version that
+reads, is no document of the project and nothing is routed to it: the framework's commands tell
+it what they did, never the session (`references/tracker.md`).
 
 On immutables the temptation is strong and worth naming: if a `PRB` turns out to be wrong,
 the repair is not to edit it. That document records what we believed then, and erasing it

@@ -58,10 +58,14 @@ WORK = ".framework/work.yaml"
 # from 4.13.0 `merge_method` how a join merges on the forge the code of a thread it brings in,
 # and from 4.14.0 pinned `roles`, who may do what, in place of `admins` and `deputies` (`ROLES`,
 # below); from 4.16.0 pinned `product_roles`, the roles each product gives on its folder alone
-# (`ROLES BY PRODUCT`, below). Only `mode` and `admins` mean anything without the mode: the rest
-# is read under it.
+# (`ROLES BY PRODUCT`, below); from 4.18.0 pinned `tracker`, the board the commands tell what they
+# did (`tracker.py`). Only `mode`, `admins` and `tracker` mean anything without the mode -- a
+# project outside it has waits and a plan to tell --: the rest is read under it.
 WORK_KEYS = {"branch_prefix", "people", "mode", "admins", "deputies", "rereading", "thresholds",
-             "merge_method", "roles", "product_roles"}
+             "merge_method", "roles", "product_roles", "tracker"}
+# The keys of `tracker`: its address, and nothing else -- not the name of the variable that holds
+# the key, which is the framework's (`tracker.ENV_KEY`).
+TRACKER_KEYS = {"url"}
 
 # ROLES, WHERE THE PROJECT PINS 4.14.0 OR LATER, OR NO VERSION THAT READS (`validate.ROLES_SINCE`).
 # What a person may do on the framework is one of five actions, by the moment it is done at:

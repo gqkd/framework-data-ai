@@ -49,6 +49,8 @@ GENERATED = {
     "contribute-launch": ("additive_launch.py", "contribute/launch/team"),
     # The same project with `roles` written: luca a contributor, who decides and does not join.
     "contribute-roles": ("additive_roles.py", "contribute/roles/team"),
+    # A question only a team outside the project answers, the team's site beside: `consult`.
+    "consult": ("consult.py", "consult/project"),       # writes site and remote.git beside it
 }
 STATIC = {
     "resolve/ordering-a": "ordering-a",

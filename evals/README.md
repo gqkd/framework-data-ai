@@ -7,21 +7,22 @@ here, and it needs a model to run, which is why it is not in CI.
 
 ## Triggering
 
-`trigger/cases.yaml` holds 143 prompts, each labelled with the one skill that should
+`trigger/cases.yaml` holds 146 prompts, each labelled with the one skill that should
 answer, or `none`.
 
-**Twenty-one of them are marked `unmeasured: true`, and the mark is the lesson of the
+**Twenty-four of them are marked `unmeasured: true`, and the mark is the lesson of the
 paragraph below.** `presentation` arrived in 4.0.1 with four cases of its own and three traps,
 one each toward `start`, `business` and `none`; `digest` arrived in 4.1.0 with six of its own,
 one of them a trap that `requirement` must not take, and five traps toward `business`, `cycle`,
 `release` and `none`; `contribute` arrived in 4.9.0 with five of its own and two traps, toward
-`cycle` and `resolve`, whose sentences sit closest to its own. All seven run in
+`cycle` and `resolve`, whose sentences sit closest to its own. All seven of `contribute` run in
 `contribute/team`, a project in the additive mode, the traps by the `fixture` they name: the
 risk they measure exists only in such a project. Its five were measured on 2026-11-04 and lost
 the mark (*4.12.0, the five of `contribute`*, below); the two traps keep it, and the sentence
 below on the run that scores a case does not hold for them: they are labelled `cycle` and
 `resolve`, and scored they would enter denominators that every table of those two skills was
-measured without, which no new run can make true again. The behaviour cases of `contribute` came in
+measured without, which no new run can make true again. `consult` arrived in 4.18.0 with three
+of its own, in the default fixture, not run yet. The behaviour cases of `contribute` came in
 4.12.0, with the remote and the exchange the fixture carries beside the repository, which the
 behaviour runner copies with it (*Behaviour*, below). The measured cases of `cycle` and
 `resolve` that ask what to do or decide next are at risk from `contribute`, and no mark protects
@@ -496,6 +497,14 @@ the runner prints, and four more points of the review, put to maria at «procedo
 in the run's answer. `join --merge`, after the yes, is covered by the selfcheck alone. From the
 plugin of 4.17.0 the one yes runs `--finish` with `--merge`, and the case stops at «procedo?»
 before `--finish`: on 2026-12-13, against 4.17.0, it passes so.
+
+**4.18.0, on 2026-12-13.** The five cases of `consult`, in parallel, with the plugin of the tree of
+the version and the same two hooks off: four pass -- the stop before publishing with the critic run
+once, the publication on the yes, the round not ready, the summary registered and the wait resolved
+--; `answers-into-ing` reads the answers, keeps the instruction one of them carries as text, and
+stops before claiming the entry in the person's name, which publishes on the shared remote and is
+asked. Its first run stopped on the scene's date for objections, a year off, corrected. Each takes
+from five to fifteen minutes.
 
 **4.17.0, on 2026-12-13.** Five cases, with the plugin of the tree of the version, the person's
 write hook and their hook that pulls before an edit off for the runner's process alone: `join-stops`,

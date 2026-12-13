@@ -491,3 +491,17 @@ cases:
   expect: none
   why: 'trap: yesterday''s work, read from git alone, with no register in it'
   unmeasured: true
+- prompt: l'OD-003 non lo possiamo decidere noi, lo deve dire il team business che legge il report.
+    prepara il questionario da mandargli
+  expect: consult
+  why: an open item whose answer belongs to a team outside the project, to be asked through its site
+  unmeasured: true
+- prompt: a che punto sono le risposte del questionario sulle colonne del report? ha risposto qualcuno?
+  expect: consult
+  why: the status of a round of questions already published
+  unmeasured: true
+- prompt: the business team answered the questionnaire and I sent them the summary yesterday, register
+    it and close the wait
+  expect: consult
+  why: the summary sent by the person, to be registered, and the wait resolved
+  unmeasured: true

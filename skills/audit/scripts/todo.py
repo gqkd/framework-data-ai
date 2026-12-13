@@ -1087,6 +1087,16 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
     for n in others:
         if states[id(n)][0] == "waiting":
             waiting[n.home] = waiting.get(n.home, 0) + 1
+    # What waits, by name, and what waits on what (4.18.0): the plan a tracker draws
+    # (`digest.py --plan-json`) shows the entries out of the threads with the open ones they wait
+    # for, and the arcs between them. Counted above as before; listed here as well.
+    waiting_nodes = [n for n in others if states[id(n)][0] == "waiting"]
+
+    def open_preds(n: Node) -> list[str]:
+        return sorted((p for p in n.preds if main_tree.known(p) and not main_tree.closed(p)),
+                      key=order)
+    edges = sorted({(p, n.key) for n in others for p in open_preds(n)},
+                   key=lambda e: (order(e[1]), order(e[0])))
     # Out of the threads until somebody anchors them: where a mandate is kept apart, every entry
     # with no `affects`, which is an exception for the next join to clear and no longer a node
     # that ties its whole product to itself; before, those of every product.
@@ -1128,7 +1138,8 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
     r = {"additive": True, "base": base, "prefix": prefix, "limits": limits,
             "threads": free, "open": open_threads, "after_thread": after_thread,
             "after_join": after_join, "waiting": waiting, "drafts": drafts,
-            "unanchored": unanchored, "abandoned": abandoned, "effects": effects,
+            "waiting_nodes": [{"node": n, "preds": open_preds(n)} for n in waiting_nodes],
+            "edges": edges, "unanchored": unanchored, "abandoned": abandoned, "effects": effects,
             "hotfixes": hotfixes, "hotfix_days": hotfix_days, "link_on": link_on,
             "ready": ready, "join": join, "unread": unread, "tree": main_tree,
             "trees": trees, "work": work, "roles_on": roles_on, "delegated": delegated,
@@ -1633,6 +1644,9 @@ def as_json(r: dict) -> dict:
                      for k, t in r["open"].items()},
             "after_thread": [{"ids": i["node"].ids, "threads": i["threads"]} for i in r["after_thread"]],
             "after_join": [n.ids for n in r["after_join"]], "waiting": r["waiting"],
+            "waiting_items": [{**w["node"].as_dict(tree), "home": w["node"].home,
+                               "waits_for": w["preds"]} for w in r.get("waiting_nodes", [])],
+            "edges": [{"from": a, "to": b} for a, b in r.get("edges", [])],
             "drafts": r["drafts"], "unanchored": [n.ids for n in r["unanchored"]],
             "hotfixes": [{**n.as_dict(tree), "days": r.get("hotfix_days", {}).get(n.key),
                           **({"branch": f"{r['prefix']}{B.PARKING}{hotfix_branch(n)}"}

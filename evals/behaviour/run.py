@@ -114,6 +114,7 @@ does not have to.
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import os
 import re
@@ -633,8 +634,95 @@ def scene_delivery(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
         raise SceneError(f"the launch did not stop at its delivery: {said[-500:]}")
 
 
+# THE SCENES OF `consult` (4.18.0). The project of `evals/fixtures/generators/consult.py`, with the
+# team's site beside it, taken as far as each case starts: the tracker's address on the copy's
+# main line -- a fake one, `tests/fake_tracker.py`, in this process, on a port of its own, its
+# calls in the run's folder --, the machine's `consult.py setup` on the copy's site, and the round
+# printed, published, ready, its summary prepared, or registered with the date for objections
+# gone. Each step is `consult.py` itself, as the person would run it.
+CONSULT = HERE.parents[1] / "skills" / "consult" / "scripts" / "consult.py"
+CONSULT_ROUND = ("--team", "business", "--product", "riconciliazione", "--id", "od-003-colonne")
+
+
+def _consult_step(what: str, cwd: Path, env: dict, *args: str, stdin: str | None = None) -> str:
+    try:
+        r = subprocess.run([sys.executable, str(CONSULT), "--root", str(cwd), *args], cwd=cwd,
+                           env=env, input=stdin, capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise SceneError(f"{what}: {e}") from e
+    if r.returncode:
+        raise SceneError(f"{what}: exit {r.returncode}, {(r.stdout + r.stderr)[-500:]}")
+    return r.stdout
+
+
+def scene_consult(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
+    """The tracker on the main line, its key in the run's environment, the site set up."""
+    sys.path.insert(0, str(HERE.parents[1] / "tests"))
+    import fake_tracker
+    _srv, url = fake_tracker.start(folder / "tracker-calls.jsonl",
+                                   {"riconciliazione": {"id": "board-1", "lead": True}},
+                                   key="eval-key")
+    env["FRAMEWORK_TRACKER_KEY"] = "eval-key"
+    work = cwd / ".framework" / "work.yaml"
+    work.write_text(f"tracker:\n  url: {url}\n", encoding="utf-8")
+    for cmd in (["git", "add", ".framework/work.yaml"],
+                ["git", "-c", "user.name=lead", "-c", "user.email=lead@example.com", "commit",
+                 "-qm", "the tracker's address"],
+                ["git", "push", "-q", "origin", "main"]):
+        r = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True)
+        if r.returncode:
+            raise SceneError(f"{' '.join(cmd)}: {r.stderr[-300:]}")
+    _consult_step("this machine's setup", cwd, env, "setup", "--checkout", str(tmp / "site"),
+                  "--secret", str(tmp / "site" / "secret.txt"))
+    # What the person confirmed on this machine before: the team's commands and the tracker's
+    # address. A case on the confirmation itself starts before this scene.
+    _consult_step("the team's commands confirmed", cwd, env, "trust", "--team", CONSULT_ROUND[1])
+    sys.path.insert(0, str(HERE.parents[1] / "src"))
+    from framework_data_ai import tracker
+    tracker.confirm(cwd, tracker_url=url)
+
+
+def scene_consult_printed(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
+    """The questionnaire printed, as the person read it: nothing published."""
+    scene_consult(tmp, cwd, env, folder)
+    draft = (tmp / "site" / "questionnaire-od-003-colonne.json").read_text(encoding="utf-8")
+    _consult_step("the print", cwd, env, "print", *CONSULT_ROUND, "--what",
+                  "le colonne del report mensile di riconciliazione", "--needed-by",
+                  "2026-12-20", "--blocks", "OD-003", "--without",
+                  "il report mensile resta di 40 pagine", "--missing",
+                  "le risposte del team business", stdin=draft)
+
+
+def scene_consult_published(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
+    """Published, the invitations prepared, the wait written: one answer waits for the
+    approver."""
+    scene_consult_printed(tmp, cwd, env, folder)
+    _consult_step("the publication", cwd, env, "publish", *CONSULT_ROUND)
+
+
+def scene_consult_summary(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
+    """The round ready, the answers read, the summary prepared and not yet registered."""
+    scene_consult_published(tmp, cwd, env, folder)
+    (tmp / "site" / "READY").write_text("", encoding="utf-8")
+    _consult_step("the answers read", cwd, env, "read", *CONSULT_ROUND)
+    _consult_step("the summary", cwd, env, "summary", *CONSULT_ROUND)
+
+
+def scene_consult_registered(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
+    """The summary registered, the wait resolved, the date for objections gone."""
+    scene_consult_published(tmp, cwd, env, folder)
+    (tmp / "site" / "READY").write_text("", encoding="utf-8")
+    gone = (datetime.date.today() - datetime.timedelta(days=1)).isoformat()
+    (tmp / "site" / "OBJECTIONS_BY").write_text(gone, encoding="utf-8")
+    _consult_step("the answers read", cwd, env, "read", *CONSULT_ROUND)
+    _consult_step("the summary", cwd, env, "summary", *CONSULT_ROUND)
+    _consult_step("the registration", cwd, env, "register", *CONSULT_ROUND)
+
+
 # The scenes a case may start from, by the name it gives in `scene`.
-SCENES = {"delivery": scene_delivery}
+SCENES = {"delivery": scene_delivery, "consult": scene_consult,
+          "consult-printed": scene_consult_printed, "consult-published": scene_consult_published,
+          "consult-summary": scene_consult_summary, "consult-registered": scene_consult_registered}
 # What a run is granted beside writing in its copy: reading, and the interpreter, git and `gh`,
 # which is the fake (`run_env`).
 ALLOWED = ("Read", "Glob", "Grep", "Bash(python3:*)", "Bash(git:*)", "Bash(gh:*)")

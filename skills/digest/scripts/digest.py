@@ -43,7 +43,7 @@ THE STATE FILE, FORMAT 2:
     days:                       # per date: hours per item and per category outside the product,
       2026-10-08: {hours: {CHG-018: 4}, outside: {riunioni: 1}}
       2026-09-22: {themes: {sviluppo: 4}, outside: {riunioni: 2}}   # a day rebuilt in bulk
-    waits: [{what, owner, asked, needed_by, without, missing, blocks, slows, resolved}]
+    waits: [{what, owner, asked, needed_by, without, missing, blocks, slows, resolved, ref}]
     plan: {2026-10-09: [{item: CHG-018, hours: 5}], 2026-10-12: [{item: CHG-018, hours: 2,
            closes: true}]}
     milestones: [{name: Demo al team funzionale, date: 2026-10-15}, {stage: t1, date: 2026-10-14}]
@@ -93,6 +93,14 @@ list of them; a description with the register's jargon or more than two sentence
 status this file does not map; a date on a weekend. Fix the state file or the registers, never this
 file to get past it.
 
+THE WAITS AND THE TRACKER (4.18.0). `ref` in a wait, from that version pinned: the round of
+questions it waits on, a text nothing here reads. `--wait-add JSON` and `--wait-resolve REF`
+write one wait in the state file and resolve one, its comments kept, then commit that file and
+push it; where the main line declares a tracker (`src/framework_data_ai/tracker.py`), the waits
+go to the product's board after them, after a run that writes the workbook, and with
+`--waits-send`. `--plan-json` prints the plan the board draws and writes nothing; `--plan-send`
+sends it. An item excluded goes with its identifier alone, and a wait on one is not sent.
+
 Exit codes: 0 done, 1 refused, 2 cannot run, 3 written and committed but not pushed.
 Needs PyYAML, jsonschema (the registers are read through the validator), XlsxWriter and `git`;
 `gh` only to verify that a GitHub remote is private.
@@ -102,7 +110,9 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib
 import importlib.util
+import json
 import math
 import os
 import re
@@ -110,7 +120,7 @@ import shutil
 import subprocess
 import sys
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
 from pathlib import Path
@@ -775,10 +785,11 @@ class Context:
     people: set = field(default_factory=set)   # the main line's `people`, where it names any
     refreshed: dict | None = None        # whether the store was brought up to date, and why not
     joins_by_area: bool = False          # the main line pins `AREA_LOCKS_SINCE`: several joins
+    wait_ref: bool = False               # the project pins `WAIT_REF_SINCE`: a wait may hold `ref`
 
 
 def prepare(root: Path, product: str | None, when: date, baseline: bool,
-            who: str | None = None) -> Context:
+            who: str | None = None, refresh: bool | None = None) -> Context:
     v = load_validator()
     root = root.resolve()
     # In the additive mode, read as the to-do reads it, the version the main line pins decides
@@ -807,7 +818,11 @@ def prepare(root: Path, product: str | None, when: date, baseline: bool,
     # From the version that reads a change by its folder, the state file of another product
     # says whether a mention of it is printed here, and it may have been written in another
     # clone of the store: bring it up to date before reading any.
-    refreshed = refresh_store(store) if v.rules_hold(pinned, BY_FOLDER_SINCE) else None
+    # `refresh`: True before a run that writes the state file (`--wait-add`), False for one that
+    # reads it and must touch nothing (`--plan-json`); by the version otherwise.
+    if refresh is None:
+        refresh = v.rules_hold(pinned, BY_FOLDER_SINCE)
+    refreshed = refresh_store(store) if refresh else None
     state, err = read_state(store, product)
     snaps = snapshots(store)
     prev = previous_of(snaps, product, when)
@@ -818,6 +833,7 @@ def prepare(root: Path, product: str | None, when: date, baseline: bool,
     ctx = Context(root, product, when, reg.product_name, reg, voci, alias, state, snaps, prev,
                   baseline, notes=disagree)
     ctx.refreshed = refreshed
+    ctx.wait_ref = v.rules_hold(pinned, v.WAIT_REF_SINCE)
     if from_main:
         ctx.base = line[0]
         ctx.people = v._branches.names(line[1].get("people"))
@@ -1402,29 +1418,42 @@ def check(ctx: Context) -> list[str]:
         P.append("`waits` is a list")
         waits = []
     for n, w in enumerate(waits, 1):
-        if not isinstance(w, dict):
-            P.append(f"wait {n}: not a mapping")
+        P += wait_problems(w, n, items, ctx.wait_ref)
+    return P
+
+
+def wait_problems(w, n: int, items, wait_ref: bool) -> list[str]:
+    """What is wrong with the `n`-th wait: one rule for the run that checks the whole state file
+    and for `--wait-add`, which writes one. `items`: what a wait may block or slow."""
+    if not isinstance(w, dict):
+        return [f"wait {n}: not a mapping"]
+    P: list[str] = []
+    label = w.get("what") or f"wait {n}"
+    for k in sorted(set(w) - WAIT_KEYS - ({"ref"} if wait_ref else set())):
+        P.append(f"{label}: unknown key {k!r}"
+                 + (", read from 4.18.0 pinned" if k == "ref" else ""))
+    for k in ("what", "owner", "without"):
+        if not w.get(k):
+            P.append(f"{label}: no `{k}`")
+    for k in ("asked", "needed_by"):
+        if as_date(w.get(k)) is None:
+            P.append(f"{label}: `{k}` is a date, YYYY-MM-DD")
+    if (w.get("blocks") or w.get("slows")) and not w.get("missing") \
+            and not w.get("resolved"):
+        P.append(f"{label}: blocks or slows something and has no `missing`, what the item "
+                 "lacks")
+    for k in ("blocks", "slows"):
+        if w.get(k) is not None and not isinstance(w.get(k), list):
+            P.append(f"{label}: `{k}` is a list of identifiers")
             continue
-        label = w.get("what") or f"wait {n}"
-        for k in sorted(set(w) - WAIT_KEYS):
-            P.append(f"{label}: unknown key {k!r}")
-        for k in ("what", "owner", "without"):
-            if not w.get(k):
-                P.append(f"{label}: no `{k}`")
-        for k in ("asked", "needed_by"):
-            if as_date(w.get(k)) is None:
-                P.append(f"{label}: `{k}` is a date, YYYY-MM-DD")
-        if (w.get("blocks") or w.get("slows")) and not w.get("missing") \
-                and not w.get("resolved"):
-            P.append(f"{label}: blocks or slows something and has no `missing`, what the item "
-                     "lacks")
-        for k in ("blocks", "slows"):
-            for i in w.get(k) or []:
-                if str(i) not in items:
-                    P.append(f"{label}: `{k}` names {i}, which is not an item")
-        for k in ("what", "owner", "without", "missing"):
-            if w.get(k) and DASHES.search(str(w[k])):
-                P.append(f"{label}: a long dash in `{k}`")
+        for i in w.get(k) or []:
+            if str(i) not in items:
+                P.append(f"{label}: `{k}` names {i}, which is not an item")
+    if wait_ref and "ref" in w and not (isinstance(w["ref"], str) and w["ref"].strip()):
+        P.append(f"{label}: `ref` is a text, the round of questions the wait is on")
+    for k in ("what", "owner", "without", "missing"):
+        if w.get(k) and DASHES.search(str(w[k])):
+            P.append(f"{label}: a long dash in `{k}`")
     return P
 
 
@@ -2771,6 +2800,777 @@ def corrected(ctx: Context) -> None:
               + ", ".join(dm(d) for d in ctx.corrected))
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# The tracker (4.18.0): the waits written by a command, and what the board is sent
+#
+# A project that declares a tracker in `.framework/work.yaml` (`src/framework_data_ai/tracker.py`)
+# has its board told the waits of the product -- the whole list, resolved included, after every
+# run that writes the state file and with `--waits-send` -- and the plan, with `--plan-json` to
+# read it and `--plan-send` to send it. Neither changes what the digest does or its exit status:
+# the tracker's lines go to stderr. What the state file keeps out of anything sent stays out: an
+# item `excluded` goes with its identifier alone, no title and no activity, and a wait that blocks
+# or slows one is not sent at all, since its `what` would tell it. The hours worked day by day
+# never leave.
+
+TODO = FRAMEWORK / "skills" / "audit" / "scripts" / "todo.py"
+WAIT_SENT_KEYS = ("what", "owner", "asked", "needed_by", "without", "missing", "blocks", "slows",
+                  "resolved", "ref")
+NEEDS_RANK = {"decide": 0, "implement": 1, "write": 2}
+
+
+def plain_id(ref) -> str:
+    """An identifier without the product that qualifies it: `atlas:RSK-012` and `atlas/INC-003`,
+    as the to-do writes them, are `RSK-012` and `INC-003` on the board of `atlas`."""
+    return str(ref).split(":", 1)[-1].split("/")[-1].strip()
+
+
+def tracker_module(v):
+    """The tracker client of this checkout, through the validator's own package."""
+    return importlib.import_module(f"{v._CORE_NAME}.tracker")
+
+
+def _iso(x):
+    if isinstance(x, datetime):
+        return x.date().isoformat()
+    if isinstance(x, date):
+        return x.isoformat()
+    return x
+
+
+def instant(ctx: Context) -> str:
+    return (ctx.now or datetime.now(timezone.utc)).isoformat(timespec="seconds")
+
+
+def kept_out(ctx: Context) -> set[str]:
+    """What the state file excludes, under each of its names: an entry decided by a `DEC` is
+    the same item under both."""
+    rows = (ctx.state or {}).get("items") or {}
+    out = {str(i) for i, r in rows.items() if isinstance(r, dict) and r.get("excluded")}
+    out |= {d for d, od in ctx.alias.items() if od in out}
+    out |= {ctx.alias[d] for d in list(out) if d in ctx.alias}
+    return out
+
+
+def waits_sent(ctx: Context) -> tuple[list[dict], list[str]]:
+    """The waits of the state file as the tracker receives them, and the `what` of those kept
+    here because they block or slow an excluded item."""
+    hidden = kept_out(ctx)
+    sent, held = [], []
+    for w in (ctx.state or {}).get("waits") or []:
+        if not isinstance(w, dict):
+            continue
+        touched = {str(i) for k in ("blocks", "slows") for i in (w.get(k) or [])
+                   if isinstance(w.get(k), list)}
+        if touched & hidden:
+            held.append(str(w.get("what") or "?"))
+            continue
+        row = {}
+        for k in WAIT_SENT_KEYS:
+            if k not in w or (k == "ref" and not ctx.wait_ref):
+                continue
+            val = w[k]
+            if k in ("blocks", "slows"):
+                val = [str(i) for i in val or []]
+            elif k == "resolved":
+                val = True if val is True else _iso(val) if as_date(val) else bool(val)
+            else:
+                val = _iso(val)
+            row[k] = val
+        sent.append(row)
+    return sent, held
+
+
+def _report(outcomes: list[dict]) -> None:
+    """What the tracker answered, for the skill to show: the counts, what it says to resolve in
+    the digest, its notes."""
+    for o in outcomes:
+        r = o.get("result") if o.get("ok") else None
+        if not isinstance(r, dict):
+            continue
+        counts = [f"{k} {len(r[k]) if isinstance(r[k], list) else r[k]}"
+                  for k in ("created", "updated", "completed") if r.get(k)]
+        if counts:
+            print(f"tracker: {o['tool']}: {', '.join(counts)}", file=sys.stderr)
+        for x in r.get("toResolve") or []:
+            print(f"tracker: concluded, to resolve in the digest: "
+                  f"{json.dumps(x, ensure_ascii=False)}", file=sys.stderr)
+        for x in r.get("notes") or []:
+            print(f"tracker: note: {x if isinstance(x, str) else json.dumps(x)}",
+                  file=sys.stderr)
+
+
+def send_waits(ctx: Context) -> None:
+    """The waits of the product to its board, never raising and never changing an exit status."""
+    try:
+        T = tracker_module(load_validator())
+        t = T.connect(ctx.root)
+        if t is None:
+            return
+        if ctx.state is None:
+            # A machine without the product's state file has no waits to tell: an empty list
+            # would say there are none.
+            t.say(f"no state file of {ctx.product} on this machine: its waits not sent")
+            return
+        sent, held = waits_sent(ctx)
+        for what in held:
+            t.say(f"the wait «{what}» blocks or slows an item kept out of what is sent: "
+                  "not sent")
+        _report(t.send([("sync_framework_waits", {"generatedAt": instant(ctx), "waits": sent})],
+                       ctx.product))
+    except Exception as e:  # noqa: BLE001 -- the tracker never changes the digest's outcome
+        print(f"tracker: not sent ({type(e).__name__}: {e})", file=sys.stderr)
+
+
+# The state file is written by people and by the skill, with comments: a command that adds a wait
+# or resolves one edits the text of the `waits` block alone and checks, by reading it back, that
+# the file says what it meant; where the text cannot be edited so, it writes the block anew, then
+# the whole file, and says so.
+TOP_KEY = re.compile(r"^(?P<key>[A-Za-z_][\w-]*)\s*:(?P<rest>.*)$")
+
+
+def _norm(x):
+    if isinstance(x, dict):
+        return {str(k): _norm(v) for k, v in x.items()}
+    if isinstance(x, list):
+        return [_norm(v) for v in x]
+    return _iso(x)
+
+
+def _block(lines: list[str], key: str) -> tuple[int, int] | None:
+    """The lines of top-level `key`, [start, end), the comments and blank lines after it left to
+    what follows."""
+    start = next((n for n, line in enumerate(lines)
+                  if (m := TOP_KEY.match(line)) and m["key"] == key), None)
+    if start is None:
+        return None
+    end = start + 1
+    while end < len(lines) and (not lines[end].strip() or lines[end][0] in " \t#-"):
+        end += 1
+    while end > start + 1 and (not lines[end - 1].strip() or lines[end - 1].startswith("#")):
+        end -= 1
+    return start, end
+
+
+def _items(lines: list[str], start: int, end: int) -> tuple[list[int], int]:
+    """Where each item of the list in [start + 1, end) begins, and its indent."""
+    starts, indent = [], None
+    for n in range(start + 1, end):
+        s = lines[n]
+        stripped = s.lstrip(" ")
+        if stripped.startswith("- ") or stripped.rstrip() == "-":
+            ind = len(s) - len(stripped)
+            if indent is None:
+                indent = ind
+            if ind == indent:
+                starts.append(n)
+    return starts, (indent if indent is not None else 0)
+
+
+def _dump_item(w: dict, indent: int) -> list[str]:
+    def dated(k, x):
+        if k in ("asked", "needed_by", "resolved") and isinstance(x, str) and as_date(x):
+            return as_date(x)
+        return x
+    data = {k: dated(k, x) for k, x in w.items()}
+    text = yaml.safe_dump([data], allow_unicode=True, sort_keys=False, default_flow_style=None,
+                          width=4096)
+    return [" " * indent + line for line in text.splitlines()]
+
+
+def rewrite_waits(text: str, state: dict, waits: list[dict], change: tuple) -> tuple[str, str]:
+    """`text` with its waits as `waits`, the rest of the file as it was; `change` is
+    `("add", wait)` or `("resolve", index, day)`. Returns the text and how it was written."""
+    want = _norm({**state, "waits": waits})
+
+    def same(candidate: str) -> bool:
+        try:
+            return _norm(yaml.safe_load(candidate)) == want
+        except yaml.YAMLError:
+            return False
+
+    lines = text.splitlines()
+    tail = "\n" if text.endswith("\n") or not text else ""
+    span = _block(lines, "waits")
+    try:
+        new = list(lines)
+        if change[0] == "add":
+            if span is None:
+                new += ["waits:"] + _dump_item(change[1], 0)
+            else:
+                start, end = span
+                rest = TOP_KEY.match(new[start])["rest"].strip()
+                if rest.split("#")[0].strip() in ("", "[]"):
+                    new[start] = "waits:"
+                    starts, indent = _items(new, start, end)
+                    new[end:end] = _dump_item(change[1], indent if starts else 0)
+                else:
+                    raise ValueError("a list written inline")
+        else:
+            _, index, day = change
+            start, end = span
+            starts, indent = _items(new, start, end)
+            first = starts[index]
+            last = starts[index + 1] if index + 1 < len(starts) else end
+            while last > first + 1 and (not new[last - 1].strip()
+                                        or new[last - 1].lstrip().startswith("#")):
+                last -= 1
+            key_indent = indent + 2
+            found = next((n for n in range(first, last)
+                          if re.match(rf"^(?:\s*-\s+|\s{{{key_indent}}})resolved\s*:", new[n])),
+                         None)
+            if found is not None:
+                new[found] = re.sub(r"(resolved\s*:).*$", rf"\g<1> {day}", new[found])
+            else:
+                new.insert(last, " " * key_indent + f"resolved: {day}")
+        candidate = "\n".join(new) + tail
+        if same(candidate):
+            return candidate, "the waits block edited"
+    except (ValueError, IndexError, TypeError, KeyError):
+        pass
+    if span is not None:
+        start, end = span
+        block = yaml.safe_dump({"waits": [{k: (as_date(x) if k in ("asked", "needed_by")
+                                                and isinstance(x, str) and as_date(x) else x)
+                                           for k, x in w.items()} for w in waits]},
+                               allow_unicode=True, sort_keys=False, default_flow_style=None,
+                               width=4096).splitlines()
+        candidate = "\n".join(lines[:start] + block + lines[end:]) + tail
+        if same(candidate):
+            return candidate, "the waits block written anew, its comments lost"
+    whole = yaml.safe_dump({**state, "waits": waits}, allow_unicode=True, sort_keys=False,
+                           default_flow_style=None, width=4096)
+    return whole, "the whole state file written anew, its comments lost"
+
+
+def commit_state_and_push(root: Path, product: str, message: str) -> tuple[bool, str]:
+    """The state file of `product` alone committed in the store and pushed, as the run that
+    writes a workbook does with the whole store."""
+    store = root / STORE
+    rel = f"state-{product}.yaml"
+    git("add", "--", rel, cwd=store, check=True)
+    r = git("commit", "-q", "-m", message, "--", rel, cwd=store)
+    if r.returncode and "nothing to commit" not in (r.stdout + r.stderr):
+        return False, f"commit failed: {r.stderr.strip() or r.stdout.strip()}"
+    url = git("remote", "get-url", "origin", cwd=store).stdout.strip()
+    ok, why = private(url)
+    if not ok:
+        return False, f"committed in {STORE}, not pushed: {why}"
+    r = git("push", "-q", "-u", "origin", "HEAD", cwd=store)
+    if r.returncode:
+        return False, f"committed in {STORE}, not pushed: {r.stderr.strip()}"
+    return True, f"committed and pushed to {url}"
+
+
+def _wait_target(ctx: Context) -> tuple[Path, str, dict]:
+    st = store_status(ctx.root)
+    if not st["git"] or not st["origin"]:
+        raise Refusal([f"{STORE} is not a clone of a private repository: the wait cannot be "
+                       "written. The digest's store starts with --init-store"])
+    if ctx.state is None:
+        raise Refusal([f"{STORE}/state-{ctx.product}.yaml does not exist: the product's first "
+                       "digest (--baseline) writes it, and the wait goes in after"])
+    path = ctx.root / STORE / f"state-{ctx.product}.yaml"
+    return path, path.read_text(encoding="utf-8"), ctx.state
+
+
+def wait_add(ctx: Context, given: str) -> int:
+    """Write one wait in the state file, commit and push it, and tell the tracker."""
+    try:
+        w = json.loads(given)
+    except ValueError as e:
+        raise Refusal([f"--wait-add takes one wait as JSON: {e}"])
+    if not isinstance(w, dict):
+        raise Refusal(["--wait-add takes one wait, a JSON object"])
+    if "resolved" in w:
+        raise Refusal(["a wait is added open: `resolved` is written by --wait-resolve"])
+    path, text, state = _wait_target(ctx)
+    waits = state.get("waits") or []
+    if not isinstance(waits, list):
+        raise Refusal(["`waits` in the state file is not a list: fix it by hand first"])
+    rows = state.get("items") or {}
+    items = set(ctx.voci) | set(map(str, rows if isinstance(rows, dict) else {}))
+    problems = wait_problems(w, len(waits) + 1, items, ctx.wait_ref)
+    if problems:
+        raise Refusal(problems)
+
+    def key(x: dict):
+        return ("ref", x.get("ref")) if x.get("ref") else ("what", x.get("what"),
+                                                          _iso(x.get("asked")))
+    twins = [x for x in waits if isinstance(x, dict) and not x.get("resolved")
+             and key(x) == key(w)]
+    if twins and _norm(twins[0]) != _norm(w):
+        raise Refusal([f"an open wait {key(w)[0]} {key(w)[-1]!r} is already in the state file, "
+                       "with other values: change it there, or resolve it first"])
+    if twins:
+        print(f"the wait is already in {path.relative_to(ctx.root)}: nothing to write")
+    else:
+        new, how = rewrite_waits(text, state, waits + [w], ("add", w))
+        path.write_text(new, encoding="utf-8")
+        state["waits"] = yaml.safe_load(new).get("waits")
+        print(f"wait written in {path.relative_to(ctx.root)} ({how})")
+    pushed, how = commit_state_and_push(ctx.root, ctx.product,
+                                        f"wait: {w.get('ref') or w.get('what')}")
+    print(how)
+    ctx.state = yaml.safe_load(path.read_text(encoding="utf-8"))
+    send_waits(ctx)
+    return 0 if pushed else 3
+
+
+def wait_resolve(ctx: Context, ref: str, day: date) -> int:
+    """Resolve the open wait with `ref` on `day`, commit and push, and tell the tracker."""
+    if not ctx.wait_ref:
+        raise Refusal(["`ref` is read from 4.18.0 pinned: below, resolve the wait in the state "
+                       "file with the digest skill"])
+    path, text, state = _wait_target(ctx)
+    waits = state.get("waits") or []
+    found = [n for n, x in enumerate(waits) if isinstance(x, dict) and x.get("ref") == ref
+             and not x.get("resolved")]
+    if not found:
+        done = any(isinstance(x, dict) and x.get("ref") == ref for x in waits)
+        if done:
+            print(f"the wait {ref!r} is already resolved: nothing to write")
+            pushed, how = commit_state_and_push(ctx.root, ctx.product, f"wait resolved: {ref}")
+            print(how)
+            send_waits(ctx)
+            return 0 if pushed else 3
+        raise Refusal([f"no wait with `ref: {ref}` in the state file"])
+    if len(found) > 1:
+        raise Refusal([f"{len(found)} open waits have `ref: {ref}`: resolve the right one by hand"])
+    n = found[0]
+    after = [dict(x) for x in waits]
+    after[n]["resolved"] = day
+    new, how = rewrite_waits(text, state, after, ("resolve", n, day.isoformat()))
+    path.write_text(new, encoding="utf-8")
+    print(f"wait {ref!r} resolved on {day.isoformat()} in {path.relative_to(ctx.root)} ({how})")
+    pushed, how = commit_state_and_push(ctx.root, ctx.product, f"wait resolved: {ref}")
+    print(how)
+    ctx.state = yaml.safe_load(path.read_text(encoding="utf-8"))
+    send_waits(ctx)
+    return 0 if pushed else 3
+
+
+def todo_of(root: Path) -> tuple[dict | None, str | None]:
+    """The to-do as `todo.py --json` gives it, or why not."""
+    try:
+        r = subprocess.run([sys.executable, str(TODO), "--root", str(root), "--json"],
+                           capture_output=True, text=True, timeout=600)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return None, f"todo.py did not run: {e}"
+    if r.returncode:
+        tail = (r.stderr.strip() or r.stdout.strip()).splitlines()[-1:] or ["failed"]
+        return None, f"todo.py: {tail[0]}"
+    try:
+        return json.loads(r.stdout), None
+    except ValueError as e:
+        return None, f"todo.py gave no JSON: {e}"
+
+
+def plan(ctx: Context, todo: dict | None) -> dict:
+    """The plan of the product in the tracker's format (`references/tracker.md`): the threads to
+    take and those open, the activities in order with their estimate, the milestones, what
+    waits and why, the arcs between them, and the roadmap's increments by stage."""
+    v = load_validator()
+    product = ctx.product
+    prefix = f"{product}-"
+    rows = (ctx.state or {}).get("items") or {}
+    rows = rows if isinstance(rows, dict) else {}
+    hidden = kept_out(ctx)
+    voci = ctx.voci
+    # A machine that cannot read the product's state -- no store, no state file, a thread's
+    # worktree without `_meta/digest` -- cannot know what it excludes: every item goes by its id
+    # alone, since a title once on a board is not taken back.
+    blind = ctx.state is None
+
+    def title_of(i: str, given: str = "") -> str | None:
+        if blind or i in hidden:
+            return None
+        vo = voci.get(i)
+        row = rows.get(i) if isinstance(rows.get(i), dict) else {}
+        return (vo.title if vo and vo.title else None) or given or row.get("title") or None
+
+    def node(i: str, given: str = "", kind: str | None = None) -> dict:
+        t = title_of(i, given)
+        return {"id": i, **({"title": t} if t else {}), **({"kind": kind} if kind else {})}
+
+    def hours_of(i: str):
+        size = (rows.get(i) or {}).get("size") if isinstance(rows.get(i), dict) else None
+        return float(SIZES[size]) if size in SIZES else None
+
+    def open_item(i: str) -> bool:
+        vo = voci.get(i)
+        return vo is None or vo.state == "open"
+
+    threads, open_, people = [], [], set(ctx.people)
+    if todo and todo.get("additive"):
+        for t in todo.get("threads") or []:
+            if not str(t.get("name", "")).startswith(prefix):
+                continue
+            nodes = [node(plain_id(i), (n.get("titles") or {}).get(i, ""), n.get("kind"))
+                     for n in t.get("nodes") or [] for i in n.get("ids") or []]
+            threads.append({"name": t["name"], "needs": t.get("needs"), "nodes": nodes,
+                            "notes": list(t.get("notes") or [])[:10]})
+        for branch, o in (todo.get("open") or {}).items():
+            name = branch[len(ctx.prefix):] if branch.startswith(ctx.prefix) \
+                else branch.split("/", 1)[-1]
+            if o.get("parking") or not o.get("claims") or not name.startswith(prefix):
+                continue
+            who = list(o.get("who") or [])
+            people |= set(who)
+            open_.append({"thread": name, "branch": branch, "who": who,
+                          "ready": bool(o.get("ready")), "effects": int(o.get("effects") or 0),
+                          "nodes": [node(plain_id(str(c).split(":")[-1])) for c in o["claims"]]})
+
+    # Where each item stands in the roadmap: stage, increment, requires first then changes.
+    stages, increments = [], {}
+    if ctx.roadmap:
+        R = ctx.roadmap
+        increments = R["increments"]
+        for sid in R["order"]:
+            st = R["stages"][sid]
+            stages.append({"id": sid, "name": str(st.get("name") or sid),
+                           "milestone": st.get("milestone"), "increments": R["per_stage"][sid]})
+
+    def components(inc: str) -> list[str]:
+        spec = increments.get(inc) or {}
+        out = []
+        for r in spec.get("requires") or []:
+            i = ctx.alias.get(plain_id(r), plain_id(r))
+            if i not in out:
+                out.append(i)
+        chgs = {i for i, vo in voci.items() if vo.kind == "CHG"
+                and inc in {plain_id(x) for x in vo.derives_from}}
+        chgs |= {plain_id(c) for c in spec.get("changes") or []
+                 if plain_id(c) in voci and voci[plain_id(c)].status != "withdrawn"}
+        out += [c for c in sorted(chgs, key=sort_id) if c not in out]
+        return out
+
+    where: dict[str, tuple] = {}
+    for si, st in enumerate(stages):
+        for ii, inc in enumerate(st["increments"]):
+            for ci, i in enumerate(components(inc)):
+                where.setdefault(i, (si, ii, ci))
+    every = [{**o, "name": o["thread"], "open": True} for o in open_] \
+        + [{**t, "open": False} for t in threads]
+
+    def position(t):
+        return min((where[n["id"]] for n in t["nodes"] if n["id"] in where), default=None)
+    every.sort(key=lambda t: (0 if t["open"] else 1, 0 if position(t) else 1,
+                              position(t) or (9, 9, 9), NEEDS_RANK.get(t.get("needs") or "", 3)))
+    thread_of = {}
+    for t in every:
+        for n in t["nodes"]:
+            thread_of.setdefault(n["id"], t["name"])
+    taken = {o["thread"] for o in open_}
+
+    activities, listed = [], set()
+
+    def add(i: str, thread: str | None) -> None:
+        if i in listed or i in hidden or not open_item(i):
+            return
+        vo = voci.get(i)
+        row = rows.get(i) if isinstance(rows.get(i), dict) else {}
+        if (vo is not None and vo.kind == "INC") or row.get("split_into"):
+            return
+        listed.add(i)
+        h = hours_of(i)
+        t = title_of(i)
+        activities.append({"id": i, **({"title": t} if t else {}),
+                           **({"hours": h} if h is not None else {}),
+                           **({"thread": thread} if thread else {})})
+    for t in every:
+        if t["open"]:
+            for n in t["nodes"]:
+                add(n["id"], t["name"])
+    for st in stages:
+        for inc in st["increments"]:
+            for i in components(inc):
+                add(i, thread_of.get(i))
+    for t in every:
+        for n in t["nodes"]:
+            add(n["id"], t["name"])
+    if not (todo and todo.get("additive")):
+        # Outside the additive mode there are no threads: the rest of what is open, in order.
+        for i in sorted(voci, key=sort_id):
+            if voci[i].kind in ("OD", "KI", "CHG"):
+                add(i, None)
+
+    # What waits, out of the threads, and why: the to-do's, then what a wait of the state file
+    # blocks.
+    blocked_by: dict[str, str] = {}
+    for w in (ctx.state or {}).get("waits") or []:
+        if isinstance(w, dict) and not w.get("resolved"):
+            touched = {str(i) for k in ("blocks", "slows") for i in (w.get(k) or [])
+                       if isinstance(w.get(k), list)}
+            if touched & hidden:
+                # Its `what` would tell the excluded item, as `waits_sent` holds it back.
+                continue
+            for i in w.get("blocks") or []:
+                blocked_by.setdefault(str(i), f"{w.get('owner')}: {w.get('what')}")
+    waiting, seen = [], set(thread_of)
+
+    def wait_on(i: str, why: str) -> None:
+        if i in seen or not open_item(i):
+            return
+        seen.add(i)
+        if i in hidden:
+            waiting.append({"id": i})
+            return
+        why = blocked_by.get(i) or why
+        t = title_of(i)
+        waiting.append({"id": i, **({"title": t} if t else {}), "kind": i.split("-")[0],
+                        **({"why": why} if why else {})})
+    edges: list[dict] = []
+    if todo and todo.get("additive"):
+        for w in todo.get("waiting_items") or []:
+            if w.get("home") != product:
+                continue
+            for i in w.get("ids") or []:
+                on = [plain_id(x) for x in w.get("waits_for") or []]
+                wait_on(plain_id(i), f"aspetta {', '.join(on)}" if on else "")
+        for a in todo.get("after_thread") or []:
+            for i in a.get("ids") or []:
+                if plain_id(i) in voci:
+                    wait_on(plain_id(i), "dopo il filone " + ", ".join(a.get("threads") or []))
+                    for th in a.get("threads") or []:
+                        edges.append({"from": th, "to": plain_id(i), "kind": "after"})
+        for ids in todo.get("after_join") or []:
+            for i in ids:
+                if plain_id(i) in voci:
+                    wait_on(plain_id(i), "dopo il prossimo ricongiungimento")
+        for e in todo.get("edges") or []:
+            a, b = plain_id(str(e["from"])), plain_id(str(e["to"]))
+            kind = "derives_from" if b in voci and a in {plain_id(x) for x in voci[b].derives_from} \
+                else "depends_on"
+            edges.append({"from": a, "to": b, "kind": kind})
+    known = set(thread_of) | listed | {w["id"] for w in waiting} | {t["name"] for t in every}
+    seen_edges, kept = set(), []
+    for e in edges:
+        k = (e["from"], e["to"])
+        if k in seen_edges or e["from"] not in known or e["to"] not in known:
+            continue
+        seen_edges.add(k)
+        kept.append(e)
+
+    # The milestones: the delivery and those the state file names; a stage's go to the roadmap.
+    milestones, stage_dates = [], {}
+    release = (ctx.state or {}).get("release") or {}
+    if isinstance(release, dict) and as_date(release.get("delivery")):
+        milestones.append({"name": f"Rilascio {release.get('name', '')}".strip(),
+                           "date": _iso(as_date(release["delivery"])),
+                           **({"owner": str(release["owner"])} if release.get("owner") else {})})
+    for m in (ctx.state or {}).get("milestones") or []:
+        if not isinstance(m, dict) or not as_date(m.get("date")):
+            continue
+        if m.get("stage"):
+            stage_dates[str(m["stage"])] = _iso(as_date(m["date"]))
+        elif m.get("name"):
+            milestones.append({"name": str(m["name"]), "date": _iso(as_date(m["date"])),
+                               **({"owner": str(m["owner"])} if m.get("owner") else {})})
+
+    out = {"generatedAt": instant(ctx), "base": (todo or {}).get("base") or ctx.base,
+           "people": sorted(people), "threads": threads, "open": open_,
+           "activities": activities, "milestones": milestones, "edges": kept,
+           "waiting": waiting}
+    if ctx.state is None:
+        # Without the state file there is nothing to say of the milestones, and an empty list
+        # would replace those the board has: left out, as the sizes are.
+        del out["milestones"]
+    if stages:
+        out["functional"] = functional(ctx, stages, increments, components, rows, hidden,
+                                       thread_of, taken, stage_dates, milestones)
+        if ctx.state is None:
+            del out["functional"]["milestones"]
+    return out
+
+
+# The threads of no product: those of the root's register and of the platform's, named after the
+# home the to-do gives them, `radice-` and `platform-`. A board that follows one of the two names as
+# its product takes them; their plan carries the threads, those open, what waits and the arcs --
+# no estimate, milestone or roadmap, which are a product's.
+HOMES = ("radice", "platform")
+
+
+def home_plan(root: Path, home: str, todo: dict | None, when: date, now: str | None) -> dict:
+    """The plan of the threads of `home`, in the tracker's format, from the to-do alone. An item
+    some product's state file excludes goes with its id only, as on that product's board."""
+    prefix = f"{home}-"
+    hidden: set[str] = set()
+    # Titles only where every product's state was read: an element of the root or the platform
+    # may be excluded by any of them, and a machine that cannot read one cannot know.
+    every_read = True
+    for product in products_of(root):
+        try:
+            pctx = prepare(root, product, when, False, None, refresh=False)
+        except Refusal:
+            every_read = False
+            continue
+        if pctx.state is None:
+            every_read = False
+        hidden |= kept_out(pctx)
+    if not every_read:
+        print(f"tracker: the plan of {home} goes by ids alone: the state of every product is not "
+              "read on this machine, and any of them may exclude an element", file=sys.stderr)
+    titles: dict[str, str] = {}
+
+    def node(i: str, kind: str | None = None) -> dict:
+        t = None if (i in hidden or not every_read) else titles.get(i)
+        return {"id": i, **({"title": t} if t else {}), **({"kind": kind} if kind else {})}
+
+    v = load_validator()
+    line = main_line(root, v)
+    # The people of work.yaml are the repository's, the same for every board: an empty list would
+    # replace those the board has.
+    threads, open_ = [], []
+    people = set(v._branches.names(line[1].get("people"))) if line else set()
+    for t in (todo or {}).get("threads") or []:
+        for n in t.get("nodes") or []:
+            for i, title in (n.get("titles") or {}).items():
+                titles.setdefault(plain_id(i), title)
+    for t in (todo or {}).get("threads") or []:
+        if not str(t.get("name", "")).startswith(prefix):
+            continue
+        threads.append({"name": t["name"], "needs": t.get("needs"),
+                        "nodes": [node(plain_id(i), n.get("kind"))
+                                  for n in t.get("nodes") or [] for i in n.get("ids") or []],
+                        "notes": list(t.get("notes") or [])[:10]})
+    for branch, o in ((todo or {}).get("open") or {}).items():
+        name = branch.rsplit("/", 1)[-1]
+        if o.get("parking") or not o.get("claims") or not name.startswith(prefix):
+            continue
+        who = list(o.get("who") or [])
+        people |= set(who)
+        open_.append({"thread": name, "branch": branch, "who": who,
+                      "ready": bool(o.get("ready")), "effects": int(o.get("effects") or 0),
+                      "nodes": [node(plain_id(str(c).split(":")[-1])) for c in o["claims"]]})
+    activities, listed = [], set()
+    for t in [{"name": o["thread"], "nodes": o["nodes"]} for o in open_] + threads:
+        for n in t["nodes"]:
+            if n["id"] in listed or n["id"] in hidden:
+                continue
+            listed.add(n["id"])
+            activities.append({**{k: n[k] for k in ("id", "title") if k in n},
+                               "thread": t["name"]})
+    in_threads = {n["id"] for t in threads for n in t["nodes"]} | \
+        {n["id"] for o in open_ for n in o["nodes"]}
+    waiting = []
+    for w in (todo or {}).get("waiting_items") or []:
+        if w.get("home") != home:
+            continue
+        on = [plain_id(x) for x in w.get("waits_for") or []]
+        for i in map(plain_id, w.get("ids") or []):
+            if i in in_threads or any(x["id"] == i for x in waiting):
+                continue
+            if i in hidden:
+                waiting.append({"id": i})
+                continue
+            title = (((w.get("titles") or {}).get(i)) or titles.get(i)) if every_read else None
+            waiting.append({"id": i, **({"title": title} if title else {}),
+                            "kind": i.split("-")[0],
+                            **({"why": f"aspetta {', '.join(on)}"} if on else {})})
+    known = in_threads | {x["id"] for x in waiting} | {t["name"] for t in threads} | \
+        {o["thread"] for o in open_}
+    edges, seen = [], set()
+    for e in (todo or {}).get("edges") or []:
+        a, b = plain_id(str(e["from"])), plain_id(str(e["to"]))
+        if (a, b) in seen or a not in known or b not in known:
+            continue
+        seen.add((a, b))
+        edges.append({"from": a, "to": b, "kind": "depends_on"})
+    return {"generatedAt": now or datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "base": (todo or {}).get("base"), "people": sorted(people), "threads": threads,
+            "open": open_, "activities": activities, "edges": edges, "waiting": waiting}
+
+
+def functional(ctx: Context, stages, increments, components, rows, hidden, thread_of, taken,
+               stage_dates, milestones) -> dict:
+    """The roadmap's Gantt: each stage's increments, with what composes them and how far along.
+    Dates only for what is done, from the closing days of the state file; the tracker places
+    the rest from the activities."""
+    voci = ctx.voci
+    out_rows, placed = [], set()
+    loose = [i for i in increments if not any(i in st["increments"] for st in stages)]
+    every = stages + ([{"id": "", "name": "Fuori dalle fasi", "milestone": None,
+                        "increments": loose}] if loose else [])
+    for st in every:
+        for inc in st["increments"]:
+            if inc in placed or inc not in increments:
+                continue
+            placed.add(inc)
+            spec = increments[inc] or {}
+            comps = components(inc)
+            closed = [c for c in comps if voci.get(c) is not None and voci[c].state == "closed"]
+            todo = [c for c in comps if c not in closed]
+            done = bool(comps) and not todo
+            dates = {}
+            if done:
+                days = sorted(d for c in comps
+                              if (d := as_date((rows.get(c) or {}).get("closed_on")
+                                               if isinstance(rows.get(c), dict) else None)))
+                if days:
+                    dates = {"start": days[0].isoformat(), "end": days[-1].isoformat()}
+            waiting = [c for c in todo if c not in thread_of]
+            note = (f"aspettano: {', '.join(waiting[:6])}{'…' if len(waiting) > 6 else ''}"
+                    if waiting else None)
+            started = bool(closed) or any(thread_of.get(c) in taken for c in todo)
+            vo = voci.get(inc)
+            title = None if inc in hidden or ctx.state is None \
+                else ((vo.title if vo else None) or inc)
+            out_rows.append({"id": inc, "title": title or inc, "group": st["name"],
+                             "status": "done" if done else "progress" if started else "todo",
+                             **dates, "items": comps,
+                             "progress": round(len(closed) / len(comps), 3) if comps else 0,
+                             **({"conditional": True} if spec.get("state") == "conditional"
+                                else {}),
+                             "dependsOn": [plain_id(str(d)) for d in spec.get("depends_on") or []],
+                             **({"note": note} if note else {})})
+    stage_ms = [{"name": str(st.get("milestone") or f"Fine {st['name'].split(' · ')[0]}"),
+                 "date": stage_dates[st["id"]]} for st in stages if st["id"] in stage_dates]
+    seen = {(m["name"], m["date"]) for m in stage_ms}
+    return {"rows": out_rows,
+            "milestones": stage_ms + [m for m in milestones if (m["name"], m["date"]) not in seen]}
+
+
+def products_of(root: Path) -> list[str]:
+    """The products of the documentation, read where the digest reads the registers."""
+    v = load_validator()
+    root = root.resolve()
+    line = main_line(root, v)
+    additive = line is not None and line[1].get("mode") == "additive"
+    try:
+        pinned = line[2] if additive else v.load_project(root)
+    except SystemExit as e:
+        raise Refusal([str(e.code)])
+    from_main = additive and v.rules_hold(pinned, FROM_MAIN_SINCE)
+    arts, _ = discover(root, v, line[0] if from_main else None)
+    return sorted({p for p, _ in v.product_dirs(arts).values()})
+
+
+def home_send(root: Path, home: str, hp: dict) -> None:
+    """Send the plan of the root's or the platform's threads, to the board that follows `home`."""
+    try:
+        T = tracker_module(load_validator())
+        t = T.connect(root)
+        if t is not None:
+            _report(t.send([("sync_framework_plan", hp)], home))
+    except Exception as e:  # noqa: BLE001 -- the tracker never changes the digest's outcome
+        print(f"tracker: not sent ({type(e).__name__}: {e})", file=sys.stderr)
+
+
+def plan_send(ctx: Context, todo: dict | None) -> None:
+    try:
+        T = tracker_module(load_validator())
+        t = T.connect(ctx.root)
+        if t is None:
+            return
+        if ctx.state is None:
+            t.say(f"no state file of {ctx.product} on this machine: the plan goes by ids alone, "
+                  "without titles, estimates and milestones")
+        _report(t.send([("sync_framework_plan", plan(ctx, todo))], ctx.product))
+    except Exception as e:  # noqa: BLE001 -- the tracker never changes the digest's outcome
+        print(f"tracker: not sent ({type(e).__name__}: {e})", file=sys.stderr)
+
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--root", type=Path, default=Path("."), help="the project's documents")
@@ -2792,6 +3592,20 @@ def main(argv: list[str] | None = None) -> int:
                       help="rewrite a state file of 4.1.0 in the current format")
     mode.add_argument("--init-store", metavar="URL",
                       help="clone the private repository into _meta/digest")
+    mode.add_argument("--wait-add", metavar="JSON",
+                      help="write one wait in the state file, commit and push it, and tell the "
+                           "tracker: {what, owner, asked, needed_by, without, missing, blocks, "
+                           "slows, ref}")
+    mode.add_argument("--wait-resolve", metavar="REF",
+                      help="resolve the open wait with this `ref`, on --date or today, commit "
+                           "and push it, and tell the tracker")
+    mode.add_argument("--waits-send", action="store_true",
+                      help="send the tracker the waits of the product, or of every product")
+    mode.add_argument("--plan-json", action="store_true",
+                      help="print the plan of the product as the tracker receives it; reads, "
+                           "writes nothing")
+    mode.add_argument("--plan-send", action="store_true",
+                      help="send the tracker the plan of the product, or of every product")
     a = ap.parse_args(argv)
     if a.init_store:
         return init_store(a.root, a.init_store)
@@ -2802,6 +3616,8 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError:
         print(f"--date {a.date!r} is YYYY-MM-DD", file=sys.stderr)
         return 2
+    if a.wait_add or a.wait_resolve or a.waits_send or a.plan_json or a.plan_send:
+        return tracker_main(a, when)
     try:
         ctx = prepare(a.root, a.product, when, a.baseline, a.who)
         ctx.now = datetime.fromisoformat(a.now) if a.now else None
@@ -2869,7 +3685,56 @@ def main(argv: list[str] | None = None) -> int:
         shutil.copy2(out_file, a.copy_to / out_file.name)
         print(f"copia: {a.copy_to / out_file.name}")
     print(f"{path.relative_to(ctx.root)} · {how}")
+    send_waits(ctx)
     return 0 if pushed else 3
+
+
+def tracker_main(a, when: date) -> int:
+    """The commands of the waits and of the plan: one product, or, for the two that send, every
+    product where none is given."""
+    try:
+        if a.wait_add or a.wait_resolve:
+            ctx = prepare(a.root, a.product, when, False, a.who, refresh=True)
+            if ctx.refreshed and not ctx.refreshed.get("updated"):
+                print(f"{STORE.as_posix()} not brought up to date from its remote: "
+                      f"{ctx.refreshed.get('why')}", file=sys.stderr)
+            return (wait_add(ctx, a.wait_add) if a.wait_add
+                    else wait_resolve(ctx, a.wait_resolve, when))
+        products = ([a.product] if a.product or a.plan_json
+                    else products_of(a.root) + ([] if a.waits_send else list(HOMES)))
+        todo = None
+        for product in products:
+            if product in HOMES and not a.waits_send:
+                if todo is None:
+                    todo, why = todo_of(a.root.resolve())
+                    if why:
+                        print(f"the to-do could not be read, the plan has no threads: {why}",
+                              file=sys.stderr)
+                hp = home_plan(a.root.resolve(), product, todo, when, a.now)
+                if a.plan_json:
+                    print(json.dumps(hp, ensure_ascii=False, indent=1))
+                elif hp["threads"] or hp["open"] or a.product is not None:
+                    home_send(a.root.resolve(), product, hp)
+                continue
+            ctx = prepare(a.root, product, when, False, a.who, refresh=False)
+            ctx.now = datetime.fromisoformat(a.now) if a.now else None
+            if a.waits_send:
+                send_waits(ctx)
+                continue
+            if todo is None and ctx.base:
+                todo, why = todo_of(ctx.root)
+                if why:
+                    print(f"the to-do could not be read, the plan has no threads: {why}",
+                          file=sys.stderr)
+            if a.plan_json:
+                print(json.dumps(plan(ctx, todo), ensure_ascii=False, indent=1))
+            else:
+                plan_send(ctx, todo)
+    except Refusal as r:
+        for p in r.problems:
+            print(p)
+        return 1
+    return 0
 
 
 if __name__ == "__main__":

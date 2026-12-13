@@ -314,10 +314,12 @@ project:
     "allowUnsandboxedCommands": false,
     "failIfUnavailable": true,
     "filesystem": { "allowWrite": ["/absolute/path/to/<parent>/_scambio"] },
+    "network": { "allowedDomains": ["<the tracker's host>"] },
     "excludedCommands": [
       "python3 *work.py* reserve *",
       "python3 *work.py* renumber *",
-      "python3 *exchange.py* code *"
+      "python3 *exchange.py* code *",
+      "python3 *consult.py* *"
     ]
   },
   "permissions": { "disableBypassPermissionsMode": "disable" }
@@ -329,6 +331,17 @@ it; `failIfUnavailable: true` stops a session whose sandbox cannot start from ru
 none, which is what happens on Linux and WSL2 without `bubblewrap` and `socat`;
 `disableBypassPermissionsMode` takes away the mode that answers every question yes. `/sandbox`
 in a session shows whether it is active and what it is missing.
+
+From 4.18.0, two entries for what a project declares, each only where the project uses it.
+`network.allowedDomains` holds the host of the tracker of `.framework/work.yaml` -- the host
+alone, `tracker.example.com`, as the address gives it --, so that the framework's commands tell it
+from inside the sandbox: the command stays in, and reaches that host and no other. The fourth
+entry of `excludedCommands`, `python3 *consult.py* *`, lets every step of `consult` out: they run
+the commands of a team's site in its checkout, outside the repository, which the sandbox does not
+let them write. Let out, those commands have the person's whole access, their tokens included;
+what guards them is the confirmation of the team's commands on this machine (`consult.py show`
+and `consult.py trust`), asked again whenever they change, and the permission each call asks.
+Without the entry each step is a line the person pastes.
 
 `excludedCommands`, from 4.12.0, lets two commands out of the sandbox: the reservation of a
 number and the renumbering, which reserves one first, so that writing an identifier needs no
@@ -476,6 +489,34 @@ command that fails, naming the host, not as a permission denied; and the entry
 worktree. The rest -- the two commands of 4.12.0 let out, a commit in a thread's worktree,
 `check` and `meetings` -- is still what the documentation says, and the sandbox stays
 recommended: requiring it is for a later version.
+
+## The tracker, where the project declares one
+
+From 4.18.0 pinned, or no version that reads, a project may declare in `.framework/work.yaml` the
+board its work is followed on, `tracker: {url: https://...}`, and the framework's commands tell
+it what they did (`references/tracker.md`). On each machine:
+
+- **The key** is the person's own, given by the tracker, in the environment variable
+  `FRAMEWORK_TRACKER_KEY`: exported by the shell profile the sessions start from, and in no file
+  of a repository. Not in the `env` block of Claude Code's settings either, which a code session
+  started on the machine reads too: the launch drops the variable from the environment it hands
+  over, not from there, and `work.py doctor` says it, a `todo`, where a settings file it reads
+  holds it. Without the key the commands tell nothing, each saying so in one line.
+- **The address** is the project's, and only `https` -- or `http` to the machine itself -- is
+  sent a key; and only once the person has confirmed it on this clone, `work.py tracker trust`,
+  which `contribute` proposes after showing it. A join that changes it asks again: the copy of
+  `ci/branches.yml` only reports, after it lands, a change to `work.yaml` by somebody without
+  `administer`. The same holds for the commands of `.framework/consult.yaml`: `consult.py show`
+  prints them and `consult.py trust` confirms them, per team, before any runs here.
+- **Under the Bash sandbox** the commands reach the network only where the person's settings let
+  the tracker's host through: `sandbox.network.allowedDomains` in the block above, recommended.
+  Without it each call fails, said in its line, and nothing else changes. The framework does not
+  write the person's settings.
+- **Whether the harness has the tracker's server among its tools** changes nothing here: the
+  commands call it, never the session.
+
+`work.py doctor` says what the main line declares, whether the address is accepted and whether
+the key is set, without calling the tracker.
 
 ## Where an agent writes, and why
 

@@ -239,7 +239,7 @@ marketplace by URL. Nothing above requires this.
 <!-- generated: cost -->
 *Generated from the skills themselves. Edit those, not this line.*
 
-**10 skills**, whose names and descriptions are about 8,988 characters, so roughly **2,247 tokens** loaded into every session at four characters each, whether or not a skill runs. Each one costs another two to three thousand when it does.
+**11 skills**, whose names and descriptions are about 9,880 characters, so roughly **2,470 tokens** loaded into every session at four characters each, whether or not a skill runs. Each one costs another two to three thousand when it does.
 <!-- /generated -->
 
 ### If you have client documents to read
@@ -276,6 +276,7 @@ understand Italian and English equally.
 | The steering meeting is this week | *"let's do the weekly SAL"* | `business` |
 | A customer needs to understand the product | *"make a presentation of the product for the client"* | `presentation` |
 | The working day starts, and somebody expects to know where things stand | *"prepare today's digest"* | `digest` |
+| An open decision needs the answer of a team outside the project | *"ask the business team"* · *"where are the answers?"* | `consult` |
 
 ### A first session
 
@@ -396,7 +397,7 @@ python3 skills/audit/scripts/validate.py --root ../my-project --emit-index
 <!-- generated: counts -->
 *Generated from `schemas/artifact-types.yaml` and `skills/audit/checks.yaml`. Edit those, not this line.*
 
-**30 artifact types. 124 checks** (28 error, 94 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
+**30 artifact types. 125 checks** (28 error, 95 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
 <!-- /generated -->
 
 The count is generated because the one that used to be here was wrong by fifteen: true when it

@@ -88,6 +88,7 @@ _exchange = importlib.import_module(f"{_CORE_NAME}.exchange")
 _branches = importlib.import_module(f"{_CORE_NAME}.branches")
 _effects = importlib.import_module(f"{_CORE_NAME}.effects")
 _temporary = importlib.import_module(f"{_CORE_NAME}.temporary")
+_tracker = importlib.import_module(f"{_CORE_NAME}.tracker")
 
 # Public compatibility aliases: old callers keep importing validate.py directly.
 Artifact = _artifacts.Artifact
@@ -350,6 +351,17 @@ CHANGED_BRIEF_SINCE = "4.17.0"
 # rewrites it. Read by the skills and the subagents in their texts, with the pin of the repository
 # under review; no command decides by it.
 REVIEW_ON_WRITTEN_SINCE = "4.17.0"
+# FROM 4.18.0 A PROJECT MAY DECLARE A TRACKER, AND TAKE QUESTIONS TO A TEAM OUTSIDE IT. Where it pins
+# this version or a later one, or no version that reads: `tracker` in `.framework/work.yaml`, the
+# board's address, read from the main line and told by the commands (`TRACKER_SINCE`,
+# `src/framework_data_ai/tracker.py`); `.framework/consult.yaml`, the commands of a team outside
+# the project that `consult` runs, read from the main line and changed only by whoever holds
+# `administer` (`CONSULT_SINCE`); `ref` in a wait of the digest's state, the round of questions it
+# waits on (`WAIT_REF_SINCE`). Below, `tracker` is a `WK001`, only text, `consult.yaml` is not read,
+# and `ref` is an unknown key of a wait.
+TRACKER_SINCE = "4.18.0"
+CONSULT_SINCE = "4.18.0"
+WAIT_REF_SINCE = "4.18.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -599,6 +611,13 @@ def product_roles_read(project: dict | None) -> bool:
     return rules_hold(project or {}, PRODUCT_ROLES_SINCE)
 
 
+def tracker_read(project: dict | None) -> bool:
+    """Whether `tracker` in `.framework/work.yaml` is read: where the project pins
+    `TRACKER_SINCE` or later, or no version that reads -- the pin of the commit whose `work.yaml`
+    is read, as `roles_read`."""
+    return rules_hold(project or {}, TRACKER_SINCE)
+
+
 def _project_quietly(root: Path) -> dict:
     """`framework.yaml`, or an empty map: for a reader of `work.yaml` that is not handed the
     project, read here and quietly -- `load_project` stops on what it cannot read, and the
@@ -688,8 +707,42 @@ def load_work(root: Path, report: "Report", project: dict | None = None) -> dict
                    f"Write it at the join that adopts {PRODUCT_ROLES_SINCE}, or after.")
     elif data.get("product_roles") is not None:
         _read_product_roles(root, data, report, roles_on)
+    if data.get("tracker") is not None and not tracker_read(pin):
+        report.add("WK001", _branches.WORK,
+                   f"`tracker` is read from {TRACKER_SINCE} pinned, and the project pins "
+                   f"{RULES_VERSION or pin.get('framework_version')}: until it declares that "
+                   "version, it does nothing here, and the commands tell no tracker anything. "
+                   f"Write it at the join that adopts {TRACKER_SINCE}, or after.")
+    elif data.get("tracker") is not None:
+        _read_tracker(data["tracker"], report)
     check_roles(data, root, report, roles_on, product_on)
     return data
+
+
+def _read_tracker(declared, report: "Report") -> None:
+    """`WK004`: a `tracker` that tells nothing. Not a stop, as a role by product is not one: read
+    as nothing it only keeps the board from being told, and a stop would halt every validation
+    over a setting that only adds. A key of it this version does not read is a `WK001`."""
+    if not isinstance(declared, dict):
+        report.add("WK004", _branches.WORK,
+                   f"`tracker` is a mapping with the board's `url`, not {declared!r}: the commands "
+                   "tell no tracker anything.")
+        return
+    for key in sorted(set(map(str, declared)) - _branches.TRACKER_KEYS):
+        report.add("WK001", _branches.WORK,
+                   f"`tracker.{key}` is not a key this version reads, so it does nothing here. "
+                   f"`tracker` holds: {', '.join(sorted(_branches.TRACKER_KEYS))} -- the key to "
+                   f"it is each person's, in {_tracker.ENV_KEY}, never named in this file.")
+    url = declared.get("url")
+    if not url or not isinstance(url, str):
+        report.add("WK004", _branches.WORK,
+                   "`tracker` gives no `url`, a string: the commands tell no tracker anything.")
+        return
+    why = _tracker.valid_url(url)
+    if why:
+        report.add("WK004", _branches.WORK,
+                   f"`tracker.url: {url}` is refused, {why}: the commands tell no tracker "
+                   "anything, so that no person's key goes where it can be read on the way.")
 
 
 def _read_product_roles(root: Path, data: dict, report: "Report", roles_on: bool) -> None:

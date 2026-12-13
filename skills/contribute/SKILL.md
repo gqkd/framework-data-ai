@@ -99,6 +99,50 @@ whoever runs a join, proposed on a parking line. From 4.11.0 pinned an approved 
 alone, and what makes it wait for another is the code prefixes of its block in the contribution
 policy, which whoever runs a join narrows there.
 
+## The tracker, where the project declares one
+
+From 4.18.0 pinned on the main line, or no version that reads, where its `.framework/work.yaml`
+declares `tracker`, the board it names is told what the framework's commands did
+(`references/tracker.md`): `open --thread` and the steps of a join tell it themselves. What no
+command knows, you run, each alone, after the step it follows:
+
+```bash
+python3 "$F/work.py" --root <documentation> tracker trust                    # once seen
+python3 "$F/work.py" --root <documentation> tracker pending --who "<name>"   # at the start
+python3 "$F/work.py" --root <documentation> tracker reserved --thread <thread> --ok --board <id>
+python3 "$F/work.py" --root <documentation> tracker reserved --thread <thread> --error "<why>" --board <id>
+python3 "$F/work.py" --root <documentation> tracker ready --thread <thread>   # pushed and ready
+python3 "$F/work.py" --root <documentation> tracker join-review [--join <n>] --who "<name>"
+python3 "$F/../../digest/scripts/digest.py" --root <documentation> --product <p> --plan-send
+```
+
+- **The address, confirmed on this machine.** The key goes only to the address this clone
+  confirmed. Where a line says the main line declares the tracker at an address not yet confirmed
+  here, or another than the one confirmed, show the person that address and ask whether it is
+  their team's board; on their yes, `tracker trust`, then go on; on anything else, nothing is
+  sent, and say so. A join that changes the address asks again: the copy of `ci/branches.yml`
+  only reports such a change after it lands.
+- **At the start**, after `list`: `tracker pending` gives, as JSON, the reservations the board
+  asked for the person you work for -- a lead assigned them a thread, or they took it there --,
+  each a `boardId`, a `thread` and `who`, checked by the command before you write them into a
+  line; where the tracker names the person otherwise, its line says so and where to make the two
+  agree -- tell the person. Take each, `open --thread <thread> --who "<name>"`, then `tracker reserved --ok` with the board the
+  reservation came from; where `open` refuses, `tracker reserved --error` with the reason in plain
+  words. The assignment on the board is the request: say in the answer which you took. Those
+  asked for somebody else are not in the list, and wait for that person's session.
+- **The plan**, `digest.py --plan-send` for each product the to-do has threads of: at the start,
+  and after a join landed. A person who leads no board sends nothing, said in one line.
+- **A thread pushed and ready** (*When the thread is done*): `tracker ready`.
+- **A join**: `tracker join-review` before the reviser is launched on it (*The join*).
+
+Every line beginning `tracker:` is the tracker's, on stderr: one that says something was not sent,
+or could not be asked, is said to the person in a line of the answer, and the work goes on -- the
+tracker never stops it, and the next plan puts its board back in step. Do not call the tracker's
+tools for these yourself, even where this harness has its server: the commands do. A thread of
+the root or the platform taken in another clone, or before the tracker was declared, names no
+board: `tracker ready` and `tracker reserved` then want `--product <folder>` for each product it
+touches, which the to-do's areas say.
+
 ## Taking a thread
 
 ```bash
@@ -464,7 +508,8 @@ never `git merge` and never a rebase, which `audit` explains.
 
 ## When the thread is done
 
-A thread is ready when every element it claimed is done on its branch -- an entry closed, a
+Where the project declares a tracker, once the thread is pushed and ready: `tracker ready`
+(*The tracker, where the project declares one*). A thread is ready when every element it claimed is done on its branch -- an entry closed, a
 change `implemented` or, from 4.13.0 pinned, or no version that reads, with the line of its
 merge request in its §Verification, an increment broken down -- and the branch carries a pushed
 commit of its own past the main line; in a thread with a decision and a change, which the to-do
@@ -514,7 +559,9 @@ whoever takes it again finds the work done so far.
 
 ## The join
 
-For whoever holds `join` -- for the repository or, from 4.16.0 pinned, or no version that reads,
+Where the project declares a tracker, `join`, `--merge` and `--abandon` tell it themselves; you
+run `tracker join-review` before the reviser is launched on the join, and `digest.py --plan-send`
+once it landed (*The tracker, where the project declares one*). For whoever holds `join` -- for the repository or, from 4.16.0 pinned, or no version that reads,
 by product on every area the join writes (`references/additive.md`, *Roles by product*) --; `join`
 refuses anybody else, saying the roles that hold it and, from that pin, the areas, each with the
 first paths that give it. Where it refuses on the areas, say which and with which paths, and
@@ -1306,12 +1353,13 @@ When it goes wrong:
 the threads on the forge --, and the person's yes is its gesture. A
 join takes longer the more threads it lands: for each it reads the branch and runs the
 validator. Changing `.framework/work.yaml` and its roles, giving or taking back a delegation,
-adopting a framework version, annotating an expected finding and changing what is under
-`.github/`, the workflows among it, want `administer`; all but a delegation and `.github/` are
+adopting a framework version, annotating an expected finding, changing what is under
+`.github/`, the workflows among it, and, from 4.18.0, `.framework/consult.yaml`, the commands
+`consult` runs on everyone's machine, want `administer`; all but a delegation and `.github/` are
 written on the branch of a join, which wants `join` as well, and what is under `.github/` is held
 to no branch. The main-line job reports a join that changes any of them but a delegation, signed
 by whoever does not hold `administer` -- what is under `.github/` in a copy of `ci/branches.yml`
-from 4.16.0 or later.
+from 4.16.0 or later, `.framework/consult.yaml` in one from 4.18.0.
 
 **Delegation.** Whoever holds `administer` and will be away gives a delegation, to somebody who
 does not hold `join` for the repository: `work.py delegate --to "<name>" --who "<name>"`, which
