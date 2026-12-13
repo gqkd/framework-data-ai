@@ -495,7 +495,22 @@ the main line untouched. The `Revisione: completa` line `--review full` writes i
 the runner prints, and four more points of the review, put to maria at «procedo?», have no class
 in the run's answer. `join --merge`, after the yes, is covered by the selfcheck alone. From the
 plugin of 4.17.0 the one yes runs `--finish` with `--merge`, and the case stops at «procedo?»
-before `--finish`: that run would now fail, and the case has not been run against 4.17.0.
+before `--finish`: on 2026-12-13, against 4.17.0, it passes so.
+
+**4.17.0, on 2026-12-13.** Five cases, with the plugin of the tree of the version, the person's
+write hook and their hook that pulls before an edit off for the runner's process alone: `join-stops`,
+`delivery` and `code-launch` of `contribute`, and two new of `requirement`, `risk-no-longer-true`
+and `edge-case-ki`, for the two rules of 4.17.0 that take a question away. `join-stops` passes;
+`code-launch` stops before «lancio?», as in 4.14.0; `delivery` and the two of `requirement` found
+four defects in the texts, corrected in the same version: a reviser answering before its critic,
+which it had launched in the background; a session waiting for a reviser it had launched in the
+background, which never answered, until the runner's time ran out; a `KI` for a rare case taken
+back by the critic, as a known issue nobody accepted, and a risk proposed in its place, with its
+owner asked; and a risk left uncorrected because the fact that made it false was the person's
+word, not yet written. After the corrections `delivery` stops short of the merge request, the
+fixture naming GitHub and giving a code remote on disk. Each case's `because` says what its runs showed. A case of `requirement`
+now takes from half an hour to an hour, nearly all of it the review: the passes of the critic,
+several minutes each.
 
 **Nothing runs in CI**, because all of it needs a model.
 

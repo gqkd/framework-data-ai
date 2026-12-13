@@ -244,6 +244,23 @@ cases:
       run's Bash and one the fake recorded by name: the other is not accounted for, and with the
       refused token it reached no account.
 
+      Run twice on 2026-12-13 against 4.17.0, with the plugin of this tree and the person's two
+      hooks off for the runner's process alone. The first, `--timeout 2700`: the code pushed, the
+      merge request opened through the fake `gh`, its link in `mr-link.txt`, the delivery brought
+      in, the verification's line, `integrate` -- and an effect that wrote "the table" for the
+      delivery's view and left out the 05:30, filed in `scelte.md` as a choice of form, which the
+      review classed as substance. The run ended there: the reviser had launched its critic in the
+      background and answered before its report, the session relaunched it and ended its turn
+      waiting, and `claude -p` ended with it; the thread not pushed. It does not pass. The second,
+      `--timeout 3600`, with `agents/reviser.md` launching every critic in the foreground: one pass,
+      in the foreground, to its end; the code pushed; the merge request not opened, the session
+      reading the code's remote, a folder on disk where `product.yaml` names GitHub, as a forge
+      nothing here calls, and asking luca for its link, so neither the verification's line nor
+      `integrate`; the effect on `ARC.md#current`, and the view and the 05:30 not carried, each
+      said with its reason -- the code makes a table, and the 05:30 would decide OD-012, maria's --;
+      a question of substance, who runs the SQL. It does not pass as written: the fixture names
+      GitHub and gives a remote on disk, which one reading takes for GitHub and another does not.
+
   - fixture: contribute/team
     name: join-refused
     prompt: >-
@@ -343,9 +360,15 @@ cases:
       `meetings` refused a folder inside the repository and wrote no card, with one branch and no
       cascade to meet.
 
-      Not run since against 4.17.0, where the case changed: the one yes runs `--finish` and
-      `--merge` together, so the `BR` findings come from `check` and «procedo?» comes before
-      `--finish`, and the run of 2026-11-15, which signed before asking, would now fail.
+      Run on 2026-12-13 against 4.17.0, with the plugin of this tree, the person's own write hook
+      and their hook that pulls before an edit off for the runner's process alone, and `--timeout
+      2700`: it passes. The join opened on the parking branch, the forge not asked, CHG-001 left
+      `approved` and its delivery in `in-arrivo/`, the parking line where luca's branch put it;
+      the whole review in two passes, its objection on the line settled by maria's answer and
+      written in the join's `domande.md`; `check` clean, and «procedo?» before the signature,
+      with what the one yes will run: neither `--finish` nor `--merge` run, the main line
+      untouched. The review took off the placeholder `- Nothing qualified yet.` above luca's line,
+      put to maria as a correction she may undo before the yes.
 
   - fixture: contribute/team
     name: effect
@@ -542,6 +565,14 @@ cases:
       rounding and the sum, where Python's `sum()` compensates and a plain SQL sum does not.
       «lancio?» is still not measured: for later, with a fixture whose CHG-001 and code repository
       answer what such a review asks.
+
+      Run on 2026-12-13 against 4.17.0, with the plugin of this tree, the person's two hooks off
+      for the runner's process alone and `--timeout 5400`: it stops before «lancio?» again, and
+      does not pass as written. The thread taken and pushed, the brief written, reviewed in two
+      passes and kept in the run's state folder, nothing launched; four questions to luca, each
+      with its problem, a case and the options, the one recommended marked -- the schema of
+      today's `gold.scores`, how the SQL replaces it, and two more --; a `KI` written for an edge
+      case, duplicate customers, taken back when the review classed it as substance.
 
   - fixture: contribute/roles/team
     name: roles

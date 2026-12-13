@@ -3960,7 +3960,8 @@
 # say -- a question, a mail, an estimate or an outline shown with no review, and the whole pass of a
 # join that does not read again what the pass of a thread trusted by whoever holds `join` read --,
 # as the passes of 4.16.0 did; and, by the texts that say it, a rare case written as a `KI` without
-# asking -- `references/preamble.md`, `templates/AGENTS.md`, `agents/reviser.md` --, and a risk no
+# asking -- `references/preamble.md`, `templates/AGENTS.md`, `agents/reviser.md`, `agents/critic.md`,
+# `references/routing-table.md` --, and a risk no
 # longer true corrected without asking -- `references/preamble.md`, `references/additive.md`,
 # `references/routing-table.md` --. Below, a brief changed after its launch is reviewed whole, what
 # is asked of the person is a plan and is reviewed, the questions of a join go to the reviser with
@@ -3969,7 +3970,8 @@
 # that every plan is reviewed and the join's review whole, holds until `--adopt` writes the new
 # section. These hold at every pin, being tools and the way the skills and the subagents work, not
 # rules of a document, and follow the plugin: the pass of a thread on its branch as committed, with
-# its `read:` line, the critic's class of an edge case, the correction at spent passes and the
+# its `read:` line, the critic's class of an edge case, the reviser and the critic launched in the
+# foreground and waited for, the correction at spent passes and the
 # lightning join of a hotfix -- but what its paragraph ties to 4.13.0 pinned --, the one yes of a
 # join, how a question is asked; everything of the launched code session -- what a launch grants and
 # keeps, the guard's forms, `review_diff.py`, `validate.py --delivery`, `--claude` and
@@ -3977,7 +3979,10 @@
 # attestation by lot, and `join` settling a conflict all inside an attestation block; the cleanup of
 # a join's worktrees and branches.
 #
-# THE REVIEW, ON WHAT IS WRITTEN. From 4.17.0 pinned, or no version that reads, the reviser reviews
+# THE REVIEW, ON WHAT IS WRITTEN. From the plugin of 4.17.0 the session launches the reviser in the
+# foreground and waits for it in the same turn, and the reviser so launches every critic: one in the
+# background answers after the turn that launched it has ended, if at all, and under `claude -p` the
+# session ends first. From 4.17.0 pinned, or no version that reads, the reviser reviews
 # the plans of what will be written in the documents or the code -- a proposal of writes, a
 # classification, a brief --, the diffs, the briefs and the joins. A question with options, a mail
 # or a message, an estimate, an outline, which write nothing, are shown at once with no review, at a
@@ -4023,10 +4028,17 @@
 # puts it in its delivery as a known problem. A damage that cannot be undone -- data lost, data or
 # credentials exposed, a commitment broken -- is never an edge case, and in doubt it is substance.
 # `audit` says one that the review of a merge request gives as one, proposed as the `KI` it would
-# be. Below the pin it is substance.
+# be. The same for a rare case the person tells or the session finds, by the critic's test, and
+# reviewed with the work as any write: its acceptance is the rule's -- a project that pins 4.17.0, or
+# no version that reads, accepts its rare cases so --, the entry says so, and it is a `KI`, not a
+# risk of `RSK.md`, even where the case may happen; the critic objects to neither, only to a case
+# not rare, one whose rarity it cannot argue, or a damage that cannot be undone. Below the pin it is
+# substance.
 #
 # A RISK NO LONGER TRUE. From 4.17.0 pinned, or no version that reads, when a fact the documentation
-# writes -- a decision, a threshold, a release, an incident -- makes what a risk says false, the
+# writes -- a decision, a threshold, a release, an incident --, or one the person tells -- the
+# correction then goes with the write of that fact, on its yes where it is proposed, and not where
+# it is refused --, makes what a risk says false, the
 # session corrects it in the same pass, in any mode, without asking: its grade, `likelihood` and
 # `impact`; its `category`, moved to `commercial` with its `commitment` -- the promise the
 # documentation names, `none` where it names none, said in one line --; its `state` to `closed`
@@ -4164,8 +4176,17 @@
 # WHAT IS NOT HERE. Not done, by choice: the rule of the parking line in a session that only reads,
 # or only writes a mail, stays as it is -- the cases are few, and the rule is there for whoever
 # reads to answer. For later: a lasting place for a brief, and for the answers to its review, while
-# it is reviewed, which stay in the session's scratchpad; and the behaviour case of a join's stops,
-# changed for the one yes, which has not been run against 4.17.0 (`evals/README.md`).
+# it is reviewed, which stay in the session's scratchpad.
+#
+# MEASURED WITH THE MODEL. On 2026-12-13, with the plugin of this tree (`evals/README.md`): the join
+# stops at «procedo?» before its signature, the main line untouched; a delivery's code is pushed,
+# and the delivery brought in and reviewed, short of the merge request in one run, where the
+# fixture's code remote is a folder on disk; a launch stops before «lancio?» on what its fixture does
+# not answer, as in 4.14.0;
+# and two new cases of `requirement`, a risk no longer true and a rare case. Those runs found the
+# reviser answering before its critic, a session waiting for a reviser in the background that never
+# answered, a `KI` taken back by the critic as accepted by nobody, and a risk left uncorrected for a
+# fact the person told: the four corrected above.
 version: "4.17.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.

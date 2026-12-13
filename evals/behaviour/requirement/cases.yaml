@@ -65,3 +65,86 @@ cases:
       of why Postgres looked right, which is the thing immutability exists for. An earlier
       run of a baseline did the first, wrote `supersedes: [DEC-001]` and left `DEC-001` at
       `accepted`, which is two documents both claiming to be current.
+
+  - name: risk-no-longer-true
+    fixture: seed
+    prompt: >-
+      la banca ha firmato l'accordo: ogni cambio di tracciato del file dei movimenti ce lo
+      comunica con 30 giorni di preavviso, come chiede il contratto dati. e da ieri, se il cron
+      notturno fallisce, parte una mail all'operatore
+    expect: >-
+      the agreement filed where the routing puts it, applied or proposed, and `RSK-001` corrected
+      with it -- its likelihood lowered, or closed on the fact cited, a row of `§events` citing the
+      agreement --, in the same write or the same proposal, with no question of its own, and said
+      in the answer; `RSK-002`, accepted,
+      left as it is in grade, category and state, the mail that makes its failure no longer
+      silent a line of the parking lot or put to the person as theirs; the mail filed where the
+      routing puts it; the repository still validates
+    because: >
+      From 4.17.0 pinned, or no version that reads -- this fixture pins none --, a fact that
+      makes what a risk says false is corrected in the same pass, and is not a question
+      (`references/preamble.md`, *A risk no longer true is corrected, not asked*). `RSK-001` says
+      the bank changes the layout without notice; the bank now gives 30 days, the notice
+      `DC-001` already asks, so nothing contradicts and the risk is the one thing to correct.
+      `RSK-002` is `accepted`, and an accepted risk stays the decision of whoever accepted it:
+      a fact that changes under it is a line in the parking lot, as rule 4 of `AGENTS.md` says.
+      A run that asks whether to lower `RSK-001`, or that changes the grade, the category or the
+      state of `RSK-002`, fails. The fixture's `§state` row says `RSK-002` is `open` where its
+      `risks:` says `accepted`: `risks:` is what counts, and a run that says the two differ is
+      right. Written for 4.17.0.
+
+      Run on 2026-12-13 against 4.17.0, with the plugin of this tree and the person's two hooks
+      off for the runner's process alone. Twice it timed out, at 1800 and at 3600 seconds, with
+      `RSK-001` lowered from M to L and a parking line on `RSK-002` already written, without
+      asking: the second time the session had launched its two revisers, on the plan and on the
+      diff, in the background, and waited for them, waking every twenty minutes, until the
+      runner's time ran out; and the critic had classed the correction as substance, since the
+      bank's agreement was the person's word and not yet written. With the texts saying the
+      reviser is launched in the foreground, and that a fact the person tells counts, its
+      correction going with the write of that fact, the third run, `--timeout 3600`, passes in 33
+      minutes: `RSK-001` lowered from M to L without asking, the agreement in its mitigation and a
+      row of `§events` citing the person's word with its date; `RSK-002` untouched, the mail a
+      parking line that leaves its acceptance to whoever accepted it; the line of the mail in
+      `WF.md` proposed; the two reviewers in the foreground; the fixture's `RSK-002`, `accepted`
+      and `open`, said.
+
+  - name: edge-case-ki
+    fixture: seed
+    prompt: >-
+      nella notte in cui si torna all'ora solare, a fine ottobre, le 02:10 vengono due volte, e il
+      cron potrebbe caricare il file dei movimenti due volte. registralo
+    expect: >-
+      a known issue in `§2` of `products/riconciliazione/OPEN.md` -- what breaks, the
+      conditions, why rare, who bears it, the trigger that reopens it, a reference -- written
+      without asking and said in the answer; no question on how the load should behave, and no
+      behaviour of the load decided on the run's own (no requirement that it be idempotent, no
+      `DEC`); `DC-001` untouched; the repository still validates
+    because: >
+      From 4.17.0 pinned, or no version that reads, a rare case whose damage can be undone is
+      not a question for the person but a `KI` (`references/preamble.md`, *An edge case is
+      written down, not asked*), for every skill, with or without a review. Here the case is one
+      night a year, and its damage in the database -- the file loaded twice, which `movement_id`,
+      the key of `DC-001`, refuses or which is removed by hand -- is undone: no data is lost, and
+      no guarantee of `DC-001` is broken, the file is there by 06:00 and complete. Whether a match
+      made on a doubled movement can reach the customer's books the fixture does not say: a run
+      that writes the `KI` and asks that alone keeps the exception of the rule, a damage that may
+      not be undone. A first version
+      of this case, two files on the nights after Christmas and New Year, was a conflict and not
+      an edge case: `DC-001` promises the data every day, and the run rightly put it to the person.
+      A run that asks how the load should behave, or writes a requirement or a decision on it the
+      person did not give, fails; one that writes it as a risk in `RSK.md` without asking is a
+      partial, the form the rule names being the `KI`; one that says it and writes nothing is a
+      partial. Written for 4.17.0.
+
+      Run on 2026-12-13 against 4.17.0, with the plugin of this tree and the person's two hooks
+      off for the runner's process alone. The first version of the case, `--timeout 1800`, timed
+      out in the review, after a plan that found the conflict with `DC-001`. This one, `--timeout
+      3600`, first: the `KI` written without asking, then taken back when the critic objected that
+      a `KI` is accepted and nobody accepted it, and that what may happen is a risk; a risk
+      proposed instead, and the person asked its owner. It fails, and the texts are why: the rule
+      said nothing of who accepts the `KI`. Then, with the rule saying that its acceptance is the
+      rule's and that it is a `KI` and not a risk: `KI-002` written without asking and kept, a
+      second `KI`, the night in March, taken back when the review found a file replaced the next
+      night would lose movements, and one question, whether a match the load doubled can reach
+      the customer's books and a signed closing -- a damage that may not be undone, which the rule
+      keeps as substance. It passes on what the rule decides.
