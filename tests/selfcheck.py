@@ -20731,6 +20731,13 @@ def _edge_case_is_a_ki():
     if "is not asked, where this project pins 4.17.0 or later, or no version that reads: write " \
             "it as a `KI`" not in _flat_text("templates/AGENTS.md"):
         problems.append("templates/AGENTS.md writes an edge case as a `KI` at every pin")
+    if "a `KI` the work writes for an edge case is accepted by that rule" not in critic:
+        problems.append("agents/critic.md objects to a `KI` that no person accepted")
+    if "whoever finds it states" not in _flat_text("templates/AGENTS.md"):
+        problems.append("templates/AGENTS.md has only the critic state an edge case")
+    if "a rare case whose damage can be undone is a `KI` instead" not in \
+            _flat_text("references/routing-table.md"):
+        problems.append("references/routing-table.md sends every risk to `RSK.md`")
     if "give every substance one, then every edge case, then the proposal ones" not in critic:
         problems.append("agents/critic.md does not keep the edge cases in its 120 lines")
     if "is said as one, not as a reason to stop the merge, and proposed as the `KI` it would be" \
@@ -20757,9 +20764,33 @@ def _edge_case_is_a_ki():
                   "`ricongiungimento-<n>`, the plan by its title -- never the review's log",
                   "the session that receives the reviser's answer", "its number reserved as any",
                   "`documentazione.md`, as a known issue", "a rare case is not a question for "
-                  "the person, but a `KI`"):
+                  "the person, but a `KI`", "the review handed it back, the person told it, or you "
+                  "found it", "The test is the critic's", "accepted by the rule of the edge cases",
+                  "And it is a `KI`, not a risk of `RSK.md`", "what fails the test is a risk, or "
+                  "substance, as before"):
         if words not in preamble:
             problems.append(f"references/preamble.md does not say {words!r}")
+    return problems
+
+
+@check("from the plugin of 4.17.0 the session launches the reviser in the foreground and waits for it, the reviser so launches every critic, and the session that runs the critic itself does the same: under claude -p one in the background answers after the session has ended")
+def _review_in_the_foreground():
+    # Run on 2026-12-13: a reviser that launched its critic in the background answered with no
+    # review in it, and a session that launched two revisers in the background waited for them
+    # until the runner's time ran out.
+    problems = []
+    for rel, words in (("agents/reviser.md", "runs in the foreground -- where the tool takes "
+                        "`run_in_background`, with it `false` -- and you wait for its report"),
+                       ("references/preamble.md", "launched in the foreground -- where the Agent "
+                        "tool takes `run_in_background`, with it `false` -- and waited for"),
+                       ("references/preamble.md", "run the critic yourself, in the foreground "
+                        "and waiting for its report"),
+                       ("templates/AGENTS.md", "launched in the foreground and waited for in the "
+                        "same turn"),
+                       ("templates/AGENTS.md", "run the critic yourself, in the foreground and "
+                        "waiting for it")):
+        if words not in _flat_text(rel):
+            problems.append(f"{rel} does not say {words!r}")
     return problems
 
 
@@ -20799,7 +20830,10 @@ def _a_risk_no_longer_true():
                   "writes the row of `§events` from that `Perché:`",
                   "Not so a risk `accepted` or `transferred`: its grade, its category and its "
                   "state stay decisions of whoever holds `decide`",
-                  "Below 4.17.0 pinned a risk's grade, category and state are substance"):
+                  "Below 4.17.0 pinned a risk's grade, category and state are substance",
+                  "or one the person tells you, makes what a risk", "for the person's fact, with "
+                  "the write of that fact", "on the same yes and with no question of its own, and "
+                  "not at all where that write is refused"):
         if words not in preamble:
             problems.append(f"references/preamble.md does not say {words!r}")
     if "with the row of its `§events` written from its `Perché:`, from 4.17.0 pinned" not in \

@@ -215,7 +215,7 @@ been qualified yet, and deciding which product it belongs to is part of qualifyi
 parking branch, or on the thread's branch when they belong to its work; with none open,
 propose them, and ask the person to open one, since opening a branch takes their name.
 Other new documentary writes/cascades are proposed -- but a risk no longer true and a `KI` for an
-edge case the review handed back, each where its paragraph below says (*A risk no longer true is
+edge case, each where its paragraph below says (*A risk no longer true is
 corrected, not asked*; *An edge case is written down, not asked*) --. The project's `AGENTS.md`
 says when the parking-lot line applies even though nobody asked you to write anything, and it
 says it there rather than here because that rule has to reach an agent answering a question
@@ -236,8 +236,11 @@ the choices there, as the join shows them and its review reads them. Outside the
 nothing changes.
 
 **A risk no longer true is corrected, not asked.** From 4.17.0 pinned, or no version that reads,
-when a fact the documentation writes -- a decision, a threshold, a release, an incident -- makes
-what a risk of a `RSK.md` says false, correct it in the same pass that finds it, in any mode: its
+when a fact the documentation writes -- a decision, a threshold, a release, an incident --, or one
+the person tells you, makes what a risk of a `RSK.md` says false, correct it in the same pass that
+finds it, in any mode -- for the person's fact, with the write of that fact: applied with it where it
+is applied directly, in its proposal where it is proposed, on the same yes and with no question of
+its own, and not at all where that write is refused --: its
 grade, `likelihood` and `impact`; its `category` -- moved to `commercial`, with its `commitment`,
 or `REF006` asks it: the promise the documentation names, or, where it names none, `none`, said
 in one line of your answer, «ho scritto che nessuno l'ha promesso: se non è vero dimmelo»,
@@ -280,8 +283,10 @@ known issue (*An edge case is written down, not asked*, below).
 ## The review: every plan before it is shown, every diff before it is handed back
 
 A plan or a diff nobody else has read looks the same as a reviewed one, so every run has both
-reviewed before the person sees them, by the plugin's `framework-data-ai:reviser` subagent. It
-runs `framework-data-ai:critic`, which only reads; it fixes by itself the objections the
+reviewed before the person sees them, by the plugin's `framework-data-ai:reviser` subagent,
+launched in the foreground -- where the Agent tool takes `run_in_background`, with it `false` --
+and waited for in the same turn: one in the background answers after your turn has ended, if at
+all, and under `claude -p` the session ends first. It runs `framework-data-ai:critic`, which only reads; it fixes by itself the objections the
 critic classes as slips in the proposal, has its fixes reviewed again when they were many or
 an objection needed a person, at most three passes (on a diff from 4.16.0, below), and hands
 back in a few lines what needs a person: the critic's reports, which would fill this session
@@ -336,7 +341,16 @@ critic said. A code session, which does not write the documentation, writes it i
 `documentazione.md`, as a known issue, and the documentation session writes the `KI`. A damage
 that cannot be undone -- data lost, data or credentials exposed, a commitment broken -- is never
 an edge case: it is substance, however rare. The same rule holds for every skill, with or
-without a review: a rare case is not a question for the person, but a `KI`. Below 4.17.0
+without a review: a rare case is not a question for the person, but a `KI` -- the review handed
+it back, the person told it, or you found it. The test is the critic's: conditions you can state,
+a rarity you can argue from what you read, a damage that can be undone; when in doubt, substance.
+One the review handed back is not reviewed again; one the person told or you found is reviewed with
+the work, as any write. Its acceptance is this rule's -- a project that pins 4.17.0, or no version
+that reads, accepts its rare cases so --, and the entry says so where it says why it is accepted:
+rare, under its conditions, its damage undone by what undoes it, accepted by the rule of the edge
+cases. And it is a `KI`, not a risk of `RSK.md`, even where the case is something that may go
+wrong: a risk asks a person its owner and its grade, a rare case asks nobody; what fails the test
+is a risk, or substance, as before. Below 4.17.0
 pinned, as before: an edge case goes to the person as substance, or on their word into a line
 of the parking lot.
 
@@ -442,7 +456,7 @@ parts it finds changed, one the review did not read reviewed before the launch (
 *The launch*).
 
 If the reviser is not in this session, or says it could not launch the critic, run the
-critic yourself, with this framework's path: fix the objections on the proposal -- none in the
+critic yourself, in the foreground and waiting for its report, with this framework's path: fix the objections on the proposal -- none in the
 pass on a brief's changed *Commands*, nor on a command among a brief's answers, whose objections
 go to the person --, run the
 validator again, show the others -- an edge case written as a `KI`, not asked (above) --, and

@@ -128,7 +128,11 @@ went unverified.
    a slip is the failure the classes exist to prevent. And between edge case and substance:
    a damage that cannot be undone -- data lost, data or credentials exposed, a commitment
    broken -- is never an edge case, however rare, nor is a case whose rarity you cannot argue
-   from what you read: when in doubt, substance.
+   from what you read: when in doubt, substance. Where the repository pins 4.17.0 or later, or
+   no version that reads, a `KI` the work writes for an edge case is accepted by that rule
+   (`references/preamble.md`, *An edge case is written down, not asked*): that no person
+   accepted it, or that a case that may happen belongs among the risks of `RSK.md`, is no
+   objection; a case not rare, or a damage that cannot be undone, is substance.
 
 ## The output, fixed
 

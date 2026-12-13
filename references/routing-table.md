@@ -29,7 +29,7 @@ apart, **ask**: it is the question that pays best in the whole skill.
 | **Request or feedback** | "the customer wants", "they asked for" | `LOG.md` → `SIG-NNN`, type `feedback` / `request` | append-only |
 | **Incident or anomaly** | "it went down", "the numbers look wrong" | `LOG.md` → `SIG-NNN`, type `incident` / `drift` | append-only |
 | **Constraint** | "we cannot", "the regulation requires", "it has to stay in the EU" | `RSK.md` -- the entry in `risks:` and its row in `#state` -- plus `PBR.md` constraints | living |
-| **Risk** | "there is a risk that", "if it happened" | `RSK.md` -- the entry in `risks:` and its row in `#state` | living |
+| **Risk** | "there is a risk that", "if it happened" | `RSK.md` -- the entry in `risks:` and its row in `#state`; from 4.17.0 pinned, or no version that reads, a rare case whose damage can be undone is a `KI` instead (`references/preamble.md`) | living |
 | **Numeric target** | "a 30% reduction", "under 2 seconds" | `EVP.md` threshold, **and** `COMMITMENTS` if it was promised | living |
 | **Promised capability** | "the system will do", "it includes the module" | `PBR.md` capability | living |
 | **Correction of something written** | "actually no", "that changed" | depends on the document holding it → §3 | — |
@@ -190,11 +190,13 @@ conflict. In practice that is recording a `SIG` in `LOG`, or an entry in the par
 the root `OPEN.md` -- from 4.16.0 pinned, or no version that reads, of `products/<p>/OPEN.md` when
 the line is about that product alone (§1). These destroy nothing, and asking would only make them
 annoying. From 4.17.0 pinned, or no version that reads, two more, in any mode
-(`references/preamble.md`): a risk a fact the documentation writes makes false, corrected in the
-same pass -- its grade, its category, its state `closed` where that fact, cited, closes it, with a
+(`references/preamble.md`): a risk a fact makes false -- one the documentation writes, or one the
+person tells, the correction then going with the write of that fact, on its yes where it is
+proposed --, corrected in the same pass -- its grade, its category, its state `closed` where that fact, cited, closes it, with a
 row of its `§events` --, where nobody accepted or transferred it, and in the additive mode as an
-effect on it; and a `KI` for an edge case the review handed back, written in the open register of
-what it concerns, its number reserved. Below that pin both are substance, and wait as below.
+effect on it; and a `KI` for an edge case -- the review handed it back, the person told it, or the
+run found it --, written in the open register of what it concerns, its number reserved, accepted by
+that rule, and not a risk of `RSK.md`. Below that pin both are substance, and wait as below.
 
 **One write is excluded from this whatever shape it takes:** `last_review` and
 `review_scope`, and `skills/audit/scripts/attest.py`, which is how a person writes them. The

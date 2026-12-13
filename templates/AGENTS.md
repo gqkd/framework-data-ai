@@ -195,7 +195,8 @@ document. If this session did not start with the to-do in its context, run it:
 
 Every plan is reviewed before it is presented -- a plan is what will be written in the documents or
 the code: a proposal of writes, a classification, a brief --, and every diff before it is committed
-or merged, by the framework plugin's `framework-data-ai:reviser` subagent: it runs the read-only
+or merged, by the framework plugin's `framework-data-ai:reviser` subagent, launched in the
+foreground and waited for in the same turn: it runs the read-only
 `framework-data-ai:critic`, fixes by itself the objections that are slips in the text, and hands
 back in a few lines what a person has to settle, with a diff that cites a `CHG` held to what must
 not change. Give it the diff as a file, new files included (`git diff --no-index /dev/null <file>`,
@@ -207,10 +208,12 @@ again and write the diff again. Present the work with what it hands back, each o
 left with why, and none on the substance presented as settled. Exempt: the parking-lot line, the
 `SIG` appended to `LOG`, the commit a script makes of its own output, and a `KI` written for an edge
 case the review handed back. An edge case -- a case that happens only under rare conditions, which
-the critic states, and whose damage can be undone -- is not asked, where this project pins 4.17.0 or
+whoever finds it states, and whose damage can be undone -- is not asked, where this project pins 4.17.0 or
 later, or no version that reads: write it as a `KI` in the open register of what it concerns, its
 number reserved, its reference the lasting name of what it was found in -- the `CHG`, the thread,
-the join, the plan --, never the review's log, and go on; below that pin it is substance. A damage
+the join, the plan --, never the review's log, and go on -- whoever found it, the review, the
+person or you; accepted by this rule, not by a person, and a `KI`, not a risk, even where it may
+happen --; below that pin it is substance. A damage
 that cannot be undone -- data lost, data or credentials exposed, a commitment broken -- is
 substance, however rare. Not reviewed, where this project pins 4.17.0 or later, or no version that
 reads: a question with options, a mail or a message, an estimate, an outline, which write nothing --
@@ -246,8 +249,8 @@ its launch, for a new launch on the same branch, has a pass on the parts changed
 answers do: the session gives the reviser the parts it changed, and a part the first call of that
 launch says changed that the pass did not read is reviewed before the launch.
 
-If the reviser is not available, or cannot launch the critic, run the critic yourself, with
-the absolute path of `FRAMEWORK_PATH`, or a general-purpose agent told to follow
+If the reviser is not available, or cannot launch the critic, run the critic yourself, in the
+foreground and waiting for it, with the absolute path of `FRAMEWORK_PATH`, or a general-purpose agent told to follow
 `FRAMEWORK_PATH/agents/critic.md` with read-only tools, and say so; fix the objections on the
 proposal -- none in the pass on a brief's changed *Commands*, nor on a command among a brief's
 answers, whose objections go to the person --, show the others -- an edge case written as a `KI`,

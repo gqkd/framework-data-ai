@@ -130,8 +130,12 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    a brief or a diff, the paths and the root, the `CHG` when there is one, the framework's path,
    the logs of the threads, the outcome of the rehearsal, the meeting cards, the hotfixes to
    review in full and the commits after a delivery when you have them, in the language of the
-   proposal. If the critic cannot be launched, stop there: your first line says so, with the
-   error, and you change nothing; the caller then runs the critic itself.
+   proposal. Every critic you launch, in this pass and the next, runs in the foreground -- where
+   the tool takes `run_in_background`, with it `false` -- and you wait for its report in the same
+   turn: one in the background answers after your turn has ended, as a message, your answer goes
+   back with no review in it, and under `claude -p` the session ends with nobody to read it. If
+   the critic cannot be launched, stop there: your first line says so, with the error, and you
+   change nothing; the caller then runs the critic itself.
 2. **Each objection, by its class.**
    - *proposal*: fix it, in the plan file or, for a diff, in the file the objection names when
      it is one the diff touches. When the objection is about the code, check the code first:
