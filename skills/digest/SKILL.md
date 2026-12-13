@@ -405,11 +405,12 @@ resolving its wait.
 What the state file keeps out of anything sent stays out of what the tracker receives: an item
 `excluded` goes with its identifier alone, no title and no activity, and a wait that blocks or
 slows one is not sent at all, and its `what` is not the reason another item waits either; one
-line says so. The hours worked day by day never leave. A machine without the product's state
-file -- no store, or a thread's worktree, which has none -- cannot know what it excludes: it
-sends no waits, and a plan by identifiers alone, with no title, estimate or milestone rather than
-an empty list that would replace the board's. The plan of the root's or the platform's threads
-carries titles only where the state of every product is read.
+line says so. The hours worked day by day never leave. Run from a thread's worktree, which has no
+`_meta/digest`, the script reads the store of the main checkout. A machine without the product's
+state file cannot know what it excludes: it sends no waits and no plan -- one by identifiers
+alone would take the board's titles, estimates and rows away until the next whole one --, and
+says so; `--plan-json` still prints it, by identifiers alone. The plan of the root's or the
+platform's threads is sent only where the state of every product is read.
 
 ## 5 · The workbook
 

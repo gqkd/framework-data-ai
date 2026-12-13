@@ -288,9 +288,34 @@ class DigestTracker(unittest.TestCase):
             return []
         self.assertEqual(titles({k: plan[k] for k in ("threads", "open", "activities",
                                                        "waiting")}), [])
+        # A plan without the state would take the board's titles and hours away: not sent (4.18.1).
+        r = self.run_digest("--plan-send")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("no state file of atlas on this machine: the plan is not sent", r.stderr)
+        self.assertEqual([c for c in self.calls() if c["tool"] == "sync_framework_plan"], [])
         r = self.run_digest("--wait-add", json.dumps(self.WAIT))
         self.assertEqual(r.returncode, 1)
         self.assertIn("does not exist", r.stdout)
+
+    def test_a_thread_worktree_reads_the_main_checkouts_store(self):
+        # The plan sent from a thread's worktree, which has no `_meta/digest`, reads the state of
+        # the main checkout's store, and is sent whole (4.18.1).
+        git(self.docs, "-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit",
+            "-qam", "pin", "--allow-empty")
+        wt = self.case / "thread"
+        git(self.docs, "worktree", "add", "-q", "-b", "work/atlas-od-009", str(wt))
+        self.assertFalse((wt / "_meta" / "digest").exists())
+        root = self.docs
+        self.docs = wt
+        try:
+            r = self.run_digest("--plan-send")
+        finally:
+            self.docs = root
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        sent = [c for c in self.calls() if c["tool"] == "sync_framework_plan"]
+        self.assertEqual(len(sent), 1, r.stderr)
+        self.assertTrue(any("hours" in a for a in sent[0]["arguments"].get("activities", [])),
+                        r.stderr)
 
     def test_ref_below_its_version(self):
         self.pin("4.17.0")

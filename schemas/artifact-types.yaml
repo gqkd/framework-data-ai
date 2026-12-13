@@ -4300,7 +4300,23 @@
 # the next takes the second for `asked`. Two joins opened in the same minute, one fetched with the
 # other, tell the tracker of the first alone. A round of `consult` on an excluded item sends the
 # questionnaire's state as the site gives it.
-version: "4.18.0"
+#
+# 4.18.0 -> 4.18.1. The plan a tracker receives is never sent without the state it is computed
+# from. In 4.18.0 a plan sent from a machine that could not read the product's state went by
+# identifiers alone, and a tracker that takes the plan it receives as the board replaced the
+# titles, the estimates and the rows with identifiers until the next whole plan: the board went
+# back and forth. `digest.py --plan-send` now sends nothing where the product's state is not read,
+# and says so in one line -- the next lead with the store sends it --; the plan of the root's or
+# the platform's threads, nothing where the state of every product is not read. And from a
+# thread's worktree, which has no `_meta/digest`, the digest reads the store of the main checkout
+# (`store_of`), so that the sessions of a thread, where `contribute` runs, send the plan whole.
+# `--plan-json` still prints the plan by identifiers alone where it cannot read the state.
+#
+# THE LEVEL. PATCH. Nothing arrives and nothing is required; a tool sends less.
+#
+# ADOPTION: update the plugin. Nothing to migrate; copies of `ci/` move their `ref:` or sha to
+# `v4.18.1`.
+version: "4.18.1"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

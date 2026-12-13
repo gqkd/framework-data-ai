@@ -105,9 +105,12 @@ lead of the board approves by hand.
 - **An item the digest keeps out of anything sent** -- `excluded` in its state -- leaves by its id
   alone: no title, no row among the activities; a wait that blocks or slows it is not sent, since
   what it says would tell it. A command that cannot read that state -- no digest store on the
-  machine, a product without its state file, an element of the root or the platform -- sends
-  the element by its id alone as well: a title once on a board is not taken back. It reads the
-  store as the machine holds it; the digest is what brings it up to date.
+  machine, a product without its state file -- sends the element by its id alone as well: a
+  title once on a board is not taken back. The plan is the exception: without the state it is not
+  sent at all, since one by ids alone would take the board's titles and estimates away until the
+  next whole one; the plan of the root or the platform, without the state of every product.
+  From a thread's worktree the digest reads the store of the main checkout. It reads the store as
+  the machine holds it; the digest is what brings it up to date.
 
 ## Under the Bash sandbox
 

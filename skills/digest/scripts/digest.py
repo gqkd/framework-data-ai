@@ -131,6 +131,27 @@ FRAMEWORK = Path(__file__).resolve().parents[3]
 VALIDATE = FRAMEWORK / "skills" / "audit" / "scripts" / "validate.py"
 WORKBOOK = Path(__file__).resolve().parent / "workbook.py"
 STORE = Path("_meta") / "digest"
+
+
+def store_of(root: Path) -> Path:
+    """The digest's private store for `root`: its own `_meta/digest`, or, from a thread's worktree,
+    which has none, the main checkout's -- the first worktree git lists --, where the store is
+    cloned (4.18.1). The same store, so that a plan sent from a thread's worktree reads the
+    state as the main checkout does."""
+    own = Path(root) / STORE
+    if own.is_dir():
+        return own
+    try:
+        r = subprocess.run(["git", "-C", str(root), "worktree", "list", "--porcelain"],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace",
+                           timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return own
+    for line in r.stdout.splitlines() if r.returncode == 0 else []:
+        if line.startswith("worktree "):
+            main = Path(line[len("worktree "):]) / STORE
+            return main if main.is_dir() else own
+    return own
 OUT = "out"
 FORMAT = 2
 # The main line of the additive mode, as the to-do reads it: the remote's, or `main` where the
@@ -814,7 +835,7 @@ def prepare(root: Path, product: str | None, when: date, baseline: bool,
                        f"{'on ' + line[0] if from_main else 'here'}; "
                        f"the products are {', '.join(products) or 'none'}"])
     reg = read_registers(arts, broken, product, v, v.rules_hold(pinned, BY_FOLDER_SINCE))
-    store = root / STORE
+    store = store_of(root)
     # From the version that reads a change by its folder, the state file of another product
     # says whether a mention of it is printed here, and it may have been written in another
     # clone of the store: bring it up to date before reading any.
@@ -1064,8 +1085,8 @@ def check(ctx: Context) -> list[str]:
         # Its own product's state file says whether a mention is printed. A missing one is a
         # digest not run there yet, which keeps the mention out and says so (`unprinted`); one
         # that does not read is an error in the store, refused rather than read as that.
-        path = ctx.root / STORE / f"state-{m['product']}.yaml"
-        home, why = read_state(ctx.root / STORE, m["product"])
+        path = store_of(ctx.root) / f"state-{m['product']}.yaml"
+        home, why = read_state(store_of(ctx.root), m["product"])
         if home is not None and not isinstance(home.get("items") or {}, dict):
             why = f"{path}: `items` is not a mapping"
         if path.exists() and why:
@@ -1211,7 +1232,7 @@ def check(ctx: Context) -> list[str]:
                 # changes from one sending to the next.
                 ctx.corrected.append(d)
 
-    others = [p for p in (ctx.root / STORE).glob("state-*.yaml")
+    others = [p for p in store_of(ctx.root).glob("state-*.yaml")
               if p.name != f"state-{ctx.product}.yaml"]
     for p in others:
         try:
@@ -1695,7 +1716,7 @@ def mention_rows(ctx: Context, m: dict) -> tuple[dict, dict]:
         rows = (state or {}).get("items")
         r = rows.get(m["id"]) if isinstance(rows, dict) else None
         return r if isinstance(r, dict) else {}
-    home, _ = read_state(ctx.root / STORE, m["product"])
+    home, _ = read_state(store_of(ctx.root), m["product"])
     return row(ctx.state), row(home)
 
 
@@ -1724,7 +1745,7 @@ def unprinted(ctx: Context, m: dict) -> str | None:
     if home:
         return None
     rel = (STORE / f"state-{m['product']}.yaml").as_posix()
-    state, why = read_state(ctx.root / STORE, m["product"])
+    state, why = read_state(store_of(ctx.root), m["product"])
     rows = (state or {}).get("items") or {}
     if state is None and (ctx.root / rel).exists():
         return f"the state file of {m['product']} does not read: {why}"
@@ -3390,7 +3411,8 @@ def plan(ctx: Context, todo: dict | None) -> dict:
 HOMES = ("radice", "platform")
 
 
-def home_plan(root: Path, home: str, todo: dict | None, when: date, now: str | None) -> dict:
+def home_plan(root: Path, home: str, todo: dict | None, when: date, now: str | None,
+              read: dict | None = None) -> dict:
     """The plan of the threads of `home`, in the tracker's format, from the to-do alone. An item
     some product's state file excludes goes with its id only, as on that product's board."""
     prefix = f"{home}-"
@@ -3407,9 +3429,12 @@ def home_plan(root: Path, home: str, todo: dict | None, when: date, now: str | N
         if pctx.state is None:
             every_read = False
         hidden |= kept_out(pctx)
+    if read is not None:
+        read["every"] = every_read
     if not every_read:
-        print(f"tracker: the plan of {home} goes by ids alone: the state of every product is not "
-              "read on this machine, and any of them may exclude an element", file=sys.stderr)
+        print(f"tracker: the state of every product is not read on this machine, and any of "
+              f"them may exclude an element of {home}: its plan goes by ids alone, and is not "
+              "sent", file=sys.stderr)
     titles: dict[str, str] = {}
 
     def node(i: str, kind: str | None = None) -> dict:
@@ -3563,8 +3588,12 @@ def plan_send(ctx: Context, todo: dict | None) -> None:
         if t is None:
             return
         if ctx.state is None:
-            t.say(f"no state file of {ctx.product} on this machine: the plan goes by ids alone, "
-                  "without titles, estimates and milestones")
+            # A plan by ids alone would take the board's titles, hours and rows away until the
+            # next whole one (4.18.1): not sent, and the next lead with the store sends it.
+            t.say(f"no state file of {ctx.product} on this machine: the plan is not sent -- "
+                  "sent without it, it would take the board's titles and estimates away; a lead "
+                  "with the digest's store sends it")
+            return
         _report(t.send([("sync_framework_plan", plan(ctx, todo))], ctx.product))
     except Exception as e:  # noqa: BLE001 -- the tracker never changes the digest's outcome
         print(f"tracker: not sent ({type(e).__name__}: {e})", file=sys.stderr)
@@ -3710,10 +3739,13 @@ def tracker_main(a, when: date) -> int:
                     if why:
                         print(f"the to-do could not be read, the plan has no threads: {why}",
                               file=sys.stderr)
-                hp = home_plan(a.root.resolve(), product, todo, when, a.now)
+                read: dict = {}
+                hp = home_plan(a.root.resolve(), product, todo, when, a.now, read)
+                every_read = read.get("every", True)
                 if a.plan_json:
                     print(json.dumps(hp, ensure_ascii=False, indent=1))
-                elif hp["threads"] or hp["open"] or a.product is not None:
+                elif every_read and (hp["threads"] or hp["open"]
+                                                      or a.product is not None):
                     home_send(a.root.resolve(), product, hp)
                 continue
             ctx = prepare(a.root, product, when, False, a.who, refresh=False)
