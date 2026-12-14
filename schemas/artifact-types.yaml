@@ -4316,7 +4316,22 @@
 #
 # ADOPTION: update the plugin. Nothing to migrate; copies of `ci/` move their `ref:` or sha to
 # `v4.18.1`.
-version: "4.18.1"
+#
+# 4.18.1 -> 4.18.2. The tracker's requests name the client. Without a name, urllib sends
+# `Python-urllib/<x.y>`, and a proxy in front of a tracker refused that name before the request
+# reached the tracker: every call of every command was an `HTTP 403`, while a tracker on the
+# machine itself, as the tests run it, answered. The requests now carry `User-Agent:
+# framework-data-ai/<version>`, the plugin's version; the fake tracker of the tests refuses
+# Python's default name as such a proxy does, so every test that reaches it checks the header. A
+# refusal in plain text -- a line, or a page by its title -- is said with its start, at most 80
+# printable characters, so that the line shows whether the proxy or the tracker refused; a refusal
+# in JSON, the tracker's, adds nothing.
+#
+# THE LEVEL. PATCH. Nothing arrives and nothing is required; a request carries one header more.
+#
+# ADOPTION: update the plugin. Nothing to migrate; copies of `ci/` move their `ref:` or sha to
+# `v4.18.2`.
+version: "4.18.2"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

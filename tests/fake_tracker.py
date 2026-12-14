@@ -97,6 +97,16 @@ def handler_for(state: State):
             pass
 
         def do_POST(self):
+            # As a proxy in front of a real tracker may: urllib's default name is refused before
+            # the tracker sees the request (4.18.2), so every test that reaches it checks the name.
+            if (self.headers.get("User-Agent") or "").startswith("Python-urllib"):
+                data = b"access denied: client refused\n"
+                self.send_response(403)
+                self.send_header("Content-Type", "text/plain")
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if state.key and self.headers.get("Authorization") != f"Bearer {state.key}":
                 self.send_response(401)
                 self.end_headers()

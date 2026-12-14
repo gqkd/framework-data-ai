@@ -326,6 +326,66 @@ class TrackerOfWork(unittest.TestCase):
             srv.shutdown()
             srv.server_close()
 
+    def test_the_requests_name_the_framework(self):
+        # urllib's default name is refused by a proxy in front of a tracker; the framework's
+        # passes, and the tracker answers (4.18.2).
+        seen = []
+
+        class Proxy(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                seen.append(self.headers.get("User-Agent") or "")
+                self.send_response(401)
+                self.end_headers()
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            self.declare(tracker=f"{{url: 'http://127.0.0.1:{srv.server_address[1]}/api/mcp'}}")
+            r = self.work("tracker", "ready", "--thread", "atlas-od-012")
+            self.assertEqual(r.returncode, 0, r.stderr)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        version = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+        self.assertTrue(seen, r.stderr)
+        self.assertEqual(set(seen), {f"framework-data-ai/{version}"})
+
+    def test_a_refusal_in_plain_text_is_said(self):
+        # A proxy refuses in a line of text or a page; the line says it, so the person sees whose
+        # refusal it is (4.18.2). A refusal in JSON, the tracker's, adds nothing.
+        bodies = iter([b"access denied: client \x1b[31mrefused\n", b"<html><head><title>Blocked"
+                       b"</title></head><body>no</body></html>", b'{"error": "x"}'])
+
+        class Proxy(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def do_POST(self):
+                data = next(bodies)
+                self.send_response(403)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data)
+        srv = ThreadingHTTPServer(("127.0.0.1", 0), Proxy)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            self.declare(tracker=f"{{url: 'http://127.0.0.1:{srv.server_address[1]}/api/mcp'}}")
+            got = []
+            for _ in range(3):
+                r = self.work("tracker", "ready", "--thread", "atlas-od-012")
+                self.assertEqual(r.returncode, 0, r.stderr)
+                got.append(r.stderr)
+        finally:
+            srv.shutdown()
+            srv.server_close()
+        self.assertIn("HTTP 403 (access denied: client [31mrefused)", got[0])
+        self.assertNotIn("\x1b", got[0])
+        self.assertIn("HTTP 403 (Blocked)", got[1])
+        self.assertIn("HTTP 403", got[2])
+        self.assertNotIn("HTTP 403 (", got[2])
+
     def test_pending_wants_the_person(self):
         self.declare(tracker=f"{{url: {self.url}}}")
         r = self.work("tracker", "pending")

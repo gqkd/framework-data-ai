@@ -198,6 +198,43 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 _OPENER = urllib.request.build_opener(_NoRedirect)
 
 
+def _user_agent() -> str:
+    """The name the requests give, `framework-data-ai/<version>` (4.18.2). Without one, urllib
+    sends `Python-urllib/<x.y>`, which a proxy in front of a tracker may refuse before the request
+    reaches it: every call then fails, while a tracker on the machine itself, as the tests run it,
+    answers. The version is the plugin's, from its `plugin.json`; the bare name where it reads none."""
+    try:
+        meta = json.loads((Path(__file__).resolve().parents[2] / ".claude-plugin" / "plugin.json")
+                          .read_text(encoding="utf-8"))
+        version = meta.get("version") if isinstance(meta, dict) else None
+    except (OSError, ValueError):
+        version = None
+    if isinstance(version, str) and re.fullmatch(r"[0-9A-Za-z.+-]{1,32}", version):
+        return f"framework-data-ai/{version}"
+    return "framework-data-ai"
+
+
+USER_AGENT = _user_agent()
+
+
+def _said(e: urllib.error.HTTPError) -> str:
+    """What a refusal says in plain text, `" (<text>)"`, so that the line shows whose refusal it
+    is: a proxy in front of the tracker answers in a line of text or a page, the tracker in JSON,
+    which says nothing here. One line of printable characters, at most 80; a page by its title."""
+    try:
+        raw = e.read(2048) or b""
+    except Exception:  # noqa: BLE001 -- a body that cannot be read says nothing
+        return ""
+    text = raw.decode("utf-8", "replace").strip()
+    if not text or text[:1] in "{[":
+        return ""
+    if text[:1] == "<":
+        m = re.search(r"<title[^>]*>(.*?)</title>", text, re.I | re.S)
+        text = m.group(1) if m else "an HTML page"
+    text = " ".join("".join(c if c.isprintable() else " " for c in text).split())[:80]
+    return f" ({text})" if text else ""
+
+
 @dataclass
 class Tracker:
     root: Path
@@ -224,12 +261,13 @@ class Tracker:
             req = urllib.request.Request(
                 self.url, data=json.dumps(body).encode("utf-8"), method="POST",
                 headers={"Content-Type": "application/json", "Accept": "application/json",
-                         "Authorization": f"Bearer {self.key}"})
+                         "User-Agent": USER_AGENT, "Authorization": f"Bearer {self.key}"})
             try:
                 with _OPENER.open(req, timeout=TIMEOUT) as resp:
                     answer = json.loads(resp.read().decode("utf-8") or "null")
             except urllib.error.HTTPError as e:
-                out += [{"tool": n, "ok": False, "error": f"HTTP {e.code}"} for n, _ in chunk]
+                said = _said(e)
+                out += [{"tool": n, "ok": False, "error": f"HTTP {e.code}{said}"} for n, _ in chunk]
                 continue
             except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
                 reason = getattr(e, "reason", None) or e

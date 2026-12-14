@@ -43,7 +43,10 @@ to `url` with the key as a `Bearer` and `Accept: application/json`, a JSON-RPC 2
 most twenty calls of the method `tools/call`, each with the tool's `name` and `arguments`, with
 no `initialize` and no session; it answers with the array of results. A refusal is a result
 with `isError`; an argument the server does not know is refused. An answer that redirects is not
-followed, since the request carries the key: it is said as the call not sent.
+followed, since the request carries the key: it is said as the call not sent. The request names
+the client, `User-Agent: framework-data-ai/<version>` (4.18.2): a proxy in front of a server may
+refuse Python's default name before the server sees the request. A refusal in plain text, a
+proxy's, is said with the start of what it says, so that the line shows whose it is.
 `src/framework_data_ai/tracker.py` is the client every command uses.
 
 **The commands call it, not the model.** A command knows what it did and what to send; a model
