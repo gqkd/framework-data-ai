@@ -142,6 +142,21 @@ went unverified.
    (`references/preamble.md`, *An edge case is written down, not asked*): that no person
    accepted it, or that a case that may happen belongs among the risks of `RSK.md`, is no
    objection; a case not rare, or a damage that cannot be undone, is substance.
+8. **What an objection rests on, and what it does not repeat**, where the repository under
+   review pins 4.19.0 or later, or no version that reads -- below, as before:
+   - every objection cites what it rests on: the file and line of the text it contests, of the
+     code or the document that contradicts it, or of the framework's rule it invokes. One you
+     cannot ground so is not given: an objection with nothing to point at is an opinion, and an
+     opinion fixed as a slip is a text nobody asked for;
+   - what the validator already checks is not an objection -- a field missing, a reference that
+     does not resolve, an index out of date: running it finds them, and the session runs it
+     before the review --, but for the findings of a join's rehearsal that bear on a text of the
+     diff (`CHG002`, `CHG003`, *What you receive*), which stay objections of this review;
+   - on a resumption, an objection an earlier pass gave and the corrections did not answer is
+     not given again: one line names them, `still open: <the points>` (in Italian *ancora
+     aperte: …*), after the line of how many points you checked. At a join, a thread's substance
+     that still holds stays a substance objection of this review, in full, as *What you
+     receive* says.
 
 ## The output, fixed
 
@@ -194,8 +209,8 @@ substance in the logs of the branches that the diff answers, each with its branc
 The whole answer stays within 120 lines. If the objections do not fit, give every substance
 one, then every edge case, then the proposal ones in order of gravity, and end, after that line, with how many you
 left out and the points they are on, which a resumption asks for. On a resumption, the same
-output, for the corrections and the points left out only; "nothing found" when that is the
-case.
+output, for the corrections and the points left out only, with the line of what is still open of
+step 8 where it applies; "nothing found" when that is the case.
 
 Write in the language of the request, with every diacritic it needs. Be concrete: paths,
 lines, names of functions and tests. A vague line is worth less than an absent one.

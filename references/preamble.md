@@ -295,7 +295,8 @@ launched in the foreground -- where the Agent tool takes `run_in_background`, wi
 and waited for in the same turn: one in the background answers after your turn has ended, if at
 all, and under `claude -p` the session ends first. It runs `framework-data-ai:critic`, which only reads; it fixes by itself the objections the
 critic classes as slips in the proposal, has its fixes reviewed again when they were many or
-an objection needed a person, at most three passes (on a diff from 4.16.0, below), and hands
+an objection needed a person, at most three passes (on a diff from 4.16.0, on a plan of the
+project from 4.19.0, below), and hands
 back in a few lines what needs a person: the critic's reports, which would fill this session
 after a few rounds, stay out of it. Exempt: the two writes above that need no asking, a `SIG`
 appended to `LOG` and a line in the parking lot, the commit a script makes of its own output, and
@@ -305,7 +306,8 @@ a `KI` written for an edge case the review handed back (below).
   classification, a brief -- before you show it. Write it to a file in your scratchpad -- from
   4.13.0 pinned a brief too, given to `exchange.py code` with `--brief` --, pass its path as the
   one file the reviser may write, with the root of its repository, and show the plan as that file
-  holds it afterwards. Its rows or its numbered points are what the critic answers on: on a plan,
+  holds it afterwards; from 4.19.0 pinned, or no version that reads, its first line declares its
+  kind (*On a plan, from 4.19.0*, below). Its rows or its numbered points are what the critic answers on: on a plan,
   where the repository under review pins 4.12.0 or later, or no version that reads, with the
   substance and the errors of fact; what the plan leaves incomplete it lists in a line, for the
   review of the diff. A brief is the exception, and you say it is one: no review of a diff reads
@@ -375,7 +377,38 @@ version that reads, the reviser has a diff reviewed again whenever it fixed anyt
 critic left points out, each pass on what the one before changed and the points it left out,
 up to the first that changes nothing, three at most after the whole one; a substance objection
 alone, which changes no text, asks for no other pass. A plan, a brief included, keeps up to
-three passes in all, as above.
+three passes in all, as above -- but a plan of the project from 4.19.0, below.
+
+**On a plan, from 4.19.0.** Where the repository under review pins 4.19.0 or later, or no version
+that reads -- below, as before --, the first line of the plan's file declares its kind, as whoever
+writes it judges it: `kind: project` -- the writes a skill proposes in the documents, a
+classification --, `kind: mechanism` -- what grants or confines: permissions, the sandbox, the
+guard, a launch, a join, a script that writes -- or `kind: framework`, a plan of the framework
+itself. The reviser may raise the kind, never lower it, and a plan that declares none keeps the
+three passes. A plan of the project has two passes at most: the first whole, the second on the
+reviser's corrections alone, launched as above, when they were many or an objection needed a
+person; what the second finds is settled as in the first -- a slip fixed, a substance objection
+back to you for the person, with the plan --, and no third pass follows: the passes after the first
+on such plans found almost only the errors the corrections themselves wrote. The other kinds, a brief, a diff and a join keep their
+passes. Whoever corrects -- the reviser, or you when you run the critic yourself (below) -- fixes
+only what an objection points to, the sentence it contests or what it says is missing, and
+nothing else; and the critic gives no objection it cannot ground in a file and a line, none on
+what the validator already checks, and, on a resumption, none already given and still open,
+which it names in one line (`agents/critic.md`, step 8). The passes count on the text, not on
+the agent: a critic you launch yourself on a text the reviser already had reviewed is one of its
+passes.
+
+**The witness.** From the plugin of 4.19.0, at every pin, a hook of the plugin keeps count of the
+passes of the critic that actually finished -- launched in the foreground, or in the background
+where the harness launches every agent so -- in the framework's state folder, written by the hook
+and not by any agent. It sends the reviser back once, when it is about to answer, while a critic
+it launched is still running, and once when none finished and the first line of its answer does
+not start with `nessun critico` -- the reviser that rightly launched none says so in those words,
+whatever the language, and why. It sends you back once, at the end of your turn, while a critic or
+a reviser you launched is still running: the answer waits for the review. After a reviser you
+launched in the foreground finishes, and after a critic you launched yourself, it tells you in one
+line how many passes finished. It refuses no launch. An answer of the reviser with no pass counted
+and no `nessun critico` line is a review that did not run, whatever the answer says.
 
 **On a thread, one pass; at the join, the whole review.** In the additive mode, where the project
 pins 4.12.0 or later, or no version that reads, ask the reviser for one pass on the branch of a
@@ -468,15 +501,16 @@ session gives the reviser the parts it changed, and the first call of that launc
 parts it finds changed, one the review did not read reviewed before the launch (`cycle`, Step 6,
 *The launch*).
 
-If the reviser is not in this session, or says it could not launch the critic, run the
+If the reviser is not in this session, or says it could not launch the critic -- from the plugin
+of 4.19.0, its first line starting with `nessun critico` and the error --, run the
 critic yourself, in the foreground and waiting for its report, with this framework's path: fix the objections on the proposal -- none in the
 pass on a brief's changed *Commands*, nor on a command among a brief's answers, whose objections
 go to the person --, run the
 validator again, show the others -- an edge case written as a `KI`, not asked (above) --, and
 ask it again on your corrections and on the points it
 left out only when `agents/reviser.md` would, with the passes it would have -- three at most
-(on a diff from 4.16.0 pinned, or with no version that reads, after the whole pass, and at a
-join a whole pass again after every removal), one where the paragraphs above ask for one, on
+(on a diff, after the whole pass, and at a join a whole pass again after every removal; two on
+a plan of the project from 4.19.0 pinned, or with no version that reads), one where the paragraphs above ask for one, on
 the corrections of whoever runs the join one more once the three are spent and a last on the one
 correction of what that one found, in a lightning join one on the corrections, on the answers
 that rewrote a brief one more once its passes are spent, and on a brief's *Commands* the person

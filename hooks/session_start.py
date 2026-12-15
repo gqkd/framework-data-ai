@@ -39,6 +39,13 @@ follow --: on a resumption, a `/clear`, a compaction or a fork the versions are 
 context without asking. Where Claude Code says nobody is there to answer -- as under `claude -p`
 --, nobody is asked: the agent says it at the top of its final answer.
 
+The versions a plugin supports (4.19.0). Its texts carry the rules of the two latest minor
+versions, its own and the one before -- a plugin 4.19.x those of 4.18.0 and later --: the branches
+of older pins are dropped where a text is written again. A project that pins a version older than
+that floor is told so, as a plugin behind is, asked the same way: adopt a recent version, or use the
+plugin at the tag of the version pinned, a checkout of its own read in place. A pin that does not
+read is not older than anything: the texts read it as the newest.
+
 Where the mode is declared and the pin is the version that brought it or later, or none, it runs
 `todo.py --summary` and prints what it says; where that fails it prints one line saying so, and
 where to look, and where the versions cannot be compared it says so in one line and goes on to the
@@ -347,25 +354,46 @@ def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str) -> l
            f"project pins {shown(pin) if pin else 'no version that reads'} {where}."]
     behind_pin = bool(mine and pin and mine < pin)
     behind = bool(mine and latest and mine < latest)
-    if not (behind_pin or behind):
+    floor = floor_of(mine)
+    too_old = bool(mine and pin and floor and pin < floor)
+    if not (behind_pin or behind or too_old):
         return out
     if behind_pin:
         out.append(f"This plugin is older than the version the project pins: its skills, its "
                    f"validator and its scripts do not know what came up to {shown(pin)}, so "
                    "problems here are certain, not possible.")
-    else:
+    elif behind:
         out.append("This plugin is older than the latest release: an older version can give "
                    "problems a newer one has fixed.")
+    if too_old:
+        out.append(f"The project pins {shown(pin)}, older than {shown(floor)}: this plugin "
+                   f"supports the two latest minor versions, and its texts -- the skills, the "
+                   f"reviewer's rules -- no longer carry the rules of {shown(pin)}, so they can "
+                   "contradict what the project's documents follow. Adopt a recent version "
+                   "(`audit`: \"aggiorniamo il framework\"), or use the plugin at the tag of the "
+                   f"version pinned, `v{shown(pin)}`: a checkout of its own at that tag, read in "
+                   "place (`references/workstation.md`).")
     out.append({"ask": "Before anything else, tell the person so and ask them to accept going on "
-                       "with it as it is, or to update first; the answer is recorded nowhere, it "
-                       "is a fact of their machine.",
+                       "with it as it is, or to " + ("update first" if behind or behind_pin else
+                                                    "adopt or change plugin first") +
+                       "; the answer is recorded nowhere, it is a fact of their machine.",
                 "again": "This session did not just start -- it was resumed, cleared, compacted "
                          "or forked --: do not ask the person to accept it.",
                 "alone": "Nobody attends this session -- Claude Code says so, as under `claude "
                          "-p` --, so nobody can answer: do not ask; say it, with the three "
                          "versions, at the top of your final answer."}[how])
-    out.append(update_road(kind, market, here, latest))
+    if behind or behind_pin:
+        out.append(update_road(kind, market, here, latest))
     return out
+
+
+def floor_of(mine: tuple[int, ...] | None) -> tuple[int, ...] | None:
+    """The oldest version whose rules this plugin's texts still carry (4.19.0): the minor before
+    its own, `x.(y-1).0`; for the first minor of a major, `x.0.0`, since a new major asks a
+    migration anyway."""
+    if not mine or len(mine) < 2:
+        return None
+    return (mine[0], mine[1] - 1, 0) if mine[1] > 0 else (mine[0], 0, 0)
 
 
 def reason(lines: list[str], code: int) -> str:

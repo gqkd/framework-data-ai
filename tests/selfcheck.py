@@ -30612,6 +30612,53 @@ def _doctor_from_the_code_session():
     return problems
 
 
+@check("from 4.19.0 a plugin supports the two latest minor versions: the start of a session tells a project that pins an older one, asked as a plugin behind is, with the two roads -- adopt, or the plugin at the tag pinned --; a pin that does not read, or one at the floor, is told nothing")
+def _hook_says_a_pin_too_old():
+    # The versions alone, with how the plugin was installed and the latest release given: what
+    # the hook reads of the machine is the check above's.
+    problems = []
+    hook = _load(ROOT / "hooks" / "session_start.py", "session_start_for_the_floor")
+    hook.installed = lambda here: ("remote", "mkt", {})
+    with tempfile.TemporaryDirectory() as tmp:
+        here = Path(tmp)
+        (here / ".claude-plugin").mkdir()
+
+        def lines(mine: str, latest: str, pin: tuple | None, how: str = "ask") -> str:
+            (here / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": mine}))
+            hook.latest_release = lambda kind, record, h: (
+                tuple(map(int, latest.split("."))), "")
+            return "\n".join(hook.versions(here, pin, "on the main line", how))
+
+        if hook.floor_of((4, 19, 0)) != (4, 18, 0) or hook.floor_of((5, 0, 2)) != (5, 0, 0) \
+                or hook.floor_of(None) is not None:
+            problems.append("floor_of: 4.19.0 -> 4.18.0, 5.0.2 -> 5.0.0, None -> None expected")
+        for pin in ((4, 18, 0), (4, 18, 2), (4, 19, 0), None):
+            out = lines("4.19.0", "4.19.0", pin)
+            if "older than 4.18.0" in out or "Before anything else" in out:
+                problems.append(f"plugin 4.19.0, pin {pin}: told it is too old: {out!r}")
+        out = lines("4.19.0", "4.19.0", (4, 17, 2))
+        if "The project pins 4.17.2, older than 4.18.0" not in out or "`v4.17.2`" not in out \
+                or "adopt or change plugin first" not in out \
+                or "claude plugin marketplace update" in out:
+            problems.append(f"plugin 4.19.0 at the latest release, pin 4.17.2: {out!r}")
+        for how, says in (("again", "do not ask the person to accept it"),
+                          ("alone", "at the top of your final answer")):
+            out = lines("4.19.0", "4.19.0", (4, 17, 2), how)
+            if says not in out or "Before anything else" in out or "older than 4.18.0" not in out:
+                problems.append(f"pin 4.17.2, {how}: {out!r}")
+        # Behind the latest release too: both said, one question, the road of the update.
+        out = lines("4.19.0", "4.20.0", (4, 16, 0))
+        if "older than the latest release" not in out or "older than 4.18.0" not in out \
+                or out.count("Before anything else") != 1 or "update first" not in out \
+                or "claude plugin marketplace update" not in out:
+            problems.append(f"plugin 4.19.0 behind 4.20.0, pin 4.16.0: {out!r}")
+        # A plugin older than the pin is that problem, not this one.
+        out = lines("4.19.0", "4.19.0", (4, 20, 0))
+        if "older than the version the project pins" not in out or "older than 4.18.0" in out:
+            problems.append(f"plugin 4.19.0, pin 4.20.0: {out!r}")
+    return problems
+
+
 @check("the SessionStart hook says the plugin's version against the latest release and the pin, reads the release at most once a day, asks only when an attended session starts, and gives the commands of the way the plugin was installed")
 def _hook_says_the_versions():
     # The release is what the plugin's data folder kept today, or the remote of a checkout on
@@ -32848,6 +32895,49 @@ def _consult_texts():
              "critic directly, in one pass"),
             ("references/routing-table.md", "**Answers of a team outside the project**"),
             ("SKILLS.md", "| **`consult`** |")):
+        if words not in _flat_text(rel):
+            problems.append(f"{rel} does not say {words!r}")
+    return problems
+
+
+# ── 4.19.0 · the passes of a plan, what an objection rests on, the witness ──────────────────────
+
+@check("from 4.19.0 pinned a plan of the project has two passes at most, its kind declared in its "
+       "first line; whoever corrects fixes only what an objection points to; the critic grounds "
+       "every objection in a file and a line, leaves what the validator checks, and names in one "
+       "line what is still open; the reviser and the preamble say the witness, and the reviser "
+       "that rightly launches no critic starts its answer with `nessun critico`")
+def _passes_and_witness_texts():
+    problems = []
+    for rel, words in (
+            ("agents/reviser.md", "but a plan of the project, where the repository under review "
+             "pins 4.19.0 or later, or no version that reads, has two passes at most"),
+            ("agents/reviser.md", "`kind: project` -- the writes a skill proposes in the "
+             "documents, a classification --, `kind: mechanism`"),
+            ("agents/reviser.md", "You may raise it, never lower it, and say so in your answer; a "
+             "plan whose first line declares none keeps the three passes"),
+            ("agents/reviser.md", "fix only what the objection points to -- the sentence it "
+             "contests, or what it says is missing"),
+            ("agents/reviser.md", "a hook of the plugin, the witness, holds you to it, at every "
+             "pin"),
+            ("agents/reviser.md", "first line starts with `nessun critico` -- these two words, "
+             "whatever the language of the request --"),
+            ("agents/reviser.md", "launch no critic, and start the first line of your answer with "
+             "`nessun critico` and why"),
+            ("agents/reviser.md", "from 4.19.0 pinned, two on a plan of the project"),
+            ("agents/critic.md", "8. **What an objection rests on, and what it does not "
+             "repeat**, where the repository under review pins 4.19.0 or later"),
+            ("agents/critic.md", "One you cannot ground so is not given"),
+            ("agents/critic.md", "what the validator already checks is not an objection"),
+            ("agents/critic.md", "`still open: <the points>`"),
+            ("agents/critic.md", "with the line of what is still open of step 8 where it "
+             "applies"),
+            ("references/preamble.md", "**On a plan, from 4.19.0.**"),
+            ("references/preamble.md", "A plan of the project has two passes at most"),
+            ("references/preamble.md", "The passes count on the text, not on the agent"),
+            ("references/preamble.md", "**The witness.** From the plugin of 4.19.0, at every pin"),
+            ("references/preamble.md", "It refuses no launch."),
+            ("references/preamble.md", "two on a plan of the project from 4.19.0 pinned")):
         if words not in _flat_text(rel):
             problems.append(f"{rel} does not say {words!r}")
     return problems

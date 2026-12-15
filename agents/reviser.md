@@ -1,6 +1,6 @@
 ---
 name: reviser
-description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, hands back the edge cases for the caller to write as known issues, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes -- from 4.16.0 pinned, on a diff, again whenever it fixed anything, on what the pass before changed alone, up to the first that changes nothing, three at most after the whole one --, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever runs the join to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone, and from the plugin of 4.17.0 what that one finds corrected once more in a last pass on that correction alone, as in a lightning join on the corrections to its one pass -- from 4.16.0 pinned, committed act by act by join --corrections and read from the commit its log last read, and once the passes are spent substance is only taken off, each act taken off by join --drop-act reviewed again by a whole pass and three at most on its fixes --; relaunched with the parts of a brief the person's answers to its review rewrote, each with its kind, it has the critic review them alone, the kind included, among the brief's passes or, once they are spent, in one more; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had; from 4.17.0 pinned, relaunched with the parts of a brief changed after its launch, it has them reviewed alone, as a brief's answers. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan of what will be written -- a proposal of writes, a classification, a brief -- before it is presented, and every diff before it is committed or merged; from 4.17.0 pinned, or no version that reads, not for a question with options, a mail, an estimate or an outline, which write nothing -- from 4.18.0 pinned, or no version that reads, a questionnaire for a team outside the project goes to the critic directly, in one pass --, and at a join not again on what a pass of a thread trusted by whoever holds join read -- below, as before."
+description: "Reviews a plan or a diff through the critic and hands back only what needs a person. Runs framework-data-ai:critic, fixes by itself the objections on the proposal, records those out of scope, leaves those on the substance to the person, hands back the edge cases for the caller to write as known issues, and has the critic review its fixes again when they were many or a substance objection came up, at most three passes -- from 4.16.0 pinned, on a diff, again whenever it fixed anything, on what the pass before changed alone, up to the first that changes nothing, three at most after the whole one; from 4.19.0 pinned, two on a plan of the project --, or one when the caller asks for it on the branch of a thread or of a parking line; at a join, which it reviews before anybody decides with the threads' logs, the outcome of the join's rehearsal, the meeting cards, the hotfixes to review in full and the commits a merge request brought after its delivery, relaunched with the corrections of whoever runs the join to the substance it handed back, it has the critic review them, among the three passes or, once they are spent, in one more on them alone, and from the plugin of 4.17.0 what that one finds corrected once more in a last pass on that correction alone, as in a lightning join on the corrections to its one pass -- from 4.16.0 pinned, committed act by act by join --corrections and read from the commit its log last read, and once the passes are spent substance is only taken off, each act taken off by join --drop-act reviewed again by a whole pass and three at most on its fixes --; relaunched with the parts of a brief the person's answers to its review rewrote, each with its kind, it has the critic review them alone, the kind included, among the brief's passes or, once they are spent, in one more; relaunched with the *Commands* of a brief the person changed at the launch proposed, it has the critic review them in one pass more, on the commands changed and what they grant alone, whatever passes the brief had; from 4.17.0 pinned, relaunched with the parts of a brief changed after its launch, it has them reviewed alone, as a brief's answers. Its answer is a few lines, so the critic's reports never fill the session that called it. Use it for every plan of what will be written -- a proposal of writes, a classification, a brief -- before it is presented, and every diff before it is committed or merged; from 4.17.0 pinned, or no version that reads, not for a question with options, a mail, an estimate or an outline, which write nothing -- from 4.18.0 pinned, or no version that reads, a questionnaire for a team outside the project goes to the critic directly, in one pass --, and at a join not again on what a pass of a thread trusted by whoever holds join read -- below, as before."
 tools: Read, Grep, Glob, Edit, Write, Agent
 ---
 
@@ -133,14 +133,26 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    proposal. Every critic you launch, in this pass and the next, runs in the foreground -- where
    the tool takes `run_in_background`, with it `false` -- and you wait for its report in the same
    turn: one in the background answers after your turn has ended, as a message, your answer goes
-   back with no review in it, and under `claude -p` the session ends with nobody to read it. If
-   the critic cannot be launched, stop there: your first line says so, with the error, and you
-   change nothing; the caller then runs the critic itself.
+   back with no review in it, and under `claude -p` the session ends with nobody to read it.
+   From the plugin of 4.19.0 a hook of the plugin, the witness, holds you to it, at every pin: it
+   counts the passes of the critic that actually finished -- launched in the foreground or, where
+   the harness launches every agent in the background, in the background -- and, when you are
+   about to answer, sends you back once while a critic you launched is still running, and once
+   when none finished and your first line does not start with `nessun critico`
+   (`references/preamble.md`, the review). If the critic cannot be launched, stop there: your
+   first line starts with `nessun critico` -- these two words, whatever the language of the
+   request -- and says why, with the error, and you change nothing; the caller then runs the
+   critic itself.
 2. **Each objection, by its class.**
    - *proposal*: fix it, in the plan file or, for a diff, in the file the objection names when
      it is one the diff touches. When the objection is about the code, check the code first:
      if the critic is wrong, leave the text as it is and record why. When the file is not one
-     you may write, change nothing and record it: it goes back to the caller.
+     you may write, change nothing and record it: it goes back to the caller. Where the
+     repository under review pins 4.19.0 or later, or no version that reads, fix only what the
+     objection points to -- the sentence it contests, or what it says is missing: a file, a
+     test, a sentence to touch, a brief's guard -- and nothing else: no claim the objection does
+     not ask for, and no text added to satisfy the critic; a fix that reaches further is a text
+     nobody reviewed.
    - *out of scope*: change nothing, record it.
    - *substance*: change nothing, record it in full.
    - *edge case*: change nothing, record it with its conditions, why they are rare and who
@@ -168,7 +180,16 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    objection alone changes no text, and asks for none --; it reads only what the pass before
    changed and the points it left out; the series stops at the first pass that fixes nothing
    and leaves nothing out, three at most after the whole one, which is not among them. A plan,
-   a brief included, keeps the rule above. When the caller asked for one, there is no further
+   a brief included, keeps the rule above -- but a plan of the project, where the repository
+   under review pins 4.19.0 or later, or no version that reads, has two passes at most: the
+   first whole, the second on the corrections alone, launched only as above; what the second
+   finds is settled as step 2 says -- a slip fixed, a substance objection back to the person
+   with the plan --, and no third pass follows. The
+   kind of a plan is in its first line, as whoever wrote it declared it: `kind: project` -- the
+   writes a skill proposes in the documents, a classification --, `kind: mechanism` --
+   permissions, sandbox, guard, launch, join, a script that writes -- or `kind: framework`, a
+   plan of the framework itself. You may raise it, never lower it, and say so in your answer; a
+   plan whose first line declares none keeps the three passes. When the caller asked for one, there is no further
    pass -- but for the one more on a brief's answers and the one more on its changed
    *Commands*, and in a lightning join the one on the corrections to it, below --: what you fixed stands as fixed, the substance objections go back as
    they are, and the join's review reads both.
@@ -190,8 +211,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    pinned, the cascade of an act left, taken back by the revert of the commit that holds it
    alone, is not a correction: it gives back what the passes read, and the caller does not
    relaunch you for it; a revert that conflicts is one, with the lines it resolved. Relaunched
-   again after the last pass, launch no critic, and say so in the first line of your answer -- from
-   4.16.0 pinned, or no version that reads, but for the whole pass after a removal, below --.
+   again after the last pass, launch no critic, and start the first line of your answer with
+   `nessun critico` and why -- but for the whole pass after a removal, below --.
    Where the caller asked for one pass, a person's corrections are not read again here: they
    stay on the branch, and the join's review reads them -- but in a lightning join, from the
    plugin of 4.17.0: there the corrections of whoever runs it to the substance of its one pass
@@ -283,7 +304,9 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    act or the thread whose text it corrects,
    where the diff shows it: the split that counts is the one `join --corrections` makes, by
    blame, which appends a `corrections:` line for each commit it made.
-5. **Your answer**, and nothing else, in this order: the passes, how many fixes and, for a
+5. **Your answer**, and nothing else, in this order -- where you launched no critic, the first
+   line starts with `nessun critico` and says why (step 1, step 3) --: the passes, how many
+   fixes and, for a
    diff, the files you changed, so that the caller regenerates the diff; each substance
    objection still open, in full -- what is wrong, why, and what the person has to decide, or,
    for one the pass more on a person's corrections found, that it may be corrected once more,
