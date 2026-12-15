@@ -4331,7 +4331,88 @@
 #
 # ADOPTION: update the plugin. Nothing to migrate; copies of `ci/` move their `ref:` or sha to
 # `v4.18.2`.
-version: "4.18.2"
+#
+# 4.18.2 -> 4.19.0. Lighter: what every session loads is shorter, a plan of the project is reviewed
+# in two passes, and a hook of the plugin, the witness, counts the passes of the critic that
+# actually finished. `templates/AGENTS.md` is reorganised into the map and the core of the rules:
+# the sources, the six rules with their numbers, when to stop, and the framework's sections a line a
+# rule, each pointing to what a session reads when it needs the rest -- `references/preamble.md` for
+# the review, `references/additive.md` for the threads, `references/contributions.md` for the
+# exchange. The copy a project gets goes from 17,894 characters and 257 lines to 9,091 and 157 on
+# day one, and from 22,851 and 319 to 11,343 and 190 with the exchange and the threads on; the
+# selfcheck holds it within 11,400 and 190, so that the project's own fits under the ceiling. The
+# review section keeps what a session that runs no skill needs -- what is reviewed and by whom, what
+# is not, what is done with what comes back, an edge case, the review that did not run -- and has
+# the preamble read before the first review; the section on the exchange has
+# `references/contributions.md` read before the first write there, as the one on threads has
+# `references/additive.md`. A new section of the framework, *Where you write, and how you ask*
+# (`conduct`), holds the two rules that were lines of the review section, and `--adopt` adds it. The
+# template's *Anti-patterns*, advice for whoever fills the file in, are left out of a project's
+# copy. `AG001`, a warning, says a project's `AGENTS.md` over 200 lines or 12,000 characters, from
+# 4.19.0 pinned or no version that reads; `migrate.py` prints it apart, under *over the ceiling*,
+# with the measure of the file section by section, and `--adopt` does not wait for it. From 4.19.0
+# pinned, or no version that reads, a plan says its kind in its first line -- `kind: project`,
+# `kind: mechanism` or `kind: framework` --; a plan of the project has two passes at most, the first
+# whole and the second on the corrections alone; the reviser may raise the kind, never lower it, and
+# a plan that declares none keeps three. Whoever corrects touches only what an objection points to,
+# or says is missing; the critic cites file and line for each objection, or does not give it, gives
+# nothing the validator checks -- `CHG002` and `CHG003` at a join excepted --, and in a resumption
+# names in one line, `still open:`, what the corrections did not settle, which the reviser fixes
+# once more or hands back. The witness (`hooks/witness.py`, `references/workstation.md`), at every
+# pin, keeps a log per session in the framework's state folder, `revisioni/<session>.jsonl`, outside
+# every repository: it sends back once a reviser about to answer while a critic it launched is still
+# running, once one with no pass finished whose first line does not begin with `nessun critico`, and
+# once a session about to end its turn while a critic or a reviser it launched in the background is
+# still running; after a reviser in the foreground it tells its caller in one line how many passes
+# finished. It refuses no launch, and an error of its own lets everything through. The start of a
+# session warns when the pin is below the minor version before the plugin's: the plugin supports the
+# last two. The texts that held for pins below 4.16.0 are taken off. A critic without the project's
+# instructions, with a package of what binds the change in their place, was measured on past reviews
+# and not made: it cost more, not less.
+#
+# THE LEVEL. MINOR. Something arrives: a hook, a warning `AG001` and its place in `migrate.py`, a
+# first line of a plan, a line of the critic, a section of the framework in `AGENTS.md`. No document
+# stops validating under the version it pins, and nothing refuses more below it.
+#
+# ADOPTION: each person updates the plugin first. Then `migrate.py --root <project>` and `--adopt`,
+# in the additive mode on the branch of a join, which writes the framework's shorter sections into
+# `AGENTS.md` and adds the one on where a session writes. It writes no section that is the
+# project's: a file that began as a copy of an earlier template keeps there the template's words of
+# then, which a person brings to the new ones by hand (`references/adoption.md`) -- a copy of the
+# template of 4.18.2 with the exchange and the threads on goes from 22,851 characters to 15,556
+# after `--adopt`, over the ceiling until then. `migrate.py` reads the framework's path a project
+# wrote from the section's earlier texts too, so that a section on review edited from the text of
+# 4.18.2 keeps it when `--replace-section review` is asked, and does not take a section on review
+# with no marker for the new one on where a session writes. An `AG001` the report prints apart is a
+# size the project brings down in time, not migration work. Copies of `ci/` move their `ref:` or sha
+# to `v4.19.0`.
+#
+# MEASURED WITH THE MODEL, on 2026-12-15, with the plugin of this tree. `contribute`, `effect`:
+# passes -- the thread opened, the effect written, one pass of review, pushed. `requirement`,
+# `edge-case-ki`, twice: the `KI` written without asking both times; the witness's log holds in one
+# the reviser's launch and two passes of the critic finished, in the other one pass of a critic the
+# session launched itself, and no send-back in either. `requirement`, `plain-requirement`: a `SIG`
+# written and one question asked, the same under 4.18.2, which is not what the case expects and is
+# not this version's. Those cases run through skills, which read the preamble, and the `AGENTS.md`
+# of their fixtures carries no section of the framework: they do not measure the template. One run
+# more, of the template itself: a copy of the `requirement` seed under git, the framework's sections
+# written into its `AGENTS.md`, the Skill tool refused, asked to correct a time in the documentation
+# and to commit. With this tree the session read `references/preamble.md` as its third step and had
+# the diff reviewed by the reviser, in the foreground, before the commit -- the witness's log holds
+# the reviser and one pass of the critic finished, and no send-back --, wrote the parking line the
+# change called for and proposed the attestation, in 54 tool calls; with 4.18.2 and its template,
+# the same outcome in 75. One run each: the core was enough for this case, which is all it says.
+#
+# KNOWN ISSUES, rare and undone by the next run. The witness matches the tool by its name, `Agent`:
+# on a Claude Code that names it otherwise it logs nothing and sends every reviser back once. A
+# prompt that names `agents/critic.md` counts as a pass of the critic, as the preamble's fallback
+# does, which in the framework's own sessions can count a pass that was none. A reviser whose critic
+# ran inside another reviser is sent back once. A log that can be appended to but not read denies
+# every handback of that reviser, which then answers with `nessun critico`. Nothing removes the
+# files of `revisioni/`, a few lines per session. Under `require_all`, a project with another
+# unannotated warning on `AGENTS.md` sees its ordinal moved by `AG001`'s `AN003`, and `--adopt`
+# refuses until it annotates it.
+version: "4.19.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of
