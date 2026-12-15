@@ -374,8 +374,10 @@ def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str) -> l
                    f"version pinned, `v{shown(pin)}`: a checkout of its own at that tag, read in "
                    "place (`references/workstation.md`).")
     out.append({"ask": "Before anything else, tell the person so and ask them to accept going on "
-                       "with it as it is, or to " + ("update first" if behind or behind_pin else
-                                                    "adopt or change plugin first") +
+                       "with it as it is, or to " +
+                       ("update, adopt or change plugin first" if (behind or behind_pin) and too_old
+                        else "update first" if behind or behind_pin
+                        else "adopt or change plugin first") +
                        "; the answer is recorded nowhere, it is a fact of their machine.",
                 "again": "This session did not just start -- it was resumed, cleared, compacted "
                          "or forked --: do not ask the person to accept it.",

@@ -239,6 +239,10 @@ def on_handback(data: dict, path: Path | None, before: bool) -> dict | None:
             return {"hookSpecificOutput": {"hookEventName": "PreToolUse",
                                            "permissionDecision": "deny",
                                            "permissionDecisionReason": reason}}
+        # Let through, it is handed back now: its stop, which reads only the closing text and not
+        # the report, is not checked again -- whether or not the event after the handback comes
+        # before that stop.
+        append(path, {"e": "handback", "agent": agent, "agent_type": data.get("agent_type")})
         return None
     if path.exists() or data.get("agent_type") in (CRITIC, REVISER):
         append(path, {"e": "handback", "agent": agent, "agent_type": data.get("agent_type")})
@@ -253,12 +257,15 @@ def on_subagent_stop(data: dict, path: Path | None) -> dict | None:
             or not (path.exists() or agent_type in (CRITIC, REVISER)):
         return None
     log = Log(read(path))
+    reason = None
+    if agent_type == REVISER and agent not in log.handed and not data.get("stop_hook_active"):
+        reason = reviser_check(path, log, agent, data.get("last_assistant_message"))
+    if reason:
+        # Sent back, it goes on working: not done, so that its session still waits for it.
+        return {"decision": "block", "reason": reason}
     if agent not in log.done:
         append(path, {"e": "done", "agent": agent, "how": "stop"})
-    if agent_type != REVISER or agent in log.handed or data.get("stop_hook_active"):
-        return None
-    reason = reviser_check(path, Log(read(path)), agent, data.get("last_assistant_message"))
-    return {"decision": "block", "reason": reason} if reason else None
+    return None
 
 
 def on_stop(data: dict, path: Path | None) -> dict | None:

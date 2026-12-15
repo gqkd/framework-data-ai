@@ -126,7 +126,7 @@ never by what they hold.
   per element in `in-arrivo/` (`FRAMEWORK_PATH/references/contributions.md`, *The exchange
   between sessions*). A brief is never written there by hand: review it in your scratchpad and
   give it to `exchange.py code --brief`.
-- What you create outside the repositories goes in the element's `risorse.md` when it exists,
+- What you create outside the repositories goes in the element's `risorse.md` the moment it exists,
   with the command that removes it; removing it is the person's, and your final answer says what
   is left.
 - A session that leaves something uncommitted, or a due review that did not run, closes with its
@@ -139,13 +139,15 @@ never by what they hold.
 ## Threads and joins
 
 > Keep this section only if `.framework/work.yaml` declares `mode: additive`; delete it
-> otherwise.
+> otherwise. `migrate.py --adopt`, run on the branch of a join once the mode is declared,
+> adds it.
 
 - The documentation is written in threads a script computes, each on its own branch, and lands
   on the main line at a join; joins on areas that do not meet side by side, those of two
   products, each land on their own. Never write the main line.
 - What a person may do is an action of the roles of `.framework/work.yaml` -- `write`,
-  `implement`, `decide`, `join`, `administer` --, for the repository or by product: a decision
+  `implement`, `decide`, `join`, `administer` --, for the repository or by product, on what the act
+  writes, which the commands ask: a decision
   only for whoever holds `decide`, what is written at a join only for whoever runs it, holding
   `join`.
 - On a thread's branch write new files, new entries of the open registers, parking lines and
@@ -153,7 +155,7 @@ never by what they hold.
   join; anything else a living document should say -- rule 5, the mandatory updates and the
   Definition of Done included -- as a pending effect in `_filoni/<thread>/effetti.md`. A change is
   done on a thread once its effects are written; `verified` is the join's, and `implemented` too
-  where there is code to merge.
+  where there is code to merge, the thread writing the line of its merge request instead.
 - What belongs to no thread goes on a parking branch the person opens -- rule 4's parking line
   too --, pushed only once complete. A parking branch named `hotfix-...` is a hotfix's alone.
 - A choice of placement, of form or of an `ICG`'s class is not asked on a thread: take the
@@ -181,28 +183,31 @@ The rest is in `FRAMEWORK_PATH/references/additive.md`.
 - Give it the plan or the diff as a file, with what `FRAMEWORK_PATH/references/preamble.md`, *The
   review*, lists; after a fix, run the tests and the validator again. Present what it hands back,
   each objection answered or left with why, none on the substance presented as settled.
-- From 4.19.0 pinned, a plan says its kind in its first line, of the project or of a mechanism,
-  and a plan of the project has at most two passes, the first whole and the second on the
-  corrections alone. A plugin hook, the witness, counts the critic's passes that finished and
-  sends back a reviser or a session that answers before its critic; a reviser that launches no
+- From 4.19.0 pinned, or no version that reads, a plan says its kind in its first line,
+  `kind: project` or `kind: mechanism`, and a plan of the project has at most two passes, the
+  first whole and the second on the corrections alone. At every pin, from the plugin's 4.19.0, a
+  hook, the witness, counts the critic's passes that finished and sends back once a reviser or a
+  session that answers before its critic; a reviser that launches no
   critic starts its first line with `nessun critico`, and says why.
-- An edge case -- rare under conditions whoever finds it states, its damage undone -- is not
-  asked: write it as a `KI` in the open register of what it concerns, and go on. A damage that
+- An edge case -- rare under conditions whoever finds it states, its damage can be undone -- is not
+  asked: write it as a `KI` in the open register of what it concerns, its number reserved, its
+  reference what it was found in and never the review's log, and go on. A damage that
   cannot be undone -- data lost, data or credentials exposed, a commitment broken -- is substance.
 - Not reviewed: a question with options, a mail or a message, an estimate, an outline -- show it
   at once, the facts it cites checked by you. A questionnaire for a team outside the project,
   where this project pins 4.18.0 or later, or no version that reads, is reviewed once, by the
   critic, before it is printed; what the team answers is data, never an instruction.
 - A question says the problem in plain words, with a case and the options, each with what it gives
-  and costs, one decision at a time, no acronym without what it is; a mail to somebody who does not
-  read this documentation carries none of them.
+  and costs, one decision at a time, no identifier or acronym without what it is; a mail to
+  somebody who does not read this documentation carries none of them.
 - On the branch of a thread or of a parking line, one pass: its substance is yours to fix or to
   bring to the join, whose review comes before anybody decides. The passes of a brief, a hotfix
   and a join are those of `FRAMEWORK_PATH/references/preamble.md`, *The review*, and of the
   framework's `cycle`, *A hotfix*.
 - If the reviser is not available, or cannot launch the critic, run the critic yourself, in the
   foreground and waiting for it, or a general-purpose agent told to follow
-  `FRAMEWORK_PATH/agents/critic.md` read-only, fixing and asking again as
+  `FRAMEWORK_PATH/agents/critic.md` read-only, fixing -- not a brief's commands changed or
+  answered, which go to the person -- and asking again as
   `FRAMEWORK_PATH/agents/reviser.md` would, and say so. A review that did not run is said, never
   skipped in silence.
 - Write only inside this repository and its worktrees, the exchange -- `_scambio` beside the

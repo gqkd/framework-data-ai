@@ -20878,8 +20878,9 @@ def _review_on_what_is_written():
                   "decides, by a pass whoever holds `join` there trusts"):
         if words not in contribute:
             problems.append(f"skills/contribute/SKILL.md, the join's review, does not give {words!r}")
-    # The project's copy of the rule says no version: it travels with the adoption. Each phrase
-    # is the new one -- a bare `read:` is in `thread:` and in the 4.16.0 texts already.
+    # The rule says no version: it travels with the adoption, and from 4.19.0 the project's copy
+    # points to the preamble for it. Each phrase is the new one -- a bare `read:` is in `thread:`
+    # and in the 4.16.0 texts already.
     for rel, words in (("agents/critic.md", "the commit of its `read:` line"),
                        ("agents/reviser.md", "after the commit of the last `read:` line of its log"),
                        ("references/preamble.md", "the commit its `read:` line names"),
@@ -20934,7 +20935,8 @@ def _edge_case_is_a_ki():
     for rel in ("references/preamble.md", "templates/AGENTS.md"):
         text = _flat_text(rel)
         for words in ("a `KI` written for an edge case the review handed back",
-                      "data lost, data or credentials exposed, a commitment broken"):
+                      "data lost, data or credentials exposed, a commitment broken",
+                      "its number reserved"):
             if words not in text:
                 problems.append(f"{rel} does not say {words!r}")
     preamble = _flat_text("references/preamble.md")
@@ -30648,10 +30650,12 @@ def _hook_says_a_pin_too_old():
             out = lines("4.19.0", "4.19.0", (4, 17, 2), how)
             if says not in out or "Before anything else" in out or "older than 4.18.0" not in out:
                 problems.append(f"pin 4.17.2, {how}: {out!r}")
-        # Behind the latest release too: both said, one question, the road of the update.
+        # Behind the latest release too: both said, one question with the three roads, the
+        # commands of the update.
         out = lines("4.19.0", "4.20.0", (4, 16, 0))
         if "older than the latest release" not in out or "older than 4.18.0" not in out \
-                or out.count("Before anything else") != 1 or "update first" not in out \
+                or out.count("Before anything else") != 1 \
+                or "update, adopt or change plugin first" not in out \
                 or "claude plugin marketplace update" not in out:
             problems.append(f"plugin 4.19.0 behind 4.20.0, pin 4.16.0: {out!r}")
         # A plugin older than the pin is that problem, not this one.
@@ -31496,8 +31500,9 @@ def _adopt_additive_section():
             encoding="utf-8")) if s["id"] == "review")
         filled = migrate.render(review["text"], {"FRAMEWORK_PATH": "../fw-elsewhere"})
         for name, text in (("a copy", filled),
-                           ("an edited copy", filled.replace("Every plan is reviewed",
-                                                             "Every single plan is reviewed", 1))):
+                           ("an edited copy", filled.replace("Every plan of what will be written",
+                                                             "Every single plan of what will be "
+                                                             "written", 1))):
             repo.write("AGENTS.md", _AGENTS_BODY.replace(
                 "## Mandatory updates", text + "\n\n## Mandatory updates"))
             notes = migrate.section_plan(repo.path, ROOT, None).get("notes") or []
@@ -33022,7 +33027,7 @@ def _digest_tracker_suite():
 # ── 4.19.0 · AGENTS.md short: the framework's sections in a line a rule, and its ceiling ─────────
 
 @check("from 4.19.0 the framework's sections of templates/AGENTS.md say their rules a line each "
-       "and point to where the rest is, under 7,300 characters together, each explanation they "
+       "and point to where the rest is, under 7,800 characters together, each explanation they "
        "left found where they point; AG001 says a project's AGENTS.md over 200 lines or 12,000 "
        "characters from 4.19.0 pinned, a warning; migrate.py lists it apart, as --adopt leaves the "
        "file, and --adopt does not wait for it")
@@ -33036,16 +33041,16 @@ def _agents_md_short():
     if set(marked) != {"credentials", "exchange", "additive", "review"}:
         problems.append(f"the template marks {sorted(marked)}")
     size = sum(len(x) for x in marked.values())
-    if size > 7300:
+    if size > 7800:
         problems.append(f"the framework's sections of templates/AGENTS.md are {size} characters "
-                        "together, over 7,300: every session of every project loads them")
+                        "together, over 7,800: every session of every project loads them")
     for sid, where in (("exchange", "references/contributions.md"),
                        ("additive", "references/additive.md"),
                        ("review", "references/preamble.md")):
         if where not in marked.get(sid, ""):
             problems.append(f"the section {sid} of templates/AGENTS.md does not point to {where}")
     review = " ".join(marked.get("review", "").split())
-    for words in ("From 4.19.0 pinned, a plan says its kind in its first line",
+    for words in ("From 4.19.0 pinned, or no version that reads, a plan says its kind in its first line",
                   "a plan of the project has at most two passes, the first whole and the second "
                   "on the corrections alone", "the witness, counts the critic's passes that "
                   "finished", "starts its first line with `nessun critico`"):

@@ -659,6 +659,11 @@ JSON), and `--adopt` refuses until it is committed or set aside:
   version.
 - **gone** — reported only by the old one. Cleared by the move.
 
+From 4.19.0 pinned, `AG001` -- the project's `AGENTS.md` over its ceiling -- is printed apart
+too, under *over the ceiling*, with the measure of the file as `--adopt` leaves it, section by
+section: a size the project brings down in time, not migration work, and `--adopt` does not wait
+for it.
+
 `FW001` to `FW005` are printed apart from those three, under *the version line itself*.
 `FW001` is new on every migration by construction — it is the finding that says the two
 numbers disagree —, `FW004` and `FW005`, a version that is not three numbers and a pin that is

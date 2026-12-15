@@ -10,8 +10,10 @@ one the to-do and the validator apply (`validate.rules_hold`).
 ## What to install
 
 - **Claude Code**, with the framework installed as a plugin at the version the project pins in
-  `framework.yaml` at the root of the documentation or a later one, the latest release best: the
-  hook at the start of a session says where it stands. The README says how to install it and how to
+  `framework.yaml` at the root of the documentation or a later one, the latest release best --
+  from the plugin of 4.19.0, at most one minor version ahead of the pin, since a plugin carries
+  the rules of its own minor version and of the one before: further ahead, adopt a recent version
+  or use the plugin at the tag pinned --: the hook at the start of a session says where it stands. The README says how to install it and how to
   update it: from a release's tag, in a checkout of its own. Not from the folder where the
   framework is developed, read in place: each of its edits reaches every session that reads it,
   and the code session `exchange.py code` launches, which loads the same folder with
@@ -213,11 +215,11 @@ would leave the critic unlaunched --, and holds that nobody answers before their
 - a reviser about to hand back its answer, or to stop, while a critic it launched is still running
   is sent back to wait for the report; one with no pass of its own finished, whose first line does
   not begin with `nessun critico` -- the sign `agents/reviser.md` has it write, with the reason,
-  when it legitimately launched none --, is sent back to launch it or to say why. Each once per
-  reviser, so that none is shut in a loop;
+  when it legitimately launched none --, is sent back to launch it or to say why. The first once
+  per critic it waits for, the second once per reviser, so that none is shut in a loop;
 - a session about to answer while a critic or a reviser it launched in the background is still
   running is sent back once per agent to wait for the report -- the case of `claude -p`, where the
-  session ended before its reviser;
+  session ended before its reviser: a turn more, not a hold, since its next end goes through;
 - whoever launched a reviser, or a critic, in the foreground reads with the result a line that
   nobody's model wrote: how many passes of the critic finished for that reviser, and, with none,
   that its answer is not a reviewed one.
@@ -226,8 +228,10 @@ A launch seen twice -- two copies of the plugin -- counts once, by its `tool_use
 log cannot be written it says so on stderr and stops nobody, since an empty log would read as a
 reviser with no pass; an input it cannot read, or an error of its own, lets everything through. It
 runs no git and no network and reads nothing of the repository, with the standard library alone,
-isolated (`python3 -I`): two or three short processes for each launch of an agent and one at the
-end of each turn. It does not check that the critic's text has its fixed shape, whose closing line
+isolated (`python3 -I`): up to four short processes for each launch of an agent -- the launch,
+the handback before and after, the stop --, twice as many with two copies of the plugin, and one
+at the end of each turn. Nothing removes the files of `revisioni/`: one per session, a few lines
+each, they are kept. It does not check that the critic's text has its fixed shape, whose closing line
 has no fixed words. It holds at every pin, as the guard does: it is a tool, not a rule of a
 document, and it changes the outcome of no check of the validator. Outside Claude Code the same
 log will be written by the script that launches the critic as a process (4.21.0).

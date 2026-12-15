@@ -390,8 +390,8 @@ reviser's corrections alone, launched as above, when they were many or an object
 person; what the second finds is settled as in the first -- a slip fixed, a substance objection
 back to you for the person, with the plan --, and no third pass follows: the passes after the first
 on such plans found almost only the errors the corrections themselves wrote. The other kinds, a brief, a diff and a join keep their
-passes. Whoever corrects -- the reviser, or you when you run the critic yourself (below) -- fixes
-only what an objection points to, the sentence it contests or what it says is missing, and
+passes. On every text reviewed, a diff included, whoever corrects -- the reviser, or you when you
+run the critic yourself (below) -- fixes only what an objection points to, the sentence it contests or what it says is missing, and
 nothing else; and the critic gives no objection it cannot ground in a file and a line, none on
 what the validator already checks, and, on a resumption, none already given and still open,
 which it names in one line (`agents/critic.md`, step 8). The passes count on the text, not on
@@ -402,12 +402,13 @@ passes.
 passes of the critic that actually finished -- launched in the foreground, or in the background
 where the harness launches every agent so -- in the framework's state folder, written by the hook
 and not by any agent. It sends the reviser back once, when it is about to answer, while a critic
-it launched is still running, and once when none finished and the first line of its answer does
-not start with `nessun critico` -- the reviser that rightly launched none says so in those words,
+it launched is still running, and, when none of its critics is running, once when none finished
+and the first line of its answer does not start with `nessun critico` -- the reviser that rightly launched none says so in those words,
 whatever the language, and why. It sends you back once, at the end of your turn, while a critic or
-a reviser you launched is still running: the answer waits for the review. After a reviser you
-launched in the foreground finishes, and after a critic you launched yourself, it tells you in one
-line how many passes finished. It refuses no launch. An answer of the reviser with no pass counted
+a reviser you launched is still running: a turn more for its report, not a hold -- the next end of
+your turn goes through, so waiting for it in the same turn is still yours to do. After a reviser you
+launched in the foreground finishes, and after a critic you launched yourself in the foreground,
+it tells you in one line how many passes finished. It refuses no launch. An answer of the reviser with no pass counted
 and no `nessun critico` line is a review that did not run, whatever the answer says.
 
 **On a thread, one pass; at the join, the whole review.** In the additive mode, where the project

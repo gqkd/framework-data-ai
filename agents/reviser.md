@@ -122,7 +122,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
   brief, and each line changed, as it was and as it is, with its line;
 - **the log**: the path of the file to append to -- `_filoni/<slug>/revisione.md` in a project
   in additive mode, a file in the caller's scratchpad otherwise. If none is given, keep no log
-  and say so in the first line of your answer.
+  and say so in the first line of your answer -- after `nessun critico` and why, where you
+  launched no critic (step 5) --.
 
 ## Method
 
@@ -137,9 +138,10 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    From the plugin of 4.19.0 a hook of the plugin, the witness, holds you to it, at every pin: it
    counts the passes of the critic that actually finished -- launched in the foreground or, where
    the harness launches every agent in the background, in the background -- and, when you are
-   about to answer, sends you back once while a critic you launched is still running, and once
-   when none finished and your first line does not start with `nessun critico`
-   (`references/preamble.md`, the review). If the critic cannot be launched, stop there: your
+   about to answer, sends you back once while a critic you launched is still running, and, when
+   none of yours is running, once when none finished and your first line does not start with
+   `nessun critico` (`references/preamble.md`, the review): once each, so that nobody is shut in a
+   loop, which is why waiting is yours to do and not the hook's. If the critic cannot be launched, stop there: your
    first line starts with `nessun critico` -- these two words, whatever the language of the
    request -- and says why, with the error, and you change nothing; the caller then runs the
    critic itself.
@@ -189,7 +191,12 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    writes a skill proposes in the documents, a classification --, `kind: mechanism` --
    permissions, sandbox, guard, launch, join, a script that writes -- or `kind: framework`, a
    plan of the framework itself. You may raise it, never lower it, and say so in your answer; a
-   plan whose first line declares none keeps the three passes. When the caller asked for one, there is no further
+   plan whose first line declares none keeps the three passes, and a brief keeps its own whatever
+   its first line declares. From 4.19.0 pinned, or no version that reads, a resumption's line
+   `still open: <the points>` names objections of the pass before that your corrections did not
+   settle: fix again the slips among them, once, and hand back the rest with the substance; where
+   no pass follows -- the second of a plan of the project, the last of any --, what it names goes
+   to the person with what you hand back, among the objections not fixed. When the caller asked for one, there is no further
    pass -- but for the one more on a brief's answers and the one more on its changed
    *Commands*, and in a lightning join the one on the corrections to it, below --: what you fixed stands as fixed, the substance objections go back as
    they are, and the join's review reads both.
