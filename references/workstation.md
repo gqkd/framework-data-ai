@@ -199,6 +199,39 @@ not compute it -- the scripts' dependencies missing, no main line in the clone -
 one line, with the reason. The summary is computed by the plugin's `todo.py`; a `<framework>`
 checkout at another version may compute the whole to-do differently.
 
+**The review witness** (`hooks/witness.py`, from the plugin's 4.19.0: `PostToolUse` of `Agent` and
+of `SubagentHandback`, `PreToolUse` of `SubagentHandback`, `SubagentStop` and `Stop`). That the
+critic ran was said by the reviser alone, the agent whose work it checks, in a log it writes
+itself; the witness keeps it outside the model. Every launch of `framework-data-ai:critic`, of
+`framework-data-ai:reviser`, or of an agent whose prompt names `agents/critic.md` -- the fallback
+of the preamble -- is a line of a log in the framework's state folder, the one `exchange.py` keeps
+its launches in, one file per session: `revisioni/<session_id>.jsonl`, outside every repository
+and outside what the launched code session may write. A launch that finished in the foreground is
+a pass finished; one in the background is a pass running until that agent hands back its report or
+stops. It refuses no launch -- a harness may launch every subagent in the background, and a refusal
+would leave the critic unlaunched --, and holds that nobody answers before their critic:
+- a reviser about to hand back its answer, or to stop, while a critic it launched is still running
+  is sent back to wait for the report; one with no pass of its own finished, whose first line does
+  not begin with `nessun critico` -- the sign `agents/reviser.md` has it write, with the reason,
+  when it legitimately launched none --, is sent back to launch it or to say why. Each once per
+  reviser, so that none is shut in a loop;
+- a session about to answer while a critic or a reviser it launched in the background is still
+  running is sent back once per agent to wait for the report -- the case of `claude -p`, where the
+  session ended before its reviser;
+- whoever launched a reviser, or a critic, in the foreground reads with the result a line that
+  nobody's model wrote: how many passes of the critic finished for that reviser, and, with none,
+  that its answer is not a reviewed one.
+
+A launch seen twice -- two copies of the plugin -- counts once, by its `tool_use_id`. Where the
+log cannot be written it says so on stderr and stops nobody, since an empty log would read as a
+reviser with no pass; an input it cannot read, or an error of its own, lets everything through. It
+runs no git and no network and reads nothing of the repository, with the standard library alone,
+isolated (`python3 -I`): two or three short processes for each launch of an agent and one at the
+end of each turn. It does not check that the critic's text has its fixed shape, whose closing line
+has no fixed words. It holds at every pin, as the guard does: it is a tool, not a rule of a
+document, and it changes the outcome of no check of the validator. Outside Claude Code the same
+log will be written by the script that launches the critic as a process (4.21.0).
+
 **Updating the plugin changes the sessions of the working folder** -- as the README says, then
 a new session or `/reload-plugins` -- whatever version a project pins and with no `--adopt`: the
 guard follows the plugin. A session started with

@@ -1,0 +1,195 @@
+{
+ "pre_agent": {
+  "session_id": "84b748ae-b46c-456c-9d4c-65e5e1308b17",
+  "transcript_path": "/fixture/transcript.jsonl",
+  "cwd": "/fixture/project",
+  "prompt_id": "c3b76083-8594-4ff1-bda1-6e4187e37cba",
+  "permission_mode": "dontAsk",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-sonnet-5-5",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+   "description": "Probe outer",
+   "prompt": "Run your probe and report your answer.",
+   "subagent_type": "probe-hooks:probe-outer",
+   "run_in_background": false
+  },
+  "tool_use_id": "toolu_0152BXDMQexHBCv5fdhZrsMv"
+ },
+ "subagent_start": {
+  "session_id": "84b748ae-b46c-456c-9d4c-65e5e1308b17",
+  "transcript_path": "/fixture/transcript.jsonl",
+  "cwd": "/fixture/project",
+  "prompt_id": "c3b76083-8594-4ff1-bda1-6e4187e37cba",
+  "agent_id": "a6fcdeca5b64bed9a",
+  "agent_type": "probe-hooks:probe-outer",
+  "hook_event_name": "SubagentStart"
+ },
+ "subagent_stop": {
+  "session_id": "84b748ae-b46c-456c-9d4c-65e5e1308b17",
+  "transcript_path": "/fixture/transcript.jsonl",
+  "cwd": "/fixture/project",
+  "prompt_id": "c3b76083-8594-4ff1-bda1-6e4187e37cba",
+  "permission_mode": "dontAsk",
+  "agent_id": "adf1dd841d2f07146",
+  "agent_type": "probe-hooks:probe-inner",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-sonnet-5-5",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "SubagentStop",
+  "stop_hook_active": false,
+  "agent_transcript_path": "/fixture/transcript.jsonl",
+  "last_assistant_message": "FATTO",
+  "background_tasks": [],
+  "session_crons": []
+ },
+ "post_agent_completed": {
+  "session_id": "84b748ae-b46c-456c-9d4c-65e5e1308b17",
+  "transcript_path": "/fixture/transcript.jsonl",
+  "cwd": "/fixture/project",
+  "prompt_id": "c3b76083-8594-4ff1-bda1-6e4187e37cba",
+  "permission_mode": "dontAsk",
+  "agent_id": "a6fcdeca5b64bed9a",
+  "agent_type": "probe-hooks:probe-outer",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-sonnet-5-5",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+   "description": "Run probe-inner",
+   "prompt": "Run your probe and report your answer.",
+   "subagent_type": "probe-hooks:probe-inner",
+   "run_in_background": false
+  },
+  "tool_response": {
+   "status": "completed",
+   "prompt": "Run your probe and report your answer.",
+   "agentId": "adf1dd841d2f07146",
+   "agentType": "probe-hooks:probe-inner",
+   "harnessNoteCount": 0,
+   "harnessTailCount": 0,
+   "adviceNotes": [],
+   "harnessSectionHash": "4deac8f7dfd7b4a6",
+   "content": [
+    {
+     "type": "text",
+     "text": "FATTO\nCONTINUATO"
+    }
+   ],
+   "resolvedModel": "claude-sonnet-5-5",
+   "totalDurationMs": 1861,
+   "totalTokens": 3882,
+   "totalToolUseCount": 0,
+   "usage": {
+    "output_tokens_details": {
+     "thinking_tokens": 0
+    },
+    "input_tokens": 2,
+    "cache_creation_input_tokens": 2012,
+    "cache_read_input_tokens": 1854,
+    "output_tokens": 14,
+    "server_tool_use": {
+     "web_search_requests": 0,
+     "web_fetch_requests": 0
+    },
+    "service_tier": "standard",
+    "cache_creation": {
+     "ephemeral_1h_input_tokens": 0,
+     "ephemeral_5m_input_tokens": 2012
+    },
+    "inference_geo": "global",
+    "iterations": [
+     {
+      "input_tokens": 2,
+      "output_tokens": 14,
+      "cache_read_input_tokens": 1854,
+      "cache_creation_input_tokens": 2012,
+      "cache_creation": {
+       "ephemeral_5m_input_tokens": 2012,
+       "ephemeral_1h_input_tokens": 0
+      },
+      "type": "message"
+     }
+    ],
+    "speed": "standard",
+    "fallback_credit": null
+   },
+   "canContinueAgent": false
+  },
+  "tool_use_id": "toolu_01BE3LvjYrPmphuwy7Zuosod",
+  "duration_ms": 1867
+ },
+ "post_agent_async": {
+  "session_id": "84b748ae-b46c-456c-9d4c-65e5e1308b17",
+  "transcript_path": "/fixture/transcript.jsonl",
+  "cwd": "/fixture/project",
+  "prompt_id": "c3b76083-8594-4ff1-bda1-6e4187e37cba",
+  "permission_mode": "dontAsk",
+  "effort": {
+   "level": "medium"
+  },
+  "model": "claude-sonnet-5-5",
+  "context_window": {
+   "context_window_size": 1000000
+  },
+  "hook_event_name": "PostToolUse",
+  "tool_name": "Agent",
+  "tool_input": {
+   "description": "Probe inner background",
+   "prompt": "Run your probe and report your answer.",
+   "subagent_type": "probe-hooks:probe-inner",
+   "run_in_background": true
+  },
+  "tool_response": {
+   "isAsync": true,
+   "status": "async_launched",
+   "agentId": "accc29364c7246484",
+   "description": "Probe inner background",
+   "resolvedModel": "claude-sonnet-5-5",
+   "prompt": "Run your probe and report your answer.",
+   "outputFile": "/fixture/path",
+   "canReadOutputFile": true,
+   "canContinueAgent": true
+  },
+  "tool_use_id": "toolu_01MCppccpY2ywH81Fr53Gs4w",
+  "duration_ms": 13
+ },
+ "stop": {
+  "session_id": "0000",
+  "transcript_path": "/fixture/transcript.jsonl",
+  "cwd": "/fixture/project",
+  "permission_mode": "default",
+  "hook_event_name": "Stop",
+  "stop_hook_active": false
+ },
+ "pre_handback": {
+  "session_id": "0000",
+  "transcript_path": "/fixture/transcript.jsonl",
+  "cwd": "/fixture/project",
+  "permission_mode": "default",
+  "hook_event_name": "PreToolUse",
+  "tool_name": "SubagentHandback",
+  "tool_input": {
+   "message": "report"
+  },
+  "tool_use_id": "toolu_handback",
+  "agent_id": "a0",
+  "agent_type": "framework-data-ai:reviser"
+ },
+ "_about": "Hook inputs of Claude Code 2.1.346 as a probe plugin saved them on 2026-12-14 (the Agent tool's PreToolUse and PostToolUse, SubagentStart, SubagentStop), machine paths replaced; Stop and the SubagentHandback PreToolUse in the shape the documentation gives. tests/selfcheck.py builds the witness's scenarios from them, changing ids, types and statuses."
+}

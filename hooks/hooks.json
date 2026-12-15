@@ -1,5 +1,5 @@
 {
-  "description": "The framework's hooks. The write guard: inside the working folder, Write, Edit and NotebookEdit reach only the session's repository and its worktrees, the exchange, Claude Code's own folders and the folders of the allowed_dirs option, the repository read from its files; never a repository's git folder, nor .claude/skills or .claude/rules outside the session's repository and its worktrees. The code session exchange.py code launched writes only its worktree, its folder in the exchange, the allowed_dirs its launch grants and its scratchpad, never a folder named .claude nor Claude Code's instruction files, and on Bash no command that writes a file through an option of a read (git --output, the validator's --emit-index) nor one written with what the shell expands before it runs. At the start of a session in a project of the framework -- never in the launched code session --, the plugin's version against the latest release and the version the project pins, and in the additive mode the to-do in a few lines. See references/workstation.md.",
+  "description": "The framework's hooks. The write guard: inside the working folder, Write, Edit and NotebookEdit reach only the session's repository and its worktrees, the exchange, Claude Code's own folders and the folders of the allowed_dirs option, the repository read from its files; never a repository's git folder, nor .claude/skills or .claude/rules outside the session's repository and its worktrees. The code session exchange.py code launched writes only its worktree, its folder in the exchange, the allowed_dirs its launch grants and its scratchpad, never a folder named .claude nor Claude Code's instruction files, and on Bash no command that writes a file through an option of a read (git --output, the validator's --emit-index) nor one written with what the shell expands before it runs. At the start of a session in a project of the framework -- never in the launched code session --, the plugin's version against the latest release and the version the project pins, and in the additive mode the to-do in a few lines. See references/workstation.md. The review witness (4.19.0): every launch of the critic and of the reviser, in the foreground or the background, and every pass of the critic that actually finished, kept in the framework's state folder by the hooks and not by the model; a reviser about to hand back its answer before a critic it launched has finished, or with no pass finished and no first line saying `nessun critico`, is sent back once, and so is a session about to answer while a critic or a reviser it launched is still running. It refuses no launch.",
   "hooks": {
     "PreToolUse": [
       {
@@ -21,6 +21,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "matcher": "SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/witness.py\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "SessionStart": [
@@ -30,6 +40,40 @@
             "type": "command",
             "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/session_start.py\"",
             "timeout": 120
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Agent|SubagentHandback",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/witness.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/witness.py\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 -I \"${CLAUDE_PLUGIN_ROOT}/hooks/witness.py\"",
+            "timeout": 10
           }
         ]
       }

@@ -13473,6 +13473,173 @@ def _fake_git_calls(log: Path) -> list[dict]:
     return [json.loads(l) for l in log.read_text().splitlines()] if log.exists() else []
 
 
+@check("from 4.19.0 the review witness (hooks/witness.py): every launch of the critic, the reviser and the fallback kept in the state folder by the hooks, a pass in the background finished at its stop or handback, a reviser sent back once with a critic still running and once with no pass and no `nessun critico`, a session sent back once with one still running, the line to whoever launched it, no launch refused, counted once by tool_use_id, nothing stopped on a log it cannot write or an input it cannot read")
+def _review_witness():
+    problems = []
+    witness = ROOT / "hooks" / "witness.py"
+    hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    run = 'python3 -I "${CLAUDE_PLUGIN_ROOT}/hooks/witness.py"'
+    on = {(ev, e.get("matcher", "")) for ev, entries in hooks.get("hooks", {}).items()
+          for e in entries for h in e.get("hooks", []) if h.get("command") == run}
+    for ev, needs in (("PostToolUse", {"Agent", "SubagentHandback"}),
+                      ("PreToolUse", {"SubagentHandback"})):
+        if not any(e == ev and set(m.split("|")) >= needs for e, m in on):
+            problems.append(f"hooks/hooks.json runs no isolated witness on {ev} of {sorted(needs)}")
+    for ev in ("SubagentStop", "Stop"):
+        if (ev, "") not in on:
+            problems.append(f"hooks/hooks.json runs no isolated witness on every {ev}")
+    if any(e == "PreToolUse" and "Agent" in m.split("|") for e, m in on):
+        problems.append("the witness runs on the PreToolUse of Agent: it refuses no launch")
+    imported = set()
+    for node in ast.walk(ast.parse(witness.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            imported.add(node.module.split(".")[0])
+    if imported - set(sys.stdlib_module_names) - {"__future__"}:
+        problems.append(f"hooks/witness.py imports {sorted(imported - set(sys.stdlib_module_names))}"
+                        ", not the standard library alone")
+    base = json.loads((ROOT / "tests" / "fixtures" / "witness" / "inputs.json")
+                      .read_text(encoding="utf-8"))
+    CRITIC, REVISER = "framework-data-ai:critic", "framework-data-ai:reviser"
+
+    def make(key, **over):
+        d = json.loads(json.dumps(base[key]))
+        d["session_id"] = "s-witness"
+        for k, v in over.items():
+            if v is None:
+                d.pop(k, None)
+            else:
+                d[k] = v
+        return d
+
+    def launch(by, kind, agent, status, use, prompt="review the plan"):
+        resp = dict(base["post_agent_completed"]["tool_response"])
+        resp.update({"status": status, "agentId": agent})
+        d = make("post_agent_completed", agent_id=by, agent_type=REVISER if by else None,
+                 tool_use_id=use, tool_response=resp,
+                 tool_input={"description": "x", "prompt": prompt, "subagent_type": kind,
+                             "run_in_background": status != "completed"})
+        if by is None:
+            d.pop("agent_id", None)
+            d.pop("agent_type", None)
+        return d
+
+    def stop(agent, agent_type, last, active=False):
+        return make("subagent_stop", agent_id=agent, agent_type=agent_type,
+                    last_assistant_message=last, stop_hook_active=active)
+
+    with tempfile.TemporaryDirectory() as state:
+        env = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": state, "HOME": state}
+
+        def feed(payload, env=env, raw=None):
+            r = subprocess.run([sys.executable, "-I", str(witness)],
+                               input=raw if raw is not None else json.dumps(payload),
+                               capture_output=True, text=True, env=env, timeout=30)
+            out = json.loads(r.stdout) if r.stdout.strip() else None
+            return r.returncode, out, r.stderr
+
+        def blocked(out):
+            return bool(out) and (out.get("decision") == "block" or (out.get(
+                "hookSpecificOutput") or {}).get("permissionDecision") == "deny")
+
+        log = Path(state) / "framework-data-ai" / "revisioni" / "s-witness.jsonl"
+        # A reviser whose critic finished in the foreground answers; the session reads how many.
+        feed(launch("r1", CRITIC, "c1", "completed", "u1"))
+        code, out, _ = feed(stop("r1", REVISER, "Tre correzioni, nessuna sostanza."))
+        if code or blocked(out):
+            problems.append(f"a reviser with a pass finished is sent back: {out}")
+        code, out, _ = feed(launch(None, REVISER, "r1", "completed", "u2"))
+        line = ((out or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
+        if "1 pass of the critic finished for this reviser" not in line:
+            problems.append(f"the session reads no count of the reviser's passes: {out}")
+        code, out, _ = feed(launch(None, REVISER, "r2", "completed", "u3"))
+        line = ((out or {}).get("hookSpecificOutput") or {}).get("additionalContext", "")
+        if "0 passes" not in line or "not a reviewed one" not in line:
+            problems.append(f"the session is not told that a reviser had no pass: {out}")
+        # Two copies of the plugin: the same launch twice counts once.
+        feed(launch("r1", CRITIC, "c1", "completed", "u1"))
+        uses = [json.loads(x).get("use") for x in log.read_text().splitlines()
+                if json.loads(x).get("e") == "launch"]
+        if uses.count("u1") != 1:
+            problems.append(f"a launch seen twice is kept twice: {uses}")
+        # No pass, no sign: sent back once, then let through.
+        _, out, _ = feed(stop("r2", REVISER, "Ho corretto due frasi."))
+        if not blocked(out) or "nessun critico" not in out.get("reason", ""):
+            problems.append(f"a reviser with no pass and no sign is not sent back: {out}")
+        _, out, _ = feed(stop("r2", REVISER, "Ho corretto due frasi."))
+        if blocked(out):
+            problems.append("a reviser is sent back twice for no pass")
+        _, out, _ = feed(stop("r3", REVISER, "**Nessun critico**: rilanciato a passate finite."))
+        if blocked(out):
+            problems.append(f"a reviser whose first line says `nessun critico` is sent back: {out}")
+        _, out, _ = feed(stop("r3b", REVISER, "no pass", active=True))
+        if blocked(out):
+            problems.append("a reviser already continuing on a stop hook is sent back again")
+        # A critic in the background: the reviser waits for it; its stop finishes the pass.
+        feed(launch("r4", CRITIC, "c4", "async_launched", "u4"))
+        _, out, _ = feed(stop("r4", REVISER, "Fatto."))
+        if not blocked(out) or "c4" not in out.get("reason", ""):
+            problems.append(f"a reviser whose critic is still running is not sent back: {out}")
+        feed(stop("c4", CRITIC, "### Trasversale ..."))
+        _, out, _ = feed(stop("r4", REVISER, "Fatto."))
+        if blocked(out):
+            problems.append(f"a reviser whose background critic finished is sent back: {out}")
+        # The handback: denied once with no pass; a critic's handback finishes its pass.
+        hb = make("pre_handback", agent_id="r5", tool_input={"message": "Fatto, tre correzioni."})
+        _, out, _ = feed(hb)
+        if not blocked(out):
+            problems.append(f"a reviser handing back with no pass is not sent back: {out}")
+        _, out, _ = feed(hb)
+        if blocked(out):
+            problems.append("a reviser's handback is denied twice")
+        feed(launch("r6", CRITIC, "c6", "async_launched", "u6"))
+        feed(dict(make("pre_handback", agent_id="c6", agent_type=CRITIC),
+                  hook_event_name="PostToolUse"))
+        _, out, _ = feed(make("pre_handback", agent_id="r6",
+                              tool_input={"message": "Fatto."}))
+        if blocked(out):
+            problems.append(f"a critic that handed back its report still counts as running: {out}")
+        # The session: sent back once while what it launched runs; never on a stop hook's turn.
+        feed(launch(None, CRITIC, "c7", "async_launched", "u7"))
+        _, out, _ = feed(make("stop"))
+        if not blocked(out) or "c7" not in out.get("reason", ""):
+            problems.append(f"a session whose critic is still running is not sent back: {out}")
+        _, out, _ = feed(make("stop"))
+        if blocked(out):
+            problems.append("a session is sent back twice for the same critic")
+        feed(launch(None, REVISER, "r8", "async_launched", "u8"))
+        _, out, _ = feed(make("stop", stop_hook_active=True))
+        if blocked(out):
+            problems.append("a session continuing on a stop hook is sent back again")
+        # The fallback is kept, any other agent is not.
+        feed(launch(None, "general-purpose", "g1", "completed", "u9",
+                    prompt="Follow agents/critic.md in the framework, Read, Grep and Glob only."))
+        feed(launch(None, "Explore", "e1", "completed", "u10"))
+        kinds = {json.loads(x).get("agent"): json.loads(x).get("kind")
+                 for x in log.read_text().splitlines() if json.loads(x).get("e") == "launch"}
+        if kinds.get("g1") != "fallback" or "e1" in kinds:
+            problems.append(f"the fallback is not kept, or another agent is: {kinds}")
+        # Garbage in, nothing out.
+        code, out, _ = feed(None, raw="not json")
+        if code or out:
+            problems.append(f"an input it cannot read is not let through: {code} {out}")
+    with tempfile.TemporaryDirectory() as tmp:
+        blocker = Path(tmp) / "state"
+        blocker.write_text("a file where the state folder would be")
+        env = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": str(blocker), "HOME": tmp}
+        r = subprocess.run([sys.executable, "-I", str(witness)],
+                           input=json.dumps(stop("r9", REVISER, "Fatto.")) if False else
+                           json.dumps(dict(base["subagent_stop"], session_id="s-x", agent_id="r9",
+                                           agent_type=REVISER, last_assistant_message="Fatto.",
+                                           stop_hook_active=False)),
+                           capture_output=True, text=True, env=env, timeout=30)
+        if r.returncode or r.stdout.strip() or "could not be written" not in r.stderr:
+            problems.append(f"a log it cannot write stops something or says nothing: "
+                            f"{r.returncode} {r.stdout!r} {r.stderr!r}")
+    return problems
+
+
 @check("the launched code session writes only where its launch puts it: its worktree, its folder in the exchange, the folders the launch grants and its scratchpad -- not Claude Code's memory nor its plans, not the main checkout of the code repository, not a file a link brings into the worktree, never a folder named .claude --, judged from the launch's folders alone, wherever it started and whatever its worktree's .git says, and without them nothing")
 def _the_launched_session_writes_where_launched():
     # The guard read the launched code session's place from the disk: the repository its folder
