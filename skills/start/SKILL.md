@@ -176,7 +176,9 @@ project when the two checkouts sit side by side and absolute otherwise. The exch
 goes only where `.framework/sessions.yaml` declares one, which on day one it does not: drop
 it, and `migrate.py --adopt` writes it on the day the file is written. So does the section on
 threads and joins, marked `requires=additive`, which belongs only where `.framework/work.yaml`
-declares `mode: additive`. No check sees a
+declares `mode: additive`. Leave out the template's *Anti-patterns* too, the advice for whoever fills the
+file in: every session loads `AGENTS.md` whole, and from 4.19.0 pinned `AG001` warns over 200
+lines or 12,000 characters. No check sees a
 section filled wrong; `migrate.py` lists one that is not a template's text, and from then on
 maintains them.
 

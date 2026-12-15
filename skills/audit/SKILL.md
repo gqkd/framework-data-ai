@@ -662,7 +662,9 @@ JSON), and `--adopt` refuses until it is committed or set aside:
 From 4.19.0 pinned, `AG001` -- the project's `AGENTS.md` over its ceiling -- is printed apart
 too, under *over the ceiling*, with the measure of the file as `--adopt` leaves it, section by
 section: a size the project brings down in time, not migration work, and `--adopt` does not wait
-for it.
+for it. What to bring down, and where it goes, is in `references/adoption.md`: say it to the
+person with the sections that weigh most, and propose nothing in a section the project owns
+without their word.
 
 `FW001` to `FW005` are printed apart from those three, under *the version line itself*.
 `FW001` is new on every migration by construction — it is the finding that says the two

@@ -166,6 +166,10 @@ its whole block.
 
 ## The effects
 
+Rule 5 of `AGENTS.md` for a living document, its mandatory updates and its Definition of Done
+hold on a thread as effects: a change is done on a thread once its effects are written, and
+`verified` is written by whoever runs a join, there.
+
 One file per thread, `_filoni/<slug>/effetti.md` on its branch, where `<slug>` is the branch's
 name after the prefix. One heading per target, and three lines under it, each once:
 

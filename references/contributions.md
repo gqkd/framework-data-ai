@@ -217,7 +217,8 @@ material ends up. None said where it waits, or when it goes, and after six weeks
 sessions the folder holding the repositories was full of worktrees already merged, deliveries
 already integrated and copies of credentials nobody removed. This section is the rule for
 when. Every project has the place: `_scambio` beside the repositories, which the guard lets
-every session write in and the template's section on review of `AGENTS.md` names. Declaring
+every session write in and the template's section of `AGENTS.md` on where a session writes
+names -- the one on review, up to 4.18.2. Declaring
 it is what turns on the rest -- the rule below with its fixed names, `risorse.md` and the
 closing declaration, the brief `cycle` writes there and the delivery `contribute` takes from
 there, the section of `AGENTS.md` that says the rule, `exchange.py` and the checks of the
@@ -1133,6 +1134,7 @@ an `FW003`, the document's, and counts as it did.
 The rule has to reach sessions that run no skill, which only the project's `AGENTS.md` does.
 The template's section *Sessions and the exchange* says it, and `migrate.py --adopt` writes
 it there, with the declared place, once `.framework/sessions.yaml` declares one. The
-template's section on review names the place itself, declared or not, and `--adopt` brings
-that text to a copy of the section still in an earlier version's words, where it can read
+template's section on where a session writes -- the one on review, up to 4.18.2 -- names the
+place itself, declared or not, and `--adopt` adds it, and brings the text of 4.19.0 to a copy of
+the section on review still in an earlier version's words, where it can read
 that version: in the framework's git history, or with `--from-framework`.

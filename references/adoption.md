@@ -35,6 +35,21 @@ From 4.19.0 the project's `AGENTS.md` over the ceiling every session loads, `AG0
 NEW, nor an `AN003` on it: the report prints it apart, OVER THE CEILING, with the size the file
 has once `--adopt` writes the framework's sections and each section with its own, the framework's
 apart from the project's (`agents_cap` with `--json`); `--adopt` does not wait for it.
+What is over is almost always the project's own: `--adopt` brings the framework's sections nobody
+edited to their text of 4.19.0, a line a rule, and writes no other. One the project edited is
+left as it is, with its words of then, until `--replace-section <id>` is asked: a section on
+review edited from an earlier text may still say where a session writes and how it asks, which
+the section added beside it, *Where you write, and how you ask*, says again. A file that began as
+a copy of the template of 4.18.2 or earlier also holds, among the sections that are the
+project's, the template's words of then, which the template says shorter from 4.19.0: the
+comments of the front matter, now one line; rules 1, 2, 4 and 5 of *Non negotiable rules*;
+*Context and execution scope*, now *Answering and executing*; *Escalation, stop and ask*, now
+*Stop and ask*; *Sensitive data*, whose stop on production data is now in *Stop and ask*; the
+note under *Commands*; and the *Anti-patterns*, advice for whoever fills the file in, which a
+project's copy leaves out. A person brings those over by hand,
+against `templates/AGENTS.md`: no command rewrites a section the project owns. What the project
+added of its own -- a procedure of several steps, the rules of one area -- goes in a file of the
+project a session reads when it needs it, which `AGENTS.md` points to in a line.
 
 When the project's `framework_commit` is available in the framework clone, it is the
 baseline. Otherwise an unpinned version resolves via the registry's Git history; that is
@@ -71,7 +86,9 @@ and nothing else. The report lists those sections with the text to be written: a
 one is added; one nobody edited is brought to the new text, keeping the framework's path
 written in it (noted when it leads to no framework on this machine) and taking the exchange
 from `.framework/sessions.yaml`; an edited one is left and named (`--replace-section <id>`
-replaces it when asked). When there
+replaces it when asked), which is also how a project declines one: keep the marker and the
+heading, and write why. Keep the marker line, above one section: `migrate.py` lists one above
+two, and without the marker the section is found only by its heading. When there
 is a section to write, `--adopt` refuses while `AGENTS.md` has uncommitted changes, and puts
 `framework.yaml` back if `AGENTS.md` cannot be written. Afterwards commit both, and a person
 rereads and attests `AGENTS.md` like any living document.

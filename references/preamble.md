@@ -218,7 +218,10 @@ make them annoying: appending a `SIG` to `LOG`, and adding an entry to the parki
 when the line is about that product alone, and of the root's when it is about several products
 or none; below that pin, always at the root, because what goes in the parking lot has not
 been qualified yet, and deciding which product it belongs to is part of qualifying it
-(`references/routing-table.md`, *Which open register*). In the additive mode both go on a
+(`references/routing-table.md`, *Which open register*). The parking lot is for what reading
+turns up, whatever the question was: two signed commitments that cannot both hold, a term the
+glossary defines the way no artifact uses it, an accepted risk resting on a fact that has
+changed; a finding only mentioned lasts as long as the session. In the additive mode both go on a
 parking branch, or on the thread's branch when they belong to its work; with none open,
 propose them, and ask the person to open one, since opening a branch takes their name.
 Other new documentary writes/cascades are proposed -- but a risk no longer true and a `KI` for an
@@ -259,8 +262,8 @@ effect, on the risk, `RSK.md#<RSK>`, the fact in its `Perché:`, and the join, a
 effect, without asking, writes the row of `§events` from that `Perché:`. Not so a risk
 `accepted` or `transferred`: its grade, its category and its state stay decisions of whoever
 holds `decide`, as accepting a risk or transferring it does (`references/additive.md`, *Who may
-do what*) -- a fact that changes under it is a line in the parking lot, as `AGENTS.md` rule 4
-says of an accepted risk --; and the
+do what*) -- a fact that changes under it is a line in the parking lot, the write `AGENTS.md`
+rule 4 asks of what a session finds --; and the
 states this names not -- `mitigated`, `expired`, a risk open again -- are asked as before.
 Below 4.17.0 pinned a risk's grade, category and state are substance, as before.
 
@@ -319,7 +322,7 @@ a `KI` written for an edge case the review handed back (below).
   a code session the `CHG` sits in another repository. A new file is not in `git diff`: add
   it with `git diff --no-index /dev/null <file>`, which leaves the index alone and exits 1
   whenever it writes a diff. When the reviser says it changed files, or you change them after
-  the review, run the validator again and write the diff again.
+  the review, run the tests and the validator again and write the diff again.
 - **not what asks or tells and writes nothing** -- from 4.17.0 pinned, or no version that reads: a
   question with options, a mail or a message, an estimate, an outline. Show it at once, at a join
   too, with no review; the facts it cites you check yourself first, each in the file it comes from.
@@ -506,7 +509,7 @@ If the reviser is not in this session, or says it could not launch the critic --
 of 4.19.0, its first line starting with `nessun critico` and the error --, run the
 critic yourself, in the foreground and waiting for its report, with this framework's path: fix the objections on the proposal -- none in the
 pass on a brief's changed *Commands*, nor on a command among a brief's answers, whose objections
-go to the person --, run the
+go to the person --, run the tests and the
 validator again, show the others -- an edge case written as a `KI`, not asked (above) --, and
 ask it again on your corrections and on the points it
 left out only when `agents/reviser.md` would, with the passes it would have -- three at most

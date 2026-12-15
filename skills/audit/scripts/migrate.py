@@ -559,18 +559,24 @@ def written_values(template_section: str, project_section: str,
     return None
 
 
-def loose_values(template_section: str, project_section: str) -> dict:
+def loose_values(template_sections: str | list[str], project_section: str) -> dict:
     """The placeholders a copy somebody edited still lets be read, by the code span around
-    each: `FRAMEWORK_PATH/agents/critic.md` finds the path in any wording. A span that is the
-    placeholder alone would match any code span, so it is not read."""
+    each: `FRAMEWORK_PATH/references/preamble.md` finds the path in any wording. A span that is
+    the placeholder alone would match any code span, so it is not read. Given the section's text
+    of this version and its earlier ones, in that order: a copy edited from an earlier text holds
+    the spans of then -- `FRAMEWORK_PATH/agents/critic.md`, which the section on review named up
+    to 4.18.2 -- and none of today's."""
+    if isinstance(template_sections, str):
+        template_sections = [template_sections]
     flat, found = _flat(project_section), {}
-    for span in re.findall(r"`[^`]*`", _flat(render(template_section, None))):
-        for name in PLACEHOLDERS:
-            if name in span and span != f"`{name}`" and name not in found:
-                rx = re.escape(span).replace(re.escape(name), "([^`]+?)", 1)
-                m = re.search(rx, flat)
-                if m:
-                    found[name] = m.group(1)
+    for template_section in template_sections:
+        for span in re.findall(r"`[^`]*`", _flat(render(template_section, None))):
+            for name in PLACEHOLDERS:
+                if name in span and span != f"`{name}`" and name not in found:
+                    rx = re.escape(span).replace(re.escape(name), "([^`]+?)", 1)
+                    m = re.search(rx, flat)
+                    if m:
+                        found[name] = m.group(1)
     return found
 
 
@@ -766,6 +772,12 @@ def section_plan(root: Path, framework: Path, old_template: str | None,
     if exchange:
         fill["EXCHANGE_PATH"] = exchange
     tpl = sections(template)
+
+    def texts(section: dict) -> list[str]:
+        """A section's text in this template and in every earlier one, newest first."""
+        return [section["text"], *(old["text"] for old in (
+            _find(k, section["id"], section["heading"]) for k in known) if old)]
+
     # A section added takes the framework's path the project already wrote in another of the
     # framework's sections, so that one AGENTS.md does not name two places for one framework.
     # An edited copy is read loosely; a path that leads to no framework here is not carried into
@@ -775,7 +787,7 @@ def section_plan(root: Path, framework: Path, old_template: str | None,
         values = next((v for c in [t, *(_find(k, t["id"], t["heading"]) for k in known)]
                        if theirs and c and (v := written_values(c["text"], theirs["text"]))), None)
         if theirs and values is None:
-            values = loose_values(t["text"], theirs["text"])
+            values = loose_values(texts(t), theirs["text"])
         given = (values or {}).get("FRAMEWORK_PATH")
         if given in (None, "FRAMEWORK_PATH"):
             continue
@@ -816,10 +828,16 @@ def section_plan(root: Path, framework: Path, old_template: str | None,
             plan["sections"].append(entry)
             continue
         if mine is None:
-            alike = _resembles([s["text"], *(old["text"] for old in (
-                _find(k, s["id"], s["heading"]) for k in known) if old)], have)
+            # A section of the project another of the framework's sections is found by is that
+            # one's copy, not this one's: the section on review of 4.18.2, found by its heading
+            # with no marker, holds the two rules that are a section of their own from 4.19.0,
+            # and is not taken for it.
+            others = [found for o in tpl if o["id"] and o["id"] != s["id"]
+                      and (found := _find(have, o["id"], o["heading"]))]
+            alike = _resembles(texts(s), [h for h in have
+                                          if not any(h is found for found in others)])
             if alike and s["id"] in replace:
-                kept = {k: v for k, v in loose_values(s["text"], alike["text"]).items()
+                kept = {k: v for k, v in loose_values(texts(s), alike["text"]).items()
                         if k not in DECLARED}
                 entry.update(action="update", text=render(s["text"], {**fill, **kept}),
                              at=(f"replaces \"{alike['heading']}\", which read like a copy "
@@ -876,7 +894,7 @@ def section_plan(root: Path, framework: Path, old_template: str | None,
                     break
         forced = values is None and s["id"] in replace
         if forced:
-            values = loose_values(s["text"], mine["text"])
+            values = loose_values(texts(s), mine["text"])
         if values is None:
             entry.update(action="left", at=(
                 f"\"{mine['heading']}\" is edited in the project: left as it is. "
