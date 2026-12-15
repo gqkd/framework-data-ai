@@ -20825,8 +20825,6 @@ def _review_on_what_is_written():
             ("references/preamble.md", pinned, "a question with options, a mail or a message, "
                                                "an estimate, an outline"),
             ("references/preamble.md", pinned, "on the texts the join writes and, of each thread"),
-            ("templates/AGENTS.md", pins, "a question with options, a mail or a message"),
-            ("templates/AGENTS.md", pins, "whole on what the join writes"),
             ("agents/reviser.md", pinned, "the questions the review put to the person"),
             ("agents/reviser.md", pins, "not the diff of the whole join, but files the caller"),
             ("agents/critic.md", pinned, "the diff of a whole pass is not the whole join"),
@@ -20834,6 +20832,14 @@ def _review_on_what_is_written():
             ("skills/contribute/SKILL.md", pinned, "is not reviewed: show it at once"),
             ("references/additive.md", pinned, "on what the join writes and, of each branch")):
         said_before(rel, condition, anchor)
+    # From 4.19.0 the project's copy says the rules of the two versions the plugin supports, and
+    # the 4.17.0 ones with no pin: the passes of a join are the preamble's, where it points.
+    template = _flat_text("templates/AGENTS.md")
+    for words in ("Not reviewed: a question with options, a mail or a message",
+                  "The passes of a brief, a hotfix and a join are those of "
+                  "`FRAMEWORK_PATH/references/preamble.md`, *The review*"):
+        if words not in template:
+            problems.append(f"templates/AGENTS.md does not say {words!r}")
     preamble = _flat_text("references/preamble.md")
     if "Below that pin a plan is also any work you are about to ask the person to approve" \
             not in preamble:
@@ -20877,8 +20883,7 @@ def _review_on_what_is_written():
     for rel, words in (("agents/critic.md", "the commit of its `read:` line"),
                        ("agents/reviser.md", "after the commit of the last `read:` line of its log"),
                        ("references/preamble.md", "the commit its `read:` line names"),
-                       ("references/additive.md", "the commit its `read:` line names"),
-                       ("templates/AGENTS.md", "its head the commit the log's `read:` line names")):
+                       ("references/additive.md", "the commit its `read:` line names")):
         if words not in _flat_text(rel):
             problems.append(f"{rel} does not say that a join reads a thread after its last pass")
     for rel, words in (("agents/critic.md", "where whoever holds it holds `join` on its areas"),
@@ -20886,8 +20891,7 @@ def _review_on_what_is_written():
                        ("references/preamble.md", "where whoever holds it holds `join` on its "
                                                   "areas"),
                        ("references/additive.md", "where whoever holds it holds `join` on its "
-                                                  "areas"),
-                       ("templates/AGENTS.md", "a thread of somebody who does not is read whole")):
+                                                  "areas")):
         if words not in _flat_text(rel):
             problems.append(f"{rel} does not trust a thread's pass only from whoever holds `join`")
     return problems
@@ -20905,9 +20909,8 @@ def _edge_case_is_a_ki():
                   "a damage that cannot be undone", "is never an edge case, however rare"):
         if words not in critic:
             problems.append(f"agents/critic.md does not say {words!r}")
-    if "is not asked, where this project pins 4.17.0 or later, or no version that reads: write " \
-            "it as a `KI`" not in _flat_text("templates/AGENTS.md"):
-        problems.append("templates/AGENTS.md writes an edge case as a `KI` at every pin")
+    if "is not asked: write it as a `KI`" not in _flat_text("templates/AGENTS.md"):
+        problems.append("templates/AGENTS.md does not write an edge case as a `KI`")
     if "a `KI` the work writes for an edge case is accepted by that rule" not in critic:
         problems.append("agents/critic.md objects to a `KI` that no person accepted")
     if "whoever finds it states" not in _flat_text("templates/AGENTS.md"):
@@ -21140,8 +21143,7 @@ def _a_last_pass_on_one_correction():
         "skills/cycle/SKILL.md": ("so that approval and brief take one lightning join and never a "
                                   "second",),
         "references/additive.md": ("read by a last pass on it alone, once in a join",),
-        "templates/AGENTS.md": ("A hotfix takes one lightning join, for its approval and its "
-                                "brief",),
+        "templates/AGENTS.md": ("The passes of a brief, a hotfix and a join are those of",),
     }
     for rel, phrases in wanted.items():
         text = _flat_text(rel)
@@ -31187,8 +31189,8 @@ def _adopt_writes_the_framework_sections():
 
         # The previous template's text with only the placeholders filled: nobody edited it,
         # so the new text replaces it. One word changed by the project: it is theirs.
-        old = template.replace("Give it the diff as a", "Hand it the diff as a")
-        unedited = text.replace("Give it the diff as a", "Hand it the diff as a")
+        old = template.replace("Give it the plan or the diff as a", "Hand it the plan or the diff as a")
+        unedited = text.replace("Give it the plan or the diff as a", "Hand it the plan or the diff as a")
         repo.write("AGENTS.md", unedited)
         plan = {e["id"]: e for e in migrate.section_plan(root, ROOT, old)["sections"]}
         if plan.get("review", {}).get("action") != "update":
@@ -31197,7 +31199,8 @@ def _adopt_writes_the_framework_sections():
         _write_sections(migrate, root, migrate.section_plan(root, ROOT, old))
         if (root / "AGENTS.md").read_text(encoding="utf-8") != text:
             problems.append("updating an unedited section did not give the new text back")
-        repo.write("AGENTS.md", unedited.replace("the absolute path", "the full path"))
+        repo.write("AGENTS.md", unedited.replace("hands back what a person settles",
+                                                 "hands back what a person decides"))
         plan = {e["id"]: e for e in migrate.section_plan(root, ROOT, old)["sections"]}
         if plan.get("review", {}).get("action") != "left":
             problems.append(f"a section the project edited is planned as "
@@ -33013,6 +33016,165 @@ def _digest_tracker_suite():
     r = subprocess.run([sys.executable, "-B", "-m", "unittest", "tests/test_digest_tracker.py"],
                        cwd=ROOT, capture_output=True, text=True, timeout=900)
     return [(r.stdout + r.stderr)[-3000:]] if r.returncode else []
+
+
+
+# ── 4.19.0 · AGENTS.md short: the framework's sections in a line a rule, and its ceiling ─────────
+
+@check("from 4.19.0 the framework's sections of templates/AGENTS.md say their rules a line each "
+       "and point to where the rest is, under 7,300 characters together, each explanation they "
+       "left found where they point; AG001 says a project's AGENTS.md over 200 lines or 12,000 "
+       "characters from 4.19.0 pinned, a warning; migrate.py lists it apart, as --adopt leaves the "
+       "file, and --adopt does not wait for it")
+def _agents_md_short():
+    problems = []
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_agents_short")
+    text = (ROOT / "templates" / "AGENTS.md").read_text(encoding="utf-8")
+    lines = text.split("\n")
+    marked = {s["id"]: "\n".join(lines[s["start"]:s["end"]]) for s in mig.sections(text)
+              if s["id"]}
+    if set(marked) != {"credentials", "exchange", "additive", "review"}:
+        problems.append(f"the template marks {sorted(marked)}")
+    size = sum(len(x) for x in marked.values())
+    if size > 7300:
+        problems.append(f"the framework's sections of templates/AGENTS.md are {size} characters "
+                        "together, over 7,300: every session of every project loads them")
+    for sid, where in (("exchange", "references/contributions.md"),
+                       ("additive", "references/additive.md"),
+                       ("review", "references/preamble.md")):
+        if where not in marked.get(sid, ""):
+            problems.append(f"the section {sid} of templates/AGENTS.md does not point to {where}")
+    review = " ".join(marked.get("review", "").split())
+    for words in ("From 4.19.0 pinned, a plan says its kind in its first line",
+                  "a plan of the project has at most two passes, the first whole and the second "
+                  "on the corrections alone", "the witness, counts the critic's passes that "
+                  "finished", "starts its first line with `nessun critico`"):
+        if words not in review:
+            problems.append(f"the review section of templates/AGENTS.md does not say {words!r}")
+    # What the sections stopped explaining is where they point: a session with a skill reads it.
+    for rel, words in (
+            ("references/contributions.md", "`--adopt` corrects it; no check of the validator "
+                                            "reads it"),
+            ("references/contributions.md", "writes none"),
+            ("references/workstation.md", "which read no `sessions.yaml`"),
+            ("references/additive.md", "first commit pushed"),
+            ("references/additive.md", "An act held by product is held on its areas: what it "
+                                       "writes"),
+            ("references/additive.md", "the to-do lists them per document"),
+            ("references/additive.md", "`join` shows the choices of each thread beside its "
+                                       "effects"),
+            ("references/preamble.md", "the commit its `read:` line names"),
+            ("references/preamble.md", "never the review's log"),
+            ("references/preamble.md", "Where no subagent can run at all, say that the review did "
+                                       "not run"),
+            ("references/preamble.md", "git diff --no-index /dev/null <file>")):
+        if " ".join(words.split()) not in _flat_text(rel):
+            problems.append(f"{rel} does not say {words!r}, which templates/AGENTS.md points to")
+
+    v = _load(VALIDATE, "validate_for_agents_cap")
+    if (v.AGENTS_CAP_SINCE, v.AGENTS_CAP_LINES, v.AGENTS_CAP_CHARS) != ("4.19.0", 200, 12000):
+        problems.append(f"the ceiling is {v.AGENTS_CAP_SINCE} {v.AGENTS_CAP_LINES} lines "
+                        f"{v.AGENTS_CAP_CHARS} characters")
+    if (CHECKS["checks"].get("AG001") or {}).get("level") != "warn":
+        problems.append("AG001 is not a warning in checks.yaml")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "p"
+        root.mkdir()
+
+        def said(pin: str | None, body: str) -> bool:
+            cfg = root / "framework.yaml"
+            if pin is None:
+                cfg.unlink(missing_ok=True)
+            else:
+                cfg.write_text(f'framework_version: "{pin}"\n', encoding="utf-8")
+            (root / "AGENTS.md").write_text(body, encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(root)],
+                               capture_output=True, text=True)
+            return "[AG001]" in r.stdout + r.stderr
+        within = "# Instructions\n" + "a line\n" * 199
+        for pin, body, want in (("4.19.0", within, False),
+                                ("4.19.0", within + "one more\n", True),
+                                ("4.19.0", "x" * 12000, False),
+                                ("4.19.0", "x" * 12001, True),
+                                ("4.18.0", "x" * 13000, False),
+                                (None, "x" * 13000, True)):
+            if said(pin, body) != want:
+                problems.append(f"AG001 at pin {pin} on {body.count(chr(10))} lines and "
+                                f"{len(body)} characters: said {not want}, expected {want}")
+
+    # migrate: the size as --adopt leaves the file, the sections listed, and nothing waited for.
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        root = repo.path
+        big = _AGENTS_BODY.replace("Our table.\n", "Our table.\n\n" + "Our long rule.\n" * 900)
+        repo.write("AGENTS.md", big)
+        repo.commit("day one", "2026-01-01T10:00:00+00:00")
+        mig_py = str(ROOT / "skills/audit/scripts/migrate.py")
+        r = subprocess.run([sys.executable, mig_py, "--root", str(root), "--json"],
+                           capture_output=True, text=True)
+        try:
+            cap = json.loads(r.stdout)["agents_cap"]
+        except (ValueError, KeyError, TypeError):
+            cap = None
+        if not cap or not cap.get("over") or not any(
+                s["heading"] == "Mandatory updates" and not s["framework"]
+                for s in cap.get("sections", [])) or not any(
+                s["heading"] == "Review before presenting, and before committing"
+                and s["framework"] for s in cap.get("sections", [])):
+            problems.append(f"migrate.py does not measure AGENTS.md as --adopt leaves it, its "
+                            f"sections listed: {cap!r} {(r.stdout + r.stderr)[-300:]}")
+        r = subprocess.run([sys.executable, mig_py, "--root", str(root)],
+                           capture_output=True, text=True)
+        if "OVER THE CEILING" not in r.stdout:
+            problems.append(f"migrate.py does not print the ceiling apart: {r.stdout[-300:]}")
+        # The comparison files it apart (tests/memory, `bucket_of`); end to end, `--adopt`
+        # writes the sections over a file still over the ceiling, against committed bytes.
+        if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"],
+                          capture_output=True, text=True).stdout.strip():
+            return problems + ["NOT RUN, --adopt over the ceiling: the working tree is dirty, "
+                               "and `--adopt` binds committed bytes. Commit and run again"]
+        clone = Path(tmp) / "trusted"
+        c = subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT),
+                            str(clone)], capture_output=True, text=True)
+        if c.returncode:
+            return problems + ["could not clone the framework for the adoption: " + c.stderr]
+        r = subprocess.run([sys.executable, mig_py, "--root", str(root), "--framework",
+                            str(clone), "--adopt"], capture_output=True, text=True)
+        written = (root / "AGENTS.md").read_text(encoding="utf-8")
+        if r.returncode != 0 or "<!-- framework-section: review -->" not in written \
+                or "OVER THE CEILING" not in r.stdout:
+            problems.append(f"--adopt over an AGENTS.md over the ceiling did not write the "
+                            f"sections and say the ceiling (exit {r.returncode}): "
+                            f"{r.stdout[-300:]}")
+
+        # Across the version that brings it: the new validator reads the arrival's rules and
+        # reports `AG001`, which goes apart and not under NEW, and `--adopt` writes the number.
+        # Only from a registry at that version or later: below, no rule of the arrival says it.
+        if mig.semver(REGISTRY["version"]) < mig.semver(v.AGENTS_CAP_SINCE):
+            return problems
+        previous = _previous_version()
+        if previous is None:
+            return problems + ["no earlier version in the registry's history: the move to the "
+                               "ceiling cannot be built"]
+        moving = _Repo(Path(tmp) / "moving")
+        moving.write("framework.yaml", f'framework_version: "{previous}"\n')
+        moving.write("AGENTS.md", big)
+        moving.commit("before the ceiling", "2026-01-01T10:00:00+00:00")
+        r = subprocess.run([sys.executable, mig_py, "--root", str(moving.path), "--framework",
+                            str(clone), "--adopt", "--json"], capture_output=True, text=True)
+        try:
+            out = json.loads(r.stdout)
+        except ValueError:
+            out = {"problems": [f"nothing readable: {(r.stdout + r.stderr)[-300:]}"]}
+        declared = (moving.path / "framework.yaml").read_text(encoding="utf-8")
+        if not any(f["code"] == "AG001" for f in out.get("over_cap", [])) \
+                or any(f["code"] == "AG001" for f in out.get("new", [])) \
+                or out.get("problems") or REGISTRY["version"] not in declared:
+            problems.append(f"from {previous}, --adopt over an AGENTS.md over the ceiling: "
+                            f"AG001 under over_cap {[f['code'] for f in out.get('over_cap', [])]}"
+                            f", under NEW {[f['code'] for f in out.get('new', [])]}, problems "
+                            f"{out.get('problems')}, framework.yaml {declared!r}")
+    return problems
 
 
 print()

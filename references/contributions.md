@@ -247,6 +247,8 @@ the one a CI job pins alike. A hidden path is invisible to all of them, so the f
 written the day the project adopts this version, or any day after. The day it is written,
 `migrate.py --root <documentation> --adopt` puts the section on the exchange into
 `AGENTS.md`: nothing runs it by itself, and until it runs the report lists the section.
+`migrate.py` lists a value written for `EXCHANGE_PATH` in that section that differs from the
+declared place, and `--adopt` corrects it; no check of the validator reads it.
 Adopting 4.13.0 or a later version where the line is missing, the `audit` skill writes it
 before `--adopt`, on the yes of whoever adopts -- in the additive mode whoever holds
 `administer`, on the branch of the join that brings the version, which they run, holding `join`

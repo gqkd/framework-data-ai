@@ -31,6 +31,10 @@ of the documents is under NEW before `--adopt` writes the number. In the additiv
 validators read a detached worktree of the commit checked out -- the join's branch, read as
 the main line will read it --, and what no commit holds is not read: the report names it, in
 `not_read` with `--json`, and `--adopt` refuses until it is committed or set aside.
+From 4.19.0 the project's `AGENTS.md` over the ceiling every session loads, `AG001`, is not under
+NEW, nor an `AN003` on it: the report prints it apart, OVER THE CEILING, with the size the file
+has once `--adopt` writes the framework's sections and each section with its own, the framework's
+apart from the project's (`agents_cap` with `--json`); `--adopt` does not wait for it.
 
 When the project's `framework_commit` is available in the framework clone, it is the
 baseline. Otherwise an unpinned version resolves via the registry's Git history; that is

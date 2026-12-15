@@ -362,6 +362,16 @@ REVIEW_ON_WRITTEN_SINCE = "4.17.0"
 TRACKER_SINCE = "4.18.0"
 CONSULT_SINCE = "4.18.0"
 WAIT_REF_SINCE = "4.18.0"
+# FROM 4.19.0 THE PROJECT'S `AGENTS.md` HAS A CEILING. Every session and every subagent loads it
+# whole, before anything it reads: on 18/11 it was about a fifth of what entered the sessions of a
+# project with many additions. Where the project pins this version or a later one, or no version
+# that reads, a file over `AGENTS_CAP_LINES` lines or `AGENTS_CAP_CHARS` characters, the
+# framework's sections included, is an `AG001`: a warning, never a stop, and `migrate.py --adopt`
+# prints it apart rather than among the findings that keep it from adopting -- a size the project
+# brings down over time, not a defect of the migration.
+AGENTS_CAP_SINCE = "4.19.0"
+AGENTS_CAP_LINES = 200
+AGENTS_CAP_CHARS = 12000
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -4725,6 +4735,40 @@ def framework_is_shallow() -> bool:
     return r.returncode == 0 and r.stdout.strip() == "true"
 
 
+def agents_over_cap(text: str) -> list[str]:
+    """What of `AGENTS.md` is over the ceiling, said for a person: its lines and its characters,
+    each against its bound, and nothing where both are within. Read by `migrate.py`, which prints
+    it apart, with the sections the project keeps."""
+    lines, chars = len(text.splitlines()), len(text)
+    over = []
+    if lines > AGENTS_CAP_LINES:
+        over.append(f"{lines} lines, over {AGENTS_CAP_LINES}")
+    if chars > AGENTS_CAP_CHARS:
+        over.append(f"{chars} characters, over {AGENTS_CAP_CHARS}")
+    return over
+
+
+def check_agents_cap(root: Path, report: Report, project: dict) -> None:
+    """`AG001`: the project's `AGENTS.md` over the ceiling, from `AGENTS_CAP_SINCE` pinned. Every
+    session and every subagent loads the file whole, so its size is paid on every turn of every
+    one of them; the framework's sections say their rules in a line each and point to where the
+    rest is, and what the project adds is the project's to move to a file read when needed."""
+    if not rules_hold(project, AGENTS_CAP_SINCE):
+        return
+    path = root / "AGENTS.md"
+    if not path.is_file():
+        return
+    try:
+        over = agents_over_cap(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError):
+        return
+    if over:
+        report.add("AG001", "AGENTS.md",
+                   f"{' and '.join(over)}: every session and every subagent loads it whole. Keep "
+                   "here the map and the rules, one line each, and move what explains them to a "
+                   "file read when it is needed; `migrate.py` lists the sections.")
+
+
 def check_framework_pin(project: dict, report: Report) -> None:
     """A repository that pins a commit, against the commit it is being checked by.
 
@@ -6759,6 +6803,7 @@ def main() -> int:
     check_pull_request(arts, pr_text, changed_files, report, references=references)
     check_framework_version(root, project, registry, report)
     check_framework_pin(project, report)
+    check_agents_cap(root, report, project)
     check_open_register(arts, report, project)
     check_manifest_derived_fields(arts, report)
     unanswerable = check_unanswerable(arts, registry, report, project)

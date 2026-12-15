@@ -2110,6 +2110,22 @@ checks:
       `.framework/work.yaml` of the main line the command reads, so that a branch does not point
       the tracker at an address of its choosing. Below 4.18.0 pinned the key is a `WK001`, and nothing here is said.
 
+  AG001:
+    level: warn
+    title: the project's AGENTS.md is over the ceiling every session loads
+    prevents: >
+      A file every session and every subagent loads whole, before anything it reads, growing
+      until it is the largest part of what enters them: on 18/11, in a project with many
+      additions, about a fifth of everything its sessions read. From 4.19.0 pinned, or no
+      version that reads, `AGENTS.md` over 200 lines or 12,000 characters, the framework's
+      sections included, is said, with the two measures. The framework's sections say their
+      rules in a line each and point to where the rest is (`templates/AGENTS.md`); what the
+      project adds is the project's to keep short, or to move to a file read when it is needed.
+      A warning and not a stop: a long file costs on every turn but breaks nothing, and a stop
+      would halt every validation over a size. `migrate.py --adopt` prints it apart, with the
+      sections the project keeps, and does not wait for it: a size brought down over time is
+      not a defect of the migration. Below 4.19.0 pinned, nothing is said.
+
 # ON THE PROSE COUPLED CHECKS. There are none left. REG002 and REG003 used to read the body
 # of `OPEN.md` -- the `### OD-NNN` headings and the "Cost to reverse" and "Default in force"
 # lines inside each entry -- which is the fragility the section markers removed, one level

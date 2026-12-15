@@ -75,6 +75,11 @@ LOST_WAITS_SINCE = "4.15.0"
 # `FW004`, since 4.12.0, is the version line that is not three numbers, and `FW005` the pin
 # line that is a number or not a commit at all: `--adopt` writes both.
 ADOPT_CLEARS = ("FW001", "FW002", "FW003", "FW004", "FW005")
+# `AG001`, from 4.19.0, is the project's `AGENTS.md` over the ceiling every session loads: a size
+# the project brings down over time, not migration work. Filed apart, OVER THE CEILING, and
+# `--adopt` does not wait for it -- under NEW it would refuse the adoption whose sections shorten
+# the file, the deadlock `FW003` once made.
+OVER_CAP = ("AG001",)
 
 # `AN003` names the finding it is about in square brackets at the head of its message.
 ANNOTATION_SUBJECT = re.compile(r"^\[([A-Z]{2,3}\d{3})\]")
@@ -936,6 +941,43 @@ def uncommitted(root: Path) -> list[str]:
         name = entry[3:]
         names.add(name[len(prefix):] if prefix and name.startswith(prefix) else name)
     return sorted(names)
+
+
+def bucket_of(f: dict, k, old: dict, new: dict) -> str:
+    """Where the report files a finding of the comparison: THE VERSION LINE ITSELF, which
+    `--adopt` clears; EXAMINED AND LEFT STANDING; OVER THE CEILING (`OVER_CAP`), a size and not
+    migration work; ALREADY THERE; NEW, which `--adopt` waits for; GONE."""
+    about = ANNOTATION_SUBJECT.match(f.get("message") or "") \
+        if f.get("code") == "AN003" else None
+    return ("version_line" if adopt_clears(f)
+            else "accepted" if k in new and new[k].get("accepted")
+            # An `AN003` on an `AG001`, under `require_all`, goes with its subject: under NEW
+            # it would refuse the adoption as the finding it is about would have.
+            else "over_cap" if f.get("code") in OVER_CAP
+            or (about is not None and about.group(1) in OVER_CAP)
+            else "already_there" if k in old and k in new
+            else "new" if k in new else "gone")
+
+
+def agents_cap(root: Path, framework: Path, plan: dict) -> dict | None:
+    """`AGENTS.md` against the ceiling of the version adopted, as `--adopt` leaves it: the
+    framework's sections written, what is over and every section with its size, the framework's
+    apart from the project's. None where the file is missing or the version has no ceiling."""
+    if not plan.get("exists"):
+        return None
+    try:
+        measure = getattr(_framework_validator(framework), "agents_over_cap", None)
+    except Exception:  # noqa: BLE001 -- a validator that does not load has no ceiling to say
+        return None
+    if measure is None:
+        return None
+    text = (root / AGENTS_REL).read_text(encoding="utf-8")
+    after, _ = apply_sections(text, plan)
+    lines = after.split("\n")
+    return {"over": measure(after),
+            "sections": [{"heading": s["heading"], "framework": bool(s["id"]),
+                          "chars": len("\n".join(lines[s["start"]:s["end"]]))}
+                         for s in sections(after)]}
 
 
 def apply_sections(text: str, plan: dict) -> tuple[str, list[str]]:
@@ -1999,7 +2041,8 @@ def main() -> int:
 
     report = {"project": str(root), "declared": declared, "current": current,
               "up_to_date": False, "notes": [], "already_there": [], "new": [], "gone": [],
-              "version_line": [], "accepted": [], "problems": [], "new_checks": []}
+              "version_line": [], "accepted": [], "problems": [], "new_checks": [],
+              "over_cap": []}
     old_template = None
 
     if unreadable and not args.from_version:
@@ -2110,10 +2153,7 @@ def main() -> int:
                     # project for taking the framework seriously, which is the sentence
                     # written above about the pin, word for word. An annotation finding
                     # whose subject `--adopt` clears is cleared by `--adopt` too.
-                    where = ("version_line" if adopt_clears(f)
-                             else "accepted" if k in new and new[k].get("accepted")
-                             else "already_there" if k in old and k in new
-                             else "new" if k in new else "gone")
+                    where = bucket_of(f, k, old, new)
                     entry = {"code": f["code"], "path": f["path"], "level": f["level"],
                              "message": f["message"]}
                     if where == "accepted":
@@ -2133,6 +2173,7 @@ def main() -> int:
                     f"marks as the framework's ({', '.join(sorted(marked_ids(framework)))})")
             report["agents"] = section_plan(root, framework, old_template,
                                             replace=set(args.replace_section))
+            report["agents_cap"] = agents_cap(root, framework, report["agents"])
         except (OSError, UnicodeError, ImportError, AttributeError) as e:
             report["problems"].append(f"could not read {AGENTS_REL}, its template or the "
                                       f"framework's reading of the exchange: {e}")
@@ -2255,6 +2296,9 @@ def main() -> int:
             ("accepted", "EXAMINED AND LEFT STANDING",
              "annotated in the project, with why and what clears each one: `--adopt` does "
              "not block on these"),
+            ("over_cap", "OVER THE CEILING",
+             "a size to bring down over time, not migration work: `--adopt` does not wait "
+             "for it, and what it leaves is below"),
             ("gone", "GONE: reported only by the old one",
              "cleared by the move, nothing to do")):
         group = report[key]
@@ -2305,6 +2349,15 @@ def main() -> int:
             if e.get("text") and not report.get("agents_written"):
                 for line in e["text"].split("\n"):
                     print(f"       | {line}".rstrip())
+    cap = report.get("agents_cap")
+    if cap and cap["over"]:
+        print(f"\n-- {AGENTS_REL} OVER THE CEILING, AS `--adopt` LEAVES IT " + "-" * 20)
+        print(f"   {' and '.join(cap['over'])}. The framework's sections are short already; "
+              "what the project keeps is the project's to shorten, or to move to a file read "
+              "when it is needed")
+        for s in sorted(cap["sections"], key=lambda s: -s["chars"]):
+            print(f"   {s['chars']:>7}  {'framework' if s['framework'] else 'project  '}  "
+                  f"{s['heading']}")
     for note in (agents or {}).get("notes", []):
         print(f"\n{AGENTS_REL}: {note}")
     if agents and not agents["exists"]:

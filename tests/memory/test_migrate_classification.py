@@ -65,5 +65,40 @@ class AdoptClears(unittest.TestCase):
         self.assertFalse(migrate.adopt_clears(finding("AN003", "")))
 
 
+class OverTheCeiling(unittest.TestCase):
+    """`AG001`, from 4.19.0: `AGENTS.md` over the ceiling is a size the project brings down over
+    time. Under NEW it would refuse the adoption whose sections shorten the file -- the
+    deadlock `FW003` once made -- so it is filed apart, and `--adopt` does not wait for it."""
+
+    def test_the_ceiling_is_filed_apart_and_not_as_migration_work(self):
+        f = finding("AG001", "13000 characters, over 12000")
+        f["path"] = "AGENTS.md"
+        k = ("AG001", "AGENTS.md")
+        self.assertEqual(migrate.bucket_of(f, k, {}, {k: f}), "over_cap")
+        self.assertEqual(migrate.bucket_of(f, k, {k: f}, {k: f}), "over_cap")
+        self.assertFalse(migrate.adopt_clears(f))
+
+    def test_an_annotation_about_the_ceiling_goes_with_it(self):
+        # Under `require_all` the warning brings an `AN003`; under NEW it would refuse the
+        # adoption the warning itself does not.
+        f = finding("AN003", "[AG001] carries no annotation, and this repository asked for "
+                             "all of them with `require_all`")
+        k = ("AN003", "AGENTS.md")
+        self.assertEqual(migrate.bucket_of(f, k, {}, {k: f}), "over_cap")
+        other = finding("AN003", "[REG014] carries no annotation")
+        self.assertEqual(migrate.bucket_of(other, k, {}, {k: other}), "new")
+
+    def test_the_rest_is_filed_as_before(self):
+        k = ("REG014", "OPEN.md")
+        f = finding("REG014", "something to repair")
+        self.assertEqual(migrate.bucket_of(f, k, {}, {k: f}), "new")
+        self.assertEqual(migrate.bucket_of(f, k, {k: f}, {k: f}), "already_there")
+        self.assertEqual(migrate.bucket_of(f, k, {k: f}, {}), "gone")
+        self.assertEqual(migrate.bucket_of(finding("FW001", "x"), ("FW001", "framework.yaml"),
+                                           {}, {}), "version_line")
+        accepted = dict(f, accepted={"reason": "r", "clears_when": "c"})
+        self.assertEqual(migrate.bucket_of(f, k, {}, {k: accepted}), "accepted")
+
+
 if __name__ == "__main__":
     unittest.main()
