@@ -27,6 +27,7 @@ what, release a claim, and bring a branch up to date with the main line.
     python3 work.py --root . join --drop THREAD --who "Admin" [--drop-act DEC-012]  # from 4.16.0
     python3 work.py --root . meetings [--out <scratchpad>]            # at a join, offline
     python3 work.py --root . doctor [--who "Name"]                    # read only: this machine
+    python3 work.py --root . status [--session ID] [--json]           # from 4.20.0: read only
     python3 work.py --root . tracker pending --who "Name"             # from 4.18.0: a tracker
     python3 work.py --root . tracker reserved --thread beta-od-042 --ok [--board B]
     python3 work.py --root . tracker ready --thread beta-od-042
@@ -164,12 +165,16 @@ is said.
 JOINS SIDE BY SIDE, where the main line pins 4.16.0 or later when a join opens, or no version
 that reads (`v.AREA_LOCKS_SINCE`). A join holds the lock of each area it writes --
 `claim/ricongiungimento/prodotto/<folder>`, `.../piattaforma`, `.../radice`,
-`.../codice/<repository-id>` (`branches.lock_name`) --, read on the forecast of its threads and
+`.../codice/<repository-id>` and, from 4.20.0 pinned (`v.CONFIG_AREA_SINCE`), `.../configurazione`,
+what it writes under `.framework/` and `.github/` but `work.yaml`, the root's annotations and
+the root's policy
+(`branches.lock_name`) --, read on the forecast of its threads and
 on what `--widen <area>` declares, taken in the atomic push that opens it with its branch and
 its number; so a join of one product and a join of another are open together, and an opening
 that wants an area another holds is refused whole by the remote, or before by `join`. One that
-declares nothing, writes the configuration, an undeclared repository or an area with no name of
-ref holds every area, the single lock `claim/ricongiungimento` of before, which the remote never
+declares nothing, writes the configuration -- from 4.20.0 pinned, what every area reads alone:
+`framework.yaml`, `work.yaml`, the root's policy, the framework's sections of `AGENTS.md` --, an
+undeclared repository or an area with no name of ref holds every area, the single lock `claim/ricongiungimento` of before, which the remote never
 holds beside a lock by area: it opens only where no other join is open, and one opened by an
 older plugin is read so. Every step works on one join: `--join <n>`, else the join of the copy
 `--root` is on, else the only one open; `join <threads>` goes on with the one join that holds
@@ -213,6 +218,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import difflib
+import hashlib
 import importlib
 import importlib.metadata
 import io
@@ -1670,7 +1676,7 @@ def cmd_check(p: Project, args) -> int:
                                         f.get("path", "")))[:20]:
         say(f"  {f.get('level')} {f.get('code')} {f.get('path')}: {str(f.get('message'))[:200]}")
     if len(new) > 20:
-        say(f"  and {len(new) - 20} more: `validate.py --root {p.root} --base {p.base}`")
+        say(f"  and {len(new) - 20} more: `validate.py --root {p.root} --base {p.base} --all`")
     # The messages are cut above, and the way out of these two comes past the cut.
     if any(f.get("code") in ("BR001", "BR003") for f in new):
         at_join = working and branch[len(p.prefix):].startswith(B.JOIN)
@@ -2135,13 +2141,15 @@ def _join_areas(p: Project, ref: str, signed: bool, raw: bool = False) -> "B.Are
     this clone has one, the remote's otherwise. Read once for a commit and a main line: the roles
     and the locks of one step ask it both."""
     base = B.merge_base(p.root, p.base, ref)
+    config = config_area(p)
     key = (str(p.root), git(p.root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}",
-                            check=False).stdout.strip(), base, signed)
+                            check=False).stdout.strip(), base, signed, config)
     if key not in _AREAS_READ:
         line = B.join_line(p.root, ref, _join_span(p, ref))
         before, after = p.view(base).arts, p.view(ref).arts
         found = B.areas_of(p.root, base, ref, before, after,
-                           line.signed_merge_requests() if signed else line.merge_requests())
+                           line.signed_merge_requests() if signed else line.merge_requests(),
+                           config=config)
         _AREAS_READ[key] = (found, B.roles_why(found, before))
     return _AREAS_READ[key][0 if raw else 1]
 
@@ -2250,6 +2258,15 @@ def areas_locked(p: Project) -> bool:
     """Whether a join opened now takes its locks by area (`v.AREA_LOCKS_SINCE`, pinned on the main
     line), and the steps read `--join <n>` and `--widen`."""
     return v.rules_hold(B.project_at(p.root, p.base), v.AREA_LOCKS_SINCE)
+
+
+def config_area(p: Project) -> bool:
+    """Whether what a join writes under `.framework/` and `.github/`, but `work.yaml`, the root's
+    annotations and the root's policy, is the configuration, `configurazione`, and not everything
+    (`v.CONFIG_AREA_SINCE`, pinned on the main line): read by every step on the main line it reads,
+    the forecast at the opening and the true diff at `--finish` and `--merge` alike. The main line
+    does not move its pin while a join by area is open: an adoption holds every area."""
+    return v.rules_hold(B.project_at(p.root, p.base), v.CONFIG_AREA_SINCE)
 
 
 # A join open (`B.Join`), as `B.open_joins` reads the locks: `list`, the to-do and the digest read it
@@ -2598,13 +2615,14 @@ def _policy_notes(changed: set[str], where: str, split: bool) -> list[str]:
 def _file_areas(p: Project, ref: str, rel: str) -> frozenset:
     """The areas of a file of the documentation, `rel` relative to its folder, at the head `ref`
     of a thread and at its common base with the main line where it is there, summed
-    (`B.path_areas`)."""
+    (`B.path_areas`), by the table the main line pins (`config_area`)."""
     base = B.merge_base(p.root, p.base, ref)
     found = set()
+    config = config_area(p)
     for at in (base, ref):
         arts = p.view(at).arts
         if at == ref or any(a.rel.replace("\\", "/") == rel for a in arts):
-            found |= B.path_areas(rel, B.side_at(p.root, at, arts))
+            found |= B.path_areas(rel, B.side_at(p.root, at, arts), config=config)
     return frozenset(found)
 
 
@@ -3361,22 +3379,31 @@ def _open_join(p: Project, who: str, branch: str, number: str, at: str,
     return outcome, said
 
 
-AREA_FORMS = ("`prodotto:<folder>` -- or a product's name --, `piattaforma`, `radice`, `tutto`, or "
-              "`codice:<repository-id>`, the id as the policy writes it: "
+AREA_FORMS = ("`prodotto:<folder>` -- or a product's name --, `piattaforma`, `radice`, "
+              f"`{B.AREA_CONFIG}` -- from {v.CONFIG_AREA_SINCE} pinned on the main line --, "
+              "`tutto`, or `codice:<repository-id>`, the id as the policy writes it: "
               "`codice:repository:product:<name>:<repo>` or `codice:repository:platform:<repo>`")
 
 
 def _widened(p: Project, args) -> "B.Areas":
     """The areas `--widen` declares (`B.read_area`), each with `--widen` as what gave it: a
     product's name its manifest declares on the main line turned into its folder; a folder the main
-    line does not have taken as written, and said -- a product born on the join's branch. Anything
-    else is refused, with the forms."""
+    line does not have taken as written, and said -- a product born on the join's branch;
+    `configurazione` from `v.CONFIG_AREA_SINCE` pinned on the main line alone, where the table
+    gives it. Anything else is refused, with the forms."""
     found: set[str] = set()
     folders = None
     for text in getattr(args, "widen", None) or ():
         area = B.read_area(text)
         if area is None:
             v.refuse(f"`--widen {text}`: not an area. An area is {AREA_FORMS}. Nothing was done.")
+        if area == B.AREA_CONFIG and not config_area(p):
+            v.refuse(f"`--widen {text}`: `{B.AREA_CONFIG}` is an area from "
+                     f"{v.CONFIG_AREA_SINCE} pinned on the main line, and {p.base} pins "
+                     f"{B.project_at(p.root, p.base).get('framework_version')}: below it what "
+                     "is under `.framework/` and `.github/` is everything, `tutto`, which a join "
+                     "takes with no other open -- `--no-threads` and no `--widen`. Nothing was "
+                     "done.")
         if area.startswith(B.AREA_PRODUCT):
             name = area[len(B.AREA_PRODUCT):]
             folders = B.product_dirs(p.root, p.base) if folders is None else folders
@@ -3417,8 +3444,11 @@ def _taken_said(p: Project, taken: list[tuple[str, Join]], who: str) -> str:
     every = list(dict.fromkeys(j for name, j in taken if name == JOIN_CLAIM))
     if every:
         out.append(f"a join that holds every area -- `claim/{JOIN_CLAIM}`: it declares nothing, "
-                   "or writes the configuration or an area with no name of ref -- opens only "
-                   "where no other join is open, and open are: "
+                   "or writes the configuration -- from 4.20.0 pinned, an adoption, `work.yaml`, "
+                   "the root's policy or the framework's sections of `AGENTS.md`, what is "
+                   f"under `.framework/` and `.github/` besides being `{B.AREA_CONFIG}` -- or an "
+                   "area with no name of ref -- opens only where no other join is open, and open "
+                   "are: "
                    + "; ".join(j.said() + gone(j) for j in every)
                    + (". To work in one of them, its `--join <n>`" if any(
                        j.number is not None for j in every) else ""))
@@ -3757,7 +3787,12 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
     if not wanted and not args.no_threads and not held:
         v.refuse("no thread is ready. `--no-threads` opens a join with no thread, for what is "
                  "written only on a join's branch: `work.yaml`, an adoption, the contribution "
-                 "policy, annotations, and what only whoever holds `join` writes -- a release, a "
+                 "policy, annotations -- from 4.20.0 pinned what is under `.framework/` and "
+                 "`.github/` but `work.yaml`, the root's annotations and the root's policy is the "
+                 "configuration, "
+                 f"`--widen {B.AREA_CONFIG}`, beside the joins of the products, and with no "
+                 "`--widen` a join holds every area --, and what only whoever holds `join` "
+                 "writes -- a release, a "
                  "change verified, the freeze of the evaluation plan, an approval, a mandate "
                  "withdrawn or the forecast of an approved one, or from 4.15.0 pinned what it "
                  "waits for, and from 4.11.0 a mandate no "
@@ -7752,7 +7787,7 @@ def cmd_sync(p: Project, args) -> int:
 # ── What a machine has ───────────────────────────────────────────────────────
 
 # The commands that only read, which sweep no temporary folder (4.16.1).
-READ_ONLY = ("doctor", "list", "check")
+READ_ONLY = ("doctor", "list", "check", "status")
 
 # The first version whose plugin brings the hooks: below it a project needs none.
 SINCE_HOOKS = (4, 9, 0)
@@ -8338,6 +8373,319 @@ def cmd_doctor(p: Project, args) -> int:
     return 1 if todo else 0
 
 
+# What each command does, what it writes and what comes after, in its `--help` (4.20.0): read
+# there, never in this source. At most ten lines each, one starting `Writes:` and one `Then:`.
+COMMANDS_SAID = {
+    "open": """\
+Takes a piece of work for one person: claims its elements -- in the additive mode the thread the
+to-do computes, whole, with --thread -- and opens its branch. Refuses what another person holds.
+Writes: the claim tags and the branch, in one atomic push to the remote; a worktree beside the
+clone, <clone>--<branch>, unless --no-worktree.
+Then: work in the worktree; `reserve` each new number before writing it; `check`, commit, push;
+`release` gives the work up.""",
+    "meetings": """\
+At a join, offline: one card for each place where two of the threads it merged meet -- effects on
+one section, a state two threads changed, elements created from the same one. It decides nothing.
+Writes: the cards, in --out outside the repository or, from 4.16.0 pinned on the join's branch,
+in _filoni/ricongiungimento-<n>/incontri/ of the join's copy; nothing else.
+Then: put each place where two texts differ to whoever runs the join, and give the cards to the
+join's review.""",
+    "renumber": """\
+Gives an identifier this branch created -- one the main line created too, or one written with no
+reservation -- the next number, reserved, and rewrites it where the branch names it.
+Writes: the reservation's tag, pushed; the files renamed and rewritten, the views regenerated, and
+one commit on this branch, not pushed.
+Then: push the branch as any push, and say what it could not change, which it lists.""",
+    "reserve": """\
+Reserves the next numbers of an identifier family for this branch, after a fetch; --product for a
+family numbered per product.
+Writes: one reservation tag for each number, pushed to the remote; no file.
+Then: write the numbers it prints, on this branch alone: one reserved and not used stays burned.""",
+    "list": """\
+Fetches, then lists the work branches: their claims and reservations, what each changes, how far
+each is from the main line; from 4.16.0 pinned, the joins open with their areas and locks.
+Writes: nothing in the files; the fetch updates this clone's branches of the remote, claims,
+reservations and delegations, and takes away those the remote no longer holds.
+Then: in the additive mode `todo.py` for the threads to take; `open`, `sync` or `join` as it
+shows.""",
+    "check": """\
+Offline: regenerates the views, runs the validator with --base, and says what is new against the
+main line as the last fetch left it, with this branch's row of `list`.
+Writes: the views, in the working tree of a work branch; no commit, no push.
+Then: fix what it reports that is yours, commit and push -- fetch first where it says the last
+fetch is old. Exit 1 on an error of the validator.""",
+    "release": """\
+Removes claims, never reservations, and a join's lock whose branch is not on the remote; with
+--theirs another person's claim, with them -- from 4.14.0, in the additive mode, by `join`.
+Writes: the claim tags, deleted on the remote and here; the branch and its worktree stay.
+Then: the elements are free again for `open`, in the to-do and in `list`.""",
+    "sync": """\
+Brings this work branch up to date: its own commits pushed from another clone, then the main
+line, merged in, never rebased; settles views, attestation blocks and lines both sides only added.
+Writes: the merge, committed on this branch and pushed, unless --no-push; a conflict it does not
+settle is left in the files, with its markers.
+Then: settle what it left, `git add`, and `sync --continue`.""",
+    "delegate": """\
+In the additive mode, by whoever holds `administer`: lets a person write, implement, decide and
+join, as an admin does, until the delegation is revoked.
+Writes: the tag delega/<name>, pushed to the remote; no file.
+Then: `revoke` takes it back.""",
+    "join": """\
+In the additive mode: opens a join on the threads ready -- those named, or all whose areas are
+free --, asks the forge about the code of those with a change, and merges them one by one into
+the join's branch. --finish, --merge, --close, --abandon, --corrections, --drop-act, --drop and
+--from are its later steps.
+Writes: the join's branch, its number and its locks, pushed; its worktree; the main line only
+with --merge.
+Then: `meetings`, the rehearsal (`check` in the join's worktree), the review, `--corrections`,
+`--finish`, and `--merge` on the yes of whoever holds `join`.""",
+    "revoke": """\
+Takes a delegation back, by whoever holds `administer`, or gives one's own up.
+Writes: the tag delega/<name>, deleted on the remote.
+Then: nothing: the person keeps what the roles of .framework/work.yaml give.""",
+    "tracker": """\
+From 4.18.0, where the main line declares a tracker: tells it what `contribute` did and no
+command knows -- pending, reserved, ready, join-review -- or confirms its address, trust.
+Writes: nothing in the repository; it sends to the address this clone confirmed, and `trust`
+records that address in the clone's own folder.
+Then: go on with the work: the tracker never stops it, and the exit is 0.""",
+    "doctor": """\
+Read only and offline: what this machine has of what references/workstation.md asks -- the
+tools, the plugin and its settings -- as the files declare them.
+Writes: nothing.
+Then: install or fix each `todo` line, the framework's needs; a `note` is a recommendation.
+Exit 1 when there is a `todo`.""",
+    "status": """\
+Where things stand, read only and with nothing fetched, one line each: the reviews of this
+session from the witness's log -- a reviser running and for how long, the critic's passes
+finished --, the code sessions launched and their state, the join open on this checkout and its
+step. `--session` names the session; else `CLAUDE_CODE_SESSION_ID`, else the newest log.
+Writes: nothing.
+Then: answer the person with it; a review still running is waited for, not relaunched.""",
+}
+
+# ─────────────────────────────────────────────────────────────────────────────
+# `status`, from the plugin's 4.20.0: where things stand, read only.
+
+def _witness():
+    """The witness of the review, `hooks/witness.py`, loaded from this checkout of the plugin: the
+    reader of its log, so that what `status` says of a review is what the hooks wrote."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("framework_witness",
+                                                  v.FRAMEWORK / "hooks" / "witness.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _minutes(since: str, now: datetime) -> str:
+    """How long ago `since`, an hour the witness or `exchange.py` wrote, in minutes; `?` for one
+    that does not read."""
+    try:
+        then = datetime.fromisoformat(str(since))
+    except ValueError:
+        return "?"
+    if then.tzinfo is None:
+        then = then.astimezone()
+    return str(max(0, int((now - then).total_seconds() // 60)))
+
+
+def _session_log(W, given: str | None) -> tuple[str | None, Path | None, str]:
+    """The session whose reviews `status` reads, its log and how it was found: `--session`; else
+    the id Claude Code gives the commands of the session, `CLAUDE_CODE_SESSION_ID`, or
+    `CLAUDE_SESSION_ID`; else the newest log of the witness, said as such."""
+    for value, how in ((given, "--session"),
+                       (os.environ.get("CLAUDE_CODE_SESSION_ID"), "CLAUDE_CODE_SESSION_ID"),
+                       (os.environ.get("CLAUDE_SESSION_ID"), "CLAUDE_SESSION_ID")):
+        if value:
+            return value, W.log_path(value), how
+    folder = W.state_folder() / "revisioni"
+    try:
+        logs = sorted((f for f in folder.iterdir() if f.suffix == ".jsonl" and f.is_file()),
+                      key=lambda f: f.stat().st_mtime)
+    except OSError:
+        logs = []
+    if not logs:
+        return None, None, "no session id in the environment, and no log of the witness"
+    return logs[-1].stem, logs[-1], ("no session id in the environment: the newest log of the "
+                                     "witness, which may be another session's")
+
+
+def _status_reviews(given: str | None, now: datetime) -> list[str]:
+    """The reviews of this session, from the log of the witness: each reviser and critic running,
+    for how long, and with how many passes of the critic finished for it; then what finished."""
+    W = _witness()
+    session, path, how = _session_log(W, given)
+    head = f"reviews of this session ({session or 'none'}, {how})"
+    if path is None:
+        return [f"{head}: " + ("its id is not a name the witness writes a log under."
+                               if session else "nothing to read.")]
+    if not path.is_file():
+        return [f"{head}: none recorded -- no log of the witness at {path}; it writes one from "
+                "the plugin's 4.19.0, in a session where its hooks run."]
+    log = W.Log(W.read(path))
+    lines: list[str] = []
+    # The revisers whose launch line is written, by their agent: a pass a reviser launched carries
+    # it as `by`. A reviser in the foreground has none until it ends: the passes of a reviser no
+    # launch line names, launched since its start, are its.
+    known = {x.get("agent") for x in log.launches.values() if x.get("kind") == "reviser"}
+    orphan = [x for x in log.launches.values() if x.get("kind") in W.PASSES
+              and x.get("by_type") == W.REVISER and x.get("by") not in known]
+    running = []
+    for use, start in log.starts.items():
+        done = log.launches.get(use)
+        if done is None:
+            running.append((start, None))
+        elif done.get("status") == "async_launched" and not log.finished(done):
+            running.append((start, done))
+    for use, done in log.launches.items():
+        if use not in log.starts and done.get("status") == "async_launched" \
+                and not log.finished(done):
+            running.append((done, done))
+    for start, done in sorted(running, key=lambda x: str(x[0].get("t"))):
+        kind = start.get("kind")
+        what = "the critic's fallback" if kind == "fallback" else str(kind)
+        line = (f"{what} running for {_minutes(start.get('t'), now)} minutes (since "
+                f"{start.get('t')}"
+                + ("" if start.get("by") == "session" else f", launched by {start.get('by')}")
+                + ")")
+        if kind == "reviser":
+            agent = (done or {}).get("agent")
+            passes = log.passes(agent) if agent else [
+                x for x in orphan if log.finished(x) and str(x.get("t")) >= str(start.get("t"))]
+            line += f", critic passes finished: {len(passes)}"
+        lines.append(line)
+    revisers = [x for x in log.launches.values() if x.get("kind") == "reviser"
+                and log.finished(x)]
+    alone = [x for x in log.passes("session")]
+    lines.append(f"finished: {len(revisers)} reviser(s), with "
+                 f"{sum(len(log.passes(x.get('agent') or '')) for x in revisers)} critic "
+                 f"pass(es) between them; {len(alone)} pass(es) of the critic launched by the "
+                 "session itself")
+    return [f"{head}: {x}" for x in lines]
+
+
+def _status_code(p: Project, now: datetime) -> list[str]:
+    """The code sessions launched from this documentation on this machine, each from the state
+    `exchange.py code` keeps in the person's state folder (`stato.json`), read and never run on:
+    whether a process runs is `exchange.py code <ID> --status`'s."""
+    _, place = v.load_exchange(p.root)
+    if place is None:
+        return [f"code sessions: no exchange declared in {v.SESSIONS}."]
+    W = _witness()
+    copies = W.state_folder() / "brief"
+    rows: list[str] = []
+    closed = 0
+    try:
+        places = sorted(copies.iterdir())
+    except OSError:
+        places = []
+    for folder in places:
+        try:
+            state = json.loads((folder / "stato.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError):
+            continue
+        if not isinstance(state, dict):
+            continue
+        ident, where = state.get("elemento"), Path(str(state.get("cartella") or ""))
+        if not isinstance(ident, str) or where != place / v._exchange.INCOMING / ident \
+                or folder.name != hashlib.sha256(str(where).encode("utf-8")).hexdigest()[:16]:
+            continue
+        if state.get("tolta"):
+            closed += 1
+            continue
+        launch = state.get("lancio") if isinstance(state.get("lancio"), dict) else None
+        runs = [r for r in (launch or {}).get("tranche") or [] if isinstance(r, dict)]
+        if launch is None:
+            what = (f"brief reviewed, kept since {state['rivisto'].get('quando')}, not launched"
+                    if isinstance(state.get("rivisto"), dict) else "nothing launched")
+        elif not runs:
+            what = f"prepared since {launch.get('inizio')}, not launched"
+        elif not runs[-1].get("fine"):
+            what = (f"run {len(runs)} started {_minutes(runs[-1].get('inizio'), now)} minutes ago "
+                    f"({runs[-1].get('inizio')}) and not ended in its state: running, or stopped "
+                    f"and not read yet -- `exchange.py code {ident} --status` says which")
+        else:
+            what = (f"stopped on `{runs[-1].get('fermata')}` at {runs[-1].get('fine')}, run "
+                    f"{len(runs)}")
+        drafts = (folder / "bozze")
+        count = len([f for f in drafts.iterdir() if f.is_file()]) if drafts.is_dir() else 0
+        alarm = state.get("allarme")
+        rows.append(f"code session {ident}: {what}"
+                    + (f"; ALARM since {alarm.get('quando')}" if isinstance(alarm, dict) else "")
+                    + (f"; {count} draft(s) kept" if count else ""))
+    if closed:
+        rows.append(f"code sessions: {closed} launch(es) closed, their copies removed")
+    return rows or ["code sessions: none launched from this documentation on this machine."]
+
+
+def _status_join(p: Project) -> list[str]:
+    """The join open on this checkout, as the last fetch left the locks, and the step it is at:
+    landed, finished, or merging its threads; the joins open elsewhere in one line."""
+    if not p.declares_work or main_roles(p).get("mode") != "additive":
+        return ["join: not in the additive mode, as the main line here says."]
+    joins = _open_joins(p)
+    here = p.branch()
+    join = joins.get(here)
+    if join is None:
+        if here.startswith(p.prefix + B.JOIN):
+            return [f"join: this checkout is on {here}, and no lock names it as the last fetch "
+                    "left them -- landed and closed, abandoned, or not fetched since."]
+        others = "; ".join(f"{B.JOIN}{j.number if j.number is not None else '?'} on "
+                           + ", ".join(sorted(j.areas)) for j in joins.values())
+        return [f"join: none on this checkout ({here})"
+                + (f"; open, as the last fetch left the locks: {others}" if others else
+                   "; none open, as the last fetch left the locks") + "."]
+    local = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{here}",
+                check=False).stdout.strip()
+    remote = git(p.root, "rev-parse", "--verify", "-q", f"refs/remotes/{p.remote}/{here}",
+                 check=False).stdout.strip()
+    ahead = git(p.root, "rev-list", "--count", f"{remote}..{local}",
+                check=False).stdout.strip() if local and remote else ""
+    flag = join.flag()
+    if _join_landed(p, here):
+        step = f"landed on {p.base}: `join{flag} --close` lets its locks go"
+    elif _finished(p, "HEAD") and _signed_tip(p, "HEAD"):
+        step = (f"finished and signed (step 6): `join{flag} --merge` lands it, on the person's "
+                "yes")
+    else:
+        merged = sorted({n for n, _ in _joined(p, "HEAD")})
+        step = (f"open, {len(merged)} thread(s) merged"
+                + (f" ({', '.join(merged)})" if merged else "")
+                + ", not finished: steps 1 to 5, then `--finish`")
+    return [f"join {here}{flag}, holding " + ", ".join(sorted(join.areas)) + f": {step}"
+            + (f"; {ahead} commit(s) not pushed" if ahead and ahead != "0" else "") + "."]
+
+
+def cmd_status(p: Project, args) -> int:
+    """Where things stand, one line for each item, read only: no fetch, no network, nothing
+    written. The reviews of this session, from the witness's log (`_status_reviews`); the code
+    sessions launched, from their state (`_status_code`); the join open on this checkout and its
+    step (`_status_join`). A part that cannot be read says so in its line, and the others go on."""
+    now = datetime.now().astimezone()
+    out: dict[str, list[str]] = {}
+    for key, part in (("reviews", lambda: _status_reviews(args.session, now)),
+                      ("code", lambda: _status_code(p, now)),
+                      ("join", lambda: _status_join(p))):
+        err = io.StringIO()
+        try:
+            with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(err):
+                out[key] = part()
+        except SystemExit as e:
+            said = err.getvalue().strip().removeprefix("framework-data-ai: ")
+            out[key] = [f"{key}: not read -- {said or e.code}"]
+        except Exception as e:  # noqa: BLE001 -- a part that does not read is said, not fatal
+            out[key] = [f"{key}: not read -- {type(e).__name__}: {e}"]
+    if args.json:
+        print(json.dumps(out, indent=2, ensure_ascii=False))
+        return 0
+    print(f"Where things stand, {now.strftime('%Y-%m-%d %H:%M')} -- read only, nothing fetched:")
+    for lines in out.values():
+        for line in lines:
+            print(f"- {line}")
+    return 0
+
+
 def main() -> int:
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -8421,7 +8769,8 @@ def main() -> int:
     j.add_argument("--who", required=True, help="who runs it, holding `join`")
     j.add_argument("--no-threads", action="store_true",
                    help="a join with no thread: for work.yaml, an adoption, the policy, annotations, "
-                        "a release, approvals")
+                        "a release, approvals; from 4.20.0, with --widen configurazione, for "
+                        "what is under .framework/ and .github/ beside the joins of the products")
     step = j.add_mutually_exclusive_group()
     step.add_argument("--finish", action="store_true", help="drop _filoni, commit with the trailer, push")
     step.add_argument("--merge", action="store_true", help="merge the join into the main line, push, close")
@@ -8464,7 +8813,9 @@ def main() -> int:
     j.add_argument("--widen", action="append", metavar="AREA",
                    help="from 4.16.0 pinned on the main line: an area the join holds beyond its "
                         "threads' forecast -- prodotto:<folder>, piattaforma, radice, tutto, "
-                        "codice:<repository-id> --, with --no-threads at the opening, with "
+                        "codice:<repository-id>, and from 4.20.0 configurazione: .framework/ and "
+                        ".github/ but work.yaml and the root's policy --, with --no-threads at "
+                        "the opening, with "
                         "threads, or alone for the open join, which takes its lock; repeated for "
                         "more")
     j.add_argument("--review", choices=tuple(REVIEWS),
@@ -8508,20 +8859,31 @@ def main() -> int:
     d = sub.add_parser("doctor", help="what this machine has of what references/workstation.md "
                                       "asks; read only and offline")
     d.add_argument("--who", help="the name you work under, to check it is among the people")
+    st = sub.add_parser("status", help="from 4.20.0, read only, nothing fetched: where things "
+                                       "stand, one line each -- the reviews of this session from "
+                                       "the witness's log, the code sessions launched, the join "
+                                       "on this checkout and its step")
+    st.add_argument("--session", help="the session whose reviews are read; else "
+                                      "CLAUDE_CODE_SESSION_ID, else the newest log of the witness")
+    st.add_argument("--json", action="store_true")
+    # Each command's `--help` says what it does, what it writes and what comes after, as written.
+    for name, command in sub.choices.items():
+        command.description = COMMANDS_SAID[name]
+        command.formatter_class = argparse.RawDescriptionHelpFormatter
 
     args = ap.parse_args()
     # The framework's temporary folders an interrupted command left, a day old, each worktree
     # they held removed by git; never the diffs a join leaves for its review (4.16.1). By the
-    # commands that write already: `doctor`, `list` and `check` only read.
+    # commands that write already: `doctor`, `list`, `check` and `status` only read.
     if args.command not in READ_ONLY:
         v._temporary.sweep()
-    p = Project(args, need_work=args.command != "doctor")
+    p = Project(args, need_work=args.command not in ("doctor", "status"))
     return {"open": cmd_open, "reserve": cmd_reserve, "renumber": cmd_renumber,
             "meetings": cmd_meetings,
             "list": cmd_list, "check": cmd_check,
             "release": cmd_release, "sync": cmd_sync, "delegate": cmd_delegate,
             "revoke": cmd_revoke, "join": cmd_join, "tracker": cmd_tracker,
-            "doctor": cmd_doctor}[args.command](p, args)
+            "doctor": cmd_doctor, "status": cmd_status}[args.command](p, args)
 
 
 if __name__ == "__main__":

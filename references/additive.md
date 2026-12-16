@@ -461,20 +461,24 @@ before: no `head:` line, a thread merged at the head read at each run, after a p
 
 **Joins side by side.** From 4.16.0 pinned on the main line when a join opens, or no version that
 reads -- read then, and kept for the whole life of that join --, a join holds only the areas it
-writes (*Roles by product*): a product by its folder, `prodotto:<p>`, the platform, the root, and
-each code repository whose merge request it merges, `codice:<id>`. Joins whose areas do not meet,
+writes (*Roles by product*): a product by its folder, `prodotto:<p>`, the platform, the root,
+from 4.20.0 pinned on the main line, or no version that reads, the configuration,
+`configurazione`, and each code repository whose merge request it merges, `codice:<id>`. Joins whose areas do not meet,
 those of two products, are open together, each on its branch, in its own worktree and its own
 session, and each lands on its own; below that pin, one join at a time. `join` takes the areas of a
 join when it opens it, all or none, as locks: tags on the remote at the commit of its reservation,
 `claim/ricongiungimento/prodotto/<p>`, `claim/ricongiungimento/piattaforma`,
-`claim/ricongiungimento/radice` and `claim/ricongiungimento/codice/<id>`, each `:` of the id written
-`/`. It forecasts them from what its threads write -- their diffs, their effects, their merge
+`claim/ricongiungimento/radice`, `claim/ricongiungimento/configurazione` and
+`claim/ricongiungimento/codice/<id>`, each `:` of the id written `/`. It forecasts them from what its threads write -- their diffs, their effects, their merge
 requests but a hotfix's, which comes in merged already, and what the join writes for them with the
 acts of decision: the change of a mandate's thread or of a hotfix's parking branch written
 `implemented` and each `KI` that change alone repairs closed, so that a `KI` of the root's
 `OPEN.md` takes `radice`
---; a join with no thread declares them, `join --no-threads --widen <area>`. A join that writes
-`tutto` -- the configuration, a code repository nobody declares, an area whose lock would be no name
+--; a join with no thread declares them, `join --no-threads --widen <area>`, and so a change of
+the configuration under `.framework/` or `.github/` from 4.20.0 pinned, `--widen configurazione`.
+A join that writes `tutto` -- the configuration every area reads, `framework.yaml`, `work.yaml`,
+the root's policy and the framework's sections of `AGENTS.md`, and below 4.20.0 pinned all of
+`.framework/` and `.github/`; a code repository nobody declares, an area whose lock would be no name
 git takes, a join with no thread that declares nothing -- takes the single lock,
 `claim/ricongiungimento`, the one every join takes below the pin, which keeps out every other join
 and is taken only when the join opens, with no other open. A join on an area another holds is not
@@ -705,7 +709,11 @@ what is under `products/<p>/`, by the folder, and under `_meta/corpus/<p>/`, but
 `product.index.yaml`, a view; `piattaforma`, what is under `platform/`; `radice`, every other file
 of the root -- `OPEN.md` only where it changes outside the region the generator writes, `AGENTS.md`
 outside the framework's sections --; `codice:<id>`, a code repository whose merge request a join
-merges; `tutto`, `framework.yaml`, `.framework/`, `.github/`, the framework's sections of
+merges; `configurazione`, from 4.20.0 pinned on the main line, or no version that reads, what is
+under `.framework/` and `.github/` but `.framework/work.yaml`, the root's annotations,
+`.framework/expected-findings.yaml`, and the root's `.framework/contribution-policy.json`; `tutto`,
+`framework.yaml`, those three files, below 4.20.0
+pinned the rest of `.framework/` and `.github/`, the framework's sections of
 `AGENTS.md`, a `.claude` folder or a `.mcp.json` at any depth, a merge request of a repository
 nobody declares and whatever does not read. A decision and an initiative count also for the products
 their `products:` binds -- `[all]`, `scope: platform` or none named, every product and the platform;
@@ -717,7 +725,7 @@ of a repository of a product counts as that product.
 
 A role by product gives its action on a set of areas only where every one of them is `prodotto:<p>`
 of a product it holds it on: what binds two products wants it on each, and `radice`, `piattaforma`,
-`tutto`, the code of a platform repository, and no area at all, read as `tutto`, want it held for
+`configurazione`, `tutto`, the code of a platform repository, and no area at all, read as `tutto`, want it held for
 the repository. So sara, `product-owner` of `alpha` alone, takes a thread whose elements are all
 `alpha`'s -- an entry of `products/alpha/OPEN.md`, one of the root's register bound to `[alpha]` --
 and decides it, and runs and lands a join whose areas are all `prodotto:alpha`, the code of a

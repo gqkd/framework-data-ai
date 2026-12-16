@@ -2,8 +2,15 @@
 
 ```bash
 python3 "$F/work.py" --root <documentation> list      # fetches: the to-do reads what the clone has
-python3 "$F/todo.py" --root <documentation> --who "<name>"
+python3 "$F/todo.py" --root <documentation> --who "<name>"   # --product <folder>, below
 ```
+
+Where the person named the product they work on -- or several --, run the to-do with
+`--product <folder>`, once for each, the folder of `products/`: the to-do of those products
+alone, the root's and the platform's threads among them where their `products:` names one of
+them or every product, and one line counting the threads of the others with their products. The
+join's state and the joins open stay the whole repository's. Without a product named, the whole
+to-do; ask for it whole when the person wants to see the rest.
 
 Show, in this order: the threads to take, those with a decision marked as such, each with its
 notes -- a mandate that shares a code prefix with another, so that opening one makes the other

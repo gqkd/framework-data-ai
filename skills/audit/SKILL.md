@@ -45,8 +45,8 @@ are going to process the output. If `--root` is not obvious, ask: a clean report
 repository is worse than an error.
 
 Read `references/running-it.md`, beside this file, before the first command of this step. It
-holds the command and its flags: `--emit-index`, `--list-checks`, `--delivery <folder>`, and
-the three that supply the context of a change set.
+holds the command and its flags: `--emit-index`, `--list-checks`, `--delivery <folder>`,
+`--all`, and the three that supply the context of a change set.
 
 ## The rule that outranks everything else here
 

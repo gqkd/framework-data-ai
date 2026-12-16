@@ -9,6 +9,9 @@
     python3 exchange.py --root <thread worktree> code CHG-021 --launch
     python3 exchange.py --root <thread worktree> code CHG-021 --resume [--allow <file>]... [--reply <file>]
     python3 exchange.py --root <thread worktree> code CHG-021 --status
+    python3 exchange.py --root <documentation> draft CHG-021 --save <file>      # from 4.20.0
+    python3 exchange.py --root <documentation> draft CHG-021 --list
+    python3 exchange.py --root <documentation> draft CHG-021 --restore <file> [--name <draft>]
 
 THE QUESTION IT ANSWERS. A project that declares `exchange:` in `.framework/sessions.yaml` keeps
 there what its sessions hand each other: a brief going to a code session, a verification, the text of
@@ -578,6 +581,12 @@ COPY, REVIEWED, FOLDER_NAME, STATE, FOUND = ("brief.md", "rivisto.md", "cartella
 # a first call after it says the parts of its brief changed since, and the new launch's first
 # prompt names them first (D11).
 LAUNCHED = "lanciato.md"
+# Beside them, from the plugin's 4.20.0, the drafts the documentation session keeps out of its
+# scratchpad, which a restart empties (`draft`): a brief before the end of its review, the
+# person's answers to it. Written and read back by this command alone, never in the exchange,
+# which the code session writes; removed with the brief kept, by `sweep_copies`.
+DRAFTS = "bozze"
+DRAFT_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,127}")
 # Every process of a run carries it in its environment, so that those still alive when the run
 # ends are found and stopped: the code session's children that left its process group too,
 # unless they cleared their environment.
@@ -2333,6 +2342,26 @@ class Code:
         self.save_state()
         return self.place / REVIEWED
 
+    def keep_draft(self, name: str, text: str) -> Path:
+        """A draft of the documentation session's, kept under `bozze/` beside the brief reviewed,
+        with the state that names its element, so that `sweep_copies` finds it (4.20.0)."""
+        _private(self.place)
+        _private(self.place / DRAFTS)
+        _write_whole(self.place / DRAFTS / name, text)
+        _write_whole(self.place / FOLDER_NAME, f"{self.folder}\n")
+        if self.state is None:
+            self.state = self._new_state()
+        self.save_state()
+        return self.place / DRAFTS / name
+
+    def drafts(self) -> list[Path]:
+        """The drafts kept for this element, by name; none where there is no folder."""
+        try:
+            return sorted(f for f in (self.place / DRAFTS).iterdir()
+                          if f.is_file() and not f.is_symlink() and DRAFT_NAME.fullmatch(f.name))
+        except OSError:
+            return []
+
     def alarm(self, what: str) -> None:
         """Something the code session could write was found written during a launch -- its launch
         file, its git files, its delivery folder, what Claude Code loads from its worktree --: the
@@ -2396,19 +2425,21 @@ class Code:
                 left.append(f"{raw} ({why})")
         return list(dict.fromkeys(kept)), left
 
-    def check_brief_file(self, given: Path) -> str:
+    def check_brief_file(self, given: Path, flag: str = "--brief", read: bool = True) -> str:
         """The brief the documentation session gives (`--brief`): a file of its own session, never
         one where the code session writes -- the exchange, the person's `allowed_dirs` the launch
         grants it, a repository of code beside the documentation or one of its worktrees --, nor a
-        text found different from a copy, since what it holds becomes the copy."""
+        text found different from a copy, since what it holds becomes the copy. From 4.20.0 the
+        drafts too, `flag` the option said, and without `read` the place alone is held -- a file
+        `draft --restore` is about to write, which may not be there yet."""
         path = Path(os.path.realpath(given.expanduser()))
         exchange = Path(os.path.realpath(self.exchange))
         if path == exchange or exchange in path.parents:
-            v.refuse(f"--brief {given}: it is in the exchange, which the code session writes. The "
+            v.refuse(f"{flag} {given}: it is in the exchange, which the code session writes. The "
                      "brief is written and reviewed in a file of the documentation session, "
                      "its scratchpad, and given from there.")
         if FOUND in path.parts and copies_folder().resolve() in path.parents:
-            v.refuse(f"--brief {given}: it is a text of a brief found different from its copy, "
+            v.refuse(f"{flag} {given}: it is a text of a brief found different from its copy, "
                      "not a brief reviewed. Nothing is kept.")
         docs = self.docs_folder()
         # The person's `allowed_dirs` the launch gives the code session, in a variable its guard
@@ -2417,7 +2448,7 @@ class Code:
         for raw in self.granted_dirs(docs)[0]:
             opened = Path(raw)
             if path == opened or opened in path.parents:
-                v.refuse(f"--brief {given}: it is in {opened}, one of the person's `allowed_dirs`, "
+                v.refuse(f"{flag} {given}: it is in {opened}, one of the person's `allowed_dirs`, "
                          "which the code session may write. The brief is written and reviewed in "
                          "a file of the documentation session, its scratchpad, and given from "
                          "there.")
@@ -2428,17 +2459,19 @@ class Code:
             theirs = Path(_out(here, "rev-parse", "--path-format=absolute",
                                "--git-common-dir") or here).resolve()
             if theirs != mine:
-                v.refuse(f"--brief {given}: it is in {here}, a repository beside the "
+                v.refuse(f"{flag} {given}: it is in {here}, a repository beside the "
                          "documentation, which a code session may write. The brief is written "
                          "and reviewed in a file of the documentation session, and given from "
                          "there.")
+        if not read:
+            return ""
         try:
             st = os.stat(path)
             if not stat.S_ISREG(st.st_mode):
                 raise IsADirectoryError(f"{path} is not a file")
             return path.read_text(encoding="utf-8")
         except (OSError, UnicodeDecodeError) as e:
-            v.refuse(f"--brief {given}: {e}")
+            v.refuse(f"{flag} {given}: {e}")
 
     # The delivery folder, never through a link ───────────────────────────────
 
@@ -4598,7 +4631,8 @@ class Code:
                  "and give the reviser that path. Never write the diff with a redirection of "
                  "the shell."),
                 (f"Check what you deliver with `python3 {validator} --root {self.root} "
-                 f"--delivery {self.folder}`: it says the findings on your folder alone. The "
+                 f"--delivery {self.folder} --all`: it says the findings on your folder alone, "
+                 "each on its line. The "
                  "forms of verifica.md, mr.md, risorse.md and sessioni/ are in "
                  f"{v.FRAMEWORK / 'references' / 'contributions.md'}, *The delivery, file by "
                  "file*.")]
@@ -5745,7 +5779,8 @@ def sweep_copies(exchange: Path, root: Path) -> list[str]:
             and not state.get("allarme") and not (runs and not runs[-1].get("fine")) \
             and gone(ident)
     asked = {ident for place, state, ident in found
-             if (place / REVIEWED).exists() or copy_may_go(state, ident)}
+             if (place / REVIEWED).exists() or (place / DRAFTS).is_dir()
+             or copy_may_go(state, ident)}
     closed = closed_on_main(root, asked)
     for place, state, ident in found:
         changed = False
@@ -5759,6 +5794,15 @@ def sweep_copies(exchange: Path, root: Path) -> list[str]:
                                           if ident in closed else
                                           f"its delivery folder is in neither `{X.INCOMING}/` "
                                           f"nor `{X.INTEGRATED}/`."))
+        # The drafts kept by `draft` (4.20.0), by the rule of the brief kept: its change closed
+        # on the main line, or, once a launch was made, its folder in neither place.
+        if (place / DRAFTS).is_dir() and not (place / DRAFTS).is_symlink() and (
+                ident in closed or (isinstance(state.get("lancio"), dict) and gone(ident))):
+            shutil.rmtree(place / DRAFTS, ignore_errors=True)
+            said.append(f"The drafts of {ident} kept in the person's state folder are removed: "
+                        + ("its change is closed on the main line." if ident in closed else
+                           f"its delivery folder is in neither `{X.INCOMING}/` nor "
+                           f"`{X.INTEGRATED}/`."))
         if copy_may_go(state, ident) and ident in closed:
             for name in (COPY, FOLDER_NAME, LAUNCHED):
                 (place / name).unlink(missing_ok=True)
@@ -5973,19 +6017,115 @@ def _close_launch(target: Path) -> None:
         _write_unfollowed(path, json.dumps(data, indent=2, ensure_ascii=False) + "\n")
 
 
+def draft(root: Path, path: Path, shown: str, args) -> int:
+    """`draft <ID>`, from 4.20.0: the drafts of the documentation session kept out of its
+    scratchpad, which a restart empties -- a brief before the end of its review, the person's
+    answers to it --, in the person's state folder, beside the brief reviewed (`DRAFTS`). `--save
+    <file>` copies a file of the session there, under its name, held as `--brief` is held: never
+    one in the exchange, in an `allowed_dirs` the launch grants, in a code repository beside the
+    documentation, nor a text found different from a copy. `--list` says them. `--restore <file>`
+    writes one back -- `--name`, or the file's name -- to a file of the session that is not there,
+    or holds the same text: never in the exchange, which the code session writes, nor in the
+    state folder or in a repository. Written by this command, never by the model; nothing is
+    written anywhere else."""
+    code = Code(root, path, shown, args.ident)
+    if args.list:
+        kept = code.drafts()
+        if args.json:
+            print(json.dumps({"element": args.ident, "folder": str(code.place / DRAFTS),
+                              "drafts": [{"name": f.name, "bytes": f.stat().st_size,
+                                          "saved": datetime.fromtimestamp(
+                                              f.stat().st_mtime).astimezone().isoformat(
+                                              timespec="seconds")} for f in kept]},
+                             indent=2, ensure_ascii=False))
+            return 0
+        if not kept:
+            print(f"{args.ident}: no draft kept in the person's state folder.")
+            return 0
+        print(f"{args.ident}: {len(kept)} draft(s) kept in {code.place / DRAFTS}:")
+        for f in kept:
+            when = datetime.fromtimestamp(f.stat().st_mtime).astimezone().strftime(
+                "%Y-%m-%d %H:%M")
+            print(f"  {f.name}  {f.stat().st_size} bytes, saved {when}")
+        return 0
+    if args.save is not None:
+        name = args.save.name
+        if not DRAFT_NAME.fullmatch(name):
+            v.refuse(f"--save {args.save}: its name, {name!r}, is not one a draft is kept under -- "
+                     "letters, digits, `.`, `_` and `-`, starting with a letter or a digit. "
+                     "Nothing was kept.")
+        text = code.check_brief_file(args.save, "--save")
+        kept = code.keep_draft(name, text)
+        print(f"{args.ident}: the draft {name} is kept in {kept}, in the person's state folder, "
+              "out of the scratchpad a restart empties: `draft "
+              f"{args.ident} --restore <file>` writes it back. Nothing else was written.")
+        return 0
+    name = args.name or args.restore.name
+    if not DRAFT_NAME.fullmatch(name):
+        v.refuse(f"--restore: {name!r} is not the name of a draft. `draft {args.ident} --list` "
+                 "says those kept. Nothing was written.")
+    source = code.place / DRAFTS / name
+    if source not in code.drafts():
+        v.refuse(f"--restore: no draft {name} is kept for {args.ident}. `draft {args.ident} "
+                 "--list` says those kept; `--name` names one whose name is not the file's. "
+                 "Nothing was written.")
+    code.check_brief_file(args.restore, "--restore", read=False)
+    target = Path(os.path.realpath(args.restore.expanduser()))
+    state = Path(os.path.realpath(state_folder()))
+    if target == state or state in target.parents:
+        v.refuse(f"--restore {args.restore}: it is in the person's state folder, which this "
+                 "command writes. A draft goes back to a file of the documentation session, its "
+                 "scratchpad. Nothing was written.")
+    repo = next((f for f in target.parents if (f / ".git").exists()), None)
+    if repo is not None:
+        v.refuse(f"--restore {args.restore}: it is in {repo}, a repository. A draft goes back to a "
+                 "file of the documentation session, its scratchpad, outside every repository. "
+                 "Nothing was written.")
+    if not target.parent.is_dir():
+        v.refuse(f"--restore {args.restore}: {target.parent} is not a folder here. Nothing was "
+                 "written.")
+    text = source.read_text(encoding="utf-8")
+    if os.path.lexists(target):
+        try:
+            same = not target.is_symlink() and target.is_file() \
+                and target.read_text(encoding="utf-8") == text
+        except (OSError, UnicodeDecodeError):
+            same = False
+        if not same:
+            v.refuse(f"--restore {args.restore}: a file is there, not the draft: nothing is "
+                     "written over it. Give a path that is free. Nothing was written.")
+        print(f"{args.ident}: {target} holds the draft {name} already. Nothing was written.")
+        return 0
+    _write_whole(target, text)
+    print(f"{args.ident}: the draft {name} is written back to {target}, from {source}.")
+    return 0
+
+
 def main() -> int:
     _HELD.clear()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
-    ap = argparse.ArgumentParser(description="What waits in the exchange between sessions")
+    # What it does, writes and leaves next, in `--help` (4.20.0): at most ten lines.
+    ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 description="""\
+With no command: what waits in the exchange between sessions, and for how long; it moves nothing.
+integrate <ID>: closes an element the documentation integrated and committed, its folder moved
+from in-arrivo/ to integrati/. code <ID>: the code session of a change, one form a call -- --brief
+alone keeps the reviewed brief, --repo prepares, then --launch, --resume, --status.
+Writes: integrate, integrati/<ID>/ with its INTEGRATO; code --repo, the code's worktree on its
+branch, the brief and the launch file in the delivery folder; --launch, the session's run.
+Then: commit what integrate moved; after --repo, --launch on the person's yes; at a stop, answer
+and --resume; at the delivery, bring it into the documentation, then integrate.""")
     ap.add_argument("--root", default=".", type=Path,
                     help="the documentation repository, whose .framework/sessions.yaml declares "
                          "the exchange")
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("command", nargs="?", choices=["integrate", "code"],
+    ap.add_argument("command", nargs="?", choices=["integrate", "code", "draft"],
                     help="integrate: move one element to integrati/ and write its INTEGRATO; "
-                         "code: prepare, launch, resume or say the code session of a change")
+                         "code: prepare, launch, resume or say the code session of a change; "
+                         "draft, from 4.20.0: keep a draft of the session out of its scratchpad, "
+                         "in the person's state folder, list them, or write one back")
     ap.add_argument("ident", nargs="?", help="the element, as CHG-021")
     ap.add_argument("--commit", help="with integrate: the commit that integrated it, when it "
                                      "is not HEAD of --root")
@@ -6026,11 +6166,32 @@ def main() -> int:
                                                "documentation session's; alone, it is kept until "
                                                "the first call, which with --repo writes it into "
                                                "the delivery folder and keeps its copy")
+    ap.add_argument("--save", type=Path, help="with draft: a file of the documentation session, "
+                                               "kept under its name")
+    ap.add_argument("--restore", type=Path, help="with draft: the file of the session the draft "
+                                                  "is written back to, which is not there")
+    ap.add_argument("--list", action="store_true", help="with draft: the drafts kept")
+    ap.add_argument("--name", help="with draft --restore: the draft's name, where it is not the "
+                                   "file's")
     args = ap.parse_args()
+    if args.command == "draft":
+        if not args.ident:
+            ap.error("draft takes the element's identifier")
+        if sum([args.save is not None, args.restore is not None, args.list]) != 1:
+            ap.error("draft takes one of --save <file>, --restore <file> or --list")
+        if args.name and args.restore is None:
+            ap.error("--name goes with draft --restore")
+    elif args.save is not None or args.restore is not None or args.list or args.name:
+        ap.error("--save, --restore, --list and --name go with draft")
     if args.command in ("integrate", "code") and not args.ident:
         ap.error(f"{args.command} takes the element's identifier")
     if args.command is None and (args.ident or args.commit):
         ap.error("an identifier and --commit go with integrate")
+    if args.command == "draft" and (args.repo or args.base or args.no_chg or args.join_base
+                                    or args.launch or args.resume or args.status or args.allow
+                                    or args.reply or args.brief is not None or args.commit
+                                    or args.claude is not None):
+        ap.error("draft takes --save, --restore, --list and --name alone")
     forms = [bool(args.repo), args.launch, args.resume, args.status]
     keep = args.command == "code" and args.brief is not None and not any(forms)
     if args.command == "code" and sum(forms) != 1 and not keep:
@@ -6065,6 +6226,8 @@ def main() -> int:
                  "each other material the way they did before, and there is nothing here to "
                  "list. To declare one, write `exchange: ../_scambio` there, relative to the "
                  "root of the repository.")
+    if args.command == "draft":
+        return draft(root, path, shown, args)
     if args.command == "code":
         for line in sweep_copies(path, root):
             print(line)

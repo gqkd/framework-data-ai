@@ -3597,7 +3597,16 @@ def plan_send(ctx: Context, todo: dict | None) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    # What it does, writes and leaves next, in `--help` (4.20.0): at most ten lines.
+    ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 description="""\
+Computes one product's daily status from the registers and the state file the person fills, as
+an Excel workbook; --check lists every reason not to write, --inventory what to ask the person.
+Writes: in _meta/digest/, the private store, the workbook and its frozen snapshot, DIG-NNN-...,
+committed and pushed; --wait-add and --wait-resolve the state file, committed and pushed;
+--check, --inventory and --plan-json nothing.
+Then: the person sends the workbook (--copy-to puts a copy where they want it); the skill never
+sends it.""")
     ap.add_argument("--root", type=Path, default=Path("."), help="the project's documents")
     ap.add_argument("--product", help="the product; optional when there is one")
     ap.add_argument("--date", help="the digest's date, YYYY-MM-DD; default today")

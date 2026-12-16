@@ -19,7 +19,7 @@ remembering it.
 ```bash
 git diff --name-only "origin/$BASE...$HEAD" > /tmp/changed.txt
 python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/validate.py" --root <project> \
-    --pr-text-file /tmp/pr.txt --changed-files /tmp/changed.txt
+    --pr-text-file /tmp/pr.txt --changed-files /tmp/changed.txt --all
 ```
 
 | | What it says |

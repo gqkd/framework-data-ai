@@ -349,7 +349,7 @@ Branch `chg-021` at `<commit>`, on the base `<base>`.
 - <a criterion of CHG-021 §how-we-know-it-worked>: `<the command run>` -> <its outcome>
 - the tests the brief names: `<command>` -> <passed, how many>
 - the delivery: `python3 <framework>/skills/audit/scripts/validate.py --root <documentation>
-  --delivery <this folder>` -> <no finding, or which>
+  --delivery <this folder> --all` -> <no finding, or which>
 
 ## Review
 - the diff, by the reviser, <day>: <how many objections>; each answered, or left with why
@@ -624,7 +624,16 @@ taking it deletes, and any first call given another with `--brief`; from the plu
 `lanciato.md`, the brief the last `--launch` ran on; `cartella.txt`, the
 delivery folder it is for; `stato.json`, the state the launch is decided from; `trovati/`, each
 text of the brief found different from the copy, as it was found, and each settings file of the
-worktree, or `.claude`, a first call put back or set aside (*Claude Code's settings*, below). From
+worktree, or `.claude`, a first call put back or set aside (*Claude Code's settings*, below); from
+the plugin's 4.20.0 `bozze/`, the drafts the documentation session keeps out of its scratchpad,
+which a restart empties -- the brief before the end of its review, the person's answers to it --:
+`exchange.py --root <documentation> draft <CHG> --save <file>` copies a file of the session there,
+under its name, held as `--brief` is held; `--list` says them; `--restore <file>` writes one back,
+after a restart, to a file of the session that is not there, never in the exchange, in the state
+folder or in a repository. The command writes them, not the model, and never in the exchange: the
+rule that `--brief` refuses a file there stays. `bozze/` goes, as `rivisto.md`, with the next call
+of `code` once the change is closed on the main line, or, once a launch was made, once its
+delivery folder is in neither `in-arrivo/` nor `integrati/`. From
 it:
 
 - what the launch grants, and the lines a stop prints to run -- `generated:`, `prepare:` --, come

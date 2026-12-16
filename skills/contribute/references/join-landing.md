@@ -138,7 +138,11 @@ When it goes wrong:
   the change taken off, `join --drop-act <ID>` for an act's cascade, a correction committed for
   the rest; then `--finish` again. `tutto` has no widening: a join by area never comes to hold
   every area, since the single lock is taken only by a join that opens. Where the diff writes the
-  configuration, or an area whose lock would be no name git takes, the ways out are the change
+  configuration every area reads -- from 4.20.0 pinned on the main line, or no version that
+  reads, `framework.yaml`, `.framework/work.yaml`, the root's annotations, the root's policy and the
+  framework's sections
+  of `AGENTS.md`, the rest of `.framework/` and `.github/` being `configurazione`, which
+  `--widen` takes --, or an area whose lock would be no name git takes, the ways out are the change
   taken off, or the join abandoned, `join --abandon`, and resumed, `join --from <n>`, which
   takes the single lock once no other join is open, with a review of its own as every join
   resumed. `join --widen <area>` on a join that holds every area says so and takes nothing, and

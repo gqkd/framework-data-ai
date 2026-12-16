@@ -2017,8 +2017,16 @@ def verdict(report: dict) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(
-        description="Compare a project against two versions of the framework")
+    # What it does, writes and leaves next, in `--help` (4.20.0): at most ten lines.
+    ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 description="""\
+Compares a project against two versions of the framework: the one it pins and --framework's,
+each validator run on it, the findings split into already there, new, gone and accepted.
+--split, after an adoption, says what of the root is of one product alone.
+Writes: nothing, but --adopt -- framework_version in framework.yaml and the framework's sections
+of AGENTS.md -- and --split --apply, which moves what it said.
+Then: repair or annotate what is new; `--adopt` once nothing new is left; commit; at a join, in the
+additive mode.""")
     ap.add_argument("--root", default=".", type=Path, help="the project, not the framework")
     ap.add_argument("--framework", default=FRAMEWORK, type=Path,
                     help="the framework checkout to migrate towards")

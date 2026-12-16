@@ -137,6 +137,13 @@ the order of the step; each is read before the first write of its part.
   push or a merge request is never the code session's. Read `references/brief-launch.md`,
   beside this file, before the first write of this step.
 
+When the person asks where things stand -- "quanto manca?", "a che punto è il codice?" -- and
+before you answer after a wait, for a reviser or for a code session, run `python3
+"${CLAUDE_PLUGIN_ROOT}/skills/audit/scripts/work.py" --root <documentation> status` and say its
+lines: read only, nothing fetched, the reviews of this session from the witness's log -- a reviser
+running for how long, its passes of the critic finished --, each code session launched and its
+state, and the join on this checkout.
+
 ## What you must not do
 
 **Do not authorize what was not classified.** A `CHG` with no `ICG` behind it is a change

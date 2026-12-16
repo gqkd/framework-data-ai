@@ -543,7 +543,9 @@ that names neither problem. The `audit` skill explains this once, in full.
 This is not ceremony. The cascade is where a write goes wrong, and the validator is what
 notices that a `DEC` moved and its `ARC` did not. If it reports something you caused, fix
 it before handing back. If it reports something that was already there, say so and leave
-it: it is not yours to silence.
+it: it is not yours to silence. From the plugin's 4.20.0 the warnings of one code past three
+are printed as one group, the first three in full: where one of the rest may be yours, run it
+again with `--all`, which prints every one.
 
 **When the project declares `exchange:` in `.framework/sessions.yaml`, the session closes
 with a declaration** -- where the project pins 4.12.0 or later, or no version that reads, only

@@ -13793,8 +13793,10 @@ def _review_witness():
     for ev in ("SubagentStop", "Stop"):
         if (ev, "") not in on:
             problems.append(f"hooks/hooks.json runs no isolated witness on every {ev}")
-    if any(e == "PreToolUse" and "Agent" in m.split("|") for e, m in on):
-        problems.append("the witness runs on the PreToolUse of Agent: it refuses no launch")
+    # From 4.20.0 it runs on the PreToolUse of Agent too, to write the start of a launch: there
+    # it refuses no launch and prints nothing, for the critic, the reviser, the fallback or
+    # another agent (fed below; the start itself is the check of 4.20.0).
+    pre_agent = any(e == "PreToolUse" and "Agent" in m.split("|") for e, m in on)
     imported = set()
     for node in ast.walk(ast.parse(witness.read_text(encoding="utf-8"))):
         if isinstance(node, ast.Import):
@@ -13925,6 +13927,15 @@ def _review_witness():
                  for x in log.read_text().splitlines() if json.loads(x).get("e") == "launch"}
         if kinds.get("g1") != "fallback" or "e1" in kinds:
             problems.append(f"the fallback is not kept, or another agent is: {kinds}")
+        # The PreToolUse of Agent, where the witness runs from 4.20.0: no launch refused.
+        for n, (kind, prompt) in enumerate(((CRITIC, "x"), (REVISER, "x"), ("Explore", "x"),
+                                            ("general-purpose", "Follow agents/critic.md."))):
+            pre = make("pre_agent", tool_use_id=f"pre-{n}",
+                       tool_input={"description": "x", "prompt": prompt, "subagent_type": kind})
+            code, out, _ = feed(pre)
+            if pre_agent and (code or out):
+                problems.append(f"the witness on the PreToolUse of Agent refuses or says "
+                                f"something for {kind}: {code} {out}")
         # Garbage in, nothing out.
         code, out, _ = feed(None, raw="not json")
         if code or out:
@@ -27874,6 +27885,519 @@ def _p13_texts():
     return problems
 
 
+# --- 4.20.0 passo 4: la configurazione, un'area a parte ---
+
+
+@check("from 4.20.0 pinned what is under .framework/ and .github/ is the configuration, `configurazione`, an area with its lock under ricongiungimento/, beside which git refuses the single lock, so that a plugin that does not know it is refused; work.yaml, the root's policy, framework.yaml, the framework's sections of AGENTS.md and what Claude Code loads stay everything; below, and where the caller says no pin, the table of 4.16.0; the roles want it held for the repository")
+def _config_area_table():
+    problems = []
+    v = _load(VALIDATE, "validate_for_config_area")
+    B = v._branches
+    since = getattr(v, "CONFIG_AREA_SINCE", None)
+    if not since or getattr(B, "AREA_CONFIG", None) != "configurazione":
+        return ["validate.py has no CONFIG_AREA_SINCE, or branches.py no AREA_CONFIG "
+                "`configurazione`"]
+    C, ALL, P = B.AREA_CONFIG, B.AREA_ALL, B.AREA_PRODUCT + "p"
+    # The lock and back, under `ricongiungimento/` as every lock by area; the area as a person
+    # writes it; a product named so is not it.
+    if B.lock_name(C) != "ricongiungimento/configurazione" \
+            or B.lock_area("ricongiungimento/configurazione") != C:
+        problems.append(f"the configuration's lock: {B.lock_name(C)!r}, back "
+                        f"{B.lock_area('ricongiungimento/configurazione')!r}")
+    if B.lock_name("prodotto:configurazione") in (None, B.lock_name(C)):
+        problems.append("the lock of a product named `configurazione` is the configuration's")
+    if B.read_area("configurazione") != C:
+        problems.append(f"read_area('configurazione') is {B.read_area('configurazione')!r}")
+    # The table, on one commit holding every case, read with the pin, without it, and with no word.
+    scan = v.load_scan(REGISTRY, {})
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        files = _area_fixture_files()
+        for rel, text in files.items():
+            repo.write(rel, text)
+        repo.write(".framework/work.yaml", "mode: additive\npeople: [a]\n")
+        base = repo.commit("base", "2026-06-01T09:00:00+02:00")
+        policy = json.loads(files[".framework/contribution-policy.json"])
+        section = "The framework's text."
+        for rel, text in {".framework/consult.yaml": "x: 1\n",
+                          ".framework/expected-findings.yaml": "expected: []\n",
+                          ".framework/sessions.yaml": "exchange: ../_scambio\n",
+                          ".github/workflows/b.yml": "on: push\n",
+                          ".github/CODEOWNERS": "* @o\n",
+                          ".framework/work.yaml": "mode: additive\npeople: [a, b]\n",
+                          ".framework/contribution-policy.json": json.dumps(
+                              {**policy, "note": "x"}),
+                          "framework.yaml": f"framework_version: {since}\n",
+                          ".github/.claude/settings.json": "{}\n", ".framework/.mcp.json": "{}\n",
+                          "AGENTS.md": files["AGENTS.md"].replace(section, section + " More."),
+                          "products/p/a.md": "a, changed\n"}.items():
+            repo.write(rel, text)
+        head = repo.commit("case", "2026-06-02T09:00:00+02:00")
+        arts = lambda ref: B.snapshot(repo.path, ref, REGISTRY, scan)
+        before, after = arts(base), arts(head)
+        side = B.side_at(repo.path, head, after)
+        for rel, pinned in ((".framework/consult.yaml", {C}),
+                            (".framework/expected-findings.yaml", {ALL}),
+                            (".framework/sessions.yaml", {C}), (".github/workflows/b.yml", {C}),
+                            (".github/CODEOWNERS", {C}), (".framework/work.yaml", {ALL}),
+                            (".framework/contribution-policy.json", {ALL}),
+                            ("framework.yaml", {ALL}), (".github/.claude/settings.json", {ALL}),
+                            (".framework/.mcp.json", {ALL}), ("AGENTS.md", {ALL}),
+                            ("products/p/a.md", {P})):
+            below = {ALL} if rel.startswith((".framework/", ".github/")) else pinned
+            for config, want in ((True, pinned), (False, below), (None, below)):
+                extra = {} if config is None else {"config": config}
+                got = set(B.areas_of(repo.path, base, head, before, after, paths=[rel],
+                                     **extra).values)
+                one = set(B.path_areas(rel, side, **extra))
+                if got != want or (rel != "AGENTS.md" and one != want):
+                    problems.append(f"{rel}, config {config}: areas_of {sorted(got)}, path_areas "
+                                    f"{sorted(one)}, {sorted(want)} expected")
+    # The roles: a role by product does not give `join` on the configuration, which wants the
+    # repository, as `radice` does.
+    work = {"mode": "additive", "people": ["Owner", "sara"],
+            "roles": {"admin": {"people": ["Owner"], "can": ["write", "implement", "decide",
+                                                             "join", "administer"]}},
+            "product_roles": {"p": {"product-owner": ["sara"]}}}
+    folders = frozenset({"p"})
+    if B.can(work, set(), "sara", "join", True, {C}, folders) \
+            or not B.can(work, set(), "sara", "join", True, {P}, folders) \
+            or not B.can(work, set(), "Owner", "join", True, {C}, folders):
+        problems.append("`join` on `configurazione` is given by a role by product, or the "
+                        "repository's role does not give it")
+    # Git keeps the single lock out beside it, in a clone and on the remote: what a plugin that
+    # does not know the lock, and takes the single lock for what is under `.framework/`, meets.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        _g(tmp, "init", "-q", "--bare", "-b", "main", str(tmp / "o.git"))
+        seed = _Repo(tmp / "s")
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(tmp / "o.git"))
+        seed.git("push", "-q", "origin", "main")
+        seed.git("tag", "-a", "claim/ricongiungimento/configurazione", "-m", "c")
+        seed.git("push", "-q", "origin", "refs/tags/claim/ricongiungimento/configurazione")
+        if _g(seed.path, "tag", "-a", "claim/ricongiungimento", "-m", "all",
+              ok=False).returncode == 0:
+            problems.append("a clone made the single lock beside the configuration's")
+        other = tmp / "c"
+        _g(tmp, "clone", "-q", "--no-tags", str(tmp / "o.git"), str(other))
+        _g(other, "tag", "-a", "claim/ricongiungimento", "-m", "all")
+        if _g(other, "push", "origin", "refs/tags/claim/ricongiungimento",
+              ok=False).returncode == 0:
+            problems.append("the remote took the single lock beside the configuration's")
+    return problems
+
+
+@check("from 4.20.0 pinned a join on .framework/consult.yaml holds `configurazione` alone and opens beside a join of a product, a thread that writes .framework/ enters it by its forecast, and it lands with `area: configurazione`; one that writes framework.yaml, an adoption, or work.yaml still wants every area; below 4.20.0 the same change is everything and --widen configurazione is refused")
+@_p13_safe
+def _config_area_joins():
+    problems = []
+    v = _load(VALIDATE, "validate_for_config_joins")
+    since = getattr(v, "CONFIG_AREA_SINCE", None)
+    if not since or not hasattr(v._branches, "AREA_CONFIG"):
+        return ["validate.py has no CONFIG_AREA_SINCE, or branches.py no AREA_CONFIG"]
+    lock = "refs/tags/claim/ricongiungimento"
+    run = _p13_runner(problems)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        claims = lambda: sorted(k for k in _p13_refs(origin) if k.startswith(lock))
+        config, q, p = f"{lock}/configurazione", f"{lock}/prodotto/q", f"{lock}/prodotto/p"
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "configurazione"), 0,
+            why="a join with no thread that declares the configuration")
+        if claims() != [config]:
+            problems.append(f"--no-threads --widen configurazione holds {claims()}")
+        run(b, ("join", "--who", "Bea", "q-ki-002"), 0,
+            why="a join of q beside the configuration's")
+        if claims() != sorted([config, q]):
+            problems.append(f"the join of q beside the configuration's: {claims()}")
+        # A thread of p that writes `.framework/consult.yaml` too: its forecast is p and the
+        # configuration, and it enters the join that holds the configuration, which takes p.
+        t3 = a.parent / "docs--p-ki-003"
+        (t3 / ".framework" / "consult.yaml").write_text("x: 1\n")
+        _commit_all(t3, "the commands of a team outside the project")
+        _g(t3, "push", "-q", "origin", "work/p-ki-003")
+        run(a, ("join", "--who", "Owner", "--join", "1", "p-ki-003"), 0,
+            ["It goes on from where it is"], ["everything"],
+            why="a thread that writes .framework/consult.yaml into the configuration's join")
+        if claims() != sorted([config, q, p]):
+            problems.append(f"the thread of p and .framework/ in the configuration's join: "
+                            f"{claims()}")
+        one = a.parent / "docs--ricongiungimento-1"
+        (one / ".github" / "workflows").mkdir(parents=True)
+        (one / ".github" / "workflows" / "x.yml").write_text("on: push\n")
+        _commit_all(one, "a workflow")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 0,
+            why="--finish of the configuration's join")
+        run(a, ("join", "--who", "Owner", "--merge", "--join", "1"), 0,
+            why="--merge of the configuration's join, q's open beside it")
+        body = _g(origin, "log", "-1", "--format=%B", "main").stdout
+        if "area: configurazione" not in body or "area: tutto" in body:
+            problems.append(f"the landing does not say `area: configurazione`: {body!r}")
+        if config in claims() or q not in claims():
+            problems.append(f"after the landing of the configuration's join: {claims()}")
+        # What every area reads stays everything: an adoption, and `work.yaml`.
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "configurazione"), 0,
+            why="a second join of the configuration")
+        three = a.parent / "docs--ricongiungimento-3"
+        for rel, text in (("framework.yaml", "# an adoption\n"),
+                          (".framework/work.yaml", "# a role\n")):
+            (three / rel).write_text((three / rel).read_text() + text)
+            _commit_all(three, f"{rel} written")
+            run(a, ("join", "--who", "Owner", "--finish", "--join", "3", "--review", "full"), 2,
+                ["`tutto`", rel, "Nothing was signed."],
+                why=f"--finish of the configuration's join that writes {rel}")
+            _g(three, "reset", "-q", "--hard", "HEAD~1")
+        run(a, ("join", "--who", "Owner", "--abandon", "--join", "3"), 0, why="abandoned")
+    below = _previous_version(since)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), below)
+        claims = lambda: sorted(k for k in _p13_refs(origin) if k.startswith(lock))
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "configurazione"), 2,
+            ["`configurazione`", since, "Nothing was done."],
+            why=f"pinned at {below}, --widen configurazione")
+        if claims():
+            problems.append(f"pinned at {below}, a refused --widen left {claims()}")
+        run(a, ("join", "--who", "Owner", "--no-threads", "--widen", "radice"), 0,
+            why=f"pinned at {below}, a join of the root")
+        one = a.parent / "docs--ricongiungimento-1"
+        (one / ".framework" / "consult.yaml").write_text("x: 1\n")
+        _commit_all(one, "the commands of a team outside the project")
+        run(a, ("join", "--who", "Owner", "--finish", "--join", "1", "--review", "full"), 2,
+            ["`tutto`", ".framework/consult.yaml", "Nothing was signed."],
+            why=f"pinned at {below}, --finish of a join of the root that writes .framework/")
+    return problems
+
+
+# ── 4.20.0 · passo 5: lo stato leggibile, l'inizio di un lancio, le bozze fuori dallo scratchpad ──
+
+
+def _tree_print(top: Path) -> dict[str, str]:
+    """Every file under `top`, by its path, with a print of its bytes: what a command wrote, read
+    as the difference of two prints."""
+    out = {}
+    for path in sorted(top.rglob("*")):
+        if path.is_file() and not path.is_symlink() and ".git" not in path.relative_to(top).parts:
+            out[str(path.relative_to(top))] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return out
+
+
+def _tree_written(before: dict, after: dict) -> list[str]:
+    return sorted(k for k in after.keys() | before.keys() if before.get(k) != after.get(k))
+
+
+@check("from 4.20.0 the witness writes the start of a launch of the critic, the reviser and the fallback on the PreToolUse of Agent, with its hour, its tool_use_id and who launched it, once per tool_use_id and for no other agent, refusing nothing and printing nothing, and its log is read as before by the rules on the launches")
+def _witness_start():
+    problems = []
+    witness = ROOT / "hooks" / "witness.py"
+    hooks = json.loads((ROOT / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    run = 'python3 -I "${CLAUDE_PLUGIN_ROOT}/hooks/witness.py"'
+    if not any(ev == "PreToolUse" and "Agent" in e.get("matcher", "").split("|")
+               for ev, entries in hooks.get("hooks", {}).items() for e in entries
+               for h in e.get("hooks", []) if h.get("command") == run):
+        problems.append("hooks/hooks.json runs no isolated witness on the PreToolUse of Agent")
+    base = json.loads((ROOT / "tests" / "fixtures" / "witness" / "inputs.json")
+                      .read_text(encoding="utf-8"))
+    CRITIC, REVISER = "framework-data-ai:critic", "framework-data-ai:reviser"
+
+    def pre(use, kind, by=None, prompt="review the plan", background=False):
+        d = json.loads(json.dumps(base["pre_agent"]))
+        d.update(session_id="s-start", tool_use_id=use,
+                 tool_input={"description": "x", "prompt": prompt, "subagent_type": kind,
+                             "run_in_background": background})
+        if by:
+            d.update(agent_id=by, agent_type=REVISER)
+        return d
+
+    def post(use, kind, agent, by=None):
+        d = json.loads(json.dumps(base["post_agent_completed"]))
+        resp = dict(d["tool_response"], status="completed", agentId=agent)
+        d.update(session_id="s-start", tool_use_id=use, tool_response=resp,
+                 tool_input={"description": "x", "prompt": "p", "subagent_type": kind})
+        d.pop("agent_id", None)
+        d.pop("agent_type", None)
+        if by:
+            d.update(agent_id=by, agent_type=REVISER)
+        return d
+
+    with tempfile.TemporaryDirectory() as state:
+        env = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": state, "HOME": state}
+
+        def feed(payload):
+            r = subprocess.run([sys.executable, "-I", str(witness)], input=json.dumps(payload),
+                               capture_output=True, text=True, env=env, timeout=30)
+            return r.returncode, r.stdout, r.stderr
+
+        log = Path(state) / "framework-data-ai" / "revisioni" / "s-start.jsonl"
+        lines = lambda: [json.loads(x) for x in log.read_text().splitlines()] \
+            if log.is_file() else []  # noqa: E731
+        for payload in (pre("u1", REVISER), pre("u1", REVISER), pre("u2", CRITIC, by="r1"),
+                        pre("u3", "general-purpose", prompt="Follow agents/critic.md, Read only."),
+                        pre("u4", "Explore"), pre("u5", CRITIC, background=True)):
+            code, out, _ = feed(payload)
+            if code or out.strip():
+                problems.append(f"the start of {payload['tool_input']['subagent_type']} refuses "
+                                f"or prints: exit {code}, {out!r}")
+        starts = {x.get("use"): x for x in lines() if x.get("e") == "start"}
+        if [x.get("use") for x in lines() if x.get("e") == "start"].count("u1") != 1:
+            problems.append("a start seen twice is written twice")
+        want = {"u1": ("reviser", "session"), "u2": ("critic", "r1"), "u3": ("fallback", "session"),
+                "u5": ("critic", "session")}
+        got = {u: (x.get("kind"), x.get("by")) for u, x in starts.items()}
+        if got != want or not all(x.get("t") for x in starts.values()) \
+                or starts.get("u5", {}).get("background") is not True:
+            problems.append(f"the starts written: {got}, {want} expected, each with its hour")
+        if any(x.get("e") == "launch" for x in lines()):
+            problems.append("a start is written as a launch")
+        # The rules read the launches as before: the critic's pass of r1 finished, r1 answers;
+        # the session reads its count.
+        feed(post("u2", CRITIC, "c1", by="r1"))
+        stop = json.loads(json.dumps(base["subagent_stop"]))
+        stop.update(session_id="s-start", agent_id="r1", agent_type=REVISER,
+                    last_assistant_message="Fatto.", stop_hook_active=False)
+        code, out, _ = feed(stop)
+        if code or (out.strip() and json.loads(out).get("decision") == "block"):
+            problems.append(f"a reviser whose start is in the log is sent back: {out!r}")
+        code, out, _ = feed(post("u1", REVISER, "r1"))
+        said = (json.loads(out).get("hookSpecificOutput") or {}).get("additionalContext", "") \
+            if out.strip() else ""
+        if "1 pass of the critic finished for this reviser" not in said:
+            problems.append(f"the session's count of passes after the starts: {out!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        blocker = Path(tmp) / "state"
+        blocker.write_text("a file where the state folder would be")
+        r = subprocess.run([sys.executable, "-I", str(witness)],
+                           input=json.dumps(pre("u9", REVISER)), capture_output=True, text=True,
+                           env={"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": str(blocker),
+                                "HOME": tmp}, timeout=30)
+        if r.returncode or r.stdout.strip() or "could not be written" not in r.stderr:
+            problems.append(f"a start on a log it cannot write stops something or says nothing: "
+                            f"{r.returncode} {r.stdout!r} {r.stderr!r}")
+    return problems
+
+
+def _draft_run(w: "_CodeWorld", *args: str, root: Path | None = None) -> subprocess.CompletedProcess:
+    """`exchange.py draft` in the world of `code`, with its state folder and settings."""
+    env = dict(os.environ, XDG_STATE_HOME=str(w.tmp / "state"), GIT_CONFIG_GLOBAL=os.devnull,
+               GIT_CONFIG_NOSYSTEM="1", CLAUDE_CONFIG_DIR=str(w.config))
+    return subprocess.run([sys.executable, str(EXCHANGE), "--root", str(root or w.docs.path),
+                           "draft", *args], capture_output=True, text=True, env=env)
+
+
+@check("from 4.20.0 exchange.py draft keeps a draft of the documentation session in the person's state folder beside the brief kept and writes nothing else, lists it, writes it back after a restart to a free file of the session, refuses a target in the exchange, in the state folder, in a repository or taken, and a draft from the exchange; the drafts go with the brief kept once the change is closed on the main line; code --brief still refuses a file in the exchange")
+def _drafts_kept():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        scratch = w.tmp / "scratchpad"
+        scratch.mkdir()
+        (scratch / "brief-CHG-002.md").write_text("A brief, its review half done.\n")
+        (scratch / "risposte.md").write_text("The person's answers.\n")
+        place = _copy_place(w)
+        before = _tree_print(w.tmp)
+        for name in ("brief-CHG-002.md", "risposte.md"):
+            r = _draft_run(w, "CHG-002", "--save", str(scratch / name))
+            if r.returncode or not (place / "bozze" / name).is_file() \
+                    or (place / "bozze" / name).read_text() != (scratch / name).read_text():
+                problems.append(f"--save {name}: exit {r.returncode}, {r.stderr[-300:]!r}")
+        written = _tree_written(before, _tree_print(w.tmp))
+        expected = {str((place / x).relative_to(w.tmp)) for x in
+                    ("bozze/brief-CHG-002.md", "bozze/risposte.md", "stato.json", "cartella.txt")}
+        if set(written) != expected:
+            problems.append(f"--save wrote {written}, not only the drafts beside the brief kept")
+        if _copy_state(w).get("elemento") != "CHG-002" or _copy_state(w).get("lancio") is not None:
+            problems.append(f"the state beside the drafts: {_copy_state(w)}")
+        r = _draft_run(w, "CHG-002", "--list")
+        if r.returncode or "2 draft(s)" not in r.stdout or "risposte.md" not in r.stdout:
+            problems.append(f"--list: exit {r.returncode}, {r.stdout!r}")
+        r = _draft_run(w, "--json", "CHG-002", "--list")
+        names = [d.get("name") for d in json.loads(r.stdout or "{}").get("drafts", [])] \
+            if not r.returncode else []
+        if names != ["brief-CHG-002.md", "risposte.md"]:
+            problems.append(f"--list --json: {names}, exit {r.returncode}")
+        # A restart: the scratchpad gone, a new one.
+        shutil.rmtree(scratch)
+        fresh = w.tmp / "scratchpad-2"
+        fresh.mkdir()
+        before = _tree_print(w.tmp)
+        r = _draft_run(w, "CHG-002", "--restore", str(fresh / "brief-CHG-002.md"))
+        if r.returncode or (fresh / "brief-CHG-002.md").read_text() != \
+                "A brief, its review half done.\n":
+            problems.append(f"--restore: exit {r.returncode}, {r.stderr[-300:]!r}")
+        r = _draft_run(w, "CHG-002", "--restore", str(fresh / "ans.md"), "--name", "risposte.md")
+        if r.returncode or (fresh / "ans.md").read_text() != "The person's answers.\n":
+            problems.append(f"--restore --name: exit {r.returncode}, {r.stderr[-300:]!r}")
+        written = _tree_written(before, _tree_print(w.tmp))
+        if written != sorted(str((fresh / x).relative_to(w.tmp))
+                             for x in ("ans.md", "brief-CHG-002.md")):
+            problems.append(f"--restore wrote {written}")
+        r = _draft_run(w, "CHG-002", "--restore", str(fresh / "brief-CHG-002.md"))
+        if r.returncode or "already" not in r.stdout:
+            problems.append(f"--restore on the same text: exit {r.returncode}, {r.stdout!r}")
+        # Refused, nothing written: in the exchange, in the state folder, in a repository, a file
+        # taken, a draft not kept, and a draft taken from the exchange.
+        (fresh / "taken.md").write_text("Something else.\n")
+        before = _tree_print(w.tmp)
+        for args, says in (
+                (("--restore", str(w.folder / "brief-CHG-002.md")), "it is in the exchange"),
+                (("--restore", str(w.exchange / "x" / "brief-CHG-002.md")), "it is in the exchange"),
+                (("--restore", str(place / "brief-CHG-002.md")), "state folder"),
+                (("--restore", str(w.docs.path / "brief-CHG-002.md")), "a repository"),
+                (("--restore", str(fresh / "taken.md"), "--name", "risposte.md"), "a file is there"),
+                (("--restore", str(fresh / "nope.md")), "no draft nope.md"),
+                (("--save", str(w.folder / "brief.md")), "it is in the exchange")):
+            r = _draft_run(w, "CHG-002", *args)
+            if r.returncode != 2 or says not in r.stderr:
+                problems.append(f"draft {' '.join(args[:1])} {args[1]}: exit {r.returncode}, "
+                                f"{r.stderr[-300:]!r}, expected {says!r}")
+        if _tree_written(before, _tree_print(w.tmp)):
+            problems.append(f"a refused draft wrote {_tree_written(before, _tree_print(w.tmp))}")
+        # The rule of 4.14.0 stays: `code --brief` refuses a file in the exchange.
+        r = w.run("--brief", str(w.folder / "brief.md"))
+        if r.returncode != 2 or "it is in the exchange, which the code session writes" not in r.stderr:
+            problems.append(f"code --brief of a file in the exchange: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        # Kept for a change closed on the main line, CHG-001: the next `code` removes them; those
+        # of CHG-002, open, stay.
+        (fresh / "chg1.md").write_text("x\n")
+        _draft_run(w, "CHG-001", "--save", str(fresh / "chg1.md"))
+        closed = place.parent / hashlib.sha256(
+            str(w.exchange / "in-arrivo" / "CHG-001").encode("utf-8")).hexdigest()[:16]
+        if not (closed / "bozze" / "chg1.md").is_file():
+            problems.append("the draft of CHG-001 was not kept")
+        r = w.run("--status", ident="CHG-009")
+        if (closed / "bozze").exists() or "The drafts of CHG-001" not in r.stdout \
+                or not (place / "bozze" / "risposte.md").is_file():
+            problems.append(f"the drafts of a change closed are not removed, or those of an open "
+                            f"one are: {r.stdout[-300:]!r}")
+    return problems
+
+
+@check("from 4.20.0 work.py status says where things stand, read only and fetching nothing, one line for each: a reviser running from its start, for how many minutes, with the passes of the critic finished for it, what finished, each code session of this documentation from its state in the person's state folder with its drafts, the join on this checkout and its step; with no log of the witness, no exchange and no join it says so; it writes nothing, and works with the remote unreachable")
+@_p13_safe
+def _work_status():
+    problems = []
+    witness = ROOT / "hooks" / "witness.py"
+    base = json.loads((ROOT / "tests" / "fixtures" / "witness" / "inputs.json")
+                      .read_text(encoding="utf-8"))
+    CRITIC, REVISER = "framework-data-ai:critic", "framework-data-ai:reviser"
+    # Nothing: a repository with no work.yaml, no exchange, no log.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        repo = _Repo(tmp / "docs")
+        repo.write("framework.yaml", f"framework_version: {REGISTRY['version']}\n")
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        env = {"XDG_STATE_HOME": str(tmp / "state"), "CLAUDE_CODE_SESSION_ID": "s-none"}
+        before = _tree_print(tmp)
+        rc, out = _work(repo.path, "status", env=env)
+        if rc or "none recorded" not in out or "no exchange declared" not in out \
+                or "not in the additive mode" not in out:
+            problems.append(f"status with nothing: exit {rc}, {out[-600:]!r}")
+        if _tree_written(before, _tree_print(tmp)):
+            problems.append(f"status wrote {_tree_written(before, _tree_print(tmp))}")
+    # The reviews and the code sessions.
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        state = w.tmp / "state"
+        env = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": str(state),
+               "HOME": str(w.tmp)}
+
+        def feed(key, **over):
+            d = json.loads(json.dumps(base[key]))
+            d["session_id"] = "s-status"
+            for k, x in over.items():
+                if x is None:
+                    d.pop(k, None)
+                else:
+                    d[k] = x
+            subprocess.run([sys.executable, "-I", str(witness)], input=json.dumps(d),
+                           capture_output=True, text=True, env=env, timeout=30)
+
+        inp = lambda kind: {"description": "x", "prompt": "p", "subagent_type": kind}  # noqa: E731
+        feed("pre_agent", tool_use_id="u1", tool_input=inp(REVISER), agent_id=None,
+             agent_type=None)
+        feed("pre_agent", tool_use_id="u2", tool_input=inp(CRITIC), agent_id="r1",
+             agent_type=REVISER)
+        feed("post_agent_completed", tool_use_id="u2", tool_input=inp(CRITIC), agent_id="r1",
+             agent_type=REVISER, tool_response=dict(base["post_agent_completed"]["tool_response"],
+                                                    status="completed", agentId="c1"))
+        log = state / "framework-data-ai" / "revisioni" / "s-status.jsonl"
+        old = (datetime.now().astimezone() - timedelta(minutes=7)).isoformat(timespec="seconds")
+        with log.open("a") as f:
+            f.write(json.dumps({"t": old, "e": "start", "use": "u3", "by": "session",
+                                "kind": "critic"}) + "\n")
+        # The code sessions: CHG-002 with drafts and a run not ended, CHG-003 kept reviewed,
+        # and one of another exchange, not listed.
+        given = w.tmp / "brief-3.md"
+        given.write_text(_CODE_BRIEF)
+        w.run("--brief", str(given), ident="CHG-003")
+        _draft_run(w, "CHG-002", "--save", str(given))
+        place = _copy_place(w)
+        st = _copy_state(w)
+        began = (datetime.now().astimezone() - timedelta(minutes=12)).isoformat()
+        st["lancio"] = {"inizio": began, "tranche": [{"inizio": began, "fine": None}]}
+        (place / "stato.json").write_text(json.dumps(st))
+        elsewhere = Path("/elsewhere/_scambio/in-arrivo/CHG-777")
+        other = place.parent / hashlib.sha256(str(elsewhere).encode()).hexdigest()[:16]
+        other.mkdir()
+        (other / "stato.json").write_text(json.dumps({"elemento": "CHG-777",
+                                                      "cartella": str(elsewhere)}))
+        senv = {"XDG_STATE_HOME": str(state), "CLAUDE_CODE_SESSION_ID": "s-status"}
+        before = _tree_print(w.tmp)
+        rc, out = _work(w.docs.path, "status", env=senv)
+        lines = [x for x in out.splitlines() if x.startswith("- ")]
+        reviser = next((x for x in lines if "reviser running for" in x), "")
+        critic = next((x for x in lines if "critic running for" in x), "")
+        code2 = next((x for x in lines if "code session CHG-002" in x), "")
+        code3 = next((x for x in lines if "code session CHG-003" in x), "")
+        if rc or "critic passes finished: 1" not in reviser or "s-status" not in reviser \
+                or "CLAUDE_CODE_SESSION_ID" not in reviser \
+                or not re.search(r"critic running for [78] minutes", critic) \
+                or not re.search(r"run 1 started 1[23] minutes ago", code2) \
+                or "1 draft(s) kept" not in code2 or "brief reviewed" not in code3 \
+                or "CHG-777" in out:
+            problems.append(f"status with a reviser running and code sessions: exit {rc}, "
+                            f"{out[-1500:]!r}")
+        if _tree_written(before, _tree_print(w.tmp)):
+            problems.append(f"status wrote {_tree_written(before, _tree_print(w.tmp))}")
+        feed("post_agent_completed", tool_use_id="u1", tool_input=inp(REVISER), agent_id=None,
+             agent_type=None, tool_response=dict(base["post_agent_completed"]["tool_response"],
+                                                 status="completed", agentId="r1"))
+        rc, out = _work(w.docs.path, "status", "--json", env=senv)
+        got = json.loads(out[out.find("{"):]) if "{" in out else {}
+        if rc or any("reviser running" in x for x in got.get("reviews", [])) \
+                or not any("1 reviser(s), with 1 critic pass(es)" in x
+                           for x in got.get("reviews", [])):
+            problems.append(f"status --json once the reviser finished: exit {rc}, {got}")
+        rc, out = _work(w.docs.path, "status", env={"XDG_STATE_HOME": str(state),
+                                                     "CLAUDE_CODE_SESSION_ID": "",
+                                                     "CLAUDE_SESSION_ID": ""})
+        if rc or "newest log" not in out or "s-status" not in out:
+            problems.append(f"status with no session id: exit {rc}, {out[-600:]!r}")
+    # The join on this checkout, and its step; the remote unreachable.
+    since = getattr(_load(VALIDATE, "validate_for_status"), "AREA_LOCKS_SINCE", None)
+    with tempfile.TemporaryDirectory() as tmp:
+        origin, a, b = _p13_world(Path(tmp), since)
+        env = {"XDG_STATE_HOME": str(Path(tmp) / "state"), "CLAUDE_CODE_SESSION_ID": "s-join"}
+        _work(a, "join", "--who", "Owner", "p-ki-001")
+        one = a.parent / "docs--ricongiungimento-1"
+        _g(a, "remote", "set-url", "origin", str(Path(tmp) / "nowhere.git"))
+        rc, out = _work(one, "status", env=env)
+        _g(a, "remote", "set-url", "origin", str(origin))
+        if rc or not re.search(r"join work/ricongiungimento-1 --join 1, holding prodotto:p: open, "
+                               r"1 thread\(s\) merged \(work/p-ki-001\), not finished", out):
+            problems.append(f"status in a join's copy, the remote unreachable: exit {rc}, "
+                            f"{out[-900:]!r}")
+        _work(a, "join", "--who", "Owner", "--finish", "--join", "1", "--review", "full")
+        rc, out = _work(one, "status", env=env)
+        if rc or "finished and signed" not in out or "join --join 1 --merge" not in out:
+            problems.append(f"status in a join finished: exit {rc}, {out[-900:]!r}")
+        rc, out = _work(a, "status", env=env)
+        if rc or "join: none on this checkout (main)" not in out \
+                or "ricongiungimento-1 on prodotto:p" not in out:
+            problems.append(f"status in the main checkout: exit {rc}, {out[-900:]!r}")
+    return problems
+
+
 # --- 4.16.0 passo 14, P4-P6: il to-do, list e il digest con più ricongiungimenti, la hotfix per area ---
 
 
@@ -33150,7 +33674,7 @@ def _trigger_runner_plugin_dir():
     return problems
 
 
-@check("the framework's temporary folders carry its prefix, what they are for and their process, and the commands that write already -- work.py but for doctor, list and check, and migrate.py with --adopt or --apply -- sweep at their start those a day old whose process has ended, each worktree one held removed by git alone (4.16.1): never the diffs a join leaves for its review, a folder of a process still running or of a number no process has, one of the day, a link, what is not the framework's, another worktree of the repository whose folder is gone, nor anything in the commands that read or in the launched code session; contribution_ci makes its folder so named")
+@check("the framework's temporary folders carry its prefix, what they are for and their process, and the commands that write already -- work.py but for doctor, list, check and status, and migrate.py with --adopt or --apply -- sweep at their start those a day old whose process has ended, each worktree one held removed by git alone (4.16.1): never the diffs a join leaves for its review, a folder of a process still running or of a number no process has, one of the day, a link, what is not the framework's, another worktree of the repository whose folder is gone, nor anything in the commands that read or in the launched code session; contribution_ci makes its folder so named")
 def _temporary_folders_swept():
     problems = []
     for path in sorted([*(ROOT / "src").rglob("*.py"), *(ROOT / "skills").rglob("scripts/*.py"),
@@ -33172,7 +33696,7 @@ def _temporary_folders_swept():
     reads = {"validate.py": [str(VALIDATE), "--help"], "todo.py": [str(TODO), "--help"],
              "digest.py": [str(DIGEST), "--help"], "migrate.py reporting": [str(migrate), "--help"],
              **{f"work.py {c}": [str(WORK), "--root", nowhere, c]
-                for c in ("doctor", "list", "check")}}
+                for c in ("doctor", "list", "check", "status")}}
     swept = {f"join-{dead}-aaaa", f"migrate-{dead}-eeee"}
     runs = [(name, call, {}, swept) for name, call in writes.items()] \
         + [(name, call, {}, set()) for name, call in reads.items()] \
@@ -35061,6 +35585,298 @@ def _adoption_from_an_export_and_its_refusals():
                         "are proved")
     return problems
 
+
+@check("todo.py --product, repeatable, shows the to-do of the products named alone: their threads to take and open, the root's and the platform's whose products name one of them or every product, what waits of theirs, and a line counting the threads of the others with their products; --json and --summary filter the same way, a folder that is no product stops it, and without the option nothing changes")
+def _todo_by_product():
+    v = _load(VALIDATE, "validate_for_todo_by_product")
+    problems = []
+    for pin in (None, _below(v.PRODUCT_ROLES_SINCE)):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            origin = tmp / "origin.git"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                           env={**os.environ, **_WORK_ENV})
+            seed = _Repo(tmp / "seed")
+            if pin:
+                seed.write("framework.yaml", f'framework_version: "{pin}"\n')
+            else:
+                (seed.path / "framework.yaml").unlink(missing_ok=True)
+            seed.write(".framework/work.yaml",
+                       "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+            seed.write("products/a/OPEN.md", _register({
+                "OD-001": {"status": "open", "affects": "[products/a/A.md]"},
+                "KI-002": {"status": "open", "affects": "[products/a/B.md]"}}))
+            seed.write("products/b/OPEN.md", _register({
+                "OD-010": {"status": "open", "affects": "[products/b/A.md]"},
+                "KI-011": {"status": "open", "affects": "[products/b/B.md]"},
+                "KI-012": {"status": "open", "depends_on": "[KI-011]",
+                           "affects": "[products/b/C.md]"}}))
+            seed.write("products/c/OPEN.md", _register({
+                "OD-020": {"status": "open", "affects": "[products/c/A.md]"}}))
+            seed.write("OPEN.md", _register({
+                "OD-030": {"status": "open", "products": "[a]", "affects": "[products/a/R.md]"},
+                "OD-031": {"status": "open", "products": "[none]", "affects": "[AGENTS.md]"},
+                "OD-032": {"status": "open", "products": "[all]", "affects": "[GLOSSARY.md]"},
+                "OD-033": {"status": "open", "products": "[b]", "affects": "[products/b/R.md]"},
+                # With no anchors: out of the threads, listed to anchor at a join.
+                "OD-034": {"status": "open", "products": "[a]"},
+                "OD-035": {"status": "open", "products": "[b]"}},
+                products="[all]"))
+            # A change in draft of b's: listed to approve at a join.
+            seed.write("products/b/changes/CHG-001-x.md", _fm(
+                schema="framework/change-contract/v1", artifact_type="change-contract",
+                lifecycle="immutable", status="draft", id="CHG-001", products="[b]",
+                owners="[o]", created="2026-06-01") + "# CHG-001 title\n")
+            seed.write("platform/OPEN.md", _register({
+                "OD-040": {"status": "open", "products": "[a]", "affects": "[platform/P.md]"},
+                "KI-041": {"status": "open", "products": "[c]", "affects": "[platform/Q.md]"}},
+                products="[all]"))
+            seed.commit("base", "2026-06-01T09:00:00+02:00")
+            seed.git("remote", "add", "origin", str(origin))
+            seed.git("push", "-q", "origin", "main")
+            docs = tmp / "projects" / "docs"
+            docs.parent.mkdir()
+            subprocess.run(["git", "clone", "-q", str(origin), str(docs)], check=True,
+                           env={**os.environ, **_WORK_ENV})
+            for thread in ("a-ki-002", "b-ki-011"):
+                rc, out = _work(docs, "open", "--who", "Owner", "--thread", thread)
+                if rc:
+                    problems.append(f"pin {pin}: open --thread {thread}: exit {rc}: {out[-300:]!r}")
+
+            def todo(*args: str) -> tuple[int, str]:
+                r = subprocess.run([sys.executable, str(TODO), "--root", str(docs), *args],
+                                   capture_output=True, text=True,
+                                   env={**os.environ, **_WORK_ENV})
+                return r.returncode, r.stdout + r.stderr
+
+            def got(*args: str) -> dict:
+                rc, out = todo("--json", *args)
+                try:
+                    return json.loads(out)
+                except ValueError:
+                    problems.append(f"pin {pin}: todo.py --json {' '.join(args)} gave no JSON "
+                                    f"(exit {rc}): {out[-300:]!r}")
+                    return {}
+            names = lambda d: sorted(t["name"] for t in d.get("threads", []))
+            whole = got()
+            if names(whole) != ["a-od-001", "b-od-010", "c-od-020", "platform-ki-041",
+                                "platform-od-040", "radice-od-030", "radice-od-031",
+                                "radice-od-032", "radice-od-033"] \
+                    or sorted(whole.get("open", {})) != ["work/a-ki-002", "work/b-ki-011"] \
+                    or "products" in whole or "not_shown" in whole:
+                problems.append(f"pin {pin}: without --product the to-do is not the whole one: "
+                                f"{names(whole)}, open {sorted(whole.get('open', {}))}")
+            mine = got("--product", "a")
+            if names(mine) != ["a-od-001", "platform-od-040", "radice-od-030", "radice-od-032"]:
+                problems.append(f"pin {pin}: --product a shows the threads {names(mine)}: "
+                                "expected a's, and the root's and the platform's naming a or "
+                                "every product")
+            if whole.get("drafts") != ["CHG-001"] \
+                    or sorted(whole.get("unanchored") or []) != [["OD-034"], ["OD-035"]] \
+                    or mine.get("drafts") != [] or mine.get("unanchored") != [["OD-034"]]:
+                problems.append(f"pin {pin}: the drafts and the entries to anchor, whole "
+                                f"{whole.get('drafts')} {whole.get('unanchored')}, of a "
+                                f"{mine.get('drafts')} {mine.get('unanchored')}")
+            if sorted(mine.get("open", {})) != ["work/a-ki-002"] \
+                    or mine.get("waiting") != {} or mine.get("products") != ["a"] \
+                    or mine.get("not_shown") != {"threads": {"count": 5, "of": ["b", "c", "radice"]},
+                                                 "open": {"count": 1, "of": ["b"]}}:
+                problems.append(f"pin {pin}: --product a, open {sorted(mine.get('open', {}))}, "
+                                f"waiting {mine.get('waiting')}, products {mine.get('products')}, "
+                                f"not shown {mine.get('not_shown')}")
+            # Areas are given beside a thread only where the roles by product read them, as
+            # before: narrowing adds none.
+            if any(("areas" in t) != (pin is None) for t in mine.get("threads", [])):
+                problems.append(f"pin {pin}: --product changed whether a thread says its areas")
+            both = got("--product", "b", "--product", "c")
+            if names(both) != ["b-od-010", "c-od-020", "platform-ki-041", "radice-od-032",
+                               "radice-od-033"] or both.get("waiting") != {"b": 1} \
+                    or sorted(both.get("open", {})) != ["work/b-ki-011"] \
+                    or both.get("drafts") != ["CHG-001"] or both.get("unanchored") != [["OD-035"]]:
+                problems.append(f"pin {pin}: --product b --product c shows {names(both)}, "
+                                f"waiting {both.get('waiting')}, open {sorted(both.get('open', {}))}")
+            rc, page = todo("--product", "a")
+            to_take = page.partition("## Threads to take\n")[2].partition("\n## ")[0]
+            opened = page.partition("## Threads open\n")[2].partition("\n## ")[0]
+            if rc or "Products: a --" not in page \
+                    or "- 5 threads of other products not shown: b, c, radice" not in to_take \
+                    or "- 1 thread of other products not shown: b" not in opened \
+                    or "b-od-010" in page or "work/b-ki-011:" in page:
+                problems.append(f"pin {pin}: the page of --product a: exit {rc}, {page[-900:]!r}")
+            rc, short = todo("--summary", "--product", "a")
+            if rc or "to take: 5 threads of other products not shown: b, c, radice" not in short \
+                    or "open: 1 thread of other products not shown: b" not in short \
+                    or "b-od-010" in short or "work/b-ki-011" in short:
+                problems.append(f"pin {pin}: the summary of --product a: exit {rc}, {short!r}")
+            rc, out = todo("--product", "nowhere")
+            if rc != 2 or "products/<name>/" not in out or "a, b, c" not in out:
+                problems.append(f"pin {pin}: --product of a folder that is no product: exit {rc}, "
+                                f"{out[-300:]!r}")
+            rc, page_whole = todo()
+            if "Products:" in page_whole or "not shown" in page_whole:
+                problems.append(f"pin {pin}: without --product the page says what it does not "
+                                "show")
+    return problems
+
+@check("validate.py as text says the warnings of one code past three as one group -- the code, how many, the first three in full, and that --all prints them all --, the errors always whole; --all prints every warning on its line, and --json and the exit code are the same either way")
+def _validator_groups_warnings():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "framework.yaml").write_text(f"framework_version: {REGISTRY['version']}\n")
+        # Five living documents read long ago, LC002 each, and four whose lifecycle is wrong,
+        # FM002 each, an error.
+        for i in range(5):
+            _put(root, {f"products/p{i}/PBR.md": _brief(f"p{i}", "2020-01-01 09:00",
+                                                         created="2020-01-01 09:00")})
+        for i in range(4):
+            _put(root, {f"products/q{i}/PBR.md": _brief(f"q{i}", "2020-01-01 09:00",
+                                                         created="2020-01-01 09:00").replace(
+                "lifecycle: living", "lifecycle: sometimes", 1)})
+
+        def run(*args: str) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, str(VALIDATE), "--root", str(root), *args],
+                                  capture_output=True, text=True)
+        text, every, as_json = run(), run("--all"), run("--json")
+        try:
+            found = json.loads(as_json.stdout)["findings"]
+        except (ValueError, KeyError):
+            return [f"--json gave nothing readable: {as_json.stderr[-300:]!r}"]
+        codes = collections.Counter((f["level"], f["code"]) for f in found)
+        if codes[("warn", "LC002")] != 5 or codes[("error", "FM002")] != 4:
+            return [f"the fixture does not give five LC002 and four FM002: {dict(codes)}"]
+        lines = text.stdout.splitlines()
+        head = [l for l in lines if l.startswith("! [LC002] 5 warnings of this code")]
+        if len(head) != 1 or "`--all` prints them all" not in head[0] \
+                or sum(l.startswith("! [LC002] products/") for l in lines) != 3:
+            problems.append(f"the five LC002 are not one group with the first three: "
+                            f"{text.stdout[-900:]!r}")
+        if sum(l.startswith("x [FM002] products/") for l in lines) != 4 \
+                or any("[FM002]" in l and "of this code" in l for l in lines):
+            problems.append(f"the errors are grouped: {text.stdout[-900:]!r}")
+        all_lines = every.stdout.splitlines()
+        if sum(l.startswith("! [LC002] products/") for l in all_lines) != 5 \
+                or any("of this code" in l for l in all_lines):
+            problems.append(f"--all does not print every warning on its line: "
+                            f"{every.stdout[-900:]!r}")
+        if "Total: 4 errors | 6 warnings" not in text.stdout \
+                or "Total: 4 errors | 6 warnings" not in every.stdout:
+            problems.append("the total no longer counts every finding")
+        again = run("--json", "--all")
+        if again.stdout != as_json.stdout:
+            problems.append("--all changes the JSON")
+        if {text.returncode, every.returncode, as_json.returncode, again.returncode} != {1}:
+            problems.append(f"the exit codes differ: text {text.returncode}, --all "
+                            f"{every.returncode}, --json {as_json.returncode}")
+    return problems
+
+# What `--help` says of a command before its options (4.20.0): what it does, a line starting
+# `Writes:`, one starting `Then:`, in at most this many lines.
+HELP_LINES = 10
+
+
+def _help_said(argv: list[str]) -> tuple[list[str], str]:
+    """The lines `--help` prints between its usage and its options, and the whole text."""
+    r = subprocess.run([sys.executable, *argv, "--help"], capture_output=True, text=True,
+                       env={**os.environ, "COLUMNS": "100"},
+                       cwd=os.environ.get("TMPDIR") or tempfile.gettempdir())
+    parts = r.stdout.split("\n\n")
+    if r.returncode or len(parts) < 3 or not parts[2].lstrip().split("\n")[0].endswith(":"):
+        return [], r.stdout + r.stderr
+    return parts[1].strip("\n").split("\n"), r.stdout
+
+
+@check("--help says what a command does, a line starting Writes: and one starting Then:, in at most ten lines before its options: every subcommand of work.py and of consult.py, the two commands of exchange.py, and todo.py, attest.py, migrate.py and digest.py whole")
+def _help_says_what_writes_then():
+    problems = []
+    consult = ROOT / "skills" / "consult" / "scripts" / "consult.py"
+    calls: dict[str, list[str]] = {}
+    for script in (WORK, consult):
+        r = subprocess.run([sys.executable, str(script), "--help"], capture_output=True,
+                           text=True, cwd=os.environ.get("TMPDIR") or tempfile.gettempdir())
+        found = re.search(r"\{([a-z,-]+)\}", r.stdout)
+        if not found:
+            problems.append(f"{script.name} --help lists no subcommands: {r.stdout[-300:]!r}")
+            continue
+        for name in found.group(1).split(","):
+            calls[f"{script.name} {name}"] = [str(script), name]
+    if len([c for c in calls if c.startswith("work.py ")]) < 13 \
+            or len([c for c in calls if c.startswith("consult.py ")]) < 11:
+        problems.append(f"fewer subcommands than the scripts have: {sorted(calls)}")
+    calls.update({"exchange.py": [str(EXCHANGE)], "todo.py": [str(TODO)],
+                  "attest.py": [str(ROOT / "skills" / "audit" / "scripts" / "attest.py")],
+                  "migrate.py": [str(ROOT / "skills" / "audit" / "scripts" / "migrate.py")],
+                  "digest.py": [str(DIGEST)]})
+    for name, argv in sorted(calls.items()):
+        lines, out = _help_said(argv)
+        if not lines:
+            problems.append(f"{name} --help has no text of its own before its options: "
+                            f"{out[-300:]!r}")
+            continue
+        if len(lines) > HELP_LINES or not any(l.startswith("Writes: ") for l in lines) \
+                or not any(l.startswith("Then: ") for l in lines) \
+                or lines[0].startswith(("Writes:", "Then:")):
+            problems.append(f"{name} --help says, in {len(lines)} lines: {lines}")
+    # The two commands of exchange.py share its one `--help`: each is named there.
+    lines, _ = _help_said([str(EXCHANGE)])
+    for command in ("integrate <ID>", "code <ID>"):
+        if not any(command in l for l in lines):
+            problems.append(f"exchange.py --help does not say what `{command}` does")
+    return problems
+
+@check("the timing of gate G-V does not rot: tests/timing/large_project.py builds a small invented project in the additive mode -- its documents, its products, a register of the lines asked, threads on branches, claimed and ready -- and measure.py times validate.py, todo.py, work.py list and work.py join up to its rehearsal on it, offline, every command ending well and gh never called; with --limit a step past it is stopped and said so, the rehearsal not run, and the exit is 1")
+def _timing_gate_runs():
+    timing = ROOT / "tests" / "timing"
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        dest = Path(tmp) / "project"
+        r = subprocess.run([sys.executable, str(timing / "large_project.py"), str(dest),
+                            "--documents", "20", "--products", "2", "--register-lines", "200",
+                            "--threads", "3"], capture_output=True, text=True,
+                           env={**os.environ, **_WORK_ENV})
+        if r.returncode:
+            return [f"large_project.py: exit {r.returncode}: {(r.stdout + r.stderr)[-600:]!r}"]
+        r = subprocess.run([sys.executable, str(timing / "measure.py"), str(dest), "--json"],
+                           capture_output=True, text=True, env={**os.environ, **_WORK_ENV})
+        try:
+            got = json.loads(r.stdout)
+        except ValueError:
+            return [f"measure.py gave no JSON (exit {r.returncode}): {r.stderr[-600:]!r}"]
+        steps = {x["command"]: x for x in got.get("steps", [])}
+        want = ["validate.py", "todo.py", "work.py list", "work.py join (open, merge)",
+                "work.py check (the rehearsal)"]
+        if list(steps) != want or any(x["exit"] != 0 or not isinstance(x["seconds"], float)
+                                      for x in steps.values()) or r.returncode:
+            problems.append(f"measure.py, exit {r.returncode}: {got.get('steps')}")
+        if got.get("facts") != {"documents": 20, "longest_register_lines": 200,
+                                "threads_open": 3, "threads_merged": 3, "gh_calls": 0}:
+            problems.append(f"what the build is, read back: {got.get('facts')}")
+        # A limit no command meets: each step stopped, and what the join merged read from git.
+        dest = Path(tmp) / "stopped"
+        r = subprocess.run([sys.executable, str(timing / "large_project.py"), str(dest),
+                            "--documents", "20", "--products", "2", "--register-lines", "200",
+                            "--threads", "3"], capture_output=True, text=True,
+                           env={**os.environ, **_WORK_ENV})
+        if r.returncode:
+            return problems + [f"large_project.py, again: exit {r.returncode}"]
+        r = subprocess.run([sys.executable, str(timing / "measure.py"), str(dest), "--json",
+                            "--limit", "0.01"], capture_output=True, text=True,
+                           env={**os.environ, **_WORK_ENV})
+        try:
+            got = json.loads(r.stdout)
+        except ValueError:
+            return problems + [f"measure.py --limit gave no JSON (exit {r.returncode}): "
+                               f"{r.stderr[-600:]!r}"]
+        steps = got.get("steps", [])
+        if r.returncode != 1 or [x["command"] for x in steps] != want \
+                or any(not str(x.get("stopped", "")).startswith("over the limit of 0.01")
+                       or x["exit"] is not None for x in steps[:4]) \
+                or steps[4].get("stopped") != "not run: the join gave no worktree" \
+                or got.get("facts", {}).get("threads_merged") != 0 \
+                or got.get("facts", {}).get("threads_said_before_the_stop") != 0:
+            problems.append(f"measure.py --limit 0.01, exit {r.returncode}: {steps} "
+                            f"{got.get('facts')}")
+    return problems
 
 print()
 if failures:

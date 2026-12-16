@@ -78,7 +78,7 @@ project included.
 -- a worktree detached to run the validator on a branch, the files of a commit -- and remove each
 when they are done with it; one interrupted leaves them. From the plugin's 4.16.1 each is named
 `framework-data-ai-<what>-<process>-<random>`, and the commands that write already -- `work.py` but
-for `doctor`, `list` and `check`, and `migrate.py` with `--adopt` or `--apply` -- remove at their
+for `doctor`, `list`, `check` and `status`, and `migrate.py` with `--adopt` or `--apply` -- remove at their
 start those a day old whose process has ended, a worktree one held removed first by `git worktree
 remove --force` on that worktree alone, which leaves every other record of its repository as it is;
 never those of `join-commits`, the diffs a join leaves for its review, nor a link, nor another
@@ -207,7 +207,8 @@ one line, with the reason. The summary is computed by the plugin's `todo.py`; a 
 checkout at another version may compute the whole to-do differently.
 
 **The review witness** (`hooks/witness.py`, from the plugin's 4.19.0: `PostToolUse` of `Agent` and
-of `SubagentHandback`, `PreToolUse` of `SubagentHandback`, `SubagentStop` and `Stop`). That the
+of `SubagentHandback`, `PreToolUse` of `SubagentHandback`, `SubagentStop` and `Stop`; from the
+plugin's 4.20.0 `PreToolUse` of `Agent` too). That the
 critic ran was said by the reviser alone, the agent whose work it checks, in a log it writes
 itself; the witness keeps it outside the model. Every launch of `framework-data-ai:critic`, of
 `framework-data-ai:reviser`, or of an agent whose prompt names `agents/critic.md` -- the fallback
@@ -227,15 +228,21 @@ would leave the critic unlaunched --, and holds that nobody answers before their
   session ended before its reviser: a turn more, not a hold, since its next end goes through;
 - whoever launched a reviser, or a critic, in the foreground reads with the result a line that
   nobody's model wrote: how many passes of the critic finished for that reviser, and, with none,
-  that its answer is not a reviewed one.
+  that its answer is not a reviewed one;
+- from the plugin's 4.20.0 the start of each of those launches is a line of the log too, `start`,
+  written before the agent runs, with the hour: of a reviser in the foreground nothing else is
+  written until it ends, and from its start `work.py status` says it running, for how many
+  minutes, with the passes of the critic finished for it. The start refuses nothing and prints
+  nothing; a launch that never came back -- refused, interrupted -- stays a start with no end,
+  which `status` says running, with its hour.
 
 A launch seen twice -- two copies of the plugin -- counts once, by its `tool_use_id`. Where the
 log cannot be written it says so on stderr and stops nobody, since an empty log would read as a
 reviser with no pass; an input it cannot read, or an error of its own, lets everything through. It
 runs no git and no network and reads nothing of the repository, with the standard library alone,
-isolated (`python3 -I`): up to four short processes for each launch of an agent -- the launch,
-the handback before and after, the stop --, twice as many with two copies of the plugin, and one
-at the end of each turn. Nothing removes the files of `revisioni/`: one per session, a few lines
+isolated (`python3 -I`): up to five short processes for each launch of an agent -- its start,
+the launch, the handback before and after, the stop --, twice as many with two copies of the
+plugin, and one at the end of each turn. Nothing removes the files of `revisioni/`: one per session, a few lines
 each, they are kept. It does not check that the critic's text has its fixed shape, whose closing line
 has no fixed words. It holds at every pin, as the guard does: it is a tool, not a rule of a
 document, and it changes the outcome of no check of the validator. Outside Claude Code the same

@@ -120,10 +120,15 @@
    product alone, so that no other product waits for it, and whoever holds `join` on that
    product opens it. With no declaration it holds every area, the single lock, and wants `join`
    for the repository: so for the roles,
-   `.framework/work.yaml` and an adoption, which declare nothing. `--widen <area>` reads
+   `.framework/work.yaml` and an adoption, which declare nothing. From 4.20.0 pinned on the main
+   line, or no version that reads, what is under `.framework/` and `.github/` but `work.yaml`, the
+   root's annotations and the root's policy -- `consult.yaml`, the workflows -- is the configuration,
+   `--widen configurazione`, which a join holds beside the joins of the products, as it holds
+   `radice`. `--widen <area>` reads
    `prodotto:<folder>` -- a name a manifest declares read as its folder; a folder the main line
    does not have taken all the same, and said: a product born on the branch --, `piattaforma`,
-   `radice`, `codice:<repository-id>` and `tutto`, and refuses anything else, listing them. A
+   `radice`, from 4.20.0 pinned `configurazione`, `codice:<repository-id>` and `tutto`, and
+   refuses anything else, listing them -- `configurazione` too, below that pin. A
    declaration short of what the join writes stops it at `--finish` (*a join grown past its
    areas*, below).
 2. **The texts**, in the join's worktree, and no act of decision. Anchor every entry the to-do

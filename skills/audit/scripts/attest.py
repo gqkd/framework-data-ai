@@ -673,8 +673,14 @@ def attest_all(start: Path, code: str) -> int:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Attest a reading of a living document",
-                                 allow_abbrev=False)
+    # What it does, writes and leaves next, in `--help` (4.20.0): at most ten lines.
+    ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 allow_abbrev=False, description="""\
+Attests a reading of a living document, as the person who read it: the instant, and one sentence
+of what the reading covered. A run proposes (--propose, --list); the person attests (--all).
+Writes: last_review and review_scope of the document; --commit, --all, a commit of the
+attestations alone; --propose keeps the sentence in this copy, and writes no stamp.
+Then: commit the attestations on their own, `--commit`, after the content's commit; push.""")
     ap.add_argument("--root", default=".", type=Path,
                     help="the project being attested, not the framework")
     ap.add_argument("document", type=Path, nargs="?",

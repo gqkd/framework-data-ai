@@ -19,6 +19,11 @@ critic.
   reviser, how many passes of the critic finished for it.
 - `PostToolUse` of `SubagentHandback`, and `SubagentStop`: the agent that hands back its report,
   or stops, has finished; a pass running becomes a pass finished.
+- `PreToolUse` of `Agent`, from the plugin's 4.20.0: the start of a launch it watches, the same
+  matching as the line of the launch, a line of its own, `start`, with the hour, its
+  `tool_use_id`, who launched it and what. Of a reviser in the foreground nothing else is written
+  until it has finished; from the start `work.py status` says it running, and for how long. It
+  refuses nothing and says nothing: no output, whatever the log.
 - `PreToolUse` of `SubagentHandback`, and `SubagentStop`, of the reviser: if a critic it launched
   is still running, it is sent back to wait for the report; if no pass of its own finished and the
   first line of its answer does not begin with `nessun critico` -- the fixed sign
@@ -126,9 +131,11 @@ def kind_of(tool_input: object) -> str | None:
 
 
 class Log:
-    """What the lines of a session's log say, read once."""
+    """What the lines of a session's log say, read once. `starts`, the start of each launch by its
+    `tool_use_id` (4.20.0), read by `work.py status` alone: the rules below read the launches."""
 
     def __init__(self, records: list[dict]):
+        self.starts: dict[str, dict] = {}
         self.launches: dict[str, dict] = {}
         self.done: set[str] = set()
         self.sent: set[tuple[str, str]] = set()
@@ -138,6 +145,9 @@ class Log:
             if e == "launch" and isinstance(rec.get("use"), str) \
                     and rec["use"] not in self.launches:
                 self.launches[rec["use"]] = rec
+            elif e == "start" and isinstance(rec.get("use"), str) \
+                    and rec["use"] not in self.starts:
+                self.starts[rec["use"]] = rec
             elif e == "done" and isinstance(rec.get("agent"), str):
                 self.done.add(rec["agent"])
             elif e == "sent_back":
@@ -196,6 +206,22 @@ def reviser_check(path: Path | None, log: Log, reviser: str, answer: object) -> 
     return (f"{PREFIX}no pass of the critic you launched has finished. Launch "
             "framework-data-ai:critic and wait for its report, or begin the first line of your "
             f"answer with `{SIGN}` and say why you launched none.")
+
+
+def on_pre_agent(data: dict, path: Path | None) -> None:
+    """The start of a launch the witness watches, written before the agent runs: never a refusal,
+    never an output. Once per `tool_use_id`, as the launch."""
+    kind = kind_of(data.get("tool_input"))
+    use = data.get("tool_use_id")
+    if kind is None or not isinstance(use, str) or path is None:
+        return None
+    if use in Log(read(path)).starts:
+        return None
+    tool_input = data.get("tool_input")
+    caller = data.get("agent_id") if isinstance(data.get("agent_id"), str) else "session"
+    append(path, {"e": "start", "use": use, "by": caller, "by_type": data.get("agent_type"),
+                  "kind": kind, "background": bool(tool_input.get("run_in_background"))})
+    return None
 
 
 def on_post_agent(data: dict, path: Path | None) -> dict | None:
@@ -298,7 +324,9 @@ def main() -> int:
         event = data.get("hook_event_name")
         tool = data.get("tool_name")
         path = log_path(data.get("session_id"))
-        if event == "PostToolUse" and tool == "Agent":
+        if event == "PreToolUse" and tool == "Agent":
+            out = on_pre_agent(data, path)
+        elif event == "PostToolUse" and tool == "Agent":
             out = on_post_agent(data, path)
         elif event == "PreToolUse" and tool == "SubagentHandback":
             out = on_handback(data, path, before=True)

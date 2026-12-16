@@ -12,7 +12,7 @@ case say so. Without it the path collapses to `/skills/audit/scripts/validate.py
 shell reports `command not found`, which names neither of the two things that went wrong.
 
 `--root` is the project being checked, not the framework. `--json` when you are going to
-process the output, plain when a person is going to read it. Three more flags matter:
+process the output, plain when a person is going to read it. Four more flags matter:
 
 - `--emit-index` regenerates `decisions/INDEX.md`, `TRACEABILITY.md`, each
   `products/<p>/product.index.yaml`, and the `§5` region inside the root `OPEN.md`
@@ -20,6 +20,9 @@ process the output, plain when a person is going to read it. Three more flags ma
 - `--delivery <folder>`, from the plugin's 4.17.0, prints only the findings on one delivery
   folder of the exchange, `in-arrivo/<ID>/`, and on the exchange as a whole: what a launched
   code session runs before it delivers
+- `--all`, from the plugin's 4.20.0: as text, the warnings of one code past three are printed
+  as one group -- the code, how many, the first three in full --; `--all` prints every one.
+  Errors and notes are always whole, and `--json` and the exit code do not change
 
 Three more supply a context the repository does not contain, and without them the checks
 that need it stay quiet: `--pr-text` and `--pr-text-file` for what a change set says it is

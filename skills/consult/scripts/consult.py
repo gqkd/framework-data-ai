@@ -671,6 +671,68 @@ def line_to_paste(argv: list[str], root: Path, draft: bytes | None) -> str:
     return f"{line} <<'{mark}'\n{text.rstrip(chr(10))}\n{mark}"
 
 
+# What each step does, what it writes and what comes after, in its `--help` (4.20.0): read there,
+# never in this source. At most ten lines each, one starting `Writes:` and one `Then:`. `--line`
+# on any of them prints the line to paste instead of running it.
+STEPS_SAID = {
+    "setup": """\
+Once on each machine: says where the team's site is checked out, and the secret and the variables
+its commands want.
+Writes: consult.yaml in the clone's own folder (the tracker's local folder); nothing committed.
+Then: `show`, and `trust` once the person has read the commands.""",
+    "guide": """\
+Prints where the team's questionnaire format is written on this machine: the file a draft
+follows.
+Writes: nothing.
+Then: write the draft in that format, and `print` it.""",
+    "show": """\
+Prints every command of the team as it would run here, and whether this machine confirmed them as
+the main line has them.
+Writes: nothing.
+Then: `trust`, once the person has read them.""",
+    "trust": """\
+Confirms the team's commands on this machine, as the main line has them: a command changed since
+refuses every step that runs it until it is shown and confirmed again.
+Writes: the hash of the team's entry in trust.json, in the clone's own folder.
+Then: `guide`, and `print` the draft.""",
+    "print": """\
+Stores the draft read from stdin and runs the site's print on it: what the person sees is what
+`publish` will put online, and nothing else.
+Writes: the draft, its sha256 and the wait the round will write, in the round's folder of the
+clone's own folder; the site's command writes what it writes.
+Then: show the print to the person, and `publish` on their yes to that print; a change is a new
+`print`.""",
+    "publish": """\
+On the person's yes to the print: publishes the very draft printed, prepares the invitations and
+writes the wait. A step done is not done again; --published says it was finished by hand.
+Writes: through the site's commands, the questionnaire online and the invitations; the wait, by
+`digest.py --wait-add`, committed and pushed in the digest's store; the round's state.
+Then: the person sends the invitations; `status` while the answers come.""",
+    "status": """\
+Runs the site's status of the round, as the site gives it, and tells the tracker where one is
+declared.
+Writes: nothing here; the site's command writes what it writes.
+Then: `read` once the answers are in.""",
+    "read": """\
+Runs the site's read of the round: the answers, as the site gives them.
+Writes: nothing here; the site's command writes what it writes.
+Then: bring the answers into the documentation (`ING`, the decision), and `summary`.""",
+    "summary": """\
+Runs the site's summary of the round, which refuses a round that is not ready.
+Writes: nothing here; the site's command writes what it writes.
+Then: the person sends the summary, then `register`.""",
+    "register": """\
+After the person sent the summary: registers it on the site and resolves the round's wait.
+Writes: through the site's command, the summary registered; the wait resolved by `digest.py
+--wait-resolve`, committed and pushed in the digest's store; the round's state.
+Then: `close` each answer once it is brought into the documentation.""",
+    "close": """\
+Closes one answer, --issue, once it is brought into the documentation.
+Writes: through the site's command, the answer closed; the round's state.
+Then: the next answer, or nothing: the round is done when every answer is closed.""",
+}
+
+
 def parser() -> argparse.ArgumentParser:
     ap = argparse.ArgumentParser(description="A round of questions to a team outside the project.")
     ap.add_argument("--root", type=Path, default=Path("."), help="the documentation's checkout")
@@ -720,6 +782,10 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("close", help="close an answer brought into the documentation")
     round_args(p)
     p.add_argument("--issue", required=True)
+    # Each step's `--help` says what it does, what it writes and what comes after, as written.
+    for name, step in sub.choices.items():
+        step.description = STEPS_SAID[name]
+        step.formatter_class = argparse.RawDescriptionHelpFormatter
     return ap
 
 

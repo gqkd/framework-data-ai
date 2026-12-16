@@ -72,7 +72,7 @@ line as the remote has it now -- a stale `origin/main` passes what the real one 
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/work.py" --root <project> list   # fetches
-python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/validate.py" --root <project> --base origin/main
+python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/validate.py" --root <project> --base origin/main --all
 ```
 
 `BR001` is a number this branch created that the main line has too: renumber this branch's, with a

@@ -1,0 +1,260 @@
+#!/usr/bin/env python3
+"""Build a large project in the additive mode, invented, for timing the commands (gate G-V).
+
+    python3 tests/timing/large_project.py <dest> [--documents 2000] [--products 4]
+                                                 [--register-lines 10000] [--threads 40]
+
+THE SIZES ARE ROUND AND INVENTED: parameters of this generator, not the measures of any project.
+The defaults are the gate's -- 2,000 documents across 4 products, one open register of 10,000
+lines, 40 threads, each with its branch on the remote, claimed and ready for a join. The selfcheck
+builds a small one (`--documents 20 --products 2 --register-lines 200 --threads 3`) and times it,
+so that this script and `measure.py` beside it do not rot; the timing itself is not a check.
+
+WHAT IT BUILDS, under `<dest>`, which it empties first:
+
+    remote.git      the remote, a bare repository: no network
+    docs            a clone of it, where `measure.py` runs the commands
+    builder         the clone that claimed the threads and committed on their branches
+    _scambio        the exchange both clones declare, empty
+
+The documents: for each product `product.yaml`, `PBR.md`, `OPEN.md` and, one in ten documents,
+living data contracts spread over the products; the root's `OPEN.md`, the union of the registers
+written by `validate.py --emit-index`; and `decisions/`, a decision for each open decision the
+registers hold as decided -- the rest of the documents. The first product's register is the long
+one, exactly `--register-lines` lines: its decided entries, each in its map and under its heading,
+then a padding paragraph for the lines a whole entry would overflow. Every thread is an open known
+issue of one product, round robin, anchored on its own entry, so that each is a thread of its own,
+claimed as `work.py open --thread` claims it -- the annotated tag `claim/<ID>` with `work.py`'s own
+message, on the main line, and the branch named after the thread --, a commit on its branch writing
+it `decided`, and one atomic push for all of them makes them ready. Not `open` itself, which
+computes the whole to-do each time and made the build of the gate last hours; `measure.py` counts
+the threads the to-do reads open, which says the claims read as `open`'s. Nothing here names a
+real project, company or person.
+
+Why `tests/` and not `evals/fixtures/generators/`: those build what a skill is evaluated on, by a
+model, and `evals/fixtures/make.py` builds them all; this builds what a stopwatch reads, with
+the framework's own commands, and none of it is a case for a model.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import re
+import shutil
+import subprocess
+import sys
+from datetime import date, datetime, time, timedelta
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+SCRIPTS = ROOT / "skills" / "audit" / "scripts"
+# The version pinned, read from the registry, never written here as a number.
+VERSION = re.search(r'^version:\s*["\']?([\d.]+)', (ROOT / "schemas" / "artifact-types.yaml")
+                    .read_text(encoding="utf-8"), re.M).group(1)
+NAMES = ["alfa", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"]
+PEOPLE = ("Owner", "Junior")
+# Git in this build: its own identity, and none of the person's configuration.
+ENV = {**os.environ, "GIT_AUTHOR_NAME": "builder", "GIT_AUTHOR_EMAIL": "builder@example.com",
+       "GIT_COMMITTER_NAME": "builder", "GIT_COMMITTER_EMAIL": "builder@example.com",
+       "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+# Every stamp a little before the build, inside the window of staleness, one after another.
+FIRST = datetime.combine(date.today() - timedelta(days=20), time(9, 0))
+
+
+def stamp(n: int) -> str:
+    return (FIRST + timedelta(minutes=n)).strftime("%Y-%m-%d %H:%M")
+
+
+def fm(**kw) -> str:
+    return "---\n" + "\n".join(f"{k}: {v}" for k, v in kw.items()) + "\n---\n\n"
+
+
+def run(*args: str, cwd: Path | None = None) -> str:
+    r = subprocess.run(list(args), cwd=cwd, env=ENV, capture_output=True, text=True)
+    if r.returncode:
+        sys.exit(f"{' '.join(args[:4])} ... failed (exit {r.returncode}):\n{r.stdout[-2000:]}"
+                 f"\n{r.stderr[-2000:]}")
+    return r.stdout
+
+
+def register(product: str, decided: list[tuple[str, str]], issues: list[str],
+             lines: int | None = None) -> str:
+    """An open register of one product: its decided entries, closed by their decisions, and the
+    open known issues the threads take, each anchored on its own entry. With `lines`, padded to
+    exactly that many lines."""
+    rows = []
+    body = ["# Open decisions and known issues", "", "# §1 · Open known issues", ""]
+    # The open issues spread among the decided ones, so that the commits of the threads, each on
+    # its own entry, never touch neighbouring lines.
+    step = max(1, len(decided) // (len(issues) + 1))
+    order: list[tuple[str, str | None]] = []
+    pending = list(issues)
+    for i, (od, dec) in enumerate(decided):
+        if pending and i and i % step == 0:
+            order.append((pending.pop(0), None))
+        order.append((od, dec))
+    order += [(ki, None) for ki in pending]
+    for ident, dec in order:
+        if dec is None:
+            rows += [f"  {ident}:", "    status: open", "    cost_to_reverse: low",
+                     "    default_in_force: as it works today",
+                     f"    affects: [products/{product}/OPEN.md#{ident}]"]
+        else:
+            rows += [f"  {ident}:", "    status: decided", "    cost_to_reverse: low",
+                     "    default_in_force: as it works today", f"    closed_by: {dec}"]
+    for ki in issues:
+        body += [f"### {ki} · A known issue of {product}", "",
+                 f"- **Issue:** {ki} behaves otherwise than its contract says.", ""]
+    body += ["# §4 · Decided, moved out", ""]
+    for od, dec in decided:
+        body += [f"### {od} · A choice of {product}", "", f"Decided by {dec}.", ""]
+    head = fm(schema="framework/open-register/v1", artifact_type="open-register",
+              lifecycle="living", status="active", products=f"[{product}]", owners="[Owner]",
+              created=stamp(0), last_review=stamp(1), entries="\n" + "\n".join(rows))
+    text = head + "\n".join(body) + "\n"
+    if lines is not None:
+        have = text.count("\n")
+        if have > lines:
+            sys.exit(f"the register of {product} takes {have} lines, over {lines}")
+        if have < lines:
+            pad = ["# Notes", ""] if lines - have >= 3 else []
+            pad += ["A line of the register, kept for the measure."] * (lines - have - len(pad))
+            text += "\n".join(pad) + "\n"
+    return text
+
+
+def build(dest: Path, documents: int, products: int, register_lines: int, threads: int) -> dict:
+    if not 1 <= products <= len(NAMES):
+        sys.exit(f"--products between 1 and {len(NAMES)}")
+    names = NAMES[:products]
+    base = 3 * products + 1                     # manifest, brief, register; the root's register
+    contracts = documents // 10
+    decisions = documents - base - contracts
+    if decisions < 0:
+        sys.exit(f"--documents {documents}: at least {base + contracts} for {products} products")
+    if dest.exists():
+        shutil.rmtree(dest)
+    seed = dest / "seed"
+    seed.mkdir(parents=True)
+    for folder in ("in-arrivo", "integrati"):
+        (dest / "_scambio" / folder).mkdir(parents=True)
+    files: dict[str, str] = {
+        "framework.yaml": f"framework_version: {VERSION}\n",
+        ".framework/work.yaml": f"mode: additive\npeople: [{', '.join(PEOPLE)}]\n"
+                                f"admins: [{PEOPLE[0]}]\n",
+        # The exchange beside the clones, as on a machine where sessions hand each other work.
+        ".framework/sessions.yaml": "exchange: ../_scambio\n",
+        "OPEN.md": fm(schema="framework/open-register/v1", artifact_type="open-register",
+                      lifecycle="living", status="active", products=f"[{', '.join(names)}]",
+                      owners="[Owner]", created=stamp(0), last_review=stamp(2))
+        + "# Open decisions and known issues\n\n# §3 · Parking lot\n\n- Nothing qualified yet.\n\n"
+          "# §5 · Everything open, by product\n\n<!-- generated: open-union -->\n"
+          "<!-- /generated -->\n",
+    }
+    n = 3
+    for p in names:
+        files[f"products/{p}/product.yaml"] = (
+            f"schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+            f"lifecycle: living\nstatus: active\nproducts: [{p}]\nname: {p.capitalize()}\n"
+            f"one_liner: An invented product, for the measure.\nowners: [Owner]\n"
+            f"created: {stamp(0)}\nlast_review: {stamp(n)}\nstage:\n  block: C\n  phase: RUN\n")
+        files[f"products/{p}/PBR.md"] = fm(
+            schema="framework/product-brief/v1", artifact_type="product-brief",
+            lifecycle="living", status="active", products=f"[{p}]", owners="[Owner]",
+            created=stamp(0), last_review=stamp(n + 1)) + (
+            f"# {p.capitalize()} · product brief\n\n{p.capitalize()} is invented, for the "
+            "measure of the commands.\n")
+        n += 2
+    for i in range(1, contracts + 1):
+        p = names[(i - 1) % products]
+        files[f"products/{p}/contracts/DC-{i:03d}-contract-{i:03d}.md"] = fm(
+            schema="framework/data-contract/v1", artifact_type="data-contract",
+            lifecycle="living", status="active", id=f"DC-{i:03d}", version="1.0.0",
+            products=f"[{p}]", consumers=f"[{p}]", owners="[Owner]", created=stamp(0),
+            last_review=stamp(n), classification="internal") + (
+            f"# DC-{i:03d} · Data contract: dataset {i}\n\n## Schema\n\n"
+            "| Field | Type | Nullable | Key | PII | Semantics |\n|---|---|---|---|---|---|\n"
+            "| id | string | no | PK | no | the row |\n\n## Guarantees\n\n"
+            "| Guarantee | Value | How it is verified |\n|---|---|---|\n"
+            "| Freshness | one day | a scheduled check |\n")
+        n += 1
+    # The open known issues, one for each thread, round robin over the products.
+    issues: dict[str, list[str]] = {p: [] for p in names}
+    for t in range(1, threads + 1):
+        issues[names[(t - 1) % products]].append(f"KI-{t:04d}")
+    # The decided entries: the first product's as many as its register holds in its lines,
+    # the rest round robin over the others -- or all its own, with one product.
+    per_entry, first = 9, names[0]
+    room = register_lines - len(register(first, [], issues[first]).splitlines())
+    own = max(0, min(decisions, room // per_entry)) if products > 1 else decisions
+    decided: dict[str, list[tuple[str, str]]] = {p: [] for p in names}
+    for d in range(1, decisions + 1):
+        p = first if d <= own else names[1 + (d - own - 1) % (products - 1)]
+        decided[p].append((f"OD-{d:04d}", f"DEC-{d:04d}"))
+        files[f"decisions/DEC-{d:04d}-choice-{d:04d}.md"] = fm(
+            schema="framework/decision-record/v1", artifact_type="decision-record",
+            lifecycle="immutable", status="accepted", id=f"DEC-{d:04d}", scope="product",
+            products=f"[{p}]", owners="[Owner]", approvers="[Owner]",
+            created=(FIRST.date() - timedelta(days=1)).isoformat(),
+            derives_from=f"[OD-{d:04d}]", leaves_open="[]") + (
+            f"# DEC-{d:04d} · A choice of {p}\n\nThe choice {d}, invented for the measure.\n")
+    for p in names:
+        files[f"products/{p}/OPEN.md"] = register(
+            p, decided[p], issues[p], register_lines if p == first else None)
+    for rel, text in files.items():
+        path = seed / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    run(sys.executable, str(SCRIPTS / "validate.py"), "--root", str(seed), "--emit-index",
+        "--json")
+    run("git", "init", "-q", "-b", "main", cwd=seed)
+    run("git", "add", "-A", cwd=seed)
+    run("git", "commit", "-q", "-m", "the project, invented for the measure", cwd=seed)
+    remote = dest / "remote.git"
+    run("git", "init", "-q", "--bare", "-b", "main", str(remote))
+    run("git", "push", "-q", str(remote), "main", cwd=seed)
+    shutil.rmtree(seed)
+    builder = dest / "builder"
+    run("git", "clone", "-q", str(remote), str(builder))
+    sys.path.insert(0, str(SCRIPTS))
+    import work as W            # noqa: E402  (its claim's message, written as `open` writes it)
+    for t in range(1, threads + 1):
+        p, ki = names[(t - 1) % products], f"KI-{t:04d}"
+        branch = f"work/{p}-ki-{t:04d}"
+        run("git", "tag", "-a", f"claim/{ki}", "-m", W.message(PEOPLE[0], branch, f"claim {ki}"),
+            "origin/main", cwd=builder)
+        run("git", "checkout", "-q", "-b", branch, "origin/main", cwd=builder)
+        reg = builder / "products" / p / "OPEN.md"
+        text = reg.read_text(encoding="utf-8")
+        old = f"  {ki}:\n    status: open\n"
+        if text.count(old) != 1:
+            sys.exit(f"{ki} not found once in {reg}")
+        reg.write_text(text.replace(old, f"  {ki}:\n    status: decided\n"), encoding="utf-8")
+        run("git", "commit", "-q", "-am", f"{ki} decided", cwd=builder)
+        run("git", "checkout", "-q", "main", cwd=builder)
+    if threads:
+        run("git", "push", "-q", "--atomic", "origin", "refs/heads/work/*:refs/heads/work/*",
+            "refs/tags/claim/*:refs/tags/claim/*", cwd=builder)
+    run("git", "clone", "-q", str(remote), str(dest / "docs"))
+    return {"documents": documents, "products": products, "contracts": contracts,
+            "decisions": decisions, "register": f"products/{first}/OPEN.md",
+            "register_lines": len((dest / "docs" / "products" / first / "OPEN.md")
+                                  .read_text(encoding="utf-8").splitlines()),
+            "threads": threads, "docs": str(dest / "docs")}
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("dest", type=Path, help="emptied, then built")
+    ap.add_argument("--documents", type=int, default=2000)
+    ap.add_argument("--products", type=int, default=4)
+    ap.add_argument("--register-lines", type=int, default=10000)
+    ap.add_argument("--threads", type=int, default=40)
+    a = ap.parse_args()
+    made = build(a.dest.resolve(), a.documents, a.products, a.register_lines, a.threads)
+    print("\n".join(f"{k}: {v}" for k, v in made.items()))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

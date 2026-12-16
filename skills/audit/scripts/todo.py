@@ -6,6 +6,7 @@
     python3 todo.py --root . --summary          # the few lines the SessionStart hook shows
     python3 todo.py --root . --out <file>
     python3 todo.py --root . --who "Name"       # which threads to take are theirs to take
+    python3 todo.py --root . --product atlas    # the named products alone, the rest counted
 
 THE THREADS ARE COMPUTED, NEVER DRAWN. Nobody -- no person, no agent -- proposes which pieces of
 work go together: a script does, from the registers, the contribution policy and the version
@@ -843,8 +844,11 @@ def forecast_why(root: Path, r: dict, name: str, side, codes=None, arts_at=None)
     the `merge-request:` lines step 1 gave it; None, those of the links the to-do read
     (`t["links"]`), taken as merged by `merge`, with no question to the forge -- none of a
     hotfix's parking branch, whose code comes in merged already. `arts_at`, the artifacts of a
-    commit (`r["arts_at"]` where not given)."""
+    commit (`r["arts_at"]` where not given). By the table the main line pins (`r["config_area"]`,
+    `v.CONFIG_AREA_SINCE`): what is under `.framework/` and `.github/` the configuration from it, but
+    `work.yaml` and the root's annotations, everything below and where the to-do did not read it."""
     t = (r.get("open") or {}).get(name) or {"ref": f"refs/remotes/{r.get('remote', 'origin')}/{name}"}
+    config = bool(r.get("config_area"))
     head = t["ref"]
     arts_at = arts_at or r["arts_at"]
     base = B.merge_base(root, r["base"], head)
@@ -856,16 +860,16 @@ def forecast_why(root: Path, r: dict, name: str, side, codes=None, arts_at=None)
             f"{B.MERGE_REQUEST}{name} {c} {link} {sha} merge"
             for c, (link, sha) in sorted((t.get("links") or {}).items())]
     found = B.areas_of(root, base, head, before, after,
-                       B.marked_lines("\n".join(codes), B.MERGE_REQUEST, (5, 6)))
+                       B.marked_lines("\n".join(codes), B.MERGE_REQUEST, (5, 6)), config=config)
     why = {a: set(x) for a, x in found.why.items()}
     at_head = B.side_at(root, head, after)
     for e in effects_on(root, head, r.get("plain", False)):
-        for area in B.path_areas(e.path, at_head):
+        for area in B.path_areas(e.path, at_head, config=config):
             why.setdefault(area, set()).add(f"{e.target} (an effect of {name})")
     homes = r["tree"].homes
     for ident, what in written_at_join(r, name):
         if ident in homes:
-            for area in B.path_areas(homes[ident], side):
+            for area in B.path_areas(homes[ident], side, config=config):
                 why.setdefault(area, set()).add(what)
     return B.Areas(frozenset(why), {a: tuple(sorted(x)) for a, x in sorted(why.items())})
 
@@ -1163,7 +1167,11 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
             # change was approved, or before the adoption -- is said with that thread, which
             # releases its claim so that the mandate's thread closes it.
             "repaired_held": {k: claimed[k] for k in repaired_by(nodes) if k in claimed},
-            "remote": remote, "plain": names, "arts_at": arts_at}
+            "remote": remote, "plain": names, "arts_at": arts_at,
+            # From 4.20.0 pinned on the main line, what is under `.framework/` and `.github/` is
+            # the configuration in the forecasts, not everything (`v.CONFIG_AREA_SINCE`).
+            "config_area": v.rules_hold(pinned if isinstance(pinned, dict) else {},
+                                        v.CONFIG_AREA_SINCE)}
     if forecasts and v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.AREA_LOCKS_SINCE):
         _joins_open(root, r, set(branches), after_join, waiting_effects)
     return r
@@ -1238,7 +1246,8 @@ def _joins_open(root: Path, r: dict, on_remote: set[str], after_join: list,
         unblocks[n.key] = sorted(name for name in r["ready"] if name in trees
                                  and any(trees[name].closed(x) for x in open_))
     r["after_join_by"] = unblocks
-    areas_of_effect = {path: B.path_areas(path, side) for path, _ in waiting_effects}
+    areas_of_effect = {path: B.path_areas(path, side, config=bool(r.get("config_area")))
+                       for path, _ in waiting_effects}
     join_areas: dict[str, dict] = {}
     for a, names in sorted(by_area.items()):
         after_a = any(set(names) & set(by) for by in unblocks.values())
@@ -1255,6 +1264,98 @@ def _joins_open(root: Path, r: dict, on_remote: set[str], after_join: list,
                     default="not yet")
     r["hotfix_areas"] = {h.key: sorted(element_areas(tree, h.key, side))
                          for h in r.get("hotfixes", [])}
+
+
+def _said_areas(areas) -> list[str]:
+    """The names a line of what is not shown gives for some areas: a product's folder, or
+    `radice`, `piattaforma`, `tutto` as they are."""
+    return sorted({a[len(B.AREA_PRODUCT):] if a.startswith(B.AREA_PRODUCT) else a
+                   for a in areas})
+
+
+def narrow(r: dict, root: Path, products: list[str]) -> None:
+    """`--product` (4.20.0): the to-do of the products named alone, into `r`, which `markdown`,
+    `summary` and `as_json` then print as they print the whole one. An element is shown when its
+    areas -- as the roles by product read them (`element_areas`, `thread_areas`) -- hold one of
+    those products, or everything (`tutto`, where in doubt wider): an entry of the root's or the
+    platform's register stays when its `products:` names one of them, or says every product. A
+    thread to take is shown by the areas of its elements, a thread open by those of the elements
+    it claims, and one that claims nothing -- a parking branch -- is shown; those not shown are
+    counted, with the products their areas name (`not_shown`). What waits, the drafts, the
+    elements to anchor, the hotfixes, the known issues repaired and what waits in a circle follow
+    the same rule; the effects waiting and what a join brought by the areas of their document.
+    The join -- its state by area, the joins open, the threads ready, the branches abandoned --
+    is the repository's, and stays whole. A folder that is no product of the main line stops it."""
+    tree = r["tree"]
+    have = B.product_dirs(root, r["base"])
+    named = sorted({str(p).replace("\\", "/").strip("/").removeprefix("products/").strip("/")
+                    for p in products})
+    unknown = [p for p in named if p not in have]
+    if unknown:
+        v.refuse(f"--product {', '.join(unknown)}: no folder products/<name>/ on the main line "
+                 f"({r['base']}); its products are: {', '.join(sorted(have)) or 'none'}.")
+    side = B.side_at(root, r["base"], tree.view.arts)
+    wanted = {B.AREA_PRODUCT + p for p in named}
+
+    def touches(areas) -> bool:
+        return bool(set(areas) & wanted) or B.AREA_ALL in areas
+
+    def of_ids(ids) -> frozenset:
+        return frozenset().union(*(element_areas(tree, i, side) for i in ids))
+
+    def of_node(n: Node) -> frozenset:
+        return of_ids(n.ids)
+
+    def of_path(rel: str) -> frozenset:
+        return B.path_areas(rel, side)
+    kept, hidden = [], []
+    for t in r["threads"]:
+        (kept if touches(thread_areas(t, tree, side)) else hidden).append(t)
+    r["threads"] = kept
+    open_hidden: dict[str, frozenset] = {}
+    for name, t in r["open"].items():
+        ids = [i for i, _ in t["claims"]]
+        areas = of_ids(ids) if ids else frozenset({B.AREA_ALL})
+        if not touches(areas):
+            open_hidden[name] = areas
+    r["open_hidden"] = set(open_hidden)
+    r["after_thread"] = [x for x in r["after_thread"] if touches(of_node(x["node"]))]
+    r["after_join"] = [n for n in r["after_join"] if touches(of_node(n))]
+    r["hotfixes"] = [n for n in r.get("hotfixes", []) if touches(of_node(n))]
+    r["unanchored"] = [n for n in r["unanchored"] if touches(of_node(n))]
+    r["drafts"] = [d for d in r["drafts"] if touches(of_ids([d]))]
+    r["repaired"] = {k: cs for k, cs in (r.get("repaired") or {}).items() if touches(of_ids([k]))}
+    r["repaired_held"] = {k: x for k, x in (r.get("repaired_held") or {}).items()
+                          if k in r["repaired"]}
+    waiting_nodes = [w for w in r.get("waiting_nodes", []) if touches(of_node(w["node"]))]
+    r["waiting_nodes"] = waiting_nodes
+    shown = {w["node"].key for w in waiting_nodes}
+    r["circles"] = [ring for ring in r.get("circles", []) if set(ring) & shown]
+    in_ring = {k for ring in r["circles"] for k in ring}
+    r["waiting"], r["circling"] = {}, {}
+    for w in waiting_nodes:
+        home = w["node"].home
+        r["waiting"][home] = r["waiting"].get(home, 0) + 1
+        if w["node"].key in in_ring:
+            r["circling"][home] = r["circling"].get(home, 0) + 1
+    r["edges"] = [(a, b) for a, b in r.get("edges", []) if touches(of_ids([a]) | of_ids([b]))]
+    r["effects"] = {path: targets for path, targets in r["effects"].items()
+                    if touches(of_path(path))}
+    if r.get("unread"):
+        r["unread"] = [u for u in r["unread"] if touches(of_path(u["path"]))]
+    r["products"] = named
+    r["not_shown"] = {
+        "threads": {"count": len(hidden),
+                    "of": _said_areas(set().union(*(thread_areas(t, tree, side)
+                                                    for t in hidden)))},
+        "open": {"count": len(open_hidden),
+                 "of": _said_areas(set().union(*open_hidden.values()))}}
+
+
+def not_shown_line(x: dict) -> str:
+    """The line that counts the threads of the other products, `--product` (4.20.0)."""
+    return (f"{x['count']} thread{'' if x['count'] == 1 else 's'} of other products not "
+            f"shown: {', '.join(x['of'])}")
 
 
 def repaired_by(nodes: list[Node]) -> dict[str, list[str]]:
@@ -1417,6 +1518,9 @@ def markdown(r: dict) -> str:
                    "by the roles of the main line"
                    + (f" -- {r['who']} is not among the people of `.framework/work.yaml`, and "
                       "takes none" if people and r["who"] not in people else "") + ".")
+    if r.get("products"):
+        out.append(f"Products: {', '.join(r['products'])} -- what is of the others is not shown; "
+                   "the join, its state and the joins open are the whole repository's.")
     out.append(f"Join: **{r['join']}**" + (f" -- ready: {', '.join(r['ready'])}" if r["ready"] else ""))
     for area, at in sorted((r.get("join_areas") or {}).items()):
         out.append(f"- {area}: **{at['state']}** -- ready: {', '.join(at['ready'])}")
@@ -1436,9 +1540,12 @@ def markdown(r: dict) -> str:
             out.append(f"- {x['branch']}, by {x['who']} since {x['when']}: {join_areas_said(x)}"
                        f" -- merged: {', '.join(x['merged']) or 'none yet'}{gone}")
         out.append("")
-    if r["open"]:
+    hidden = r.get("not_shown") or {}
+    if r["open"] or (hidden.get("open") or {}).get("count"):
         out.append("## Threads open")
         for name, t in sorted(r["open"].items()):
+            if name in r.get("open_hidden", ()):
+                continue
             who = sorted({w for _, w in t["claims"]})
             what = "parking" if t["parking"] else ", ".join(i for i, _ in t["claims"])
             line = ("" if not t.get("hotfix") else
@@ -1459,6 +1566,8 @@ def markdown(r: dict) -> str:
                        f"{'ready' if t['ready'] else 'not ready'}"
                        f"{f' -- {where}' if where else ''}{line}{tied_said(r, t)}; "
                        f"effects waiting: {t['effects']}")
+        if (hidden.get("open") or {}).get("count"):
+            out.append(f"- {not_shown_line(hidden['open'])}")
         out.append("")
     out.append("## Threads to take")
     if not r["threads"]:
@@ -1481,6 +1590,8 @@ def markdown(r: dict) -> str:
             out.append(f"  - together: {reason}")
         for note in t.get("notes", []):
             out.append(f"  - note: {note}")
+    if (hidden.get("threads") or {}).get("count"):
+        out.append(f"- {not_shown_line(hidden['threads'])}")
     out.append("")
     if r["after_thread"]:
         out.append("## After a thread open")
@@ -1600,6 +1711,8 @@ def summary(r: dict) -> str:
         lines.append(f"- join open: {join_name(x)} ({x['who']}): {join_areas_said(x)}"
                      + ("" if x["on_remote"] else f", no branch on {r.get('remote', 'origin')}"))
     for name, t in sorted(r["open"].items()):
+        if name in r.get("open_hidden", ()):
+            continue
         who = sorted({w for _, w in t["claims"]}) or ["-"]
         where = where_said(r, name, t, False) if t["ready"] else ""
         lines.append(f"- open: {name} ({', '.join(who)}){' ready' if t['ready'] else ''}"
@@ -1621,6 +1734,10 @@ def summary(r: dict) -> str:
                         f", not yours: it wants `{needs(t)}`"))
     if len(r["threads"]) > 10:
         lines.append(f"- and {len(r['threads']) - 10} more threads to take")
+    for key in ("threads", "open"):
+        if ((r.get("not_shown") or {}).get(key) or {}).get("count"):
+            lines.append(f"- {'to take' if key == 'threads' else 'open'}: "
+                         f"{not_shown_line(r['not_shown'][key])}")
     for n in r.get("hotfixes", []):
         ago = _approved_ago(r.get("hotfix_days", {}).get(n.key), ",")
         on = (r.get("hotfix_areas") or {}).get(n.key)
@@ -1672,7 +1789,7 @@ def as_json(r: dict) -> dict:
                                   for dec, other in t.get("tied", [])],
                          **({"forecast": t["forecast"]} if pinned and "forecast" in t else {}),
                          **({"join": t["join"]} if pinned and "join" in t else {})}
-                     for k, t in r["open"].items()},
+                     for k, t in r["open"].items() if k not in r.get("open_hidden", ())},
             "after_thread": [{"ids": i["node"].ids, "threads": i["threads"]} for i in r["after_thread"]],
             "after_join": [n.ids for n in r["after_join"]], "waiting": r["waiting"],
             "waiting_items": [{**w["node"].as_dict(tree), "home": w["node"].home,
@@ -1690,7 +1807,10 @@ def as_json(r: dict) -> dict:
             "abandoned": r["abandoned"], "effects": r["effects"],
             "unread": None if r["unread"] is None else
             [{"path": u["path"], "merged": u["merged"].date().isoformat(), "days": u["days"]}
-             for u in r["unread"]]}
+             for u in r["unread"]],
+            # `--product` (4.20.0): the products named, and what of the others is not shown.
+            **({"products": r["products"], "not_shown": r["not_shown"]}
+               if r.get("products") else {})}
 
 
 def lost_waits(root: Path, ref: str, declared: str, arrival: str | None = None) -> dict[str, dict]:
@@ -1769,7 +1889,15 @@ def lost_waits(root: Path, ref: str, declared: str, arrival: str | None = None) 
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="The to-do of a project in the additive mode")
+    # What it does, writes and leaves next, in `--help` (4.20.0): at most ten lines.
+    ap = argparse.ArgumentParser(formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 description="""\
+The to-do of a project in the additive mode, computed from its main line and the threads open as
+this clone has them, offline: the threads to take, the threads open and ready, the joins open, what
+waits and why. --product narrows it to some products, --summary gives the hook's few lines.
+Writes: nothing in the repository; the page, or --json, on stdout or in --out.
+Then: `work.py open --thread <name>` takes a thread; `work.py join` lands those ready, where the
+join is said needed or advised; `work.py list` first, which fetches.""")
     ap.add_argument("--root", default=".", type=Path, help="the documentation repository")
     ap.add_argument("--remote", default="origin")
     ap.add_argument("--main", default="main", help="the main line")
@@ -1785,11 +1913,18 @@ def main() -> int:
                                                       "--lost-waits")
     ap.add_argument("--rules-version", metavar="X.Y.Z",
                     help="the version adopted, with --lost-waits: this to-do's own unless given")
+    ap.add_argument("--product", action="append", metavar="FOLDER",
+                    help="the to-do of this product alone, a folder of products/: the threads "
+                         "and the elements of the others not shown, those threads counted; the "
+                         "root's and the platform's shown where their products name it; "
+                         "repeated for more")
     args = ap.parse_args()
     root = args.root.resolve()
     if not root.is_dir() or not git(root, "rev-parse", "--show-toplevel"):
         v.refuse(f"{root}: not a directory inside a git repository.")
     if args.lost_waits:
+        if args.product:
+            v.refuse("--product narrows the to-do, not --lost-waits.")
         if not args.since:
             v.refuse("--lost-waits wants --since, the version the project declares.")
         sys.stdout.write(json.dumps(lost_waits(root, args.lost_waits, args.since,
@@ -1797,6 +1932,8 @@ def main() -> int:
                                     indent=2, ensure_ascii=False) + "\n")
         return 0
     r = compute(root, args.remote, args.main)
+    if args.product and r["additive"]:
+        narrow(r, root, args.product)
     r["who"] = (args.who or "").strip() or None
     text = (json.dumps(as_json(r), indent=2, ensure_ascii=False) + "\n" if args.json
             else summary(r) if args.summary else markdown(r))

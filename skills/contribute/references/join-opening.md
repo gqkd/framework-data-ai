@@ -43,19 +43,28 @@ reads them committed.
 reads -- read then, and kept for the whole life of that join --, a join holds only the areas it
 writes, and the joins of different products are open together: with a join of `alpha` open, one
 of `beta` opens beside it, and each lands on its own. The areas are a product, by its folder under
-`products/` (`prodotto:<folder>`), the platform (`piattaforma`), the files of the root (`radice`)
-and each code repository whose merge request the join merges (`codice:<repository-id>`). `join`
+`products/` (`prodotto:<folder>`), the platform (`piattaforma`), the files of the root (`radice`),
+from 4.20.0 pinned on the main line, or no version that reads, the configuration
+(`configurazione`), and each code repository whose merge request the join merges
+(`codice:<repository-id>`). `join`
 takes them when it opens the join, all or none, as locks: tags on the remote at the commit of the
 join's reservation `id/ricongiungimento-<n>`, `claim/ricongiungimento/prodotto/<folder>`,
-`claim/ricongiungimento/piattaforma`, `claim/ricongiungimento/radice` and
-`claim/ricongiungimento/codice/<id>`, each `:` of the id written `/`. It takes those its threads
+`claim/ricongiungimento/piattaforma`, `claim/ricongiungimento/radice`,
+`claim/ricongiungimento/configurazione` and `claim/ricongiungimento/codice/<id>`, each `:` of the
+id written `/`. It takes those its threads
 will write, forecast from their diffs, their effects and their merge requests -- but a hotfix's,
 whose code comes in merged already -- and from what it writes for them at step 5: the change of a
 mandate's thread or of a hotfix's parking branch written `implemented`, and each `KI` that change
 alone repairs closed, in the register that declares it; and those each `--widen <area>` adds. A
 join that writes several products holds each of them, and keeps out only
-the joins on those. A join that writes the configuration -- `framework.yaml`, `.framework/`,
-`.github/` and the framework's sections of the root's `AGENTS.md` among it --, a code repository
+the joins on those. From 4.20.0 pinned on the main line, or no version that reads, what a join
+writes under `.framework/` and `.github/` -- `consult.yaml`, `sessions.yaml`, the workflows -- is
+the configuration, `configurazione`, an area as the others: a join on it, `join --no-threads
+--widen configurazione`, opens beside the joins of the products. A join that writes the
+configuration every area reads -- `framework.yaml`, an adoption, `.framework/work.yaml`, the
+root's annotations, `.framework/expected-findings.yaml`, the root's
+`.framework/contribution-policy.json` and the framework's sections of the root's
+`AGENTS.md`, and below that pin all of `.framework/` and `.github/` --, a code repository
 nobody declares or an area whose lock would be no name git takes, and a join with no thread that
 declares nothing, holds every area, `tutto`: the single lock, `claim/ricongiungimento`, the one
 every join takes below that pin, which keeps out every other join and which a join takes only

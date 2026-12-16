@@ -167,7 +167,12 @@ from `code`, never by your hand: write it in a file of your session, the scratch
 reviewed there, and at the end of the review keep it, `exchange.py --root <documentation> code
 <CHG> --brief <file>` alone -- it waits in the person's state folder, out of the code session's
 reach, while the launch waits --; the first call writes it into `in-arrivo/CHG-NNN/`, and keeps the
-copy of the launch in the same state folder, from the same text (*The launch*, below). From 4.14.0
+copy of the launch in the same state folder, from the same text (*The launch*, below). From the
+plugin's 4.20.0, until then keep each draft out of the scratchpad, which a restart empties --
+the brief before its review ends, after each pass, and the person's answers to it --, beside it:
+`exchange.py --root <documentation> draft <CHG> --save <file>`; after a restart, `draft <CHG>
+--list`, and `draft <CHG> --restore <file>` writes one back to a file of your session. The
+command writes the state folder, never you, and never the exchange. From 4.14.0
 pinned `code` refuses a first call with no brief given, kept or copied; below, it takes one found
 in `in-arrivo/CHG-NNN/` too, as 4.13.0 did. Nothing is carried by hand: once the brief of an
 approved change is written and reviewed, propose its launch, on the machine where the code is

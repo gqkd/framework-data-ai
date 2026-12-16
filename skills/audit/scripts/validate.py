@@ -9,6 +9,7 @@ version that runs in CI, which is the one that counts.
 
     python validate.py --root path/to/project
     python validate.py --root path/ --json
+    python validate.py --root path/ --all       # as text, every warning on its line
     python validate.py --root path/ --emit-index
     python validate.py --root path/ --emit-index --check
 
@@ -325,7 +326,8 @@ PRODUCT_ROLES_SINCE = "4.16.0"
 # From this version pinned on the main line when a join opens, or no version that reads, its locks
 # are its areas (P1-P3): one tag for each, `claim/ricongiungimento/<kind>/...`
 # (`branches.lock_name`), so that a join of one product and a join of another are open together;
-# a join that writes the configuration, or declares nothing, takes the single lock of before,
+# a join that writes the configuration -- from `CONFIG_AREA_SINCE` what every area reads alone --,
+# or declares nothing, takes the single lock of before,
 # `claim/ricongiungimento`, which holds every area and keeps every other out. `work.py join`
 # chooses the join a step works on (`--join <n>`, the join's copy, the only one open), takes an
 # area more before it merges or with `--widen <area>`, and refuses at `--finish` and at `--merge`
@@ -404,6 +406,21 @@ COPIED_MARKERS_SINCE = "4.20.0"
 # increments of a roadmap were looked at (`RMP002`). A warning where the project pins this
 # version or a later one, or no version that reads; the to-do says the circle at every version.
 CIRCLES_SINCE = "4.20.0"
+# FROM 4.20.0 THE CONFIGURATION THAT DOES NOT CHANGE THE RULES OF THE DOCUMENTS IS AN AREA OF ITS
+# OWN (`CONFIG_AREA_SINCE`, `branches.AREA_CONFIG`). Where the main line pins this version or a
+# later one, or no version that reads, what a join writes under `.framework/` -- but
+# `.framework/work.yaml`, the people and their roles, and the root's contribution policy -- and
+# under `.github/` has the area `configurazione`, not `tutto`: a join holds it with its lock,
+# `claim/ricongiungimento/configurazione`, as it holds `piattaforma` or `radice`, and the joins
+# of the products go on beside it. Still `tutto`, as in 4.16.0: `framework.yaml`, an adoption;
+# `work.yaml`; the root's policy; the framework's sections of the root's `AGENTS.md`; and what
+# Claude Code loads by name. Read by whoever reads the areas, with the pin of the main line the
+# join leaves -- the to-do's forecast, `work.py`'s locks and roles, `--landing` at the first
+# parent --, so that the opening and `--finish` read one table. Below, the table of 4.16.0, and
+# `--widen configurazione` is refused. A plugin before 4.20.0 does not know the lock: it reads a
+# join that holds it alone as no join, and the single lock it would take for the same files is
+# refused by git beside it (`branches.lock_name`).
+CONFIG_AREA_SINCE = "4.20.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -2666,8 +2683,10 @@ def landing_report(root: Path, merge: str, registry: dict, scan: dict) -> dict:
     if any(B.can(work, given, n, "join", on) for n in names):
         return {}
     before, after = B.snapshot(root, first, registry, scan), B.snapshot(root, sha, registry, scan)
+    # By the table the first parent pins, as `work.py` read it at `--merge` (`CONFIG_AREA_SINCE`).
     found = B.roles_why(B.areas_of(root, first, sha, before, after,
-                                   line.signed_merge_requests()), before)
+                                   line.signed_merge_requests(),
+                                   config=rules_hold(project, CONFIG_AREA_SINCE)), before)
     why = {a: list(r[:3]) for a, r in found.why.items()} or {B.AREA_ALL: []}
     areas = frozenset(why)
     people = {n for rows in table.values() for held, _ in rows.values() for n in held}
@@ -6816,6 +6835,32 @@ def build_indices(root: Path, arts: list[Artifact]) -> dict[Path, str]:
     return out
 
 
+# The report as text groups the warnings of one code past this many (4.20.0): a person reads the
+# first few and the count, and `--all` gives every line. `--json` and the exit code never change.
+GROUPED_PAST = 3
+
+
+def report_lines(findings: list, whole: bool) -> list[str]:
+    """The lines of one part of the report as text. `whole`, every finding as it is (`--all`,
+    the errors, the notes); otherwise a warning whose code has more than `GROUPED_PAST` findings
+    in the part is said once, where the first of them stands: the code, how many, and the first
+    `GROUPED_PAST` in full -- the rest are left to `--all`, which the line names."""
+    if whole:
+        return [f.line() for f in findings]
+    counts = Counter(f.code for f in findings)
+    out: list[str] = []
+    said: set[str] = set()
+    for f in findings:
+        if counts[f.code] <= GROUPED_PAST:
+            out.append(f.line())
+        elif f.code not in said:
+            said.add(f.code)
+            out.append(f"! [{f.code}] {counts[f.code]} warnings of this code: the first "
+                       f"{GROUPED_PAST} below, and `--all` prints them all")
+            out += [g.line() for g in findings if g.code == f.code][:GROUPED_PAST]
+    return out
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 
 def main() -> int:
@@ -6829,6 +6874,9 @@ def main() -> int:
     ap = argparse.ArgumentParser(description="Validate a Data & AI framework repository")
     ap.add_argument("--root", default=".", type=Path)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--all", action="store_true",
+                    help="as text, every warning on its line: without it, the warnings of one "
+                         "code past three are said as a group, the first three in full")
     ap.add_argument("--emit-index", action="store_true",
                     help="regenerate decisions/INDEX.md, TRACEABILITY.md, the "
                          "product.index.yaml beside each product's manifest, and the region "
@@ -7225,8 +7273,9 @@ def main() -> int:
                              (accepted, "EXAMINED AND LEFT STANDING"), (infos, "NOTES")):
             if group:
                 print(f"\n-- {label} ({len(group)}) " + "-" * 40)
-                for f in group:
-                    print(f.line())
+                # Errors and notes always whole; warnings grouped by code unless `--all`.
+                for line in report_lines(group, args.all or group is errors or group is infos):
+                    print(line)
         if not report.findings and not index_stale and not index_protected:
             print("\nNothing to report.")
         else:

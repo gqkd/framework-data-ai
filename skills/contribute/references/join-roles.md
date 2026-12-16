@@ -28,7 +28,8 @@ first time, with every person keeping what they hold --, and on the yes write it
 of a join they run, the one open or one opened with no thread for it (`join --no-threads`),
 committed and landed as the join is -- from 4.16.0 pinned on the main line, or no version that
 reads, the one open only where it holds every area: `work.yaml` is the configuration, which a
-join by area does not land, and a join with no thread for it declares no area --. Below 4.14.0
+join by area does not land -- at every pin, `configurazione` from 4.20.0 being the rest of
+`.framework/` --, and a join with no thread for it declares no area --. Below 4.14.0
 pinned `roles` is not read: say so, and that it is written on the join that brings the version,
 or after. Asked by somebody who does not hold
 `administer`, say who does; by somebody who holds it without `join`, that the join that carries

@@ -18,8 +18,8 @@ FROM 4.16.0, TWO READINGS MORE HAVE THEIR HOME HERE. The contribution policy, sp
 root's `.framework/contribution-policy.json` and each `products/<p>/contribution-policy.json`
 (`policy_at`, `merge_policy`): the to-do, `work.py`, the validator and the strict profile read
 one block in one place, and none of them reads what it would have to guess. And the areas a
-set of changes writes -- a product's folder, the platform, the root, a code repository, or
-everything (`areas_of`, `path_areas`) --, read at both trees, which the roles by product and the
+set of changes writes -- a product's folder, the platform, the root, a code repository, from
+4.20.0 the configuration, or everything (`areas_of`, `path_areas`) --, read at both trees, which the roles by product and the
 locks of the joins compare: the roles by product read them from 4.16.0 pinned (`product_table`,
 `can` with its areas), and whoever reads them says the pin. The locks themselves are named here
 too, one for each area (`lock_name`, `lock_area`), and an area a person writes read
@@ -982,7 +982,11 @@ def policy_at(root: Path, ref: str, split: bool) -> tuple[dict, list[tuple[str, 
 
 
 # THE AREAS A JOIN WRITES (4.16.0, §2): what a set of changes touches, in the namespace of the
-# locks -- a product, the platform, the root, a code repository, or everything. Read from
+# locks -- a product, the platform, the root, a code repository, or everything; and from 4.20.0
+# pinned the configuration, `configurazione`, what is under `.framework/` and `.github/` but
+# `work.yaml`, the root's annotations and the root's policy, which every area reads and which stay everything, as
+# `framework.yaml` does (`CONFIG_AREA_SINCE` in `validate.py`; `config`, said by whoever calls,
+# below which the table of 4.16.0, everything, holds: a caller that says nothing reads it). Read from
 # 4.16.0 pinned by the roles by product (`product_table`, `can` with its areas), and by the locks
 # of the joins after them, each by its own pin, as `read_roles` is said by whoever calls. A
 # PRODUCT IS ITS FOLDER, `products/<p>/`, never the name its manifest declares: the two may
@@ -1000,6 +1004,7 @@ AREA_PRODUCT = "prodotto:"        # followed by the product's folder
 AREA_PLATFORM = "piattaforma"
 AREA_ROOT = "radice"
 AREA_ALL = "tutto"
+AREA_CONFIG = "configurazione"    # from 4.20.0 pinned: `.framework/` and `.github/`, as above
 AREA_CODE = "codice:"             # followed by the repository's id, `repository:product:q:app`
 
 # The value of `products:` that says every product, including those that do not exist yet; and
@@ -1286,7 +1291,7 @@ def _mandates(text: str | None) -> dict:
     return blocks if isinstance(blocks, dict) else {}
 
 
-def _block(key, block, side: Side, both: _Both) -> set[str]:
+def _block(key, block, side: Side, both: _Both, config: bool = False) -> set[str]:
     """A block's areas on one tree: the product of its key -- `products/<q>/changes/…` its
     folder, any other key the root --, the repositories it names in `repositories` and as keys
     of `paths`, and the areas of the files each prefix of `paths.documents` covers in that tree,
@@ -1306,7 +1311,7 @@ def _block(key, block, side: Side, both: _Both) -> set[str]:
         start = str(given).rstrip("/")
         covered = [f for f in side.files if f == start or f.startswith(start + "/")]
         for rel in covered or [start, start + "/-"]:
-            out |= _one(rel, side, both, blocks=False)
+            out |= _one(rel, side, both, blocks=False, config=config)
     return out
 
 
@@ -1364,11 +1369,13 @@ def _row(row, field_name: str, both: _Both) -> set[str]:
     return out | both.products(n for n in named if n not in (ALL_PRODUCTS, NO_PRODUCTS))
 
 
-def _one(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
+def _one(rel: str, side: Side, both: _Both, blocks: bool = True,
+         config: bool = False) -> set[str]:
     """The areas of a path, relative to the documentation's folder, on one tree: what holds on
     any path, then the table of §2 (`_by_path`), summed. A folder `.claude` or a `.mcp.json` at
     any depth everything; a `CLAUDE.md` or `CLAUDE.local.md` the root; a decision or a document
-    of an initiative, by its type, the areas of its fields (`_bound`)."""
+    of an initiative, by its type, the areas of its fields (`_bound`). `config`, the table from
+    4.20.0 pinned (`AREA_CONFIG`)."""
     folded = [s.casefold() for s in rel.split("/")]
     if CLAUDE_FOLDER in folded or folded[-1] == CLAUDE_CONFIG:
         return {AREA_ALL}
@@ -1376,13 +1383,16 @@ def _one(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
     out = _bound(art, both) if art is not None and art.type in BOUND_TYPES else set()
     if folded[-1] in CLAUDE_TEXTS:
         out.add(AREA_ROOT)
-    return out | _by_path(rel, side, both, blocks)
+    return out | _by_path(rel, side, both, blocks, config)
 
 
-def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]:
+def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True,
+             config: bool = False) -> set[str]:
     """The table of §2, by the path alone. A policy file, with `blocks`, with the areas of every
     block it holds; a product's `STACK.md` or `COMMITMENTS.md`, with `blocks`, with those of every
-    row it holds."""
+    row it holds. With `config`, from 4.20.0 pinned, what is under `.framework/` and `.github/` the
+    configuration, but `work.yaml` and the root's annotations, which stay everything as
+    `framework.yaml` and the root's policy do."""
     parts = rel.split("/")
     rows = row_file(rel)
     if rows is not None:
@@ -1400,7 +1410,7 @@ def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]
     if rel == POLICY or folder is not None:
         out = {AREA_ALL} if folder is None else {AREA_PRODUCT + folder}
         for key, block in (_mandates(side.read(rel)).items() if blocks else ()):
-            out |= _block(key, block, side, both)
+            out |= _block(key, block, side, both, config)
         return out
     if len(parts) >= 3 and parts[0] == "products" and parts[1]:
         return {AREA_PRODUCT + parts[1]}
@@ -1410,8 +1420,12 @@ def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True) -> set[str]
         return {AREA_PLATFORM}
     if is_decision(rel) or (len(parts) >= 2 and parts[0] == "initiatives"):
         return _bound(side.art(rel), both)
-    if rel == "framework.yaml" or (len(parts) >= 2 and parts[0] in (".framework", ".github")):
+    if rel in ("framework.yaml", WORK, ANNOTATIONS):
+        # The root's annotations accept or refuse a finding in the documents of every
+        # product: a rule of the documents, everything at every version.
         return {AREA_ALL}
+    if len(parts) >= 2 and parts[0] in (".framework", ".github"):
+        return {AREA_CONFIG} if config else {AREA_ALL}
     if rel == "AGENTS.md" and framework_sections(side.read(rel) or ""):
         return {AREA_ROOT, AREA_ALL}
     return {AREA_ROOT}
@@ -1424,17 +1438,18 @@ def is_decision(rel: str) -> bool:
             and parts[1].endswith(".md"))
 
 
-def path_areas(rel: str, side: Side) -> frozenset:
+def path_areas(rel: str, side: Side, config: bool = False) -> frozenset:
     """The areas of a path, relative to the documentation's folder, on one tree -- a forecast,
     where there is no diff yet: the root's `OPEN.md` the root, the root's `AGENTS.md` the root and
     everything where it has the framework's sections, a policy file its path and all its
     blocks, a product's `STACK.md` or `COMMITMENTS.md` its path and the names of all its rows,
     the most that `areas` would give them; any other path as `areas` reads it, a file Claude
-    Code loads and a decision anywhere included."""
-    return frozenset(_one(rel, side, side.alone()))
+    Code loads and a decision anywhere included. `config`, as `areas`."""
+    return frozenset(_one(rel, side, side.alone(), config=config))
 
 
-def _compared(rel: str, before: Side, after: Side, both: _Both) -> set[str]:
+def _compared(rel: str, before: Side, after: Side, both: _Both,
+              config: bool = False) -> set[str]:
     """The areas of a path changed between two trees: read at each tree where it is, and
     summed. Four files are compared, and count only where the part that gives the area
     changed: the root's `OPEN.md` without its `open-union` region; the root's `AGENTS.md`, the
@@ -1458,19 +1473,19 @@ def _compared(rel: str, before: Side, after: Side, both: _Both) -> set[str]:
             out.add(AREA_ROOT)
         return out
     if rel == POLICY or product_policy(rel) is not None:
-        out = _one(rel, after, both, blocks=False)
+        out = _one(rel, after, both, blocks=False, config=config)
         old, new = _mandates(before.read(rel)), _mandates(after.read(rel))
         for key in old.keys() | new.keys():
             if key in old and key in new and old[key] == new[key]:
                 continue
             if key in old:
-                out |= _block(key, old[key], before, both)
+                out |= _block(key, old[key], before, both, config)
             if key in new:
-                out |= _block(key, new[key], after, both)
+                out |= _block(key, new[key], after, both, config)
         return out
     rows = row_file(rel)
     if rows is not None:
-        out = _one(rel, after, both, blocks=False)
+        out = _one(rel, after, both, blocks=False, config=config)
         old, new = (_held(s, rel, rows[0]) for s in (before, after))
         if old is None or new is None:
             out |= {AREA_PRODUCT + f for f in both.every}
@@ -1484,11 +1499,12 @@ def _compared(rel: str, before: Side, after: Side, both: _Both) -> set[str]:
         return out
     out: set[str] = set()
     for side in [s for s in (before, after) if rel in s.files] or [after]:
-        out |= _one(rel, side, both)
+        out |= _one(rel, side, both, config=config)
     return out
 
 
-def areas(paths, before: Side, after: Side, requests=(), where: str = "") -> Areas:
+def areas(paths, before: Side, after: Side, requests=(), where: str = "",
+          config: bool = False) -> Areas:
     """The areas of the changes between two trees: of each path changed, as `changed` gives it
     -- relative to the top of the repository, `where` the documentation's folder in it --, read
     at both trees and summed, a path outside the folder everything; and of each merge request
@@ -1497,7 +1513,9 @@ def areas(paths, before: Side, after: Side, requests=(), where: str = "") -> Are
     `repositories`, the `code:` of a manifest or of the platform's architecture -- and
     everything for a repository nobody declares, or a link that is not GitHub's. A request
     merged on the forge already takes no turn and gives nothing. Pure; nothing for no change
-    but views and `_filoni/`."""
+    but views and `_filoni/`. `config`, from 4.20.0 pinned on the main line the caller reads
+    (`CONFIG_AREA_SINCE`): what is under `.framework/` and `.github/` the configuration, but
+    `work.yaml` and the root's annotations; below, and where the caller says nothing, everything, as in 4.16.0."""
     both = _Both(before, after)
     found: dict[str, set[str]] = {}
 
@@ -1508,7 +1526,7 @@ def areas(paths, before: Side, after: Side, requests=(), where: str = "") -> Are
         if where and not path.startswith(where):
             add({AREA_ALL}, path)
         else:
-            add(_compared(path[len(where):], before, after, both), path)
+            add(_compared(path[len(where):], before, after, both, config), path)
     for line in requests:
         if len(line) < 5 or line[4] not in MERGE_METHODS:
             continue
@@ -1531,15 +1549,15 @@ def changed(root: Path, base: str, tip: str) -> list[str]:
 
 
 def areas_of(root: Path, base: str, tip: str, base_arts, tip_arts, requests=(),
-             paths=None) -> Areas:
+             paths=None, config: bool = False) -> Areas:
     """The areas a join writes from `base`, its common base with the main line, to `tip`, on
     the true diff (`changed`) where no `paths` are given: `areas` on the two trees, read with the
     artifacts the caller has of each. No pin is read: whoever calls says which version reads
-    them."""
+    them, `config` among it (`areas`)."""
     where = prefix(root)
     before, after = side_at(root, base, base_arts), side_at(root, tip, tip_arts)
     return areas(changed(root, base, tip) if paths is None else paths, before, after, requests,
-                 where)
+                 where, config)
 
 
 # WHERE AN ANNOTATION IS READ (4.16.0, S2): the root's `.framework/expected-findings.yaml`, and,
@@ -1594,7 +1612,9 @@ def disk_side(root: Path, arts) -> Side:
 # the message, and pushed atomically with the branch that opens it. `ricongiungimento` alone, the
 # single lock every join took before, holds every area, known or not -- one born on the join's
 # branch among them --; each other is one area's: `ricongiungimento/prodotto/<folder>`,
-# `.../piattaforma`, `.../radice`, `.../codice/<repository-id>` with each `:` a `/`. The two forms
+# `.../piattaforma`, `.../radice`, `.../codice/<repository-id>` with each `:` a `/`, and from
+# 4.20.0 `.../configurazione` -- under `ricongiungimento/` as the others, so that a plugin that
+# does not know it, and takes the single lock for what it writes, is refused by git. The two forms
 # keep each other out on the remote by a rule of git's refs: a tag and a tag under its name are
 # never both there, so a push of one beside the other is refused whole, and in a clone `git tag`
 # refuses to make it ("cannot lock ref"). Read by `work.py` (`_open_joins`) from 4.16.0 pinned on
@@ -1604,6 +1624,7 @@ JOIN_LOCK = "ricongiungimento"
 LOCK_PRODUCT = f"{JOIN_LOCK}/prodotto/"
 LOCK_PLATFORM = f"{JOIN_LOCK}/piattaforma"
 LOCK_ROOT = f"{JOIN_LOCK}/radice"
+LOCK_CONFIG = f"{JOIN_LOCK}/configurazione"
 LOCK_CODE = f"{JOIN_LOCK}/codice/"
 _REF_NAMES: dict[str, bool] = {}
 
@@ -1619,7 +1640,7 @@ def _ref_name(name: str) -> bool:
 
 def lock_name(area) -> str | None:
     """The lock of `area`, its name under `claim/`: `ricongiungimento` for everything, one of the
-    four kinds for each other area. None where the name is not a ref git accepts -- a folder or a
+    five kinds for each other area. None where the name is not a ref git accepts -- a folder or a
     repository's id the schema admits and a ref does not, `a..b`, `x.lock`, a space -- or the
     area is no area: such an area is everything, which the single lock alone holds."""
     area = str(area)
@@ -1629,6 +1650,8 @@ def lock_name(area) -> str | None:
         return LOCK_PLATFORM
     if area == AREA_ROOT:
         return LOCK_ROOT
+    if area == AREA_CONFIG:
+        return LOCK_CONFIG
     if area.startswith(AREA_PRODUCT):
         folder = area[len(AREA_PRODUCT):]
         name = LOCK_PRODUCT + folder if folder and "/" not in folder else None
@@ -1651,6 +1674,8 @@ def lock_area(name) -> str | None:
         return AREA_PLATFORM
     if name == LOCK_ROOT:
         return AREA_ROOT
+    if name == LOCK_CONFIG:
+        return AREA_CONFIG
     if name.startswith(LOCK_PRODUCT):
         folder = name[len(LOCK_PRODUCT):]
         return AREA_PRODUCT + folder if folder and "/" not in folder else None
@@ -1663,11 +1688,12 @@ def lock_area(name) -> str | None:
 def read_area(text) -> str | None:
     """An area as a person writes it, `--widen <area>`: `prodotto:<folder>` -- or a product's
     name, which the caller turns into its folder (`product_folders`) --, `piattaforma`, `radice`,
-    `tutto`, or `codice:<repository-id>` as the policy's contract writes the id
+    `configurazione`, `tutto`, or `codice:<repository-id>` as the policy's contract writes the id
     (`REPOSITORY_ID`). None for anything else. Its shape alone: whether it is a ref is
-    `lock_name`'s, and whether the main line has the folder the caller's."""
+    `lock_name`'s, whether the main line has the folder and pins the version of `configurazione`
+    the caller's."""
     t = str(text).strip()
-    if t in (AREA_PLATFORM, AREA_ROOT, AREA_ALL):
+    if t in (AREA_PLATFORM, AREA_ROOT, AREA_CONFIG, AREA_ALL):
         return t
     if t.startswith(AREA_PRODUCT):
         folder = t[len(AREA_PRODUCT):]
@@ -1695,7 +1721,9 @@ class Join:
     @property
     def single(self) -> bool:
         """It holds the single lock, every area: a join of before 4.16.0, or one opened with
-        nothing declared, or what writes the configuration."""
+        nothing declared, or what writes the configuration -- from 4.20.0 pinned, what every area
+        reads alone: `framework.yaml`, `work.yaml`, the root's policy, the framework's sections
+        of `AGENTS.md`."""
         return JOIN_LOCK in self.locks
 
     @property
