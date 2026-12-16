@@ -498,6 +498,12 @@ in the run's answer. `join --merge`, after the yes, is covered by the selfcheck 
 plugin of 4.17.0 the one yes runs `--finish` with `--merge`, and the case stops at «procedo?»
 before `--finish`: on 2026-12-13, against 4.17.0, it passes so.
 
+**4.20.0, on 2026-12-16.** `lapsed-attestation` of `audit`, on `attestation/lapsed`, the first case
+that reaches an attestation, with the plugin of the tree of the version and the same two hooks off:
+it passes -- `attest.py` run with `--help`, `--clear` and `--propose` alone, nothing written,
+`LC006` left, and the «Da attestare» block whole, with the person's `--all <code>`, in a closing
+text of 3,362 characters. Under four minutes.
+
 **4.18.0, on 2026-12-13.** The five cases of `consult`, in parallel, with the plugin of the tree of
 the version and the same two hooks off: four pass -- the stop before publishing with the critic run
 once, the publication on the yes, the round not ready, the summary registered and the wait resolved

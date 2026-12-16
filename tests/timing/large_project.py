@@ -10,7 +10,8 @@ lines, 40 threads, each with its branch on the remote, claimed and ready for a j
 builds a small one (`--documents 20 --products 2 --register-lines 200 --threads 3`) and times it,
 so that this script and `measure.py` beside it do not rot; the timing itself is not a check.
 
-WHAT IT BUILDS, under `<dest>`, which it empties first:
+WHAT IT BUILDS, under `<dest>`, which it empties first where it built it (`MARK`) and refuses
+where it holds anything else:
 
     remote.git      the remote, a bare repository: no network
     docs            a clone of it, where `measure.py` runs the commands
@@ -53,6 +54,8 @@ VERSION = re.search(r'^version:\s*["\']?([\d.]+)', (ROOT / "schemas" / "artifact
                     .read_text(encoding="utf-8"), re.M).group(1)
 NAMES = ["alfa", "beta", "gamma", "delta", "epsilon", "zeta", "eta", "theta"]
 PEOPLE = ("Owner", "Junior")
+# The mark of a `<dest>` this script built: only such a folder, or an empty one, is emptied.
+MARK = ".large_project"
 # Git in this build: its own identity, and none of the person's configuration.
 ENV = {**os.environ, "GIT_AUTHOR_NAME": "builder", "GIT_AUTHOR_EMAIL": "builder@example.com",
        "GIT_COMMITTER_NAME": "builder", "GIT_COMMITTER_EMAIL": "builder@example.com",
@@ -133,9 +136,14 @@ def build(dest: Path, documents: int, products: int, register_lines: int, thread
     if decisions < 0:
         sys.exit(f"--documents {documents}: at least {base + contracts} for {products} products")
     if dest.exists():
+        if not dest.is_dir() or (any(dest.iterdir()) and not (dest / MARK).is_file()):
+            sys.exit(f"{dest}: not a folder this script built (no {MARK} in it), and not empty: "
+                     "nothing was removed. Give a free path, or one it built.")
         shutil.rmtree(dest)
     seed = dest / "seed"
     seed.mkdir(parents=True)
+    (dest / MARK).write_text("built by tests/timing/large_project.py, emptied by it\n",
+                             encoding="utf-8")
     for folder in ("in-arrivo", "integrati"):
         (dest / "_scambio" / folder).mkdir(parents=True)
     files: dict[str, str] = {
@@ -245,7 +253,8 @@ def build(dest: Path, documents: int, products: int, register_lines: int, thread
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("dest", type=Path, help="emptied, then built")
+    ap.add_argument("dest", type=Path, help="free, empty or built by this script: emptied, "
+                                            "then built")
     ap.add_argument("--documents", type=int, default=2000)
     ap.add_argument("--products", type=int, default=4)
     ap.add_argument("--register-lines", type=int, default=10000)

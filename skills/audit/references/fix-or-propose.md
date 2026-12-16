@@ -68,6 +68,10 @@ Propose a diff and wait for everything else. In particular:
 - **`REG018`**, from 4.20.0 pinned: a register that is not the root's carries the markers of
   the generated union. Delete the section with its markers, and move above it whatever a
   person wrote between them, which no check was reading.
+- **`AG002`**, from 4.20.0 pinned: `AGENTS.md` names a path of the repository that is not there,
+  or a file of `regole/` is named nowhere in it. A path renamed is a repair: write where the file
+  is. A pointer to a file gone on purpose, and a file nothing points to, are the person's: which
+  rule a session needs, and when, is not yours to decide, so propose the line or the removal.
 - **`FM004`**, a field still holding the template's placeholder. Almost always a scaffold
   that was never finished, and almost never something you can fill by reading: `owners`
   is the one field in the front matter that commits a person other than you, and the

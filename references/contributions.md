@@ -629,8 +629,8 @@ the plugin's 4.20.0 `bozze/`, the drafts the documentation session keeps out of 
 which a restart empties -- the brief before the end of its review, the person's answers to it --:
 `exchange.py --root <documentation> draft <CHG> --save <file>` copies a file of the session there,
 under its name, held as `--brief` is held; `--list` says them; `--restore <file>` writes one back,
-after a restart, to a file of the session that is not there, never in the exchange, in the state
-folder or in a repository. The command writes them, not the model, and never in the exchange: the
+after a restart, to a file of the session that is not there, inside the temporary folder where
+the scratchpad is, never in the exchange, in the state folder or in a repository. The command writes them, not the model, and never in the exchange: the
 rule that `--brief` refuses a file there stays. `bozze/` goes, as `rivisto.md`, with the next call
 of `code` once the change is closed on the main line, or, once a launch was made, once its
 delivery folder is in neither `in-arrivo/` nor `integrati/`. From

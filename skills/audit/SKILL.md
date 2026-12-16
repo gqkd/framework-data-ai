@@ -202,8 +202,8 @@ hand is not. You do not run `attest.py` to attest.
 Read `references/adopting-a-version.md`, beside this file, before the first write of this step.
 It holds the framework's sections of `AGENTS.md` that `--adopt` writes, the two lines that come
 first adopting 4.13.0 or a later version, what the mandates wait for adopting 4.15.0 or a later
-version from an earlier one, in the additive mode, and, from 4.16.0 pinned, the split of the
-shared files by product.
+version from an earlier one, in the additive mode, from 4.16.0 pinned, the split of the shared
+files by product, and, from 4.20.0, `--agents-report` where `AG001` stays after `--adopt`.
 
 ## Reading the report
 

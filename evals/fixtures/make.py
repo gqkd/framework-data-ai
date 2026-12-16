@@ -40,6 +40,8 @@ GENERATED = {
     "release": ("release.py", None),          # writes its own tree, six of them
     "platform": ("platform.py", "platform"),
     "review": ("review.py", "review/gap"),
+    # One living document whose text changed after its stamp, and nothing else: attestation.
+    "attestation": ("lapsed.py", "attestation/lapsed"),
     "coherence": ("coherence.py", "coherence/contradiction"),
     "memory": ("memory.py", "memory"),
     "digest": ("digest.py", "digest"),       # writes two: atlas and atlas-asks

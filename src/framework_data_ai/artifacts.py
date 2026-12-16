@@ -8,7 +8,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date, datetime
+import io
 import os
+import pickle
 from pathlib import Path
 import re
 import subprocess
@@ -134,8 +136,46 @@ def split_front_matter(text: str) -> tuple[str | None, str, str | None]:
     return None, text, "no front matter"
 
 
+# A FRONT MATTER IS PARSED ONCE A PROCESS (4.20.0, gate G-V). The YAML parser is pure Python,
+# and the readers of the branches read the same documents again and again: the to-do reads the
+# main line and every thread open, each a whole tree that differs from the main line by a file
+# or two, `list` a thread's head and its common base, a join both several times a thread. On the
+# gate's project -- 2,000 documents, 40 threads -- the parse was four fifths of the to-do's time
+# and of `list`'s. Keyed by the text itself: the result is a function of the text alone (the
+# loader is `yaml.SafeLoader`, whose constructors nothing in the framework changes -- the strict
+# reader subclasses it), so no commit moving, no checkout changing and no other repository read
+# by the same process can make an entry stale. Every hit gives a copy of the mapping of its own,
+# from its pickle, never the one an earlier caller holds: a reader that writes into what it was
+# given cannot reach another's, as it could not when each parsed its own. A mapping that does
+# not pickle is not kept. Bounded, for a process that reads many repositories -- the selfcheck:
+# emptied when it holds too many texts or too many characters, and refilled as they come.
+_PARSED: dict[str, tuple[bytes | None, str, str | None]] = {}
+_PARSED_SIZE = [0]
+_PARSED_MAX_TEXTS = 20000
+_PARSED_MAX_CHARS = 64_000_000
+
+
 def parse_front_matter(text: str) -> tuple[dict | None, str, str | None]:
-    """Returns (meta, body, error)."""
+    """Returns (meta, body, error): parsed once a process for one text (`_PARSED`), and the
+    mapping a copy of its own at every call."""
+    hit = _PARSED.get(text)
+    if hit is not None:
+        kept, body, error = hit
+        return (None if kept is None else pickle.loads(kept)), body, error
+    meta, body, error = _parse_front_matter(text)
+    try:
+        kept = None if meta is None else pickle.dumps(meta, protocol=pickle.HIGHEST_PROTOCOL)
+    except Exception:            # noqa: BLE001  (whatever does not pickle is parsed again)
+        return meta, body, error
+    if len(_PARSED) >= _PARSED_MAX_TEXTS or _PARSED_SIZE[0] + len(text) > _PARSED_MAX_CHARS:
+        _PARSED.clear()
+        _PARSED_SIZE[0] = 0
+    _PARSED[text] = (kept, body, error)
+    _PARSED_SIZE[0] += len(text)
+    return meta, body, error
+
+
+def _parse_front_matter(text: str) -> tuple[dict | None, str, str | None]:
     raw, body, error = split_front_matter(text)
     if error:
         return None, body, error
@@ -180,11 +220,22 @@ def load_scan(registry: dict, project: dict) -> dict:
     }
 
 
+# The folder at the root where a project keeps the rules it moved out of `AGENTS.md`, plain text
+# and no document (4.20.0): `validate.load_scan` leaves it out of the scan where the project pins
+# that version or a later one, or no version that reads; the strict profile, which runs with the
+# runtime of the version pinned, always.
+RULES_FOLDER = "regole"
+
+
 def document_selected(relative: Path, scan: dict) -> bool:
+    """Whether the scan reads this file as a document. `skip_root`, where the caller sets it, are
+    folders left out at the root alone: `validate.load_scan` puts `regole/` there from 4.20.0
+    pinned, a name a project may well give a folder of documents further down."""
     parts = relative.parts
     return (relative.suffix in {".md", ".yaml", ".yml"}
             and not (scan["skip_hidden"] and any(p.startswith(".") for p in parts))
             and not skipped_dir(parts[:-1], scan["skip_dirs"])
+            and not (len(parts) > 1 and parts[0] in scan.get("skip_root", ()))
             and relative.name not in scan["skip_files"])
 
 
@@ -225,9 +276,14 @@ def git_ignored(root: Path, relative: list[str]) -> set[str]:
     return set() if "." in found else found
 
 
+def id_pattern(registry: dict) -> re.Pattern:
+    """The identifiers `discover` collects from a body (`Artifact.ids`)."""
+    return re.compile(r"\b((?:%s)-\d{3,})\b" % "|".join(registry["id_prefixes"]))
+
+
 def discover(root: Path, scan: dict, registry: dict, report: FindingSink,
              gitignore: bool = True) -> list[Artifact]:
-    id_re = re.compile(r"\b((?:%s)-\d{3,})\b" % "|".join(registry["id_prefixes"]))
+    id_re = id_pattern(registry)
 
     candidates = [p for p in sorted(root.rglob("*"))
                   if not p.is_dir() and document_selected(p.relative_to(root), scan)]
@@ -242,33 +298,49 @@ def discover(root: Path, scan: dict, registry: dict, report: FindingSink,
     for p in candidates:
         if p.relative_to(root).as_posix() in ignored:
             continue
-        rel = str(p.relative_to(root))
-        meta, body, err = parse_front_matter(
-            p.read_text(encoding="utf-8", errors="replace"))
-        if err:
-            report.add("FM001", rel, err)
-            continue
-        art = Artifact(p, rel, meta, body)
-        # Every identifier in the body, not only the ones in a declaring position. That is
-        # looser than it looks like it should be, and the looseness is deliberate.
-        #
-        # A register does distinguish declaring an entry from citing one, but it does so in
-        # prose, not in layout. `OPEN.md §4` closes an entry with
-        # `- **2026-05-12 · OD-000** -> DEC-001`, and states a dependency with
-        # `- **Depends on:** OD-011.` Both are list items carrying an identifier after some
-        # text, and the only thing separating them is that one prefix is a date and the
-        # other is a field label. Keying a check on that is a heuristic that will misfire,
-        # and a check that misfires on correct documents gets switched off within a week,
-        # which costs more than the hole it closed.
-        #
-        # The hole is therefore known and bounded: inside a register, an identifier of a
-        # prefix that register declares is treated as existing even when it is only being
-        # cited. `inline_id_declarations` keeps that from spreading to every other prefix,
-        # which is where it did real damage. Closing the rest wants the registers to mark
-        # their entries, not the validator to guess at them.
-        art.ids = set(id_re.findall(body))
-        artifacts.append(art)
+        art = artifact_of(p, str(p.relative_to(root)),
+                          p.read_text(encoding="utf-8", errors="replace"), id_re, report)
+        if art is not None:
+            artifacts.append(art)
     return artifacts
+
+
+def text_of(data: bytes) -> str:
+    """The bytes of a file as `discover` reads the file: `Path.read_text(encoding="utf-8",
+    errors="replace")`, which decodes through a text wrapper with universal newlines -- `\r\n`
+    and `\r` read as `\n` -- and is that wrapper, on the bytes instead of the disk."""
+    return io.TextIOWrapper(io.BytesIO(data), encoding="utf-8", errors="replace").read()
+
+
+def artifact_of(p: Path, rel: str, text: str, id_re: re.Pattern,
+                report: FindingSink) -> Artifact | None:
+    """One document as `discover` reads it, `p` and `rel` its paths and `text` its content:
+    its artifact, or None with `FM001` said where its front matter does not read. Shared with
+    the reader of a commit (`branches.snapshot`), which has the content without a file."""
+    meta, body, err = parse_front_matter(text)
+    if err:
+        report.add("FM001", rel, err)
+        return None
+    art = Artifact(p, rel, meta, body)
+    # Every identifier in the body, not only the ones in a declaring position. That is
+    # looser than it looks like it should be, and the looseness is deliberate.
+    #
+    # A register does distinguish declaring an entry from citing one, but it does so in
+    # prose, not in layout. `OPEN.md §4` closes an entry with
+    # `- **2026-05-12 · OD-000** -> DEC-001`, and states a dependency with
+    # `- **Depends on:** OD-011.` Both are list items carrying an identifier after some
+    # text, and the only thing separating them is that one prefix is a date and the
+    # other is a field label. Keying a check on that is a heuristic that will misfire,
+    # and a check that misfires on correct documents gets switched off within a week,
+    # which costs more than the hole it closed.
+    #
+    # The hole is therefore known and bounded: inside a register, an identifier of a
+    # prefix that register declares is treated as existing even when it is only being
+    # cited. `inline_id_declarations` keeps that from spreading to every other prefix,
+    # which is where it did real damage. Closing the rest wants the registers to mark
+    # their entries, not the validator to guess at them.
+    art.ids = set(id_re.findall(body))
+    return art
 
 
 

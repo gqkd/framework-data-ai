@@ -78,7 +78,11 @@ ADOPT_CLEARS = ("FW001", "FW002", "FW003", "FW004", "FW005")
 # `AG001`, from 4.19.0, is the project's `AGENTS.md` over the ceiling every session loads: a size
 # the project brings down over time, not migration work. Filed apart, OVER THE CEILING, and
 # `--adopt` does not wait for it -- under NEW it would refuse the adoption whose sections shorten
-# the file, the deadlock `FW003` once made.
+# the file, the deadlock `FW003` once made. `AG002`, from 4.20.0, is not here: a pointer of
+# `AGENTS.md` to nothing, or a file of `regole/` nothing points to, is a repair of the project's
+# own text that `--adopt` neither causes nor clears -- it reads the project's sections, never the
+# framework's --, so it is NEW, as `FM007`, `REF009` and `REG018` are: repaired or annotated,
+# then adopted.
 OVER_CAP = ("AG001",)
 
 # `AN003` names the finding it is about in square brackets at the head of its message.
@@ -132,7 +136,8 @@ def declared_version(root: Path):
     if kind == "mapping":
         return None, cfg, f"{cfg}: the top level has to be a mapping."
     first = (detail.splitlines() or [""])[0]
-    said = "does not parse as YAML" if kind == "yaml" else "cannot be read as UTF-8 text"
+    said = {"yaml": "does not parse as YAML",
+            "file": "cannot be read"}.get(kind, "cannot be read as UTF-8 text")
     return None, cfg, (f"{cfg} {said}: {first}. Nothing can be read out "
                        "of it, including which version this repository was written "
                        "against, and the validator will stop on the same line.")
@@ -1015,6 +1020,484 @@ def agents_cap(root: Path, framework: Path, plan: dict) -> dict | None:
             "sections": [{"heading": s["heading"], "framework": bool(s["id"]),
                           "chars": len("\n".join(lines[s["start"]:s["end"]]))}
                          for s in sections(after)]}
+
+
+# THE PROJECT'S OWN SECTIONS OF `AGENTS.md`, PARAGRAPH BY PARAGRAPH (`--agents-report`, 4.20.0).
+# Read only. Where `AG001` stays after `--adopt`, what is over is the project's: paragraphs that
+# say again a procedure of the framework, each with its version condition; notes in italics on
+# what a rule said before; and the project's own rules. Each paragraph outside the framework's
+# sections -- a list item with its block, a table, a fenced block, each one -- is classed by
+# evidence a person can check, never by how its text resembles the framework's, which may be
+# written in another language:
+#
+#     framework   it names the framework's identifiers -- its scripts, their subcommands and
+#                 options, its `references/`, its finding codes, its skills, its agents, its
+#                 sections, its files under `.framework/` -- two distinct ones at least, or one
+#                 and a version condition ("from 4.16.0", "dalla 4.16.0"), and is not the text
+#                 of `templates/AGENTS.md`. The evidence names each with the file of the
+#                 framework that mentions it most, where the paragraph's place is.
+#     history     a note in italics between parentheses, `*(...)*` or `_(...)_`, carrying a
+#                 version, a date or the number of a join; a paragraph that is only notes is
+#                 one, and the notes inside the other paragraphs are listed with them.
+#     project     the rest.
+#
+# A plain word of the framework -- `join`, `check`, `status`, `review` -- counts only where it
+# is attached: a subcommand in a code span with its script or one of its options, a section in
+# its marker, a skill after the word "skill" or as `framework-data-ai:<name>`. An option counts
+# in a code span that is the framework's command, not in `git push --force`; alone in its span,
+# only where its name is compound (`--no-threads`), since `--merge` or `--theirs` is git's too.
+# A version condition is three numbers: "dal 15.12" is a date.
+#
+# An option is its command's, never an identifier of its own: `join --merge` is one, the command;
+# `exchange.py code --brief` is two, the script and its command. A project's rule that names a
+# command of the framework -- "`join --merge` only after the person's yes" -- is not a copy of the
+# framework's procedure for naming it; a paragraph that names the framework's script with it, or
+# walks through a procedure with a version condition or a second identifier, may be.
+# And `framework` is evidence, not a verdict: the paragraph is read against the file named before
+# it goes, and a rule a session with no skill must always see stays as a line.
+AGENTS_REPORT_TWO = 2
+
+
+def identifier_count(found: dict[str, str], ids: dict) -> int:
+    """How many of `paragraph_identifiers` count toward `AGENTS_REPORT_TWO`: an option is its
+    command's and counts with it; an option of the framework's compound names alone counts one."""
+    count = sum(1 for kind in found.values() if kind != "option")
+    return count or (1 if found else 0)
+_HISTORY_NOTE = re.compile(r"(?<![*_\w])([*_])\(((?:[^()]|\([^()]*\))*)\)\1(?![*_\w])", re.S)
+_HISTORY_MARK = re.compile(r"\b\d+\.\d+\.\d+\b|\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}/\d{1,2}(?:/\d{2,4})?\b"
+                           r"|\b(?:join|ricongiungimento)\s+(?:n\.?\s*|#\s*)?\d+", re.I)
+_VERSION_CONDITION = re.compile(
+    r"\b(?:from|since|dalla|dal|da)\s+(?:(?:the|la)\s+)?(?:(?:version|versione)\s+)?v?"
+    r"\d+\.\d+\.\d+\b"
+    r"|\b\d+\.\d+\.\d+\s+(?:pinned|fissat[ao])\b", re.I)
+_SPAN = re.compile(r"`([^`]+)`")
+_TOKEN = re.compile(r"--[a-z][a-z0-9-]*|\.framework/[\w.-]+|[\w-]+(?:\.[\w-]+)*")
+_HEADING = re.compile(r"^#{1,6}\s")
+_ITEM = re.compile(r"^(\s*)(?:[-*+]|\d+[.)])\s+")
+_ROW = re.compile(r"^\s*\|")
+_LAUNCHERS = {"python3", "python", "py", "uv", "run", "-I", "-B", "-u", "bash", "sh"}
+
+
+def framework_identifiers(framework: Path) -> dict:
+    """The identifiers of the framework a paragraph may name, gathered from the framework itself:
+    the scripts of its skills and hooks with the subcommands and options their parsers define
+    (read from the source, not run), the files of its `references/` -- the shared ones and those
+    of each skill --, its finding codes (`checks.yaml`), its skills, its agents, the ids of the
+    sections `templates/AGENTS.md` marks, and the files under `.framework/` its references
+    name. With them, where each is documented: for every file of `references/` and every skill's
+    `SKILL.md`, the words of its code spans, counted."""
+    import ast
+    ids = {"scripts": {}, "options": {}, "commands": {}, "references": {}, "codes": set(),
+           "skills": set(), "agents": set(), "sections": set(), "config": set()}
+    for path in sorted([*framework.glob("skills/*/scripts/*.py"), *framework.glob("hooks/*.py")]):
+        rel = path.relative_to(framework).as_posix()
+        ids["scripts"][path.name] = rel
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, SyntaxError, ValueError):
+            continue
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)):
+                continue
+            said = [a.value for a in node.args
+                    if isinstance(a, ast.Constant) and isinstance(a.value, str)]
+            if node.func.attr == "add_parser" and said:
+                ids["commands"].setdefault(said[0], set()).add(path.name)
+            elif node.func.attr == "add_argument" and said:
+                for s in said:
+                    if s.startswith("--") and s != "--help":
+                        ids["options"].setdefault(s, set()).add(path.name)
+                if not said[0].startswith("-"):
+                    for kw in node.keywords:
+                        if kw.arg == "choices" and isinstance(kw.value, (ast.List, ast.Tuple)):
+                            for e in kw.value.elts:
+                                if isinstance(e, ast.Constant) and isinstance(e.value, str):
+                                    ids["commands"].setdefault(e.value, set()).add(path.name)
+    docs = sorted([*framework.glob("references/*.md"), *framework.glob("skills/*/SKILL.md"),
+                   *framework.glob("skills/*/references/*.md")])
+    for path in docs:
+        if path.parent.name == "references":       # the shared ones first, by the order
+            ids["references"].setdefault(path.name, path.relative_to(framework).as_posix())
+    ids["codes"] = {str(c) for c in catalog(framework) or {}}
+    ids["skills"] = {p.parent.name for p in framework.glob("skills/*/SKILL.md")}
+    ids["agents"] = {p.stem for p in framework.glob("agents/*.md")}
+    try:
+        ids["sections"] = marked_ids(framework)
+    except (OSError, UnicodeError):
+        pass
+    counted: dict[str, Counter] = {}
+    for path in docs:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeError):
+            continue
+        ids["config"] |= set(re.findall(r"\.framework/[\w-]+\.(?:yaml|json)", text))
+        words = Counter(w for span in _SPAN.findall(text) for w in _TOKEN.findall(span))
+        counted[path.relative_to(framework).as_posix()] = words
+    ids["counted"] = counted
+    return ids
+
+
+def documented_in(ids: dict, name: str, kind: str) -> str:
+    """The file of the framework that mentions `name` most in its code spans; where none does, the
+    file that defines it: a reference itself, the script, the catalog."""
+    if kind == "reference":
+        return ids["references"][name]
+    best = max(ids["counted"].items(), key=lambda kv: (kv[1].get(name, 0), -len(kv[0])),
+               default=(None, Counter()))
+    if best[0] and best[1].get(name, 0):
+        return best[0]
+    if kind == "script":
+        return ids["scripts"][name]
+    if kind in ("option", "command"):
+        owner = sorted(ids["options" if kind == "option" else "commands"].get(name, ()))
+        return ids["scripts"].get(owner[0], "") if owner else ""
+    if kind == "code":
+        return "skills/audit/checks.yaml"
+    if kind == "skill":
+        return f"skills/{name}/SKILL.md"
+    if kind == "agent":
+        return f"agents/{name}.md"
+    return TEMPLATE_REL
+
+
+def paragraph_identifiers(text: str, ids: dict) -> dict[str, str]:
+    """The identifiers of the framework a paragraph names, each with its kind, by the rules above
+    `AGENTS_REPORT_TWO`."""
+    found: dict[str, str] = {}
+
+    def distinct(words) -> None:
+        for w in words:
+            if w in ids["scripts"]:
+                found[w] = "script"
+            elif w in ids["references"]:
+                found[w] = "reference"
+            elif w in ids["codes"]:
+                found[w] = "code"
+            elif w in ids["config"]:
+                found[w] = "config"
+
+    for span in _SPAN.findall(text):
+        words = [w.strip("'\"") for w in span.split()]
+        bases = [w.rstrip("/").rsplit("/", 1)[-1] for w in words]
+        distinct(_TOKEN.findall(span))
+        opts = [w.split("=", 1)[0] for w in words if w.startswith("--")]
+        lead = next((b for b in bases if b not in _LAUNCHERS), "")
+        script = next((b for b in bases if b in ids["scripts"]), None)
+        if script:
+            for b in bases:
+                if script in ids["commands"].get(b, ()):
+                    found[b] = "command"
+            for o in opts:
+                if script in ids["options"].get(o, ()):
+                    found[o] = "option"
+        elif lead.startswith("--"):
+            # Alone, an option of one word -- `--merge`, `--theirs`, `--json` -- is a plain word
+            # git has too; one of the framework's compound names is not.
+            for o in opts:
+                if o in ids["options"] and "-" in o[2:]:
+                    found[o] = "option"
+        elif lead in ids["commands"]:
+            owners = ids["commands"][lead]
+            mine = [o for o in opts if owners & ids["options"].get(o, set())]
+            if mine:
+                found[lead] = "command"
+                found.update((o, "option") for o in mine)
+        if span.strip() in ids["agents"]:
+            found[span.strip()] = "agent"
+    plain = _SPAN.sub(" ", text)
+    distinct(_TOKEN.findall(plain))
+    for name in re.findall(r"framework-data-ai:([a-z-]+)", text):
+        if name in ids["skills"]:
+            found[name] = "skill"
+        elif name in ids["agents"]:
+            found[name] = "agent"
+    for name in re.findall(r"\bskill\s+`([a-z-]+)`|`([a-z-]+)`\s+skill\b", text, re.I):
+        name = name[0] or name[1]
+        if name in ids["skills"]:
+            found[name] = "skill"
+    for name in re.findall(r"framework-section:\s*([a-z][a-z0-9-]*)", text):
+        if name in ids["sections"]:
+            found[name] = "section"
+    return found
+
+
+def agents_paragraphs(lines: list[str], begin: int, end: int) -> list[dict]:
+    """The paragraphs of `lines[begin:end]`: a run of lines between blank ones, a list item with
+    the lines it holds -- what follows it indented past its marker, blank lines between --, a
+    table, a fenced block. Headings and the framework's markers are not paragraphs. Each with
+    its first and last line, counted from 0, and its kind."""
+    out, n = [], begin
+    while n < end:
+        line = lines[n]
+        if not line.strip() or _HEADING.match(line) or SECTION_MARK.match(line.strip()):
+            n += 1
+            continue
+        fence = FENCE.match(line)
+        if fence:
+            m = n + 1
+            while m < end and not ((f := FENCE.match(lines[m])) and f.group(1) == fence.group(1)):
+                m += 1
+            m = min(m, end - 1)
+            out.append({"start": n, "end": m, "kind": "code"})
+            n = m + 1
+            continue
+        if _ROW.match(line):
+            m = n
+            while m + 1 < end and _ROW.match(lines[m + 1]):
+                m += 1
+            out.append({"start": n, "end": m, "kind": "table"})
+            n = m + 1
+            continue
+        item = _ITEM.match(line)
+        if item:
+            indent, m = len(item.group(1)), n
+            while m + 1 < end:
+                nxt = lines[m + 1]
+                if not nxt.strip():
+                    k = m + 1
+                    while k < end and not lines[k].strip():
+                        k += 1
+                    if k < end and len(lines[k]) - len(lines[k].lstrip()) > indent:
+                        m = k
+                        continue
+                    break
+                sub = _ITEM.match(nxt)
+                if (sub and len(sub.group(1)) <= indent) or _HEADING.match(nxt) \
+                        or (len(nxt) - len(nxt.lstrip()) <= indent
+                            and (FENCE.match(nxt) or _ROW.match(nxt))):
+                    break
+                m += 1
+            out.append({"start": n, "end": m, "kind": "item"})
+            n = m + 1
+            continue
+        m = n
+        while m + 1 < end:
+            nxt = lines[m + 1]
+            sub = _ITEM.match(nxt)
+            if not nxt.strip() or _HEADING.match(nxt) or FENCE.match(nxt) or _ROW.match(nxt) \
+                    or (sub and len(sub.group(1)) < 4):
+                break
+            m += 1
+        out.append({"start": n, "end": m, "kind": "text"})
+        n = m + 1
+    return out
+
+
+def _flat_words(text: str) -> str:
+    return " ".join(text.split())
+
+
+def _history_notes(text: str) -> list[re.Match]:
+    return [m for m in _HISTORY_NOTE.finditer(text) if _HISTORY_MARK.search(m.group(2))]
+
+
+def _first_words(text: str, most: int = 48) -> str:
+    words = _flat_words(re.sub(r"^\s*(?:[-*+]|\d+[.)])\s+", "", text))
+    return words if len(words) <= most else words[:most - 3].rstrip() + "..."
+
+
+def template_paragraphs(framework: Path):
+    """Whether a paragraph is the text of `templates/AGENTS.md`: "current", of this checkout's,
+    "earlier", of a text the template had in the framework's history -- a project that copied
+    the template of 4.18.2 holds its rules among its own sections, which the report must not
+    class as the framework's, but bring to the current text --, or None. A placeholder of the
+    template, `FRAMEWORK_PATH` or `EXCHANGE_PATH`, matches the path a project wrote for it."""
+    def paragraphs(text: str) -> set[str]:
+        lines = text.split("\n")
+        return {_flat_words("\n".join(lines[p["start"]:p["end"] + 1]))
+                for p in agents_paragraphs(lines, 0, len(lines))}
+    current = paragraphs((framework / TEMPLATE_REL).read_text(encoding="utf-8"))
+    earlier: set[str] = set()
+    for text in template_history(framework):
+        earlier |= paragraphs(text)
+    earlier -= current
+    holes = re.compile("|".join(PLACEHOLDERS))
+    shapes = [(re.compile(r"\S+".join(re.escape(part) for part in holes.split(flat))), said)
+              for said, group in (("current", current), ("earlier", earlier))
+              for flat in sorted(group) if holes.search(flat)]
+
+    def which(text: str) -> str | None:
+        flat = _flat_words(text)
+        if flat in current:
+            return "current"
+        if flat in earlier:
+            return "earlier"
+        return next((said for shape, said in shapes if shape.fullmatch(flat)), None)
+    return which
+
+
+def _taken_out(lines: list[str], dropped: set, cut: dict) -> str:
+    """The file with the lines `dropped` taken out, a paragraph in `cut` written without its
+    notes, and the blank line a paragraph taken out leaves beside another one blank dropped."""
+    kept: list[str] = []
+    removed = False
+    for n, line in enumerate(lines):
+        if n in cut:
+            kept.extend(cut[n].split("\n"))
+            continue
+        if n in dropped:
+            removed = True
+            continue
+        if removed and not line.strip() and kept and not kept[-1].strip():
+            continue
+        removed = False
+        kept.append(line)
+    return "\n".join(kept)
+
+
+def agents_report(root: Path, framework: Path) -> dict:
+    """`AGENTS.md` of the project, read and never written: each paragraph of its own sections with
+    its section, its lines, its characters, its class and its evidence; the characters and lines
+    of each class; and what the file would measure with the paragraphs of the framework and the
+    notes of history taken out, against the ceiling of `AG001`."""
+    report = {"project": str(root), "agents": AGENTS_REL, "problems": [], "sections": []}
+    path = root / AGENTS_REL
+    try:
+        text = path.read_text(encoding="utf-8")
+    except FileNotFoundError:
+        report["problems"].append(f"{path}: not there, so there is nothing to report.")
+        return report
+    except (OSError, UnicodeError) as e:
+        report["problems"].append(f"{path} does not read as UTF-8 text: {e}")
+        return report
+    try:
+        validator = _framework_validator(framework)
+        measure = validator.agents_over_cap
+        ceiling = {"chars": validator.AGENTS_CAP_CHARS, "lines": validator.AGENTS_CAP_LINES}
+    except Exception as e:  # noqa: BLE001 -- the report says the ceiling it could not read
+        report["problems"].append(f"the validator of {framework} gives no ceiling: {e}")
+        return report
+    ids = framework_identifiers(framework)
+    templated = template_paragraphs(framework)
+    lines = text.split("\n")
+    body = 0
+    if lines and lines[0].strip() == "---":
+        body = next((j + 1 for j in range(1, len(lines)) if lines[j].strip() == "---"), 0)
+    secs = sections(text)
+    parts = [{"heading": "", "begin": body, "end": secs[0]["start"] if secs else len(lines)}]
+    parts += [{"heading": s["heading"], "begin": s["start"] + (2 if s["id"] else 1),
+               "end": s["end"], "framework_section": bool(s["id"])} for s in secs]
+    totals = {c: {"paragraphs": 0, "chars": 0, "lines": 0}
+              for c in ("framework", "history", "project")}
+    totals["history"].update(notes_inside=0, notes_inside_chars=0)
+    dropped: set[int] = set()
+    cut: dict[int, str] = {}           # the first line of a paragraph kept, and its text without notes
+    for part in parts:
+        if part.get("framework_section"):
+            continue
+        entry = {"heading": part["heading"], "start": part["begin"] + 1, "end": part["end"],
+                 "paragraphs": []}
+        for p in agents_paragraphs(lines, part["begin"], part["end"]):
+            ptext = "\n".join(lines[p["start"]:p["end"] + 1])
+            notes = _history_notes(ptext)
+            rest = ptext
+            for m in reversed(notes):
+                at = m.start()
+                while at and rest[at - 1] in " \t":
+                    at -= 1
+                rest = rest[:at] + rest[m.end():]
+            evidence: dict = {}
+            if notes and not re.sub(r"[\s\-*+>|.,;:()]|\d+[.)]", "", rest):
+                klass = "history"
+            elif seen := templated(ptext):
+                klass, evidence = "project", {"template": seen}
+            else:
+                found = paragraph_identifiers(rest, ids)
+                versions = [_flat_words(m.group()) for m in _VERSION_CONDITION.finditer(rest)]
+                named = [{"name": n, "kind": k, "documented_in": documented_in(ids, n, k)}
+                         for n, k in sorted(found.items())]
+                files = Counter(i["documented_in"] for i in named if i["documented_in"])
+                evidence = {"identifiers": named, "versions": versions,
+                            "files": [f for f, _ in sorted(files.items(),
+                                                           key=lambda kv: (-kv[1], kv[0]))]}
+                counted = identifier_count(found, ids)
+                klass = ("framework" if counted >= AGENTS_REPORT_TWO
+                         or (counted and versions) else "project")
+            size = {"start": p["start"] + 1, "end": p["end"] + 1,
+                    "lines": p["end"] - p["start"] + 1, "chars": len(ptext)}
+            row = {**size, "kind": p["kind"], "class": klass, "first_words": _first_words(ptext),
+                   "evidence": evidence,
+                   "notes": [] if klass == "history" else
+                   [{"line": p["start"] + 1 + ptext.count("\n", 0, m.start()),
+                     "chars": len(m.group()), "text": _first_words(m.group(), 80)}
+                    for m in notes]}
+            entry["paragraphs"].append(row)
+            t = totals[klass]
+            t["paragraphs"] += 1
+            t["chars"] += size["chars"]
+            t["lines"] += size["lines"]
+            if klass == "project":       # those of a paragraph of the framework go with it
+                totals["history"]["notes_inside"] += len(row["notes"])
+                totals["history"]["notes_inside_chars"] += sum(n["chars"] for n in row["notes"])
+            if klass in ("framework", "history"):
+                dropped.update(range(p["start"], p["end"] + 1))
+            elif row["notes"]:
+                cut[p["start"]] = re.sub(r"[ \t]+\n", "\n", rest).rstrip()
+                dropped.update(range(p["start"] + 1, p["end"] + 1))
+        report["sections"].append(entry)
+    after = _taken_out(lines, dropped, cut)
+    report.update(file={"chars": len(text), "lines": len(text.splitlines())},
+                  ceiling=ceiling, totals=totals,
+                  after={"chars": len(after), "lines": len(after.splitlines()),
+                         "over": measure(after)},
+                  rule=(f"framework: at least {AGENTS_REPORT_TWO} distinct identifiers of the "
+                        "framework, or one and a version condition, in a paragraph that is not "
+                        "the text of templates/AGENTS.md; history: a note in italics between "
+                        "parentheses with a version, a date or a join's number; project: the "
+                        "rest"))
+    return report
+
+
+def print_agents_report(report: dict) -> None:
+    """The report as text: short, one line a paragraph, grouped by section; `--json` has all."""
+    for p in report["problems"]:
+        print(f"! {p}")
+    if report["problems"]:
+        return
+    f, c = report["file"], report["ceiling"]
+    print(f"{report['agents']}: {f['chars']:,} characters and {f['lines']:,} lines; the ceiling, "
+          f"{c['chars']:,} and {c['lines']:,}. Its own sections, a paragraph a line -- a list "
+          "item or a table one paragraph --, the framework's sections left out:")
+    for s in report["sections"]:
+        if not s["paragraphs"]:
+            continue
+        print(f"\n## {s['heading']}" if s["heading"] else "\n(before the first section)")
+        for p in s["paragraphs"]:
+            where = f"L{p['start']}" + (f"-{p['end']}" if p["end"] != p["start"] else "")
+            said = ""
+            ev = p["evidence"]
+            if p["class"] == "framework":
+                names = [i["name"] for i in ev["identifiers"]]
+                said = ", ".join(names[:3] + ([f"{len(names) - 3} more"] if len(names) > 3 else [])
+                                 + ev["versions"][:1]) + " -> " + ev["files"][0]
+            elif ev.get("template") == "earlier":
+                said = "an earlier text of templates/AGENTS.md: bring it to the current one"
+            elif ev.get("template"):
+                said = "the text of templates/AGENTS.md"
+            if p["notes"]:
+                said += ("; " if said else "") + (f"{len(p['notes'])} note(s) of history, "
+                                                  f"{sum(n['chars'] for n in p['notes'])} characters")
+            print(f"  {where:<10}{p['chars']:>6}  {p['class']:<9}  {p['first_words']}"
+                  + (f"  [{said}]" if said else ""))
+    t = report["totals"]
+    print("\nBY CLASS")
+    what = {"framework": "read against the file named; remove where it says the same, keeping as "
+                         "a line a rule a session with no skill must always see",
+            "history": "out: git keeps them",
+            "project": "one line each where a session with no skill needs it always, or a file "
+                       "of regole/ with a line \"Read `regole/<file>.md` before <when>\""}
+    for k in ("framework", "history", "project"):
+        extra = (f", and {t[k]['notes_inside']} note(s) inside the project's paragraphs, "
+                 f"{t[k]['notes_inside_chars']:,} characters" if k == "history" else "")
+        print(f"  {k:<9}  {t[k]['chars']:>8,} characters  {t[k]['lines']:>5,} lines  "
+              f"{t[k]['paragraphs']} paragraph(s){extra}: {what[k]}")
+    a = report["after"]
+    print(f"\nWITHOUT THE FRAMEWORK'S PARAGRAPHS AND THE NOTES OF HISTORY: {a['chars']:,} characters "
+          f"and {a['lines']:,} lines, "
+          + (f"still over the ceiling ({' and '.join(a['over'])}): the project's rules are next"
+             if a["over"] else "within the ceiling"))
+    print("Nothing written. --json gives every paragraph with its evidence.")
 
 
 def apply_sections(text: str, plan: dict) -> tuple[str, list[str]]:
@@ -2022,7 +2505,8 @@ def main() -> int:
                                  description="""\
 Compares a project against two versions of the framework: the one it pins and --framework's,
 each validator run on it, the findings split into already there, new, gone and accepted.
---split, after an adoption, says what of the root is of one product alone.
+--split, after an adoption, says what of the root is of one product alone; --agents-report,
+each paragraph of the project's own sections of AGENTS.md with its class and its evidence.
 Writes: nothing, but --adopt -- framework_version in framework.yaml and the framework's sections
 of AGENTS.md -- and --split --apply, which moves what it said.
 Then: repair or annotate what is new; `--adopt` once nothing new is left; commit; at a join, in the
@@ -2048,6 +2532,10 @@ additive mode.""")
                          "folder, and why the rest stays; nothing written")
     ap.add_argument("--apply", action="store_true",
                     help="with --split: write it, all or nothing")
+    ap.add_argument("--agents-report", action="store_true",
+                    help="from 4.20.0: each paragraph of the project's own sections of AGENTS.md "
+                         "-- framework, history or project, with the evidence -- and what the "
+                         "file measures without the first two; nothing written")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -2063,6 +2551,19 @@ additive mode.""")
                  "framework. `--framework` is the definition, `--root` is the project.")
     # THE SPLIT IS A COMMAND OF ITS OWN, after the adoption: it reads the project by the version
     # it pins, which has to be the one that brings it, and compares no validators.
+    # THE REPORT ON `AGENTS.md` IS A COMMAND OF ITS OWN TOO: it reads the file and writes nothing.
+    if args.agents_report:
+        if args.adopt or args.split or args.apply or args.replace_section:
+            report = {"project": str(root), "agents": AGENTS_REL, "sections": [],
+                      "problems": ["nothing read, and nothing written: `--agents-report` goes "
+                                   "alone, after `--adopt`."]}
+        else:
+            report = agents_report(root, framework)
+        if args.json:
+            print(json.dumps(report, indent=2, ensure_ascii=False))
+        else:
+            print_agents_report(report)
+        return 1 if report["problems"] else 0
     if args.apply and not args.split:
         sys.exit("--apply goes with --split: `--split` says what would move, `--split --apply` "
                  "writes it.")

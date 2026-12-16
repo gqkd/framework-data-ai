@@ -258,6 +258,7 @@ import difflib
 import hashlib
 import json
 import os
+import tempfile
 import re
 import secrets
 import shlex
@@ -6025,9 +6026,11 @@ def draft(root: Path, path: Path, shown: str, args) -> int:
     one in the exchange, in an `allowed_dirs` the launch grants, in a code repository beside the
     documentation, nor a text found different from a copy. `--list` says them. `--restore <file>`
     writes one back -- `--name`, or the file's name -- to a file of the session that is not there,
-    or holds the same text: never in the exchange, which the code session writes, nor in the
-    state folder or in a repository. Written by this command, never by the model; nothing is
-    written anywhere else."""
+    or holds the same text, inside the temporary folder, where a session's scratchpad is: never in
+    the exchange, which the code session writes, nor in the state folder or in a repository, nor
+    anywhere outside the temporary folder -- this command is run through the shell, where no
+    guard of the plugin reads the path, so it confines itself. Written by this command, never by
+    the model; nothing is written anywhere else."""
     code = Code(root, path, shown, args.ident)
     if args.list:
         kept = code.drafts()
@@ -6076,6 +6079,11 @@ def draft(root: Path, path: Path, shown: str, args) -> int:
         v.refuse(f"--restore {args.restore}: it is in the person's state folder, which this "
                  "command writes. A draft goes back to a file of the documentation session, its "
                  "scratchpad. Nothing was written.")
+    temp = Path(os.path.realpath(tempfile.gettempdir()))
+    if temp not in target.parents:
+        v.refuse(f"--restore {args.restore}: it is outside the temporary folder, {temp}, where a "
+                 "session's scratchpad is. A draft goes back there and nowhere else. Nothing was "
+                 "written.")
     repo = next((f for f in target.parents if (f / ".git").exists()), None)
     if repo is not None:
         v.refuse(f"--restore {args.restore}: it is in {repo}, a repository. A draft goes back to a "
@@ -6112,11 +6120,13 @@ def main() -> int:
 With no command: what waits in the exchange between sessions, and for how long; it moves nothing.
 integrate <ID>: closes an element the documentation integrated and committed, its folder moved
 from in-arrivo/ to integrati/. code <ID>: the code session of a change, one form a call -- --brief
-alone keeps the reviewed brief, --repo prepares, then --launch, --resume, --status.
+alone keeps the reviewed brief, --repo prepares, then --launch, --resume, --status. draft <ID>:
+keeps a draft of the session out of its scratchpad: --save <file>, --list, --restore <file>.
 Writes: integrate, integrati/<ID>/ with its INTEGRATO; code --repo, the code's worktree on its
-branch, the brief and the launch file in the delivery folder; --launch, the session's run.
+branch, the brief and the launch file in the delivery folder; --launch, the session's run; draft
+--save, bozze/ in the person's state folder; --restore, the file of the session it names.
 Then: commit what integrate moved; after --repo, --launch on the person's yes; at a stop, answer
-and --resume; at the delivery, bring it into the documentation, then integrate.""")
+and --resume; at the delivery, bring it in, then integrate; after a restart, draft --restore.""")
     ap.add_argument("--root", default=".", type=Path,
                     help="the documentation repository, whose .framework/sessions.yaml declares "
                          "the exchange")

@@ -17,8 +17,8 @@ import sys
 import jsonschema
 import yaml
 
-from .artifacts import (Artifact, as_list, document_selected, load_scan, locate_sections,
-                        split_front_matter)
+from .artifacts import (Artifact, RULES_FOLDER, as_list, document_selected, load_scan,
+                        locate_sections, split_front_matter)
 from .artifacts import unique_pairs as _unique_pairs
 from .branches import DOUBLED, merge_policy, product_folders, product_policy, repository_product
 from .git_snapshot import GitSnapshot, ancestor, commit, relative, MAX_TOTAL, git
@@ -81,7 +81,8 @@ def artifact(tree, path):
 
 
 def artifacts(tree, project, policy, registry, *, include_generated=False):
-    scan = load_scan(registry, project)
+    # `regole/` at the root is plain text, not a document (4.20.0), as the validator reads it.
+    scan = {**load_scan(registry, project), "skip_root": frozenset({RULES_FOLDER})}
     result, blocked, size = [], set(), 0
     for path in sorted(tree.entries):
         if not document_selected(Path(path), scan):
@@ -211,6 +212,22 @@ def runtime(project, requested_pin, framework_root=FRAMEWORK):
     return registry, rules
 
 
+def project_rules(snapshot):
+    """The project's rules moved out of `AGENTS.md` (4.20.0): every file under `regole/` at the
+    root, path to bytes, in order of path. They are rules as `AGENTS.md` is, so a change to one on
+    the approved branch stops the gate as a change to `AGENTS.md` does, and the receipt hashes
+    them; out of the documents they are, as the validator reads them, they would be out of every
+    guard otherwise. A project with no such folder gives nothing, and its receipt is as before."""
+    prefix = RULES_FOLDER + "/"
+    return {path: snapshot.read(path) for path in sorted(snapshot.entries) if path.startswith(prefix)}
+
+
+def rules_hash(files):
+    """One hash for the files of `project_rules`, each with its path: a file renamed or moved
+    changes it as a byte changed does."""
+    return digest(canonical([[path, digest(data)] for path, data in files.items()]))
+
+
 def skill_hash(rules, core):
     """One hash for a skill whole, read at the pinned commit. From 4.20.0 a long skill is a core,
     `SKILL.md`, and the files of its steps in `references/` beside it: a rule moved to a step file
@@ -253,8 +270,10 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
         if not same_repository(docs["repository"], policy["document_repository"]):
             raise MemoryInputError("document repository differs from the approved policy")
         project = mapping(before.read("framework.yaml"))
+        moved = project_rules(before)
         if (project != mapping(tip.read("framework.yaml"))
-                or before.read("AGENTS.md") != tip.read("AGENTS.md")):
+                or before.read("AGENTS.md") != tip.read("AGENTS.md")
+                or moved != project_rules(tip)):
             raise MemoryInputError("selected rules have changed on the approved branch")
         registry, rules = runtime(project, control["framework_commit"], framework_root)
         pin = rules.revision
@@ -264,6 +283,8 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
         # The same key as before the skill was divided: its value now covers the step files too.
         rule_hashes["skills/audit/SKILL.md"] = skill_hash(rules, "skills/audit/SKILL.md")
         rule_hashes["AGENTS.md"] = digest(before.read("AGENTS.md"))
+        if moved:
+            rule_hashes[RULES_FOLDER + "/"] = rules_hash(moved)
         base_arts, base_blocked = artifacts(before, project, policy, registry)
         head_arts, head_blocked = artifacts(after, project, policy, registry)
         tip_arts, _ = artifacts(tip, project, policy, registry)

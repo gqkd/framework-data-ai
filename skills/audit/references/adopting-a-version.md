@@ -89,6 +89,58 @@ afterwards propose the commit of `AGENTS.md` with `framework.yaml`, print the te
 preamble says. You do not run `attest.py` to attest. No check of the
 validator reports a missing or edited section: the list is where it shows.
 
+**From 4.20.0, where `AG001` stays after `--adopt`, the report on `AGENTS.md` comes next, and the
+move is this skill's to propose.** What is over is the project's own sections, where three things
+mix: paragraphs that say a procedure of the framework again, notes of history, and the project's
+rules. Once the adoption is committed:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/migrate.py" --root <project> --agents-report
+```
+
+It writes nothing. Each paragraph outside the framework's sections -- a list item or a table one
+paragraph -- comes with its section, lines, characters and class, with the evidence (`--json` has
+all of it); at the end, each class's size and what the file would measure without the first two,
+against the ceiling:
+
+- **framework** -- at least two identifiers of the framework (its scripts, their subcommands and
+  options, its references, its finding codes, its skills, its files under `.framework/`), or one
+  and a version condition, "from 4.16.0" or "dalla 4.16.0"; the evidence names each with the file
+  of the framework that documents it. Read by identifiers, never by likeness of text, so in any
+  language; a paragraph that is the text of `templates/AGENTS.md` is never this class;
+- **history** -- a note in italics between parentheses with a version, a date or a join's number,
+  alone or inside a rule, listed with it;
+- **project** -- the rest.
+
+Propose by class, with the paragraphs that weigh most, and move nothing before the person's yes:
+
+- the **framework** paragraphs read against the file the evidence names, and taken away where it
+  says the same -- where the project wants a pointer, one line naming that file --; a paragraph
+  that says more than the file, or otherwise, is the project's. A rule a session with no skill must
+  always see stays in `AGENTS.md` as one line even where the framework says it too: the six rules,
+  credentials and secrets, no force push, a join landed only on the person's yes. The class is
+  evidence, not a verdict: one command named is not a copy, two or a version condition may be;
+- the **history** notes out: git keeps them. One the project wants kept goes in a file of
+  `regole/` named in `AGENTS.md` in a line that says no session needs it;
+- a paragraph the report says is an earlier text of `templates/AGENTS.md` brought to the current
+  one;
+- each **project** rule either one line in `AGENTS.md`, where a session running no skill must see
+  it always -- no force push, the secrets, merging only on a person's yes --, or moved to
+  `regole/<theme>.md`, with one line in `AGENTS.md`: "Read `regole/<file>.md` before <when>".
+
+`regole/`, at the root, holds plain Markdown: no front matter, owners or attestation. From 4.20.0
+pinned, or no version that reads, it is out of the scan of typed documents, and `AG002` warns on a
+path of the repository the project's sections of `AGENTS.md` name that is not there and on a file
+of `regole/` the file names nowhere; `migrate.py` files it under NEW, a repair of the project's
+text. Then run the report and the validator again, and propose the commit: `AGENTS.md` is a living
+document, attested by a person as the preamble says. In the additive mode `AGENTS.md` outside the
+framework's sections and `regole/` are the root's, the area `radice` (`references/additive.md`,
+*Who may do what*: "`radice`, every other file of the root"; `contribute`, *Joins side by side*):
+both are written on the branch of a join that holds it -- with no thread ready, `work.py join
+--no-threads --widen radice` --, in one commit. Not from a thread: there the change of
+`AGENTS.md`, a living document, is a pending effect (`references/additive.md`, the table of what
+a thread writes), and each new file of `regole/` would be named nowhere, an `AG002`, until the join.
+
 **Adopting 4.13.0 or a later version, two lines come first, and they are this skill's to
 write.** From 4.13.0 a change is implemented by a code session that a documentation session
 launches on its brief in the exchange, and in the additive mode a join merges the code of a

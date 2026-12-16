@@ -56,8 +56,10 @@ def evaluate(control, api, *, framework_root=FRAMEWORK):
         ancestor(Path(docs["root"]), docs["commit"], docs["approved_tip"])
         before, tip = (GitSnapshot.open(docs["root"], docs[key]) for key in ("commit", "approved_tip"))
         project = authority.mapping(before.read("framework.yaml"))
+        moved = authority.project_rules(before)
         if (project != authority.mapping(tip.read("framework.yaml"))
-                or before.read("AGENTS.md") != tip.read("AGENTS.md")):
+                or before.read("AGENTS.md") != tip.read("AGENTS.md")
+                or moved != authority.project_rules(tip)):
             raise MemoryInputError("adopted rules changed on the approved branch")
         registry, rules = authority.runtime(project, control["framework_commit"], framework_root)
         scope = {key: control[key] for key in ("classifications", "exclude")}
@@ -69,6 +71,8 @@ def evaluate(control, api, *, framework_root=FRAMEWORK):
         rule_hashes = {path: digest(rules.read(path)) for path in
                        ("FRAMEWORK.md", "references/preamble.md", "references/release-evidence.md", "skills/release/SKILL.md")}
         rule_hashes["AGENTS.md"] = digest(before.read("AGENTS.md"))
+        if moved:
+            rule_hashes[authority.RULES_FOLDER + "/"] = authority.rules_hash(moved)
         details.update(document=document, framework_commit=rules.revision, rules=rule_hashes)
 
         def selected(path, kind):

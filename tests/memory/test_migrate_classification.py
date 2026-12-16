@@ -100,5 +100,23 @@ class OverTheCeiling(unittest.TestCase):
         self.assertEqual(migrate.bucket_of(f, k, {}, {k: accepted}), "accepted")
 
 
+class PointersOfAgents(unittest.TestCase):
+    """`AG002`, from 4.20.0: a pointer of `AGENTS.md` to nothing, or a file of `regole/` nothing
+    points to. A repair of the project's own text, which nothing in the adoption waits for and
+    `--adopt` does not change -- it reads the project's sections, not the framework's --, so it
+    is NEW, as `FM007`, `REF009` and `REG018` are: not a size brought down over time."""
+
+    def test_the_pointers_are_migration_work(self):
+        f = finding("AG002", "`docs/runbook.md`, named at line 12, is not in the repository")
+        f["path"] = "AGENTS.md"
+        k = ("AG002", "AGENTS.md")
+        self.assertNotIn("AG002", migrate.OVER_CAP)
+        self.assertEqual(migrate.bucket_of(f, k, {}, {k: f}), "new")
+        self.assertFalse(migrate.adopt_clears(f))
+        about = finding("AN003", "[AG002] carries no annotation")
+        self.assertEqual(migrate.bucket_of(about, ("AN003", "AGENTS.md"), {},
+                                           {("AN003", "AGENTS.md"): about}), "new")
+
+
 if __name__ == "__main__":
     unittest.main()

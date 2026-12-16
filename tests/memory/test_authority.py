@@ -189,6 +189,22 @@ class ContributionAuthority(unittest.TestCase):
         self.control["documents"]["commit"] = original["proposed"]
         self.assertIn("AUT001", self.codes())
 
+    def test_rules_moved_to_regole_are_guarded_and_hashed_as_agents_md(self):
+        # 4.20.0: a project moves rules out of AGENTS.md into regole/, which is no document. The
+        # gate passes with the folder in the base, its hash in the receipt; a change to a file
+        # of it on the approved branch stops the gate, as a change to AGENTS.md does.
+        def add_rules():
+            (self.docs / "regole").mkdir(exist_ok=True)
+            (self.docs / "regole" / "git.md").write_text("# Git\n\nNever force a push.\n")
+        self.base_change(add_rules)
+        first = self.run_gate()
+        self.assertEqual(first["findings"], [], first)
+        self.assertIn("regole/", first["rules"])
+        (self.docs / "regole" / "git.md").write_text("# Git\n\nForce a push when in a hurry.\n")
+        self.control["documents"]["approved_tip"] = self.commit_docs("A rule changed on the approved branch")
+        self.control["documents"]["proposed"] = self.control["documents"]["approved_tip"]
+        self.assertIn("AUT001", self.codes())
+
     def test_older_approval_cannot_revive_a_revoked_mandate(self):
         amend(self.docs / fixture.CHG, status="rolled-back")
         self.control["documents"]["approved_tip"] = self.commit_docs("Revocation on approved branch")

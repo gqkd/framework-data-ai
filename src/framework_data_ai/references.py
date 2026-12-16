@@ -137,6 +137,8 @@ class ReferenceIndex:
         self._product_bindings = [(PurePosixPath(a.rel.replace("\\", "/")).parent, p)
                                   for a in artifacts if a.type == "product-manifest"
                                   for p in as_list(a.meta.get("products")) if isinstance(p, str)]
+        # The same bindings as the parts of their folder, which `owner` compares (4.20.0).
+        self._binding_parts = [(directory.parts, p) for directory, p in self._product_bindings]
         self.products = {p for p, _ in self.product_directories.values()}
         self.by_id: dict[str, list[Target]] = {}
         self.declarations: dict[str, list[Target]] = {}
@@ -169,11 +171,19 @@ class ReferenceIndex:
     def owner(self, artifact: Artifact) -> str:
         rel = PurePosixPath(artifact.rel.replace("\\", "/"))
         # Use the longest containing manifest directory; products: is binding, not ownership.
-        owners = [(directory, product) for directory, product in self._product_bindings
-                  if rel.is_relative_to(directory)]
+        # Contained is `rel.is_relative_to(directory)`, read on the parts (4.20.0): both are
+        # `PurePosixPath`s, and one is relative to the other exactly where the other is itself
+        # or one of its parents, which is where the other's parts begin its own -- but `.`,
+        # with no parts, which is a parent of every relative path and of no absolute one.
+        # `is_relative_to` builds every parent to compare it, and an index asks it of every
+        # binding for every artifact: on the gate's project, 2,000 documents read once by the
+        # main line and once by each of 40 threads, it was a tenth of the to-do's time.
+        parts, anchored = rel.parts, bool(rel.anchor)
+        owners = [(len(within), product) for within, product in self._binding_parts
+                  if parts[:len(within)] == within and (within or not anchored)]
         if owners:
-            longest = max(len(directory.parts) for directory, _ in owners)
-            names = {product for directory, product in owners if len(directory.parts) == longest}
+            longest = max(depth for depth, _ in owners)
+            names = {product for depth, product in owners if depth == longest}
             if len(names) == 1:
                 return f"product:{next(iter(names))}"
             return "ambiguous"

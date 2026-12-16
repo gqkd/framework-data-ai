@@ -21364,7 +21364,10 @@ def _a_risk_no_longer_true():
     expected = "".join(f"  - code: {c}\n    path: {p}\n    reason: >\n      the ground of the case."
                        f"\n    clears_when: >\n      the case is thrown away.\n"
                        for c, p in (("LOC001", "RSK.md"), ("REG001", "OPEN.md"),
-                                    ("WK002", ".framework/work.yaml"), ("XP003", "products/all/")))
+                                    ("WK002", ".framework/work.yaml")))
+    # Until 4.19.x `products: [all]` read as a product with no PBR, `XP003` on `products/all/`,
+    # which the ground annotated; from 4.20.0, with no pin that reads as every rule of this
+    # checkout, `all` is no product, and the annotation would be one with nothing to report.
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
         env = {**os.environ, **_WORK_ENV}
@@ -28242,6 +28245,7 @@ def _drafts_kept():
                 (("--restore", str(w.exchange / "x" / "brief-CHG-002.md")), "it is in the exchange"),
                 (("--restore", str(place / "brief-CHG-002.md")), "state folder"),
                 (("--restore", str(w.docs.path / "brief-CHG-002.md")), "a repository"),
+                (("--restore", "/brief-CHG-002.md"), "outside the temporary folder"),
                 (("--restore", str(fresh / "taken.md"), "--name", "risposte.md"), "a file is there"),
                 (("--restore", str(fresh / "nope.md")), "no draft nope.md"),
                 (("--save", str(w.folder / "brief.md")), "it is in the exchange")):
@@ -28352,6 +28356,7 @@ def _work_status():
         if rc or "critic passes finished: 1" not in reviser or "s-status" not in reviser \
                 or "CLAUDE_CODE_SESSION_ID" not in reviser \
                 or not re.search(r"critic running for [78] minutes", critic) \
+                or "no end recorded" not in reviser or "no end recorded" not in critic \
                 or not re.search(r"run 1 started 1[23] minutes ago", code2) \
                 or "1 draft(s) kept" not in code2 or "brief reviewed" not in code3 \
                 or "CHG-777" in out:
@@ -35786,7 +35791,7 @@ def _help_said(argv: list[str]) -> tuple[list[str], str]:
     return parts[1].strip("\n").split("\n"), r.stdout
 
 
-@check("--help says what a command does, a line starting Writes: and one starting Then:, in at most ten lines before its options: every subcommand of work.py and of consult.py, the two commands of exchange.py, and todo.py, attest.py, migrate.py and digest.py whole")
+@check("--help says what a command does, a line starting Writes: and one starting Then:, in at most ten lines before its options: every subcommand of work.py and of consult.py, the three commands of exchange.py, and todo.py, attest.py, migrate.py and digest.py whole")
 def _help_says_what_writes_then():
     problems = []
     consult = ROOT / "skills" / "consult" / "scripts" / "consult.py"
@@ -35817,9 +35822,9 @@ def _help_says_what_writes_then():
                 or not any(l.startswith("Then: ") for l in lines) \
                 or lines[0].startswith(("Writes:", "Then:")):
             problems.append(f"{name} --help says, in {len(lines)} lines: {lines}")
-    # The two commands of exchange.py share its one `--help`: each is named there.
+    # The commands of exchange.py share its one `--help`: each is named there.
     lines, _ = _help_said([str(EXCHANGE)])
-    for command in ("integrate <ID>", "code <ID>"):
+    for command in ("integrate <ID>", "code <ID>", "draft <ID>"):
         if not any(command in l for l in lines):
             problems.append(f"exchange.py --help does not say what `{command}` does")
     return problems
@@ -35877,6 +35882,409 @@ def _timing_gate_runs():
             problems.append(f"measure.py --limit 0.01, exit {r.returncode}: {steps} "
                             f"{got.get('facts')}")
     return problems
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4.20.0, step 10: a project's AGENTS.md made shorter -- the report, regole/ and AG002
+
+# An invented project's own sections, once in English and once in Italian. A block is a heading,
+# a paragraph with the class the report has to give it and the history notes it holds, a list of
+# such paragraphs (its items), or a section of the framework, which the report leaves out. The
+# texts are invented; the item of the template is read from it, as `start` copies it.
+def _report_blocks(lang: str, template_item: str) -> list:
+    if lang == "en":
+        note_merge = "*(since join 14; before, a review was enough)*"
+        note_brief = "*(from 4.13.0; until 4.12.0 it was written by hand)*"
+        return [
+            ("h", "# Instructions for agents"),
+            ("p", "Read this file first, then `OPEN.md`.", "project", []),
+            ("h", "## House rules"),
+            ("l", [("- Never `git push --all --force` from a laptop.", "project", []),
+                   ("- Secrets live in the team's vault: never a `.env` file in the repository.",
+                    "project", []),
+                   (f"- Merge only after the person says yes in the chat {note_merge}.",
+                    "project", [note_merge]),
+                   # One command of the framework named in a rule of the project is no copy.
+                   ("- Run `join --merge` only after the person's yes.", "project", []),
+                   ("- From 4.16.0 a join is closed with `work.py join --finish` and landed "
+                    "with `join --merge`.", "framework", []),
+                   ("- Run `make check` before pushing.", "project", []),
+                   ("- On a conflict in a lock file take `--theirs`, then `--continue`.",
+                    "project", [])]),
+            ("p", "*(Until join 12 this section said merges were done by hand.)*", "history", []),
+            ("h", "## Joins"),
+            ("p", "From 4.12.0 the join opens its branch with `work.py join`, reads the effects "
+                  "of each thread\nand asks for a review; see `references/additive.md`.",
+             "framework", []),
+            ("p", "A person attests a reading with `attest.py --all <code>`, never the session; "
+                  "until then\n`LC006` says it.", "framework", []),
+            ("p", "Our nightly job also runs `validate.py` on the documentation.", "project", []),
+            ("p", "From 15.12 the nightly `validate.py` runs at six.", "project", []),
+            ("p", "From 4.18.0 the board hears of each thread from `todo.py`.", "framework", []),
+            ("p", "| Product | Owner |\n|---|---|\n| alpha | the data team |", "project", []),
+            ("f", "<!-- framework-section: conduct -->\n## Where you write, and how you ask\n\n"
+                  "- Write only inside this repository: `docs/nowhere.md`, `work.py join "
+                  "--finish`, from 4.16.0."),
+            ("h", "## The exchange"),
+            ("p", f"The brief of a code session is written by `exchange.py code --brief` "
+                  f"{note_brief}, and the session reads that alone.", "framework", [note_brief]),
+            ("l", [(template_item, "project", [])]),
+            ("p", "Releases go out on Tuesdays, never on Fridays.", "project", []),
+            ("p", "```bash\nmake test\n```", "project", []),
+        ]
+    note_merge = "*(dal ricongiungimento 14; prima bastava la revisione)*"
+    note_brief = "*(dalla 4.13.0; fino alla 4.12.0 lo si scriveva a mano)*"
+    return [
+        ("h", "# Istruzioni per gli agenti"),
+        ("p", "Leggi prima questo file, poi `OPEN.md`.", "project", []),
+        ("h", "## Regole del progetto"),
+        ("l", [("- Mai `git push --all --force` da un portatile.", "project", []),
+               ("- I segreti stanno nel vault del team: mai un file `.env` nel repository.",
+                "project", []),
+               (f"- Si fa il merge solo dopo il sì della persona, detto in chat {note_merge}.",
+                "project", [note_merge]),
+               ("- Si fa `join --merge` solo dopo il sì della persona.", "project", []),
+               ("- Dalla 4.16.0 un ricongiungimento si chiude con `work.py join --finish` e "
+                "atterra con `join --merge`.", "framework", []),
+               ("- Prima di spingere si lancia `make check`.", "project", []),
+               ("- Su un conflitto in un file di lock si prende `--theirs`, poi `--continue`.",
+                "project", [])]),
+        ("p", "*(Fino al ricongiungimento 12 questa sezione diceva che il merge si faceva a "
+              "mano.)*", "history", []),
+        ("h", "## Il ricongiungimento"),
+        ("p", "Dalla 4.12.0 il ricongiungimento apre il suo ramo con `work.py join`, legge gli "
+              "effetti\ndi ogni filone e chiede la revisione; il rimando è "
+              "`references/additive.md`.", "framework", []),
+        ("p", "Una lettura la attesta la persona con `attest.py --all <codice>`, mai la "
+              "sessione; finché\nnon c'è lo dice `LC006`.", "framework", []),
+        ("p", "Il nostro job notturno lancia anche `validate.py` sulla documentazione.",
+         "project", []),
+        ("p", "Dal 15.12 il `validate.py` notturno parte alle sei.", "project", []),
+        ("p", "Da 4.18.0 la bacheca sa di ogni filone da `todo.py`.", "framework", []),
+        ("p", "| Prodotto | Responsabile |\n|---|---|\n| alfa | il team dati |", "project", []),
+        ("f", "<!-- framework-section: conduct -->\n## Where you write, and how you ask\n\n"
+              "- Write only inside this repository: `docs/nowhere.md`, `work.py join "
+              "--finish`, from 4.16.0."),
+        ("h", "## Lo scambio"),
+        ("p", f"Il brief di una sessione di codice lo scrive `exchange.py code --brief` "
+              f"{note_brief}, e la sessione legge solo quello.", "framework", [note_brief]),
+        ("l", [(template_item, "project", [])]),
+        ("p", "Le release escono il martedì, mai il venerdì.", "project", []),
+        ("p", "```bash\nmake test\n```", "project", []),
+    ]
+
+
+_REPORT_FRONT = ("---\nschema: framework/agents-control-plane/v1\n"
+                 "artifact_type: agents-control-plane\nlifecycle: living\n---\n")
+
+
+def _report_file(blocks: list) -> tuple[str, str, list]:
+    """The file the blocks make, the file the report should measure once the framework's
+    paragraphs and the notes of history are out -- by taking them out of the strings --, and
+    each paragraph with the line it starts at, its class and its notes."""
+    whole, kept, expected = [], [], []
+    line = _REPORT_FRONT.count("\n") + 2
+    for block in blocks:
+        if block[0] in ("h", "f"):
+            whole.append(block[1])
+            kept.append(block[1])
+            line += block[1].count("\n") + 2
+            continue
+        items = block[1] if block[0] == "l" else [block[1:]]
+        stay = []
+        for text, klass, notes in items:
+            expected.append((line, text, klass, notes))
+            line += text.count("\n") + 1
+            if klass == "project":
+                for note in notes:
+                    text = text.replace(" " + note, "")
+                stay.append(text)
+        line += 1
+        whole.append("\n".join(i[0] for i in items))
+        if stay:
+            kept.append("\n".join(stay))
+    return (_REPORT_FRONT + "\n" + "\n\n".join(whole) + "\n",
+            _REPORT_FRONT + "\n" + "\n\n".join(kept) + "\n", expected)
+
+
+@check("from 4.20.0 migrate.py --agents-report reads the project's own sections of AGENTS.md paragraph by paragraph, in English and in Italian: framework by two of the framework's identifiers or one and a version condition, each with the file that documents it, a plain word only where attached; history, the notes in italics with a version, a date or a join, inside a rule too; project, the rest and the template's own text; the totals by class and the file measured without the first two, against the ceiling of AG001; nothing written, and alone")
+def _agents_report_classes():
+    problems = []
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_agents_report")
+    v = _load(VALIDATE, "validate_for_agents_report")
+    mig_py = str(ROOT / "skills/audit/scripts/migrate.py")
+    template = (ROOT / "templates" / "AGENTS.md").read_text(encoding="utf-8")
+    lines = template.split("\n")
+    at = next(n for n, line in enumerate(lines) if line.startswith("5. **Respect the artifact"))
+    item = next(p for p in mig.agents_paragraphs(lines, at, len(lines)) if p["start"] == at)
+    template_item = "\n".join(lines[item["start"]:item["end"] + 1])
+    if "attest.py --all" not in template_item:
+        problems.append("the template's rule 5 no longer names `attest.py --all`: the case of a "
+                        "template paragraph that would read as the framework's is not built")
+    with tempfile.TemporaryDirectory() as tmp:
+        for lang in ("en", "it"):
+            blocks = _report_blocks(lang, template_item)
+            if lang == "en":
+                # Over the ceiling, as the case is: the restated procedure many times.
+                many = [b for b in blocks if b[0] == "p" and b[1].startswith("From 4.12.0")]
+                blocks = blocks + many * 70
+            text, after, expected = _report_file(blocks)
+            root = Path(tmp) / lang
+            root.mkdir()
+            (root / "AGENTS.md").write_text(text, encoding="utf-8")
+            r = subprocess.run([sys.executable, mig_py, "--root", str(root), "--agents-report",
+                                "--json"], capture_output=True, text=True)
+            try:
+                out = json.loads(r.stdout)
+            except ValueError:
+                problems.append(f"{lang}: no JSON (exit {r.returncode}): {r.stderr[-300:]}")
+                continue
+            rows = {p["start"]: p for s in out["sections"] for p in s["paragraphs"]}
+            if sorted(rows) != sorted(e[0] for e in expected):
+                problems.append(f"{lang}: paragraphs at {sorted(rows)}, expected at "
+                                f"{sorted(e[0] for e in expected)}")
+            totals = {k: {"paragraphs": 0, "chars": 0, "lines": 0}
+                      for k in ("framework", "history", "project")}
+            inside = [0, 0]
+            for line, ptext, klass, notes in expected:
+                row = rows.get(line)
+                if row is None:
+                    continue
+                if row["class"] != klass:
+                    problems.append(f"{lang}: line {line} {ptext[:50]!r} is {row['class']}, "
+                                    f"expected {klass}: {row['evidence']}")
+                if [n["chars"] for n in row["notes"]] != [len(n) for n in notes]:
+                    problems.append(f"{lang}: line {line}, the notes {row['notes']}, expected "
+                                    f"{notes}")
+                totals[klass]["paragraphs"] += 1
+                totals[klass]["chars"] += len(ptext)
+                totals[klass]["lines"] += ptext.count("\n") + 1
+                if klass == "project":      # a note of a paragraph of the framework goes with it
+                    inside[0] += len(notes)
+                    inside[1] += sum(len(n) for n in notes)
+            got = out.get("totals", {})
+            for k, want in totals.items():
+                if {x: got.get(k, {}).get(x) for x in want} != want:
+                    problems.append(f"{lang}: the totals of {k} {got.get(k)}, expected {want}")
+            if [got.get("history", {}).get(x) for x in ("notes_inside", "notes_inside_chars")] \
+                    != inside:
+                problems.append(f"{lang}: the notes inside {got.get('history')}, expected {inside}")
+            if out.get("file") != {"chars": len(text), "lines": len(text.splitlines())} \
+                    or out.get("after") != {"chars": len(after), "lines": len(after.splitlines()),
+                                            "over": v.agents_over_cap(after)} \
+                    or out.get("ceiling") != {"chars": v.AGENTS_CAP_CHARS,
+                                              "lines": v.AGENTS_CAP_LINES}:
+                problems.append(f"{lang}: measured {out.get('file')} -> {out.get('after')}, "
+                                f"expected {len(text)} -> {len(after)} characters, "
+                                f"{len(after.splitlines())} lines")
+            if lang == "en" and (not v.agents_over_cap(text) or v.agents_over_cap(after)):
+                problems.append("en: the case is not over the ceiling before, or not within it "
+                                "after")
+            # The evidence: identifiers, each with a file of the framework that names it; a plain
+            # word only where attached; the template's text said as such.
+            first = lambda words: next((p for p in rows.values() if words in p["first_words"]),
+                                       None)
+            closing = first("4.16.0")
+            names = {i["name"]: i for i in (closing or {}).get("evidence", {}).get(
+                "identifiers", [])}
+            if set(names) != {"work.py", "join", "--finish", "--merge"} \
+                    or not closing["evidence"].get("versions") \
+                    or not closing["evidence"].get("files"):
+                problems.append(f"{lang}: the evidence of the join closed is {closing}")
+            for i in names.values():
+                doc = ROOT / i["documented_in"]
+                if not doc.is_file() or i["name"] not in doc.read_text(encoding="utf-8"):
+                    problems.append(f"{lang}: {i['name']} documented in {i['documented_in']}, "
+                                    "which does not name it")
+            # A git command, a target of make and options git has too name nothing; a date is no
+            # version; one identifier alone stays the project's.
+            for words, want in (("git push --all", []), ("make check", []),
+                                ("`--theirs`", []), ("15.12", ["validate.py"]),
+                                ("`validate.py` on" if lang == "en" else "`validate.py` sulla",
+                                 ["validate.py"])):
+                row = next((p for p in rows.values() if words in p["first_words"]
+                            or words in text.split("\n")[p["start"] - 1]), None)
+                got_ids = [i["name"] for i in (row or {}).get("evidence", {}).get(
+                    "identifiers", [])]
+                if row is None or got_ids != want:
+                    problems.append(f"{lang}: the paragraph with {words!r} names {got_ids}, "
+                                    f"expected {want}")
+            if not any(p["evidence"].get("template") for p in rows.values()):
+                problems.append(f"{lang}: the template's rule 5 is not said as its text")
+            if any(p["first_words"].startswith("Write only inside") for p in rows.values()):
+                problems.append(f"{lang}: the framework's section was read")
+            # Text: short, one line a paragraph, the classes.
+            r2 = subprocess.run([sys.executable, mig_py, "--root", str(root), "--agents-report"],
+                                capture_output=True, text=True)
+            said = r2.stdout.splitlines()
+            if r2.returncode or "BY CLASS" not in r2.stdout or "WITHOUT THE FRAMEWORK'S" \
+                    not in r2.stdout or any(len(x) > 220 for x in said) \
+                    or sum(1 for x in said if x.startswith("  L")) != len(expected):
+                problems.append(f"{lang}: the text (exit {r2.returncode}) has "
+                                f"{sum(1 for x in said if x.startswith('  L'))} paragraph lines "
+                                f"for {len(expected)}, or a line too long: {r2.stdout[-400:]}")
+            if sorted(p.name for p in root.iterdir()) != ["AGENTS.md"] \
+                    or (root / "AGENTS.md").read_text(encoding="utf-8") != text:
+                problems.append(f"{lang}: the report wrote something")
+        r = subprocess.run([sys.executable, mig_py, "--root", str(Path(tmp) / "it"),
+                            "--agents-report", "--adopt", "--json"], capture_output=True, text=True)
+        try:
+            refused = json.loads(r.stdout).get("problems")
+        except ValueError:
+            refused = None
+        if r.returncode != 1 or not refused or "goes alone" not in refused[0]:
+            problems.append(f"--agents-report with --adopt: exit {r.returncode}, {refused}")
+        # A copy of the template of 4.18.2, the case of a project adopted from it: its rules are
+        # the project's, said as an earlier text of the template, never the framework's.
+        shown = subprocess.run(["git", "-C", str(ROOT), "show", "325fcb4:templates/AGENTS.md"],
+                               capture_output=True, text=True)
+        if shown.returncode or not shown.stdout:
+            problems.append("NOT RUN, the copy of 4.18.2: 325fcb4 is not in this history")
+        else:
+            root = Path(tmp) / "old"
+            root.mkdir()
+            (root / "AGENTS.md").write_text(_agents_copy(
+                mig, shown.stdout, {"exchange", "additive"},
+                {"FRAMEWORK_PATH": "../framework-data-ai", "EXCHANGE_PATH": "../_scambio"}),
+                encoding="utf-8")
+            out = mig.agents_report(root, ROOT)
+            rows = [p for s in out["sections"] for p in s["paragraphs"]]
+            odd = [(p["first_words"], p["class"]) for p in rows
+                   if p["class"] != "project" or not p["evidence"].get("template")]
+            if out["problems"] or odd or not any(p["evidence"].get("template") == "earlier"
+                                                 for p in rows):
+                problems.append(f"the copy of the template of 4.18.2: {out['problems']}, not "
+                                f"said as a text of the template: {odd}")
+        # The copy `start` makes: every paragraph the project's, the template's text.
+        copy = _agents_copy(mig, template, {"exchange", "additive"},
+                            {"FRAMEWORK_PATH": "../framework-data-ai", "EXCHANGE_PATH": "../_scambio"})
+        root = Path(tmp) / "start"
+        root.mkdir()
+        (root / "AGENTS.md").write_text(copy, encoding="utf-8")
+        out = mig.agents_report(root, ROOT)
+        odd = [p["first_words"] for s in out["sections"] for p in s["paragraphs"]
+               if p["class"] != "project" or not p["evidence"].get("template")]
+        if out["problems"] or odd or not out["sections"]:
+            problems.append(f"the copy `start` makes: {out['problems']}, not the template's "
+                            f"text: {odd}")
+    return problems
+
+
+def _ag002(root: Path, pin: str | None) -> tuple[list, list]:
+    """The validator on `root` at `pin`: its `AG002`, as (path, the path in backticks or the
+    file), and the paths of its `FM001`."""
+    cfg = root / "framework.yaml"
+    if pin is None:
+        cfg.unlink(missing_ok=True)
+    else:
+        cfg.write_text(f'framework_version: "{pin}"\n', encoding="utf-8")
+    r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(root), "--json",
+                        "--stale-days", "36500"], capture_output=True, text=True)
+    out = json.loads(r.stdout)
+    said = sorted((f["path"], (re.findall(r"`([^`]+)`", f["message"]) or [""])[0])
+                  for f in out["findings"] if f["code"] == "AG002")
+    return said, sorted(f["path"] for f in out["findings"] if f["code"] == "FM001")
+
+
+@check("from 4.20.0 pinned, or no version that reads, AG002 says a path of the repository the project's sections of AGENTS.md name that is not there and a file of regole/ AGENTS.md names nowhere, a warning; not an address, a glob, a placeholder, a path out of the repository, the framework's own names, a bare name in a code span, the framework's sections, fenced code or the front matter, nor anything on the copy `start` makes; regole/ out of the scan of documents at the root alone; below 4.20.0 pinned neither; regole/ is the area radice; migrate.py files AG002 under NEW")
+def _agents_pointers():
+    problems = []
+    v = _load(VALIDATE, "validate_for_agents_pointers")
+    B = v._branches
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_agents_pointers")
+    if v.RULES_FOLDER_SINCE != "4.20.0" or v.RULES_FOLDER != "regole":
+        problems.append(f"the folder is {v.RULES_FOLDER} from {v.RULES_FOLDER_SINCE}")
+    if (CHECKS["checks"].get("AG002") or {}).get("level") != "warn":
+        problems.append("AG002 is not a warning in checks.yaml")
+    below = _below(v.RULES_FOLDER_SINCE)
+    agents = (
+        "---\nschema: framework/agents-control-plane/v1\nnote: `docs/in-front-matter.md`\n---\n\n"
+        "# Instructions for agents\n\n## Our rules\n\n"
+        "- Read `regole/sicurezza.md` before touching a credential.\n"
+        "- The runbook is `docs/runbook.md`, the guide [here](docs/guide.md) and "
+        "[there](docs/gone.md).\n"
+        "- Old rules: `regole/vecchio.md`. History, which no session needs: "
+        "regole/storia.md.\n"
+        "- Not paths: <https://example.com/a.md>, [site](https://example.com/b.md), "
+        "`docs/*.md`, `products/<p>/ARC.md`, `origin/main`, `FRAMEWORK_PATH/references/x.md`, "
+        "`../framework-data-ai/references/x.md`, `/etc/x.md`, `notes.md`, `decisions/DEC-NNN-x.md`, "
+        "`_scambio/risorse.md`, `github.com/org/repo.git`, `application/vnd.ms-excel`, "
+        "`feature/foo.bar`, `src/etl/load.py`, `.git/hooks/pre-commit`.\n"
+        "- The framework's: `references/preamble.md`, `skills/audit/scripts/todo.py`, "
+        "`products/alfa/PBR.md`, `platform/OPEN.md`, `_filoni/x/effetti.md`.\n\n"
+        "```bash\ncat docs/in-a-fence.md `docs/in-a-fence-too.md`\n```\n\n"
+        "<!-- framework-section: conduct -->\n## Where you write, and how you ask\n\n"
+        "- `docs/in-the-framework-section.md`.\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "p"
+        for rel, body in {"AGENTS.md": agents, "regole/sicurezza.md": "# Credentials\n",
+                          "regole/orfano.md": "# Nobody points here\n",
+                          "regole/storia.md": "# How the rules changed\n",
+                          "regole/.gitkeep": "", "docs/runbook.md.txt": "x\n",
+                          "docs/guide.md": "---\nschema: x\n---\n",
+                          "docs/regole/nested.md": "# a folder further down\n"}.items():
+            f = root / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(body, encoding="utf-8")
+        want = [("AGENTS.md", "docs/gone.md"), ("AGENTS.md", "docs/runbook.md"),
+                ("AGENTS.md", "regole/vecchio.md"), ("regole/orfano.md", "AGENTS.md")]
+        for pin in (v.RULES_FOLDER_SINCE, None, below):
+            said, fm001 = _ag002(root, pin)
+            expected = [] if pin == below else want
+            if said != expected:
+                problems.append(f"AG002 at pin {pin}: {said}, expected {expected}")
+            rules = sorted(p for p in fm001 if p.startswith("regole/"))
+            if pin == below and rules != ["regole/orfano.md", "regole/sicurezza.md",
+                                          "regole/storia.md"]:
+                problems.append(f"at pin {below} regole/ is not read as any folder: FM001 on "
+                                f"{fm001}")
+            if pin != below and rules:
+                problems.append(f"at pin {pin} regole/ is in the scan: FM001 on {rules}")
+            if "docs/regole/nested.md" not in fm001:
+                problems.append(f"at pin {pin} a folder regole/ further down is out of the "
+                                f"scan too: FM001 on {fm001}")
+        for pin, skipped in ((v.RULES_FOLDER_SINCE, True), (None, True), (below, False)):
+            scan = v.load_scan(REGISTRY, {} if pin is None else {"framework_version": pin})
+            if v._artifacts.document_selected(Path("regole/a.md"), scan) == skipped \
+                    or not v._artifacts.document_selected(Path("docs/regole/a.md"), scan):
+                problems.append(f"load_scan at pin {pin}: regole/a.md selected "
+                                f"{v._artifacts.document_selected(Path('regole/a.md'), scan)}")
+        # `.git` and the exchange the project declares are beside the repository, not in it.
+        (root / ".git" / "hooks").mkdir(parents=True)
+        names = v.framework_names(REGISTRY)
+        for token, beside, want in ((".git/hooks/pre-commit", set(), None),
+                                    ("altrove/x.md", {"altrove"}, None),
+                                    ("docs/x.md", set(), "docs/x.md"),
+                                    ("regole/x.md", set(), "regole/x.md")):
+            got = v._agents_path(token, root, names, False, beside or frozenset())
+            if got != want:
+                problems.append(f"_agents_path({token!r}, beside {beside}): {got!r}, "
+                                f"expected {want!r}")
+        # The copy `start` makes, in a tree with nothing else: nothing to say.
+        template = (ROOT / "templates" / "AGENTS.md").read_text(encoding="utf-8")
+        fill = {"FRAMEWORK_PATH": "../framework-data-ai", "EXCHANGE_PATH": "../_scambio"}
+        for on in (set(), {"exchange", "additive"}):
+            empty = Path(tmp) / f"start-{len(on)}"
+            empty.mkdir()
+            (empty / "AGENTS.md").write_text(_agents_copy(mig, template, on, fill),
+                                              encoding="utf-8")
+            said, _ = _ag002(empty, None)
+            if said:
+                problems.append(f"AG002 on the copy `start` makes, {sorted(on)}: {said}")
+        # The area: a file of regole/ is the root's.
+        side = B.Side(files=frozenset({"regole/sicurezza.md"}), arts=(), read=lambda rel: None)
+        for config in (False, True):
+            if set(B.path_areas("regole/sicurezza.md", side, config=config)) != {B.AREA_ROOT}:
+                problems.append(f"the area of regole/sicurezza.md, config {config}: "
+                                f"{sorted(B.path_areas('regole/sicurezza.md', side, config=config))}")
+    # migrate.py: a repair of the project's own text, under NEW like the other codes of 4.20.0,
+    # not apart like AG001.
+    f = {"code": "AG002", "path": "AGENTS.md", "level": "warn", "message": "`docs/x.md`"}
+    k = ("AG002", "AGENTS.md", 1)
+    if mig.bucket_of(f, k, {}, {k: f}) != "new" or "AG002" in mig.OVER_CAP:
+        problems.append(f"migrate.py files AG002 under {mig.bucket_of(f, k, {}, {k: f})}")
+    return problems
+
 
 print()
 if failures:

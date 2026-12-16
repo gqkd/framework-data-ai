@@ -421,6 +421,17 @@ CIRCLES_SINCE = "4.20.0"
 # join that holds it alone as no join, and the single lock it would take for the same files is
 # refused by git beside it (`branches.lock_name`).
 CONFIG_AREA_SINCE = "4.20.0"
+# FROM 4.20.0 A PROJECT KEEPS THE RULES IT MOVES OUT OF `AGENTS.md` IN `regole/`, AND `AGENTS.md`
+# POINTS TO THEM (`RULES_FOLDER_SINCE`, `AG002`). `regole/` at the root holds plain Markdown a
+# session reads when `AGENTS.md` sends it there -- "Read `regole/<file>.md` before <when>" --: no
+# front matter, no owners, no attestation, so it is out of the scan of typed documents, as
+# `_filoni/` is, at the root alone (`load_scan`, `skip_root`). And `AG002`, a warning: a path of
+# the repository the project's sections of `AGENTS.md` name that is not there, and a file of
+# `regole/` that `AGENTS.md` names nowhere -- a pointer to nothing, and a rule no session loads.
+# Where the project pins this version or a later one, or no version that reads; below, `regole/`
+# is read as any folder, and nothing is said.
+RULES_FOLDER = _artifacts.RULES_FOLDER
+RULES_FOLDER_SINCE = "4.20.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -605,6 +616,8 @@ def load_project(root: Path) -> dict:
             sys.exit(f"{path}: does not parse as YAML.\n{detail}")
         if kind == "mapping":
             sys.exit(f"{path}: the top level has to be a mapping")
+        if kind == "file":
+            sys.exit(f"{path}: cannot be read.\n{detail}")
         sys.exit(f"{path}: cannot be read as UTF-8 text.\n{detail}")
     project = pin.project
 
@@ -1276,7 +1289,15 @@ def annotation_misplaced(root: Path, arts: list[Artifact]) -> Callable[[dict], s
     return misplaced
 
 
-load_scan = _artifacts.load_scan
+def load_scan(registry: dict, project: dict) -> dict:
+    """The scan of `artifacts.load_scan`, and from `RULES_FOLDER_SINCE` pinned, or no version that
+    reads, `regole/` at the root out of it (`skip_root`): the rules a project moved out of
+    `AGENTS.md`, plain text. Every script of the framework reads the scan through here -- the
+    to-do, `work.py`, the exchange, the digest, `migrate.py` --, so that they read one tree."""
+    scan = _artifacts.load_scan(registry, project)
+    if rules_hold(project, RULES_FOLDER_SINCE):
+        scan["skip_root"] = frozenset({RULES_FOLDER})
+    return scan
 
 
 def load_config(project: dict) -> tuple[dict, int]:
@@ -4990,6 +5011,144 @@ def check_agents_cap(root: Path, report: Report, project: dict) -> None:
                    "file read when it is needed; `migrate.py` lists the sections.")
 
 
+# What `AG002` reads as a path of the repository in `AGENTS.md`: a code span or the target of a
+# link. What it never reads as one: an address, a glob or a placeholder, what leaves the
+# repository, and the framework's own names (`framework_names`).
+_CODE_SPAN = re.compile(r"`([^`\n]+)`")
+_LINK = re.compile(r"\[[^\]\n]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
+_NOT_A_PATH = re.compile(r"[<>{}*?\[\]$%|\\]|NNN|YYYY|[A-Z]+_PATH")
+_FENCE_LINE = re.compile(r"^\s*(```|~~~)")
+
+
+def framework_names(registry: dict) -> tuple[frozenset, re.Pattern]:
+    """The names `AG002` leaves to the framework, and the pattern of the paths of its documents.
+    The names: the last parts of the paths its registry gives its documents, every path-like code
+    span of `templates/AGENTS.md` -- what `start` copies names documents a project may not have
+    yet, `PLATFORM.md`, `platform/OPEN.md` --, and the names of the files in its `references/`,
+    its scripts and its hooks. The pattern: those paths with each placeholder for any name --
+    `products/alpha/PBR.md` before the product has one is the registry's document, which other
+    checks say missing, not a pointer of the project's. A path of the framework's checkout is
+    the framework's too, read where it is met (`_agents_path`)."""
+    names: set[str] = set()
+    shapes: list[str] = []
+    for spec in (registry.get("types") or {}).values():
+        for p in as_list((spec or {}).get("path")):
+            names.add(str(p).rsplit("/", 1)[-1])
+            shapes.append(re.sub(r"<[^>/]+>|NNN|slug", lambda m: r"\d+" if m.group() == "NNN"
+                                 else "[^/]+", re.escape(str(p)).replace(r"\<", "<")
+                                 .replace(r"\>", ">")))
+    try:
+        template = (FRAMEWORK / "templates" / "AGENTS.md").read_text(encoding="utf-8")
+    except (OSError, UnicodeError):
+        template = ""
+    for span in _CODE_SPAN.findall(template):
+        names.add(span.strip().split("#", 1)[0].rstrip("/"))
+    for pattern in ("references/*", "skills/*/scripts/*.py", "skills/*/references/*", "hooks/*"):
+        names |= {p.name for p in FRAMEWORK.glob(pattern) if p.is_file()}
+    return (frozenset(n for n in names if n),
+            re.compile("|".join(f"(?:{s})" for s in shapes) if shapes else r"(?!)"))
+
+
+def _there(path: Path, folder: bool = False) -> bool:
+    """Whether a path a text names is there: a name the system refuses -- too long, a byte it
+    does not take -- is not, and stops nothing."""
+    try:
+        return path.is_dir() if folder else path.exists()
+    except (OSError, ValueError):
+        return False
+
+
+def _agents_path(token: str, root: Path, names: tuple[frozenset, re.Pattern], link: bool,
+                 beside: set = frozenset()) -> str | None:
+    """`token` as a path of the repository relative to its root, or None where `AG002` does not
+    read it as one. A code span is one where it holds a `/` and its first part is a folder of the
+    root, or `regole`: `origin/main`, `application/json`, `github.com/org/repo.git` or the code of
+    another repository are not paths of this one. A bare name in a code span is no path -- where
+    it lives cannot be told --; the target of a link is a path, bare or not, with a file's suffix.
+    The framework's names and the places `beside` the repository -- the exchange, the threads'
+    folder, `.git` -- are not read."""
+    t = token.strip().split("#", 1)[0]
+    if not t or any(c.isspace() for c in t) or ":" in t or _NOT_A_PATH.search(t) \
+            or t.startswith(("/", "~", "-")):
+        return None
+    while t.startswith("./"):
+        t = t[2:]
+    parts = PurePosixPath(t).parts
+    if not parts or ".." in parts or t in ("", "."):
+        return None
+    bare = t.rstrip("/")
+    if bare in names[0] or names[1].fullmatch(bare) or _there(FRAMEWORK / bare) \
+            or parts[0] in (".git", "_scambio", _effects.THREADS) or parts[0] in beside:
+        return None
+    if "/" not in t:
+        suffix = PurePosixPath(bare).suffix
+        return t if link and suffix and not suffix[1:].isdigit() else None
+    return t if parts[0] == RULES_FOLDER or _there(root / parts[0], folder=True) else None
+
+
+def check_agents_pointers(root: Path, report: Report, project: dict, registry: dict,
+                          exchange: Path | None = None) -> None:
+    """`AG002`: what the project's `AGENTS.md` points to, from `RULES_FOLDER_SINCE` pinned. A path
+    of the repository named in a code span or a link of its own sections -- outside the
+    framework's and its front matter, outside fenced code -- that is not there; and a file of
+    `regole/` the file names nowhere, a rule no session is sent to read. The framework's sections
+    are its own, rewritten by `--adopt`, and its names are left to it (`framework_names`)."""
+    if not rules_hold(project, RULES_FOLDER_SINCE):
+        return
+    path = root / "AGENTS.md"
+    try:
+        text = path.read_text(encoding="utf-8") if path.is_file() else ""
+    except (OSError, UnicodeDecodeError):
+        return
+    lines = text.split("\n")
+    start = 0
+    if lines and lines[0].strip() == "---":
+        start = next((j + 1 for j in range(1, len(lines)) if lines[j].strip() == "---"), 0)
+    inside = set(range(start))
+    for s in _branches._sections(text):
+        if s["id"]:
+            inside.update(range(s["start"], s["end"]))
+    names = framework_names(registry)
+    # The exchange a project names by its folder, as `.framework/sessions.yaml` declares it.
+    beside = {exchange.name} if exchange else set()
+    missing: dict[str, int] = {}
+    named: set[str] = set()
+    fence = None
+    for n, line in enumerate(lines):
+        if n < start:
+            continue
+        f = _FENCE_LINE.match(line)
+        if f and (fence is None or f.group(1) == fence):
+            fence = None if fence else f.group(1)
+            continue
+        for word in re.findall(r"[^\s`'\"()<>\[\]|,;]+", line):
+            named.add(word.rstrip(".:;!?").removeprefix("./").split("#", 1)[0])
+        if fence or n in inside:
+            continue
+        found = [(s, False) for s in _CODE_SPAN.findall(line)] \
+            + [(s, True) for s in _LINK.findall(line)]
+        for token, link in found:
+            rel = _agents_path(token, root, names, link, beside)
+            if rel is not None and not _there(root / rel) and rel not in missing:
+                missing[rel] = n + 1
+    for rel, at in missing.items():
+        report.add("AG002", "AGENTS.md",
+                   f"`{rel}`, named at line {at}, is not in the repository: a session sent there "
+                   "finds nothing. Correct the path, or take the pointer away.")
+    folder = root / RULES_FOLDER
+    if not folder.is_dir():
+        return
+    for f in sorted(folder.rglob("*")):
+        rel = f.relative_to(root).as_posix()
+        if f.is_file() and not any(p.startswith(".") for p in f.relative_to(folder).parts) \
+                and rel not in named:
+            report.add("AG002", rel,
+                       f"`AGENTS.md` names this file of `{RULES_FOLDER}/` nowhere: no session is "
+                       f"sent to read it. Point to it in a line -- \"Read `{rel}` before <when>\" "
+                       "--, or, for notes kept only as history, name it in a line that says no "
+                       "session needs it; or take it away.")
+
+
 def check_framework_pin(project: dict, report: Report) -> None:
     """A repository that pins a commit, against the commit it is being checked by.
 
@@ -7065,6 +7224,7 @@ def main() -> int:
         check_framework_version(root, project, registry, report)
         check_framework_pin(project, report)
         check_agents_cap(root, report, project)
+        check_agents_pointers(root, report, project, registry, exchange_declared[1])
         check_open_register(arts, report, project)
         check_circles(arts, registry, report, project)
         check_manifest_derived_fields(arts, report)

@@ -171,7 +171,8 @@ copy of the launch in the same state folder, from the same text (*The launch*, b
 plugin's 4.20.0, until then keep each draft out of the scratchpad, which a restart empties --
 the brief before its review ends, after each pass, and the person's answers to it --, beside it:
 `exchange.py --root <documentation> draft <CHG> --save <file>`; after a restart, `draft <CHG>
---list`, and `draft <CHG> --restore <file>` writes one back to a file of your session. The
+--list`, and `draft <CHG> --restore <file>` writes one back to a file of your scratchpad, in the temporary
+folder. The
 command writes the state folder, never you, and never the exchange. From 4.14.0
 pinned `code` refuses a first call with no brief given, kept or copied; below, it takes one found
 in `in-arrivo/CHG-NNN/` too, as 4.13.0 did. Nothing is carried by hand: once the brief of an

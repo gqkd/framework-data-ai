@@ -46,10 +46,31 @@ comments of the front matter, now one line; rules 1, 2, 4 and 5 of *Non negotiab
 *Context and execution scope*, now *Answering and executing*; *Escalation, stop and ask*, now
 *Stop and ask*; *Sensitive data*, whose stop on production data is now in *Stop and ask*; the
 note under *Commands*; and the *Anti-patterns*, advice for whoever fills the file in, which a
-project's copy leaves out. A person brings those over by hand,
-against `templates/AGENTS.md`: no command rewrites a section the project owns. What the project
-added of its own -- a procedure of several steps, the rules of one area -- goes in a file of the
-project a session reads when it needs it, which `AGENTS.md` points to in a line.
+project's copy leaves out. No command rewrites a section the project owns: those words are
+brought to the text of `templates/AGENTS.md`, and from 4.20.0 `migrate.py --root <project>
+--agents-report`, after `--adopt`, says which paragraphs to move, which a person moves on its
+reading, in place of a reading by hand. It writes nothing, and reads each paragraph of the project's
+own sections -- a list item or a table one paragraph -- with its section, lines, characters,
+class and evidence: *framework*, a procedure of the framework said again, by at least two of the
+framework's identifiers -- its scripts, their subcommands and options, its references, its
+finding codes -- or one and a version condition ("from 4.16.0", "dalla 4.16.0"), each named with
+the file of the framework that documents it, read by identifiers and never by likeness of text,
+so in any language, and never a paragraph that is the template's text, of now or of an earlier
+version, which is brought to the current one; *history*, a note in
+italics between parentheses with a version, a date or a join's number, inside a rule too;
+*project*, the rest. At the end, the size of each class, and what the file would measure without
+the first two, against the ceiling. The framework's paragraphs go, with a line naming the file
+the evidence gives where the project wants a pointer; the notes of history go, which git keeps.
+Each rule of the project either stays as one line, where a session running no skill must always
+see it -- no force push, the secrets, merging only on a person's yes --, or moves to
+`regole/<theme>.md` with one line in `AGENTS.md`: "Read `regole/<file>.md` before <when>".
+`regole/`, at the root, holds plain Markdown with no front matter, owners or attestation: from
+4.20.0 pinned, or no version that reads, it is out of the scan of typed documents, and `AG002`
+says a path of the repository the project's sections of `AGENTS.md` name that is not there, and a
+file of `regole/` the file names nowhere -- one kept only as history is named in a line that says
+no session needs it. In the additive mode both are the root's, `radice`, written together on the
+branch of a join that holds it: from a thread the change of `AGENTS.md` would be a pending effect,
+and the new files of `regole/` named nowhere until the join.
 
 When the project's `framework_commit` is available in the framework clone, it is the
 baseline. Otherwise an unpinned version resolves via the registry's Git history; that is

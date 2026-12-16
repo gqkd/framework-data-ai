@@ -2221,6 +2221,29 @@ checks:
       would halt every validation over a size. `migrate.py --adopt` prints it apart, with the
       sections the project keeps, and does not wait for it: a size brought down over time is
       not a defect of the migration. Below 4.19.0 pinned, nothing is said.
+  AG002:
+    level: warn
+    title: AGENTS.md points to what is not there, or a file of regole/ nothing points to
+    prevents: >
+      A session sent to a file that is not there, and a rule no session is ever sent to read.
+      From 4.20.0 a project shortens its `AGENTS.md` by moving the rules a session needs only
+      at some moments to `regole/` at the root, plain Markdown out of the scan of typed
+      documents, with a line in `AGENTS.md` each: "Read `regole/<file>.md` before <when>"
+      (`migrate.py --agents-report`, `references/adoption.md`). Two ways it breaks, and nothing
+      else would say either: a pointer to a file renamed or deleted, which a session follows
+      to nothing and goes on without the rule; and a file of `regole/` that `AGENTS.md` names
+      nowhere, which no session loads. From 4.20.0 pinned, or no version that reads, said on
+      `AGENTS.md` for each path of the repository a code span or a link of its own sections
+      names that is not there -- outside the framework's sections, which `--adopt` rewrites,
+      and its front matter and fenced code. A path is one whose first folder is one of the root,
+      or `regole/`: `origin/main`, `application/json` or the code of another repository are
+      not; nor an address, a glob, a placeholder, a path out of the repository, the exchange,
+      `_filoni/`, the framework's own names, or a bare name in a code span, whose place cannot
+      be told --; and on each file of `regole/` named nowhere in the file. A file kept only as history is named in a line that says no session needs
+      it. A warning and not a stop: a broken pointer costs a rule, and a stop would halt every
+      validation over one line. `migrate.py` files it under NEW, a repair of the project's own
+      text that nothing in the adoption waits for. Below 4.20.0 pinned, nothing is said, and
+      `regole/` is read as any folder.
 
 # ON THE PROSE COUPLED CHECKS. There are none left. REG002 and REG003 used to read the body
 # of `OPEN.md` -- the `### OD-NNN` headings and the "Cost to reverse" and "Default in force"

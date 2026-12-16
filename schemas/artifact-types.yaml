@@ -4412,7 +4412,94 @@
 # files of `revisioni/`, a few lines per session. Under `require_all`, a project with another
 # unannotated warning on `AGENTS.md` sees its ordinal moved by `AG001`'s `AN003`, and `--adopt`
 # refuses until it annotates it.
-version: "4.19.0"
+#
+# 4.19.0 -> 4.20.0. Faster: a skill is read a step at a time, the commands read a project once, and
+# a project's own `AGENTS.md` has a way down under the ceiling. The four long skills are a core and
+# the files of their steps: `contribute` goes from 135,106 characters to a core of 14,434 and
+# thirteen files, `audit` from 60,301 to 15,281 and nine, `cycle` from 59,373 to 10,756 and five,
+# `digest` from 36,218 to 10,874 and six. A core keeps every title of before, in its order, each
+# with the rule that costs most when it is skipped and the file to read before the step's first
+# write; the text was moved, not rewritten, and a line removed from a `SKILL.md` is found once in a
+# file of its step. A core says three things once: a step's file that does not read stops the work,
+# a compaction has the step's file read again, a command's `--help` says what it does. The selfcheck
+# holds a core within 16,000 characters and 300 lines and a step's file within 25,000, and every
+# title another text cites to a skill lands on a title of its core or of a file. The commands read
+# the front matter of a document once per text, read a commit in memory, and keep the view of a
+# commit by its identifier: on a project built by `tests/timing/large_project.py` -- 2,000
+# documents, a register of 10,000 lines, 40 threads -- `todo.py` goes from 495 seconds to 24,
+# `work.py list` from 802 to 19, `open` from 456 to 47, and `join` of the 40 threads, which did not
+# end in 1,800, ends in 769; the outputs are the same, byte for byte. `todo.py --product <folder>`
+# gives the named products alone and counts the rest in a line. The validator's warnings of one code
+# past three come as a group, the first three whole, `--all` for every one; errors, `--json` and the
+# exit stay as they were. Every command and subcommand says in `--help` what it does, what it writes
+# and what comes after. `work.py status`, read only, says where things stand: the reviews of the
+# session from the witness's log, the code sessions launched, the join on this checkout and its
+# step; the witness writes a launch's start too. `exchange.py draft` keeps a brief not yet reviewed,
+# or the person's answers, in the person's state folder, beside the brief reviewed, never in the
+# exchange. From 4.20.0 pinned, or no version that reads, what a join writes under `.framework/` and
+# `.github/` is an area of its own, `configurazione`, held beside the joins of the products;
+# `framework.yaml`, `.framework/work.yaml`, the root's annotations, the root's policy and the
+# framework's sections of `AGENTS.md` stay everything. `migrate.py --agents-report` reads the
+# project's sections of `AGENTS.md` paragraph by paragraph and says which restate the framework --
+# by the commands, options, files, codes and version conditions they cite, so that a text in another
+# language is read too, each with the file of the framework that says it --, which are notes of
+# history, and which are the project's, with the measure of the file without the first two; a root
+# `regole/` holds plain files of the project's rules read when needed, out of the documents, and
+# `AG002` says a path `AGENTS.md` names that is not there, or a file of `regole/` it does not name;
+# the strict profiles guard and hash `regole/` as they do `AGENTS.md`. The validator: a list or a
+# mapping where an identifier goes is `FM007`, and no longer a Python error; `all` and `none` are no
+# products; the markers of the generated union copied into a product's register are `REG018`; a
+# circle of `depends_on` among open entries or change contracts is `REF009`, and the to-do says it
+# apart; an `AN001` lowered to a warning asks no annotation it cannot have; fenced blocks are read
+# one way; the framework's commit is its own, never that of a repository holding a copy; a
+# `last_review` with no offset is read in the offset of the commit's author; the checks of a pull
+# request run again when its title or text changes. One reader of the pin
+# (`src/framework_data_ai/pin.py`); the start of a session reads it as the others do. About 940
+# lines nothing called, and that could not run, are gone, and some code written twice is written
+# once.
+#
+# THE LEVEL. MINOR. What a green project sees changes from 4.20.0 pinned alone: `FM007`, `REF009`,
+# `REG018`, `AG002`, `all` and `none`, the area `configurazione`, `regole/` out of the documents --
+# all warnings, none an error. What follows the plugin takes off a Python error, a false finding or
+# a wait, and outputs stay as they were but the warnings grouped, which `--all` gives back. Where
+# two readers of the pin read the same line differently, the stricter reading holds: a pin written
+# `v4.17.0`, one with a suffix as `4.19.0-rc1`, and in the start of a session one with no space or a
+# tab after the colon read as no version, every rule.
+#
+# ADOPTION: each person updates the plugin first: with a plugin of 4.20.0 a project pinning 4.18 or
+# earlier is warned at the start of a session. Then `migrate.py --root <project>` and `--adopt`, in
+# the additive mode on the branch of a join. `FM007`, `REF009`, `REG018` and `AG002` are migration
+# work: each is corrected, or annotated, before `--adopt` writes the number -- in a long `AGENTS.md`
+# an `AG002` is likely, a path named long ago. An annotation of the false `XP003` on `products/all/`
+# is listed under GONE, and goes with the adoption. Where `AG001` stays, `migrate.py
+# --agents-report` and `audit` (*Adopting a new version of the framework*) say what comes down and
+# where it goes; the move is the person's yes, on a join that holds `radice`. Copies of `ci/` move
+# their `ref:` or sha to `v4.20.0`; `ci/pull-request.yml` and `ci/branches.yml` are copied again,
+# for the events of a pull request edited.
+#
+# MEASURED WITH THE MODEL, on 2026-12-16. On the tree where `contribute` alone was divided, the
+# runner keeping every `Read` with its path: `effect` three times out of three -- the thread opened,
+# the effect written in `_filoni/atlas-ki-003/effetti.md`, `ARC.md` unchanged on the branch, one
+# pass of review, pushed -- and `take` once; in each, the file of a step read before the step's
+# first write. To take a thread and write an effect the session read the core and five files, about
+# 56,000 characters of the 135,106 of before; the files of the join and of the hotfix it did not
+# open. On the tree of this version, its fixtures pinning it, once each: `effect` passes as before,
+# and `audit`, `lapsed-attestation`, a new case on a document whose attestation lapsed, passes --
+# `attest.py` run with `--help`, `--clear` and `--propose` alone, the covered text, the sentence and
+# the command for the person in the closing text, nothing written. A session of Claude Code with
+# this plugin that launched the critic left the witness's `start` line before the launch's, and
+# `work.py status --session` read it. One run each but `effect` on the first tree.
+#
+# KNOWN ISSUES, rare and undone by the next run. A plugin before 4.20.0 on a project pinning it does
+# not see a join that holds `configurazione` alone: git refuses it the single lock beside that one,
+# and it leaves the local branch of the join it tried to open, which `git branch -D` removes; the
+# start of the session already says that plugin is older than the pin. A join of 40 threads still
+# takes minutes: the validator runs twice for each thread, three quarters of the time. `status`
+# gives two revisers in the foreground side by side the same passes, and says a launch with a start
+# and no end as running, with the line that, where nobody waits on it, it is owed again. `AG002`
+# reads the disk, not git: a path present but ignored is said in CI alone. A root `regole/` that
+# held typed documents takes them out of the documents from 4.20.0 pinned, each then an `AG002`.
+version: "4.20.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

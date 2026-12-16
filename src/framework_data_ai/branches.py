@@ -7,9 +7,9 @@ so what a tree declares and what its ancestors share have one home, here.
 
 A TREE IS READ FROM GIT OBJECTS, NOT FROM A CHECKOUT. The other side of a comparison -- the
 main line, the point a branch left it -- is a commit, and a second checkout of it would be a
-worktree somebody has to remove. The tree's blobs under the project's own directory are written
-into a temporary directory and read by the same discovery the validator uses on the working
-tree, so an artifact means the same thing on both sides.
+worktree somebody has to remove. The tree's blobs under the project's own directory are read by
+the same discovery the validator uses on the working tree, each document as it would read it
+from a temporary directory (`snapshot`), so an artifact means the same thing on both sides.
 
 NOTHING HERE WRITES TO THE REPOSITORY, fetches or pushes. Those are `work.py`'s, and they are
 the person's to approve.
@@ -41,7 +41,8 @@ import yaml
 from . import pin as _pin
 from . import temporary
 
-from .artifacts import Artifact, as_list, as_map, discover, parse_front_matter, unique_pairs
+from .artifacts import (Artifact, artifact_of, as_list, as_map, document_selected, id_pattern,
+                        parse_front_matter, text_of, unique_pairs)
 from .references import ReferenceIndex, canonical_repo
 from .references import product_dirs as _declared_dirs
 
@@ -721,7 +722,19 @@ def snapshot(root: Path, ref: str, registry: dict, scan: dict,
     temporary directory that is gone when this returns: product directories are compared as
     paths and never opened again. What discovery finds wrong goes to `report` where one is
     given, as the digest asks to say a front matter that does not parse, and nowhere otherwise.
-    """
+
+    READ IN MEMORY (4.20.0, gate G-V). The blobs were written into that directory and read back
+    by `discover`: on the gate's project, 2,000 documents written, listed, read and removed
+    again for each of the 41 trees the to-do reads. They are read now from what `git cat-file`
+    gives, as `discover` would read them there, with no file written: the same files -- the
+    regular blobs, none with `..` in its name, those under the documentation's folder --, the
+    same paths in that directory, which is made and removed as before so that the `path` of each
+    artifact is what it was, the same selection (`document_selected`) and order (the paths
+    sorted), the same text (`text_of`, `read_text`'s decoding) and the same reading of each
+    (`artifact_of`), whose front matter is parsed once a process (`parse_front_matter`). Only
+    the documents selected are asked of `cat-file`, each blob once. What a folder on the disk
+    could not hold as git does -- two names one file system folds into one, a name it refuses
+    -- is read as git holds it, where the write stopped the reading or lost a file."""
     where = prefix(root)
     listing = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, *([where] if where else []),
                   binary=True)
@@ -734,25 +747,46 @@ def snapshot(root: Path, ref: str, registry: dict, scan: dict,
         if kind == "blob" and mode in ("100644", "100755"):
             blobs.append((name.decode("utf-8", "replace"), oid))
     with tempfile.TemporaryDirectory(prefix=temporary.prefix("snapshot")) as tmp:
-        if blobs:
+        top = Path(tmp) / where if where else Path(tmp)
+        # Where each blob would have been written, the last of one path kept as a second write
+        # would have kept it, and which of those `discover` would have found under `top`.
+        placed: dict[Path, str] = {}
+        for name, oid in blobs:
+            if ".." in Path(name).parts:
+                continue
+            placed[Path(tmp) / name] = oid
+        found: list[tuple[Path, Path, str]] = []
+        for target, oid in placed.items():
+            try:
+                relative = target.relative_to(top)
+            except ValueError:
+                continue
+            if not relative.parts:            # a file where the folder is: no folder to read
+                return []
+            found.append((target, relative, oid))
+        if where and not found:               # the folder was never made
+            return []
+        chosen = sorted(((target, relative, oid) for target, relative, oid in found
+                         if document_selected(relative, scan)), key=lambda x: x[0])
+        wanted = list(dict.fromkeys(oid for _, _, oid in chosen))
+        contents: dict[str, bytes] = {}
+        if wanted:
             data = git(root, "cat-file", "--batch", binary=True,
-                       stdin=b"".join(f"{oid}\n".encode() for _, oid in blobs))
+                       stdin=b"".join(f"{oid}\n".encode() for oid in wanted))
             at = 0
-            for name, oid in blobs:
+            for oid in wanted:
                 end = data.index(b"\n", at)
                 size = int(data[at:end].split()[2])
-                content = data[end + 1:end + 1 + size]
+                contents[oid] = data[end + 1:end + 1 + size]
                 at = end + 1 + size + 1
-                target = Path(tmp) / name
-                if ".." in Path(name).parts:
-                    continue
-                target.parent.mkdir(parents=True, exist_ok=True)
-                target.write_bytes(content)
-        top = Path(tmp) / where if where else Path(tmp)
-        if not top.is_dir():
-            return []
-        return discover(top, scan, registry, report if report is not None else _Sink(),
-                        gitignore=False)
+        sink = report if report is not None else _Sink()
+        id_re = id_pattern(registry)
+        artifacts = []
+        for target, relative, oid in chosen:
+            art = artifact_of(target, str(relative), text_of(contents[oid]), id_re, sink)
+            if art is not None:
+                artifacts.append(art)
+        return artifacts
 
 
 @dataclass(frozen=True)

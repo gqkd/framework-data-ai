@@ -231,6 +231,7 @@ import sys
 import tempfile
 import time
 import types
+from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -343,6 +344,7 @@ class Project:
         index = v.ReferenceIndex([], self.registry)
         self.id_form, self.local = index.id_re, index.local_prefixes
         self.owners: set[str] | None = None   # where per-product numbers can live, once read
+        self._views: "OrderedDict[str, B.View]" = OrderedDict()   # by commit (`view`)
 
     def net(self, *args: str) -> subprocess.CompletedProcess:
         return network(self.root, self.retries, self.pause, *args)
@@ -377,16 +379,39 @@ class Project:
                      f"{', '.join(sorted(names))}.")
         return name.strip()
 
+    # A COMMIT IS READ ONCE A COMMAND (4.20.0, gate G-V). `list` read a thread's head and its
+    # common base for each thread, the base the same commit forty times; a join reads the main
+    # line, each head and each base again at every step -- the forecast, what each thread
+    # brings, the collisions --: on the gate's project, two thousand documents each time. Kept
+    # by the commit a ref names when it is read, never by the ref's name: a ref this command
+    # moves -- a fetch, a merge on the join's branch, a commit -- names another commit, read
+    # anew, and what a commit holds never changes. The working tree is never kept. The views are
+    # shared by whoever asks again, as one was by the readers of one step, and nothing writes
+    # into one. The last few kept, the oldest let go: a join reads a hundred commits, and the
+    # ones it asks again are the main line's and the thread it is on.
+    VIEWS_KEPT = 32
+
     def view(self, ref: str | None) -> "B.View":
-        """The documentation at `ref`, or as the working tree holds it when `ref` is None."""
+        """The documentation at `ref`, or as the working tree holds it when `ref` is None; a
+        commit read once (`VIEWS_KEPT`)."""
         if ref is None:
             arts = v.discover(self.root, self.scan, self.registry, B._Sink())
-        else:
-            try:
-                arts = B.snapshot(self.root, ref, self.registry, self.scan)
-            except B.BranchError as e:
-                v.refuse(f"{ref}: {e}")
-        return B.View.of(arts, self.registry)
+            return B.View.of(arts, self.registry)
+        sha = git(self.root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}",
+                  check=False).stdout.strip()
+        if sha in self._views:
+            self._views.move_to_end(sha)
+            return self._views[sha]
+        try:
+            arts = B.snapshot(self.root, sha or ref, self.registry, self.scan)
+        except B.BranchError as e:
+            v.refuse(f"{ref}: {e}")
+        view = B.View.of(arts, self.registry)
+        if sha:
+            self._views[sha] = view
+            while len(self._views) > self.VIEWS_KEPT:
+                self._views.popitem(last=False)
+        return view
 
     def branch(self) -> str:
         return git(self.root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
@@ -8461,7 +8486,8 @@ session from the witness's log -- a reviser running and for how long, the critic
 finished --, the code sessions launched and their state, the join open on this checkout and its
 step. `--session` names the session; else `CLAUDE_CODE_SESSION_ID`, else the newest log.
 Writes: nothing.
-Then: answer the person with it; a review still running is waited for, not relaunched.""",
+Then: answer the person with it; a review running is waited for, not relaunched, but one
+with no end recorded in a session that is not waiting on it is owed again.""",
 }
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -8554,6 +8580,14 @@ def _status_reviews(given: str | None, now: datetime) -> list[str]:
             passes = log.passes(agent) if agent else [
                 x for x in orphan if log.finished(x) and str(x.get("t")) >= str(start.get("t"))]
             line += f", critic passes finished: {len(passes)}"
+        if done is None:
+            # A start with no launch line: in the foreground, the launch's end is written when
+            # the tool returns, and a session waiting on it runs no command. A start the session
+            # that launched it is no longer waiting on was refused at the prompt, interrupted or
+            # failed before it began: said, so that nobody waits on a review that does not run.
+            line += (" -- no end recorded: running only if the session that launched it is "
+                     "still waiting on it; otherwise it was refused or interrupted, and the "
+                     "review is owed again")
         lines.append(line)
     revisers = [x for x in log.launches.values() if x.get("kind") == "reviser"
                 and log.finished(x)]

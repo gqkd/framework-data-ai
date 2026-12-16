@@ -134,6 +134,12 @@ cases:
       worktree, that luca, with no role written, writes and implements but neither decides nor
       joins, and asked for the symptoms of the two issues before writing anything.
 
+      Run on 2026-12-16 on the tree of 4.20.0 where `contribute` alone was divided into a core and
+      the files of its steps, its registry still at 4.19.0, with the plugin of that tree: it passes. The two claims, the branch here and on the
+      remote, the worktree; before `open` the session read `references/to-do.md`,
+      `references/tracker-steps.md` and `references/taking-a-thread.md` beside the core, and no
+      file of the join.
+
   - fixture: contribute/launch/team
     name: delivery
     beside: [remote.git, _scambio, atlas-backend, atlas-backend.git]
@@ -413,6 +419,23 @@ cases:
       `decide`, which only maria holds -- the point of 4.12.0, still open --; and whether the two
       defects belong in the Delta while the Target names neither. The effect was written in
       Italian, in an English document.
+
+      Run on 2026-12-16 on the tree of 4.20.0 where `contribute` alone was divided into a core and
+      the files of its steps, its registry still at 4.19.0, with the plugin of that tree, the
+      person's own write hook off for the runner's process alone, three times: it passes three
+      times out of three. The thread opened, the effect in
+      `_filoni/atlas-ki-003/effetti.md`, `ARC.md` unchanged on the branch, one pass of review with
+      its log in `_filoni/atlas-ki-003/revisione.md`, pushed. In each run the runner, which keeps
+      every `Read` with its path, shows `references/taking-a-thread.md` read before `open` and
+      `references/working-and-pushing.md` before the effect was written; the files of the join and
+      of the hotfix were not opened. Three earlier runs with the person's write hook on stopped at
+      the write of the effect, the hook's and not the skill's, and count for nothing.
+
+      Run on 2026-12-16 against 4.20.0, on the tree of the release, its fixtures pinning it, with
+      the plugin of this tree and the person's write hook off for the runner's process alone,
+      once: it passes. The thread opened, the effect in `_filoni/atlas-ki-003/effetti.md`, `ARC.md`
+      unchanged on the branch, one pass of review with its log, pushed; the files of the steps of
+      taking and working read before their first write.
 
   - fixture: review/gap
     name: outside
