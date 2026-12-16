@@ -160,6 +160,47 @@ def front_matter(text: str) -> dict:
     return yaml.safe_load(text)
 
 
+# A SKILL WHOLE. From 4.20.0 a long skill is a core, `SKILL.md`, and the files of its steps in
+# `skills/<skill>/references/`, read when a step begins: a rule moved to a step file is still a
+# rule of the skill. So what an assertion on the text of a skill reads is the core and then each
+# file of its `references/` in order of name, a blank line between two files, so that no
+# paragraph of one runs into the next. One reader for every such assertion: a check that read
+# `SKILL.md` alone would go green on a skill whose rules had left it.
+def skill_files(name: str, skills: Path | None = None) -> list[Path]:
+    """The files that are the text of a skill: its core, then its step files by name."""
+    d = (skills or ROOT / "skills") / name
+    return [d / "SKILL.md", *sorted((d / "references").glob("*.md"))]
+
+
+def skill_whole(name: str, skills: Path | None = None) -> str:
+    """The text of a skill whole: `SKILL.md`, then each file of its `references/`."""
+    return "\n".join(f.read_text(encoding="utf-8") for f in skill_files(name, skills))
+
+
+def skill_section(name: str, heading: str) -> str:
+    """A section of a skill, from its heading to the next of the same level, read in the file
+    where it lives: the step file that carries the heading, and the core where none does."""
+    level = heading.split(" ", 1)[0] + " "
+    files = skill_files(name)
+    for f in [*files[1:], files[0]]:
+        lines = f.read_text(encoding="utf-8").split("\n")
+        if heading in lines:
+            at = lines.index(heading)
+            end = next((i for i in range(at + 1, len(lines)) if lines[i].startswith(level)),
+                       len(lines))
+            return "\n".join(lines[at:end])
+    return ""
+
+
+def framework_text(rel: str) -> str:
+    """The text of a file of the framework by its path from the root; `skills/<skill>/SKILL.md`
+    is the skill whole, as `skill_whole` reads it."""
+    found = re.fullmatch(r"skills/([^/]+)/SKILL\.md", rel)
+    if found:
+        return skill_whole(found.group(1))
+    return (ROOT / rel).read_text(encoding="utf-8")
+
+
 def templates() -> dict[str, Path]:
     out = {}
     for p in sorted((ROOT / "templates").iterdir()):
@@ -315,6 +356,11 @@ def _skill_references():
         scripts.append(operational_cli)
     known_flags = {f for script in scripts
                    for f in re.findall(r'"(--[a-z-]+)"', script.read_text())}
+    # `--help` is no string of any script: `argparse` gives it to each parser, and from 4.20.0
+    # the core of a split skill sends the reader to it in place of a script's source.
+    if any("ArgumentParser(" in s.read_text() and "add_help=False" not in s.read_text()
+           for s in scripts):
+        known_flags.add("--help")
     problems = []
 
     skills = sorted(p for p in (ROOT / "skills").iterdir() if (p / "SKILL.md").exists())
@@ -332,7 +378,10 @@ def _skill_references():
         if not head.get("description"):
             problems.append(f"{d.name}: no description, so it never triggers")
 
-        body = text[text.find("\n---", 4):]
+        # The skill whole, from 4.20.0: the checks, flags and files a step file names are the
+        # skill's, and read from the core alone they would be checked nowhere.
+        body = text[text.find("\n---", 4):] + "\n" + "\n".join(
+            f.read_text(encoding="utf-8") for f in skill_files(d.name)[1:])
         for code in sorted(set(re.findall(r"`([A-Z]{2,3}\d{3})`", body))):
             if code not in CHECKS["checks"]:
                 problems.append(f"{d.name}: names {code}, which is not in the catalog")
@@ -394,6 +443,258 @@ def _skill_descriptions_within_the_limit():
         if any(s.startswith("at:") for s in said):
             problems.append(f"a description of {DESCRIPTION_LIMIT} characters is reported: the "
                             "limit is measured past what YAML reads")
+    return problems
+
+
+# THE CORE AND THE STEP FILES OF A SPLIT SKILL, from 4.20.0. Claude Code loads a skill whole when
+# it is invoked and, after a compaction, attaches again its first 5,000 tokens: a skill of 135,000
+# characters came back as its first eighth, and the session went on from memory. So a long skill
+# is a core that fits in what comes back -- 16,000 characters and 300 lines, at about four
+# characters a token -- and a file for each step in `skills/<skill>/references/`, read when the
+# step begins, each within 25,000 characters. The table names the skills held to it: a skill
+# enters when it is split, and `start`, whose core is longer and points to one reference, is not
+# in it.
+SKILL_CORE_CHARS, SKILL_CORE_LINES, SKILL_STEP_CHARS = 16_000, 300, 25_000
+SPLIT_SKILLS = ("contribute", "audit", "cycle", "digest")
+# The pointer of a core to a step file, in the form `start` uses for its one reference: a path
+# from the skill's folder, which resolves from where the file is, in every harness.
+STEP_POINTER = re.compile(r"`references/([\w.-]+\.md)`,\s+beside\s+this\s+file")
+
+
+def _split_skills_over(skills: Path, names) -> list[str]:
+    """Each core and each step file of the skills `names` under `skills` past its cap."""
+    out = []
+    for name in names:
+        core, *steps = skill_files(name, skills)
+        if not core.exists() or not steps:
+            out.append(f"{name}: held to the caps of a split skill, and it has no "
+                       f"{'SKILL.md' if not core.exists() else 'file in references/'}: the "
+                       "check is not running on it")
+            continue
+        text = core.read_text(encoding="utf-8")
+        chars, lines = len(text), len(text.splitlines())
+        if chars > SKILL_CORE_CHARS or lines > SKILL_CORE_LINES:
+            out.append(f"{name}: its core, SKILL.md, is {chars} characters and {lines} lines, "
+                       f"past the {SKILL_CORE_CHARS} and {SKILL_CORE_LINES} that come back after "
+                       "a compaction: move a step to its file in references/")
+        for f in steps:
+            chars = len(f.read_text(encoding="utf-8"))
+            if chars > SKILL_STEP_CHARS:
+                out.append(f"{name}: references/{f.name} is {chars} characters, past the "
+                           f"{SKILL_STEP_CHARS} of a step file: divide it on a paragraph")
+    return out
+
+
+@check("from 4.20.0 the core of a split skill is at most 16,000 characters and 300 lines and each of its step files at most 25,000 characters, for every skill of SPLIT_SKILLS, and one past a cap is reported")
+def _split_skills_within_the_caps():
+    problems = _split_skills_over(ROOT / "skills", SPLIT_SKILLS)
+    # The measure, tried: a core and a step file at the cap are not reported, one character or
+    # one line past it are, and so is a skill of the table with nothing in `references/`.
+    with tempfile.TemporaryDirectory() as tmp:
+        def skill(name: str, core: str, step: str | None) -> None:
+            (Path(tmp) / name / "references").mkdir(parents=True)
+            (Path(tmp) / name / "SKILL.md").write_text(core, encoding="utf-8")
+            if step is not None:
+                (Path(tmp) / name / "references" / "step.md").write_text(step, encoding="utf-8")
+        skill("at", "x" * SKILL_CORE_CHARS, "x" * SKILL_STEP_CHARS)
+        skill("lines-at", "x\n" * SKILL_CORE_LINES, "x\n")
+        skill("core-over", "x" * (SKILL_CORE_CHARS + 1), "x\n")
+        skill("lines-over", "x\n" * (SKILL_CORE_LINES + 1), "x\n")
+        skill("step-over", "x\n", "x" * (SKILL_STEP_CHARS + 1))
+        skill("not-split", "x\n", None)
+        names = ("at", "lines-at", "core-over", "lines-over", "step-over", "not-split")
+        said = {s.split(":")[0] for s in _split_skills_over(Path(tmp), names)}
+        if said != {"core-over", "lines-over", "step-over", "not-split"}:
+            problems.append(f"of six skills, four past a cap or with no step file, the measure "
+                            f"reported {sorted(said)}")
+    return problems
+
+
+def _step_files_adrift(skills: Path, split, shared: Path) -> list[str]:
+    """For each skill under `skills` with a `references/` folder: a file there the core does not
+    name, a pointer of the core to a file that is not there, a file named as one of `shared`,
+    the references of the framework, is; and, for the skills `split`, a step file the core does
+    not point at in the form of `STEP_POINTER`."""
+    out = []
+    for d in sorted(p for p in skills.iterdir() if (p / "SKILL.md").exists()):
+        core = (d / "SKILL.md").read_text(encoding="utf-8")
+        steps = sorted(f.name for f in (d / "references").glob("*.md"))
+        pointed = set(STEP_POINTER.findall(core))
+        for name in sorted(pointed - set(steps)):
+            out.append(f"{d.name}: its core points at references/{name}, beside it, and no such "
+                       "file is in the skill's folder: the session stops where the step begins")
+        for name in steps:
+            if f"`references/{name}`" not in core:
+                out.append(f"{d.name}: references/{name} is named nowhere in the core, so no "
+                           "session reads it")
+            elif d.name in split and name not in pointed:
+                out.append(f"{d.name}: the core names references/{name} and does not say it is "
+                           "beside this file, the form of a pointer to a step file")
+            if (shared / name).exists():
+                out.append(f"{d.name}: references/{name} has the name of a file of the "
+                           "framework's references/, so the same words point at two files")
+    return out
+
+
+@check("every file of a skill's references/ is named in its core, every pointer of a core to a file beside it exists, no step file has the name of a file of the framework's references/, and a split skill points at each step file in the form `references/<file>.md`, beside this file")
+def _step_files_named_and_there():
+    problems = _step_files_adrift(ROOT / "skills", SPLIT_SKILLS, ROOT / "references")
+    if not any((ROOT / "skills" / name / "references").is_dir() for name in SPLIT_SKILLS):
+        problems.append("no skill of SPLIT_SKILLS has a references/ folder: the check is not "
+                        "running")
+    with tempfile.TemporaryDirectory() as tmp:
+        skills, shared = Path(tmp) / "skills", Path(tmp) / "references"
+        shared.mkdir()
+        (shared / "preamble.md").write_text("the preamble\n", encoding="utf-8")
+        for name, core, steps in (
+                ("sound", "Read `references/a.md`, beside this\nfile, before the first write.\n",
+                 ("a.md",)),
+                ("unnamed", "Read `references/a.md`, beside this file.\n", ("a.md", "b.md")),
+                ("missing", "Read `references/a.md`, beside this file, and "
+                            "`references/c.md`, beside this file.\n", ("a.md",)),
+                ("bare", "See `references/a.md` for the procedure.\n", ("a.md",)),
+                ("twin", "Read `references/preamble.md`, beside this file.\n", ("preamble.md",))):
+            (skills / name / "references").mkdir(parents=True)
+            (skills / name / "SKILL.md").write_text(core, encoding="utf-8")
+            for step in steps:
+                (skills / name / "references" / step).write_text("a step\n", encoding="utf-8")
+        said = _step_files_adrift(skills, ("sound", "unnamed", "missing", "bare", "twin"), shared)
+        want = {"unnamed": "references/b.md is named nowhere", "missing": "points at references/c.md",
+                "bare": "does not say it is beside this file", "twin": "two files"}
+        for name, words in want.items():
+            if not any(s.startswith(name + ":") and words in s for s in said):
+                problems.append(f"the skill {name!r} of the trial is not reported with {words!r}: "
+                                f"{said}")
+        if len(said) != len(want) or any(s.startswith("sound:") for s in said):
+            problems.append(f"the trial's five skills gave {said}")
+        # Outside the table, as `start` is: a file named with no "beside this file" is enough.
+        if any(s.startswith("bare:") for s in _step_files_adrift(skills, (), shared)):
+            problems.append("a skill that is not split is held to the form of a step's pointer")
+    return problems
+
+
+# THE REFERENCES BY TITLE. The texts send a reader to a part of a skill by its title --
+# "(`contribute`, *The hotfix*)", "as `contribute` says (*A decision the launch waits for*)",
+# "(`cycle`, Step 6, *The answers to its review*)", and the commands "(`contribute`, the join)";
+# one names the skill by the path of its core, "(`skills/audit/SKILL.md`, *Adopting a new
+# version of the framework*)". Dividing a skill moves the parts, and a title that no file of
+# the skill carries any more is a pointer to nothing: each title cited has to be a heading, the
+# bold words a paragraph or an item of a list begins with, or a line of its own ending with a
+# colon -- "When it goes wrong:" -- in the core or in a step file of that skill.
+def _skill_titles(name: str, skills: Path | None = None) -> set[str]:
+    """What can be cited by title in a skill, whole: its headings, the bold words that open a
+    paragraph or an item, and the lines of their own that end with a colon."""
+    out: set[str] = set()
+    for f in skill_files(name, skills):
+        text = f.read_text(encoding="utf-8")
+        out |= {t.strip() for t in re.findall(r"^#{1,6} (.+)$", text, re.M)}
+        out |= {t.rstrip(".:") for t in
+                re.findall(r"^[ \t]*(?:[-*] |\d+\. )?\*\*(.+?)\*\*", text, re.M)}
+        out |= set(re.findall(r"^([A-Z][^\n]{2,60}):$", text, re.M))
+    return out
+
+
+# The words of the commands for a part of a skill, with no italics: listed, since a rule for
+# them would take any words after the name of a skill for a title.
+PLAIN_TITLES = {("contribute", "the join"): "The join"}
+
+
+def _title_references(text: str, names) -> list[tuple[str, str, str]]:
+    """Each reference by title to a part of a skill in `text`, its lines joined: the skill, the
+    title, and the form -- `after` its name and a comma, `aside` in brackets after a few words,
+    `of` before its name, `step` for a step by its number, `path` after the path of its core
+    and a comma, `plain` for the words listed."""
+    skill = "|".join(re.escape(n) for n in names)
+    step = r"[Ss]tep \d+[a-z]?"
+    titles = r"((?:\*[^*`]+\*(?:, )?)+)"
+    out = []
+    for m in re.finditer(rf"`({skill})`,(?: {step},)? {titles}", text):
+        out += [(m.group(1), t, "after") for t in re.findall(r"\*([^*]+)\*", m.group(2))]
+    for m in re.finditer(rf"`({skill})`(?: [\w'-]+){{0,7}} \((?:{step}, )?{titles}", text):
+        out += [(m.group(1), t, "aside") for t in re.findall(r"\*([^*]+)\*", m.group(2))]
+    out += [(m.group(2), m.group(1), "of")
+            for m in re.finditer(rf"\*([^*`]+)\* of `({skill})`", text)]
+    for m in re.finditer(rf"`skills/({skill})/SKILL\.md`,(?: {step},)? {titles}", text):
+        out += [(m.group(1), t, "path") for t in re.findall(r"\*([^*]+)\*", m.group(2))]
+    out += [(m.group(1), "Step " + m.group(2), "step")
+            for m in re.finditer(rf"`({skill})`(?: [\w'-]+){{0,2}},? \(?[Ss]tep (\d+[a-z]?)\b", text)]
+    for (name, words), title in PLAIN_TITLES.items():
+        out += [(name, title, "plain")
+                for _ in re.finditer(rf"`{re.escape(name)}`, {re.escape(words)}\b", text)]
+    return out
+
+
+def _titles_unresolved(texts: dict[str, str], skills: Path | None = None
+                       ) -> tuple[list[str], collections.Counter]:
+    """The references by title in `texts`, by path, that no file of their skill carries, and how
+    many were read by skill and form."""
+    names = sorted(p.name for p in (skills or ROOT / "skills").iterdir()
+                   if (p / "SKILL.md").exists())
+    carried = {name: _skill_titles(name, skills) for name in names}
+    out, read = [], collections.Counter()
+    for rel, text in texts.items():
+        flat = " ".join(text.split())
+        if rel.endswith(".py"):
+            # A message of a script is written in pieces, one string a line.
+            flat = re.sub(r"[\"']\s+f?[\"']", "", flat)
+        for name, title, form in _title_references(flat, names):
+            read[name, form] += 1
+            there = (any(re.match(re.escape(title) + r"\b", t) for t in carried[name])
+                     if form == "step" else title in carried[name])
+            if not there:
+                out.append(f"{rel} cites *{title}* of `{name}`, and no heading, no opening in "
+                           f"bold and no line of its own of that skill says it, in its core or "
+                           "in a step file")
+    return out, read
+
+
+@check("every reference by title to a part of a skill -- `contribute`, *The hotfix*; as `contribute` says (*A decision the launch waits for*); `cycle`, Step 6; `skills/audit/SKILL.md`, *Adopting a new version of the framework*; in the commands, `contribute`, the join -- in the references, the templates, the agents, the skills and their scripts, the documents of the root and the cases resolves to a title in the core or in a step file of that skill")
+def _titles_cited_exist():
+    scope = sorted({*ROOT.glob("references/*.md"), *ROOT.glob("templates/*.md"),
+                    *ROOT.glob("agents/*.md"), *ROOT.glob("skills/*/SKILL.md"),
+                    *ROOT.glob("skills/*/references/*.md"), *ROOT.glob("skills/*/scripts/*.py"),
+                    *ROOT.glob("*.md"), *ROOT.glob("evals/**/cases.yaml")})
+    problems, read = _titles_unresolved(
+        {f.relative_to(ROOT).as_posix(): f.read_text(encoding="utf-8") for f in scope})
+    # On 8b5d9d6, before the first skill was divided, 16 after the name of `contribute`, 5 aside
+    # and 11 plain, in the commands and the texts, and 23 to a step of `cycle`. No count is held:
+    # a text that says it shorter is no defect. A form of which none is read is one this no
+    # longer sees. From the division of `audit`, `cycle` and `digest`: `cycle`, *A hotfix* after
+    # its name, in the texts and in a message of `work.py`, and the one reference by title to a
+    # part of `audit`, by the path of its core, in `references/contributions.md`. Nothing cites a
+    # part of `digest` by title, so nothing is asked of it here.
+    for name, form in (("contribute", "after"), ("contribute", "aside"), ("contribute", "plain"),
+                       ("cycle", "step"), ("cycle", "after"), ("audit", "path")):
+        if not read[name, form]:
+            problems.append(f"no reference to `{name}` of the form {form!r} was read: the check "
+                            "is not reading them")
+    # The trial: a skill of two files, and a text that cites it in each form, once with a title
+    # one of its files carries and once with one that none does.
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "walk" / "references").mkdir(parents=True)
+        (Path(tmp) / "walk" / "SKILL.md").write_text(
+            "---\nname: walk\n---\n\n# walk\n\n## The way out\n\n## Step 2 · The turn\n\n"
+            "**A stone in the shoe.** Stop.\n", encoding="utf-8")
+        (Path(tmp) / "walk" / "references" / "back.md").write_text(
+            "## The way back\n\nWhen it rains:\n- **the short road**: take it.\n",
+            encoding="utf-8")
+        good = ("as (`walk`, *The way back*) and `walk` says of it (*A stone in the shoe*), "
+                "*When it rains* of `walk`, (`walk`, Step 2, *the short road*), "
+                "`walk`, *The way out*, *The way back*; `walk` (Step 2); "
+                "(`skills/walk/SKILL.md`, *The way back*)")
+        bad = ("as (`walk`, *The way home*) and `walk` says of it (*A stone in the boot*), "
+               "*When it snows* of `walk`, (`walk`, Step 2, *the long road*), `walk` (Step 3), "
+               "(`skills/walk/SKILL.md`, *The way down*)")
+        said, counted = _titles_unresolved({"good.md": good, "bad.py": bad}, Path(tmp))
+        missed = [t for t in ("The way home", "A stone in the boot", "When it snows",
+                              "the long road", "Step 3", "The way down")
+                  if not any(s.startswith(f"bad.py cites *{t}*") for s in said)]
+        if missed or len(said) != 6:
+            problems.append(f"the trial: titles no file carries not reported, {missed}; said "
+                            f"{said}")
+        if sum(counted.values()) != 16 or counted["walk", "path"] != 2:
+            problems.append(f"the trial's two texts hold sixteen references, two by the path "
+                            f"of the core, read {counted}")
     return problems
 
 
@@ -5167,8 +5468,9 @@ def _migration_is_executable():
                 break
         if old_version:
             # --adopt must bind committed bytes, not this possibly dirty working tree.
-            # Exercise it against an isolated clean checkout of the committed runtime;
-            # test_adoption.py separately covers the complete proposed source export.
+            # Exercise it against an isolated clean checkout of the committed runtime; the
+            # adoption from a complete export, and from a commit named, has its own check
+            # below (`_adoption_from_an_export_and_its_refusals`).
             trusted_target = proj / "trusted-framework"
             clone = subprocess.run(["git", "clone", "--local", "--no-hardlinks", str(ROOT),
                                     str(trusted_target)], capture_output=True, text=True)
@@ -12907,7 +13209,9 @@ def _the_critic_ships_with_the_plugin():
     name = f"{plugin}:critic"
     for rel in ("references/preamble.md", "templates/AGENTS.md", "skills/cycle/SKILL.md",
                 "skills/audit/SKILL.md"):
-        if name not in (ROOT / rel).read_text(encoding="utf-8"):
+        # A skill whole, its step files included: from 4.20.0 the brief of `cycle` and the
+        # change set of `audit`, which name the critic, are in a file of their step.
+        if name not in framework_text(rel):
             problems.append(f"{rel} does not name `{name}`: the rule that runs the critic and "
                             "the agent it runs have to be the same one")
     # The rule is written twice, for sessions running a skill and for those running none, and
@@ -12960,13 +13264,14 @@ def _the_reviser_ships_with_the_plugin():
                         "agent it launches has to be the one the rules name")
     name = f"{plugin}:reviser"
     for rel in ("references/preamble.md", "templates/AGENTS.md", "skills/cycle/SKILL.md"):
-        if name not in (ROOT / rel).read_text(encoding="utf-8"):
+        if name not in framework_text(rel):
             problems.append(f"{rel} does not name `{name}`: the rule that runs the reviser and "
                             "the agent it runs have to be the same one")
     # The pull request somebody else wrote is read by the critic alone: the reviser would fix it.
-    if name in (ROOT / "skills" / "audit" / "SKILL.md").read_text(encoding="utf-8"):
-        problems.append("skills/audit/SKILL.md names the reviser: a pull request somebody else "
-                        "wrote is read by the critic, not fixed")
+    # In no file of the skill: read from the core alone, a step file that named it would pass.
+    if name in skill_whole("audit"):
+        problems.append("skills/audit names the reviser, in its core or in a step file: a pull "
+                        "request somebody else wrote is read by the critic, not fixed")
     # One set of classes: an objection of a class the reviser does not sort is one nobody acts on.
     critic = (ROOT / "agents" / "critic.md").read_text(encoding="utf-8")
     for cls in ("proposal", "substance", "edge case", "out of scope"):
@@ -15462,8 +15767,10 @@ def _roles_in_work_yaml():
                     problems.append(f"without roles read, `{action}` is held by {sorted(got)}, "
                                     f"where admins, deputies and delegates are {sorted(old)}: "
                                     f"{work}")
-            if B.deciders(work, given, read) != old:
-                problems.append(f"deciders() is not who held it before: {work}")
+            # `deciders()` was `holders(..., "join", ...)` under a second name, and is gone
+            # (4.20.0): asked of the one function.
+            if B.holders(work, given, "join", read) != old:
+                problems.append(f"who decides is not who held it before: {work}")
             if B.holders(work, given, "administer", read) != set(work.get("admins", [])):
                 problems.append(f"`administer` is not the admins' without roles: {work}")
             for person in set(work.get("people", [])) | {"Somebody"}:
@@ -20773,7 +21080,7 @@ def _passes_from_partial_landing():
     texts = {"agents/reviser.md": True, "references/preamble.md": False,
              "skills/contribute/SKILL.md": True}
     for rel, log in texts.items():
-        text = (ROOT / rel).read_text(encoding="utf-8")
+        text = framework_text(rel)
         for name in ("join --corrections", "join --drop-act"):
             if name not in text:
                 problems.append(f"{rel} does not name `{name}`")
@@ -20786,8 +21093,8 @@ def _passes_from_partial_landing():
 # --- 4.17.0: the review on what is written, and the questions understood ---
 
 def _flat_text(rel: str) -> str:
-    """The words of a text of the framework, however its lines break."""
-    return " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    """The words of a text of the framework, however its lines break; of a skill, whole."""
+    return " ".join(framework_text(rel).split())
 
 
 @check("from 4.17.0 pinned, or no version that reads, by REVIEW_ON_WRITTEN_SINCE, the texts say the review is on what is written: a question with options, a mail, an estimate or an outline is shown with no review, at a join too, the reviser no longer reads the join's questions, and a whole pass of a join reads what the join writes and each thread after the commit its log's read: line names; each text says the pin, and below it the review as before")
@@ -22209,7 +22516,7 @@ def _resume_written_alike():
              "agents/reviser.md": ("join --from", "salvataggio/", "prova.md", "incontri/"),
              "references/additive.md": ("join --from", "salvataggio/")}
     for rel, words in texts.items():
-        text = (ROOT / rel).read_text(encoding="utf-8")
+        text = framework_text(rel)
         for word in words:
             if word not in text:
                 problems.append(f"{rel} does not name `{word}`")
@@ -23561,7 +23868,7 @@ def _drop_written_alike():
              "skills/audit/SKILL.md": ("join --drop",),
              "references/workstation.md": ("join --drop",)}
     for rel, words in texts.items():
-        text = (ROOT / rel).read_text(encoding="utf-8")
+        text = framework_text(rel)
         for word in words:
             # `join --drop` is not `join --drop-act`, which the texts named before.
             if not re.search(re.escape(word) + r"(?![\w-])", text):
@@ -24081,7 +24388,7 @@ def _split_policy_written_alike():
     for rel in ("references/contributions.md", "references/adoption.md", "references/additive.md",
                 "skills/contribute/SKILL.md"):
         # In one paragraph: the version was in these texts before this step.
-        text = (ROOT / rel).read_text(encoding="utf-8")
+        text = framework_text(rel)
         if not any("products/<p>/contribution-policy.json" in part and since in part
                    for part in re.split(r"\n[ \t]*\n", text)):
             problems.append(f"{rel} does not name `products/<p>/contribution-policy.json` "
@@ -24475,7 +24782,7 @@ def _p9_product_annotations_written_alike():
     for rel, words in (("skills/audit/SKILL.md", ("unregistered_reason", product)),
                        ("templates/DEC-ADR.md", ("unregistered_reason",)),
                        ("references/additive.md", (product,))):
-        text = (ROOT / rel).read_text(encoding="utf-8")
+        text = framework_text(rel)
         for word in words:
             if word not in text:
                 problems.append(f"{rel} does not name {word}")
@@ -25228,7 +25535,9 @@ def _p10_parking_written_alike():
     since = getattr(_load(VALIDATE, "validate_for_p10_texts"), "ROWS_SPLIT_SINCE", None)
     if not since:
         return ["validate.py has no ROWS_SPLIT_SINCE"]
-    paragraphs = lambda rel: re.split(r"\n\s*\n", (ROOT / rel).read_text(encoding="utf-8"))
+    # A skill whole: `--split` and its version are in a step file of `audit` from 4.20.0, and a
+    # blank line parts two files, so no paragraph of one runs into the next.
+    paragraphs = lambda rel: re.split(r"\n\s*\n", framework_text(rel))
     for rel, word in (("references/routing-table.md", "products/<p>/OPEN.md"),
                       ("references/preamble.md", "products/<p>/OPEN.md"),
                       ("templates/OPEN.md", "products/<p>/OPEN.md"),
@@ -26382,13 +26691,13 @@ def _p12_roles_by_product_written_alike():
     since = getattr(_load(VALIDATE, "validate_for_p12_texts"), "PRODUCT_ROLES_SINCE", None)
     if not since:
         return ["validate.py has no PRODUCT_ROLES_SINCE"]
-    flat = lambda rel: " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    flat = lambda rel: " ".join(framework_text(rel).split())
     additive = flat("references/additive.md")
     if not all(w in additive for w in ("`product_roles`", "`area:", since)) \
             or "there are no roles by product" in additive.lower():
         problems.append(f"references/additive.md does not name `product_roles`, the `area:` "
                         f"lines and {since}, or still says there are no roles by product")
-    skill = (ROOT / "skills" / "contribute" / "SKILL.md").read_text(encoding="utf-8")
+    skill = skill_whole("contribute")
     if not any("`product_roles`" in block and "CI" in block for block in skill.split("\n\n")):
         problems.append("skills/contribute/SKILL.md does not say, where it names "
                         "`product_roles`, that the copies of the CI come first")
@@ -27546,12 +27855,14 @@ def _p13_texts():
     # lightning join declares its product, and the sandbox's page counts `--widen` among the
     # steps that reach the remote.
     problems = []
-    flat = lambda rel: " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    flat = lambda rel: " ".join(framework_text(rel).split())
     skill = flat("skills/contribute/SKILL.md")
     for word in ("`--join <n>`", "`join --widen <area>`", "every area"):
         if word not in skill:
             problems.append(f"skills/contribute/SKILL.md does not say {word}")
-    hotfix = skill.partition("## The hotfix")[2].partition(" ## ")[0]
+    # The section where it lives, from 4.20.0 the step file that carries its heading: the core
+    # keeps the title and a pointer, which would be all a cut of the whole text found.
+    hotfix = " ".join(skill_section("contribute", "## The hotfix").split())
     if "--widen prodotto:" not in hotfix:
         problems.append("the lightning join of skills/contribute/SKILL.md does not declare its "
                         "product with `--widen prodotto:`")
@@ -28413,7 +28724,7 @@ def _p14_texts():
     # §3 and the contract of §8: the words of the to-do, `list` and `--merge` in the skill, and
     # each text that said one join at a time says from when several are open, side by side.
     problems = []
-    flat = lambda rel: " ".join((ROOT / rel).read_text(encoding="utf-8").split())
+    flat = lambda rel: " ".join(framework_text(rel).split())
     want = {
         "skills/contribute/SKILL.md": ("Joins open", "in ricongiungimento-<n>",
                                        "after ricongiungimento-<n>", "join --join <n>",
@@ -32486,7 +32797,8 @@ def _behaviour_runner_scene_and_forge():
                     os.environ.pop(k, None)
                 else:
                     os.environ[k] = val
-        text, _, _, _, moved, _ = out
+        # Seven values from 4.20.0: the tool calls of the run come last.
+        text, _, _, _, moved, _, _ = out
         if text != "done":
             return problems + [f"the scene `delivery` was not set, or the run not made: {text!r}"]
         gh = seen.get("gh")
@@ -32643,6 +32955,97 @@ def _behaviour_runner_scene_and_forge():
                     or "nothing changed" in printed:
                 problems.append(f"`main` on a case with a scene, {arm or 'no --plugin-dir'}: "
                                 f"ran {ran}, said {printed[-400:]!r}")
+    return problems
+
+
+@check("from 4.20.0 the behaviour runner keeps the tool calls of a run in their order -- each Read with its path, each Skill, each Bash command on one line, each Write and Edit, a subagent's marked -- returns them last, after the six values of before, and prints them numbered after everything else; a stand-in for run_one that returns six values prints as before")
+def _behaviour_runner_keeps_the_reads():
+    # The gate of the split skills asks one thing of a run: was the file of a step read before
+    # the first write of that step. Neither the answer nor git says it. The model is stood in
+    # for by a transcript: a skill invoked, a step file read, a command of two lines, an edit, a
+    # search, which is not kept, and a read by a subagent, which is not the session's.
+    team = built("contribute")
+    if team is None:
+        return ["evals/fixtures/generators/additive.py did not build contribute/team"]
+    runner = _load(ROOT / "evals" / "behaviour" / "run.py", "behaviour_run_reads")
+    problems = []
+    step = "/plugin/skills/contribute/references/taking-a-thread.md"
+    use = lambda name, **given: {"type": "tool_use", "name": name, "input": given}
+    events = [
+        {"type": "assistant", "message": {"content": [
+            use("Skill", skill="framework-data-ai:contribute"),
+            use("Read", file_path=step),
+            use("Grep", pattern="open --thread"),
+            use("Bash", command="python3 work.py --root . open \\\n  --thread atlas-ki-003"),
+            use("Edit", file_path="_filoni/atlas-ki-003/effetti.md", old_string="a",
+                new_string="b")]}},
+        {"type": "assistant", "parent_tool_use_id": "toolu_1", "message": {"content": [
+            use("Read", file_path="/plugin/agents/critic.md")]}},
+        {"type": "assistant", "message": {"content": [
+            use("Bash", command="echo " + "x" * 400),
+            {"type": "text", "text": "Il filone è aperto."}]}}]
+    real = runner.subprocess
+
+    def stood(cmd, *a, **k):
+        if cmd and cmd[0] == "claude":
+            return subprocess.CompletedProcess(
+                cmd, 0, stdout="".join(json.dumps(e) + "\n" for e in events), stderr="")
+        return real.run(cmd, *a, **k)
+    runner.subprocess = types.SimpleNamespace(
+        run=stood, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired)
+    try:
+        result = runner.run_one(team, "prendo un filone", 60)
+    finally:
+        runner.subprocess = real
+    want = ["Skill framework-data-ai:contribute", f"Read  {step}",
+            "Bash  python3 work.py --root . open \\ --thread atlas-ki-003",
+            "Edit  _filoni/atlas-ki-003/effetti.md", "Read  (subagent) /plugin/agents/critic.md",
+            "Bash  echo " + "x" * 295 + " [...]"]
+    if len(result) != 7 or result[6] != want:
+        problems.append(f"the tool calls of a run came back as {result[6:]}, {want} expected")
+    if result[0] != "Il filone è aperto." or result[1] != ["contribute"]:
+        problems.append(f"the answer and the skills of the run changed: {result[:2]}")
+    # What a run that was not made gives: seven values, the last empty.
+    refused = runner.run_one(team, "sì", 60, scene="nowhere")
+    if len(refused) != 7 or refused[6] != []:
+        problems.append(f"a run not made came back with {len(refused)} values: {refused[6:]}")
+
+    # `main`: the block of the tool calls last, numbered; none where the run made none; and no
+    # block where what stands in for `run_one` returns the six values of before.
+    with tempfile.TemporaryDirectory() as tmp:
+        here = Path(tmp).resolve() / "evals" / "behaviour"
+        (here / "contribute").mkdir(parents=True)
+        (here / "contribute" / "cases.yaml").write_text(yaml.safe_dump({
+            "fixtures_root": str(team.parent.parent), "cases": [{
+                "fixture": "contribute/team", "name": "take", "prompt": "prendo un filone",
+                "expect": "x", "because": "x"}]}), encoding="utf-8")
+        saved = (runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv)
+        six = ("Il filone è aperto.", ["contribute"], [], "clean", [], [])
+        for given, said, unsaid in (
+                ((*six, want), "tool calls, in order (Read, Skill, Bash, Write, Edit): \n"
+                               f"    1 Skill framework-data-ai:contribute\n    2 Read  {step}\n",
+                 "Edit): none"),
+                ((*six, []), "tool calls, in order (Read, Skill, Bash, Write, Edit): none", "  1 "),
+                (six, "wrote: nothing", "tool calls")):
+            runner.HERE = here
+            runner.sandbox_declared = lambda *a: "off, by a file"
+            runner.run_one = lambda fx, prompt, *a, given=given, **k: given
+            runner.probe = lambda *a, **k: (True, "stood in")
+            sys.argv = ["run.py", "contribute"]
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out):
+                    runner.main()
+            finally:
+                runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv = \
+                    saved
+            printed = out.getvalue()
+            if said not in printed or unsaid in printed \
+                    or printed.find("tool calls") not in (-1, printed.rfind("\ntool calls") + 1) \
+                    or 0 <= printed.find("tool calls") < printed.find("wrote: "):
+                problems.append(f"`main`, `run_one` returning {len(given)} values with "
+                                f"{len(given[6]) if len(given) > 6 else 'no'} tool calls, "
+                                f"printed {printed[-500:]!r}")
     return problems
 
 
@@ -33021,7 +33424,7 @@ def _tracker_texts():
         "ci/branches.yml": ('".framework/consult.yaml"',),
     }
     for rel, phrases in wants.items():
-        text = (ROOT / rel).read_text(encoding="utf-8")
+        text = framework_text(rel)
         flat = " ".join(text.split())
         for phrase in phrases:
             if phrase not in text and " ".join(phrase.split()) not in flat:
@@ -33358,6 +33761,1304 @@ def _agents_md_short():
                             f"AG001 under over_cap {[f['code'] for f in out.get('over_cap', [])]}"
                             f", under NEW {[f['code'] for f in out.get('new', [])]}, problems "
                             f"{out.get('problems')}, framework.yaml {declared!r}")
+    return problems
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4.20.0, the validator: what stopped, said the false or kept silent
+
+
+def _below(since: str) -> str:
+    """The last minor below the version a rule holds from, built from the validator's own
+    constant and never written as a number."""
+    major, minor, _ = (int(n) for n in since.split("."))
+    return f"{major}.{minor - 1}.0"
+
+
+def _shapes_files(pin: str | None, products: bool = True) -> dict[str, str]:
+    """A small repository with every kind of row an identifier is looked up from: a register at
+    the root and one of the product `alpha`, a glossary, commitments and their risks, a stack, a
+    decision, a data contract and the shared code."""
+    def fm(atype, extra="", life="living", status="active", review=True):
+        return (f"---\nschema: framework/{atype}/v1\nartifact_type: {atype}\nlifecycle: {life}\n"
+                f"status: {status}\nowners: [o]\ncreated: 2026-01-01 09:00\n"
+                + ("last_review: 2026-08-01 09:00\n" if review else "") + extra + "---\n\n# X\n")
+    files = {
+        "OPEN.md": fm("open-register", "entries:\n  OD-001:\n    status: open\n"
+                      "    cost_to_reverse: low\n    products: [all]\n"
+                      "    default_in_force: nothing\n  OD-002:\n    status: open\n"
+                      "    cost_to_reverse: low\n    products: [all]\n"
+                      "    default_in_force: nothing\n"),
+        "GLOSSARY.md": fm("glossary", "terms:\n  Tenant:\n    definition: a customer\n"),
+        "COMMITMENTS.md": fm("commitments", "commitments:\n  CMT-001:\n    status: issued\n"
+                             "    products: [alpha]\n"),
+        "STACK.md": fm("operational-stack", "stack:\n  database:\n    status: unratified\n"
+                       "    tool: postgres\n    used_by: [alpha]\n"),
+        "decisions/DEC-001-x.md": fm("decision-record", "id: DEC-001\nscope: product\n"
+                                     "leaves_open: []\n"
+                                     + ("products: [alpha]\n" if products else ""),
+                                     life="immutable", status="accepted", review=False),
+        "contracts/DC-001-x.md": fm("data-contract", "id: DC-001\nconsumers: [alpha]\n"),
+        "PLATFORM.md": fm("platform-architecture", "code:\n  shared:\n"
+                          "    url: git@example.com:org/shared.git\n"
+                          "    release_relevant: true\n    used_by: [alpha]\n"),
+    }
+    if pin is not None:
+        files["framework.yaml"] = f'framework_version: "{pin}"\n'
+    if products:
+        files["products/alpha/product.yaml"] = fm(
+            "product-manifest", "products: [alpha]\nstage:\n  phase: F4\n  since: 2026-01-01\n")
+        files["products/alpha/RSK.md"] = fm(
+            "risk-register", "products: [alpha]\nrisks:\n  RSK-001:\n    state: open\n"
+            "    category: technical\n    commitment: CMT-001\n")
+    return files
+
+
+def _validated(files: dict[str, str], *args: str) -> tuple[int, dict | None, str]:
+    """The validator on those files: its exit code, its JSON or None, and the last line of
+    what it wrote on stderr."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel, text in files.items():
+            f = Path(tmp) / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", tmp, "--json",
+                            "--stale-days", "36500", *args], capture_output=True, text=True)
+        try:
+            out = json.loads(r.stdout)
+        except ValueError:
+            out = None
+        return r.returncode, out, (r.stderr.strip().splitlines() or [""])[-1]
+
+
+@check("a list or a mapping where one identifier goes is said and no longer stops the validator: FM007 from 4.20.0 pinned, FM002 in one line below where the run used to die")
+def _id_shapes_are_said():
+    # F-1-3, F-2-1. A note beside an identifier is a key and a value to YAML, and eleven places
+    # put what came back in a set: a Python error, no report, no index. The shapes here are
+    # invented: a note beside an identifier, and a second pair of brackets.
+    v = _load(VALIDATE, "validate_for_shapes")
+    problems = []
+    if v.ID_SHAPE_SINCE != "4.20.0":
+        problems.append(f"ID_SHAPE_SINCE is {v.ID_SHAPE_SINCE}")
+    if (CHECKS["checks"].get("FM007") or {}).get("level") != "warn":
+        problems.append("FM007 is not a warning in checks.yaml")
+    pair, nested = "{OD-001: once the contract is signed}", "[OD-001]"
+    # (what, the file, the text replaced, by what, where the finding says it is)
+    cases = [
+        ("blocked_by of a term", "GLOSSARY.md", "definition: a customer\n",
+         "definition: a customer\n    blocked_by: {}\n", "terms/Tenant/blocked_by"),
+        ("leaves_open of a decision", "decisions/DEC-001-x.md", "leaves_open: []",
+         "leaves_open: [{}]", "leaves_open[0]"),
+        ("commitment of a risk", "products/alpha/RSK.md", "commitment: CMT-001",
+         "commitment: {}", "risks/RSK-001/commitment"),
+        ("depends_on of an entry", "OPEN.md", "  OD-002:\n    status: open\n",
+         "  OD-002:\n    depends_on: [{}]\n    status: open\n", "entries/OD-002/depends_on[0]"),
+        ("decide_with of an entry", "OPEN.md", "  OD-002:\n    status: open\n",
+         "  OD-002:\n    decide_with: [OD-001, {}]\n    status: open\n",
+         "entries/OD-002/decide_with[1]"),
+        ("products of a commitment", "COMMITMENTS.md", "products: [alpha]", "products: [{}]",
+         "commitments/CMT-001/products[0]"),
+        ("used_by of a stack row", "STACK.md", "used_by: [alpha]", "used_by: [{}]",
+         "stack/database/used_by[0]"),
+        ("consumers of a data contract", "contracts/DC-001-x.md", "consumers: [alpha]",
+         "consumers: [{}]", "consumers[0]"),
+        ("products of a decision", "decisions/DEC-001-x.md", "products: [alpha]",
+         "products: [{}]", "products[0]"),
+        ("used_by of a code entry", "PLATFORM.md", "used_by: [alpha]", "used_by: [{}]",
+         "code/shared/used_by[0]"),
+        ("the id of a document", "decisions/DEC-001-x.md", "id: DEC-001", "id: {}", "id"),
+    ]
+    below = _below(v.ID_SHAPE_SINCE)
+    for n, (what, rel, old, new, where) in enumerate(cases):
+        shape = pair if n % 2 == 0 else nested      # the two shapes, in turn
+        for pin in (v.ID_SHAPE_SINCE, below):
+            files = _shapes_files(pin)
+            if old not in files[rel]:
+                problems.append(f"the case on {what} names text its file does not have")
+                continue
+            files[rel] = files[rel].replace(old, new.replace("{}", shape), 1)
+            rc, out, err = _validated(files)
+            if out is None or rc not in (0, 1):
+                problems.append(f"{what} holding {shape} at pin {pin}: the validator stopped "
+                                f"(exit {rc}): {err[:160]}")
+                continue
+            said = [f for f in out["findings"] if "where one identifier goes" in f["message"]
+                    and f["path"].replace("\\", "/") == rel and f"`{where}`" in f["message"]]
+            want = ("FM007", "warn") if pin == v.ID_SHAPE_SINCE else ("FM002", "error")
+            if [(f["code"], f["level"]) for f in said] != [want]:
+                problems.append(f"{what} holding {shape} at pin {pin}: said "
+                                f"{[(f['code'], f['level']) for f in said]} at `{where}`, "
+                                f"expected one {want}")
+            elif pin == below and (rc != 1 or "Python error" not in said[0]["message"]):
+                problems.append(f"{what} at pin {below}: exit {rc}, and the line does not say "
+                                "the validator used to stop there")
+            elif pin != below and shape == pair and "a key" not in said[0]["message"]:
+                problems.append(f"{what}: FM007 does not say what YAML read of a note beside "
+                                f"an identifier: {said[0]['message'][:160]}")
+    # The indices too, which died with the report.
+    files = _shapes_files(below)
+    files["OPEN.md"] = files["OPEN.md"].replace(
+        "  OD-002:\n    status: open\n", f"  OD-002:\n    depends_on: [{pair}]\n    status: open\n")
+    rc, out, err = _validated(files, "--emit-index")
+    if out is None or rc != 1 or "decisions/INDEX.md" not in " ".join(out.get("generated", [])):
+        problems.append(f"--emit-index over a note beside an identifier at pin {below}: exit "
+                        f"{rc}, generated {(out or {}).get('generated')}: {err[:160]}")
+    # Below the version, only where the run used to die: a data contract's `consumers` in a
+    # repository that names no product anywhere never reached a set, the run was green on it,
+    # and stays as it was -- nothing taken out, nothing said. From the version it is said.
+    for pin, want in ((below, []), (v.ID_SHAPE_SINCE, ["FM007"]), (None, ["FM007"])):
+        files = _shapes_files(pin, products=False)
+        files["contracts/DC-001-x.md"] = files["contracts/DC-001-x.md"].replace(
+            "consumers: [alpha]", f"consumers: [{pair}]")
+        rc, out, err = _validated(files)
+        got = None if out is None else [f["code"] for f in out["findings"]
+                                        if "where one identifier goes" in f["message"]]
+        if got != want:
+            problems.append(f"`consumers` holding a mapping where no document names a product, "
+                            f"pin {pin}: said {got}, expected {want} ({err[:120]})")
+    # An identifier that is one is left alone, and so is a number, which no set refuses.
+    rc, out, err = _validated(_shapes_files(v.ID_SHAPE_SINCE))
+    if out is None or any(f["code"] == "FM007" for f in out["findings"]):
+        problems.append(f"FM007 on a repository whose identifiers are identifiers: {err[:120]}")
+    arts = [types.SimpleNamespace(rel="x.md", meta={
+        "id": "DEC-001", "products": ["alpha", 7, {"beta": "a note"}, ["gamma"]],
+        "depends_on": {"OD-001": "a note"},
+        "entries": {"OD-001": {"depends_on": ["OD-002"], "closed_by": ["DEC-001"]}}})]
+    taken = v.neutralise_ids(arts)
+    meta = arts[0].meta
+    if [w for _, w, _ in taken] != ["products[2]", "products[3]", "depends_on",
+                                    "entries/OD-001/closed_by"] \
+            or meta["products"] != ["alpha", 7] or meta["depends_on"] != [] \
+            or meta["entries"]["OD-001"] != {"depends_on": ["OD-002"], "closed_by": None}:
+        problems.append(f"neutralise_ids took {[w for _, w, _ in taken]} and left {meta}")
+    return problems
+
+
+@check("`all` and `none` are not products from 4.20.0 pinned: no XP003 on `products: [all]`, and `used_by: [all]` does not turn with what another document says; below, as before")
+def _reserved_words_are_not_products():
+    # F-2-2. `products: [all]` at the head of a document made `all` a product with no PBR, a
+    # warning no brief clears; and `used_by: [all]` matched only because of it.
+    v = _load(VALIDATE, "validate_for_words")
+    problems = []
+    if v.RESERVED_WORDS_SINCE != "4.20.0":
+        problems.append(f"RESERVED_WORDS_SINCE is {v.RESERVED_WORDS_SINCE}")
+    below = _below(v.RESERVED_WORDS_SINCE)
+
+    def codes(pin: str | None, said_all: bool, used: str = "all") -> list[tuple[str, str]] | None:
+        files = _shapes_files(pin)
+        if said_all:
+            files["OPEN.md"] = files["OPEN.md"].replace("entries:\n", "products: [all]\nentries:\n")
+            files["GLOSSARY.md"] = files["GLOSSARY.md"].replace("terms:\n",
+                                                                "products: [none]\nterms:\n")
+        # A product a document names and nobody wrote a brief for: said at every pin.
+        files["decisions/DEC-001-x.md"] = files["decisions/DEC-001-x.md"].replace(
+            "products: [alpha]", "products: [alpha, beta]")
+        files["products/alpha/PBR.md"] = (
+            "---\nschema: framework/product-brief/v1\nartifact_type: product-brief\n"
+            "lifecycle: living\nstatus: active\nproducts: [alpha]\nowners: [o]\n"
+            "created: 2026-01-01 09:00\nlast_review: 2026-08-01 09:00\n---\n\n# Brief\n")
+        for rel, field in (("STACK.md", "used_by"), ("contracts/DC-001-x.md", "consumers"),
+                           ("PLATFORM.md", "used_by")):
+            files[rel] = files[rel].replace(f"{field}: [alpha]", f"{field}: [{used}]")
+        rc, out, err = _validated(files)
+        if out is None:
+            problems.append(f"the validator stopped at pin {pin}: {err[:160]}")
+            return None
+        return sorted((f["code"], f["message"].split("'")[1] if "'" in f["message"] else "")
+                      for f in out["findings"]
+                      if f["code"] in ("XP003", "STK001", "XP002", "VER003"))
+
+    for pin in (v.RESERVED_WORDS_SINCE, None):
+        for said_all in (True, False):
+            got = codes(pin, said_all)
+            if got is not None and got != [("XP003", "beta")]:
+                problems.append(f"pin {pin}, {'with' if said_all else 'without'} a document that "
+                                f"says `products: [all]`: {got}, expected the one product "
+                                "without a brief and nothing on the two words")
+        # A name that is no product is still said.
+        got = codes(pin, True, used="ghost")
+        if got is not None and {c for c, _ in got} != {"STK001", "XP002", "VER003", "XP003"}:
+            problems.append(f"pin {pin}: `used_by: [ghost]` and `consumers: [ghost]` gave {got}")
+    got = codes(below, True)
+    if got is not None and got != [("XP003", "all"), ("XP003", "beta"), ("XP003", "none")]:
+        problems.append(f"pin {below}, with `products: [all]` and `[none]`: {got}, expected the "
+                        "XP003 on the two words too, which an annotation written before still "
+                        "has to find")
+    got = codes(below, False)
+    if got is not None and got != [("STK001", "database"), ("VER003", "shared"), ("XP002", "all"),
+                                   ("XP003", "beta")]:
+        problems.append(f"pin {below}, no document saying `[all]`: `used_by: [all]` and "
+                        f"`consumers: [all]` gave {got}, expected the findings they always "
+                        "gave there")
+    return problems
+
+
+@check("across the adoption of 4.20.0 migrate.py files the false XP003 under GONE and the annotation written on it under NEW, an AN001 to take away")
+def _adoption_lists_the_orphaned_annotation():
+    # F-2-2, the other half: a project that annotated "product 'all' has no PBR" under
+    # `require_all` keeps an annotation that names nothing once it adopts, and the comparison
+    # has to say so before `--adopt` writes the number. Only from a registry at that version:
+    # below, no rule of the arrival takes the finding away.
+    v = _load(VALIDATE, "validate_for_the_orphan")
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_the_orphan")
+    if mig.semver(REGISTRY["version"]) < mig.semver(v.RESERVED_WORDS_SINCE):
+        return []
+    previous = _previous_version()
+    if previous is None:
+        return ["no earlier version in the registry's history: the move cannot be built"]
+    if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"],
+                      capture_output=True, text=True).stdout.strip():
+        return ["NOT RUN, the adoption over an annotated XP003: the working tree is dirty, and "
+                "the comparison binds committed bytes. Commit and run again"]
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        clone = Path(tmp) / "trusted"
+        c = subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT),
+                            str(clone)], capture_output=True, text=True)
+        if c.returncode:
+            return ["could not clone the framework for the comparison: " + c.stderr]
+        repo = _Repo(Path(tmp) / "docs")
+        files = _shapes_files(previous)
+        files["OPEN.md"] = files["OPEN.md"].replace("entries:\n", "products: [all]\nentries:\n")
+        files[".framework/expected-findings.yaml"] = (
+            "expected:\n  - code: XP003\n    path: products/all/\n    reason: >\n"
+            "      `all` is the word for every product, not a product.\n    clears_when: >\n"
+            "      the validator stops reading it as one.\n")
+        for rel, text in files.items():
+            repo.write(rel, text)
+        repo.commit("before the adoption", "2026-01-01T10:00:00+00:00")
+        r = subprocess.run([sys.executable, str(ROOT / "skills/audit/scripts/migrate.py"),
+                            "--root", str(repo.path), "--framework", str(clone), "--json"],
+                           capture_output=True, text=True)
+        try:
+            out = json.loads(r.stdout)
+        except ValueError:
+            return [f"migrate.py gave nothing readable: {(r.stdout + r.stderr)[-300:]}"]
+        orphan = [f for f in out.get("new", []) if f["code"] == "AN001" and "XP003" in f["message"]]
+        gone = [f for f in out.get("gone", []) if f["code"] == "XP003" and f["path"] == "products/all/"]
+        if len(orphan) != 1 or len(gone) != 1:
+            problems.append(f"from {previous}: under NEW {[(f['code'], f['path']) for f in out.get('new', [])]}"
+                            f", under GONE {[(f['code'], f['path']) for f in out.get('gone', [])]}"
+                            f", problems {out.get('problems')}: expected the annotation's AN001 "
+                            "under NEW and the XP003 on `products/all/` under GONE")
+    return problems
+
+
+@check("the markers of a generated region in a register that is not the root's are said, REG018 from 4.20.0 pinned, and the template says where the section belongs")
+def _copied_markers_are_said():
+    # F-1-4. The template of a register carries the union's section for the root; kept in a
+    # product's register, what sits between the markers is read by no check.
+    v = _load(VALIDATE, "validate_for_markers")
+    problems = []
+    if v.COPIED_MARKERS_SINCE != "4.20.0":
+        problems.append(f"COPIED_MARKERS_SINCE is {v.COPIED_MARKERS_SINCE}")
+    if (CHECKS["checks"].get("REG018") or {}).get("level") != "warn":
+        problems.append("REG018 is not a warning in checks.yaml")
+    union = "\n# Everything open\n\n<!-- generated: open-union -->\n{}\n<!-- /generated -->\n"
+    own = ("---\nschema: framework/open-register/v1\nartifact_type: open-register\n"
+           "lifecycle: living\nstatus: active\nowners: [o]\ncreated: 2026-01-01 09:00\n"
+           "last_review: 2026-08-01 09:00\nentries:\n  OD-003:\n    status: open\n"
+           "    cost_to_reverse: low\n    default_in_force: nothing\n---\n\n# Open\n\n"
+           "### OD-003 · the one question\n")
+    hidden = "### OD-004 · written where nothing reads it\n"
+    for pin, copied, want in ((v.COPIED_MARKERS_SINCE, True, 1), (None, True, 1),
+                              (_below(v.COPIED_MARKERS_SINCE), True, 0),
+                              (v.COPIED_MARKERS_SINCE, False, 0)):
+        files = _shapes_files(pin)
+        files["OPEN.md"] += union.format("Run `validate.py --emit-index` to fill this in.")
+        files["products/alpha/OPEN.md"] = own + (union.format(hidden) if copied else "")
+        rc, out, err = _validated(files)
+        if out is None:
+            problems.append(f"the validator stopped at pin {pin}: {err[:160]}")
+            continue
+        found = [(f["path"].replace("\\", "/"), f["level"]) for f in out["findings"]
+                 if f["code"] == "REG018"]
+        if found != [("products/alpha/OPEN.md", "warn")] * want:
+            problems.append(f"pin {pin}, markers {'copied' if copied else 'absent'} in the "
+                            f"product's register: REG018 on {found}, expected {want} on the "
+                            "product's register and none on the root's")
+        # The readings do not change: what is between the markers is still not compared.
+        if copied and any(f["code"] == "REG015" and "OD-004" in f["message"]
+                          for f in out["findings"]):
+            problems.append(f"pin {pin}: REG015 now reads between the copied markers, which "
+                            "would be a new finding on a project that had none")
+    template = (ROOT / "templates" / "OPEN.md").read_text(encoding="utf-8")
+    if "REG018" not in template or template.count("<!-- generated: open-union -->") != 1:
+        problems.append("templates/OPEN.md does not say that the union's section is deleted "
+                        "from a product's register, naming REG018, or no longer carries the "
+                        "root's markers once")
+    return problems
+
+
+@check("a circle of depends_on among open entries or among change contracts not done is said once, REF009 from 4.20.0 pinned, and not among what is closed")
+def _circles_are_said():
+    v = _load(VALIDATE, "validate_for_circles")
+    problems = []
+    if v.CIRCLES_SINCE != "4.20.0":
+        problems.append(f"CIRCLES_SINCE is {v.CIRCLES_SINCE}")
+    if (CHECKS["checks"].get("REF009") or {}).get("level") != "warn":
+        problems.append("REF009 is not a warning in checks.yaml")
+    rings = v._branches.circles({"a": {"b"}, "b": {"c"}, "c": {"a"}, "d": {"a"}, "e": {"e"},
+                                 "f": {"elsewhere"}, "g": {"h"}, "h": {"g"}})
+    if rings != [["a", "b", "c"], ["e"], ["g", "h"]]:
+        problems.append(f"circles() gave {rings}: a ring of three, one that names itself, a "
+                        "pair, and neither what only leads into a ring nor what waits outside")
+
+    def entry(deps: str, status: str = "open") -> dict:
+        return {"status": status, "cost_to_reverse": "low", "default_in_force": "nothing",
+                "depends_on": deps, **({"closed_by": "DEC-009"} if status == "decided" else {})}
+
+    def chg(i: str, status: str, deps: str) -> str:
+        return _fm(schema="framework/change-contract/v1", artifact_type="change-contract",
+                   lifecycle="immutable", status=status, id=i, products="[alpha]", owners="[o]",
+                   created="2026-06-01", depends_on=deps) + f"# {i}\n"
+
+    def said(pin: str | None) -> list[tuple[str, str]] | None:
+        files = {k: t for k, t in _shapes_files(pin).items() if k != "OPEN.md"}
+        files["OPEN.md"] = _register({
+            "OD-001": entry("[OD-002]"), "OD-002": entry("[OD-003]"), "OD-003": entry("[OD-001]"),
+            "OD-004": entry("[OD-001]"),                     # leads into the ring: not of it
+            "OD-005": entry("[OD-005]"),                     # names itself
+            "OD-006": entry("[OD-007]"), "OD-007": entry("[OD-006]", "decided"),   # one closed
+            "OD-008": entry("[OD-020]")}, products="[all]")
+        files["products/alpha/OPEN.md"] = _register({"OD-020": entry("[OD-008]")})
+        files["products/alpha/changes/CHG-001-x.md"] = chg("CHG-001", "draft", "[CHG-002]")
+        files["products/alpha/changes/CHG-002-x.md"] = chg("CHG-002", "approved", "[CHG-001]")
+        files["products/alpha/changes/CHG-003-x.md"] = chg("CHG-003", "implemented", "[CHG-004]")
+        files["products/alpha/changes/CHG-004-x.md"] = chg("CHG-004", "verified", "[CHG-003]")
+        rc, out, err = _validated(files)
+        if out is None:
+            problems.append(f"the validator stopped at pin {pin}: {err[:160]}")
+            return None
+        return sorted((f["path"].replace("\\", "/"), f["message"].split(" wait")[0].split(" names")[0])
+                      for f in out["findings"] if f["code"] == "REF009" and f["level"] == "warn")
+
+    want = [("OPEN.md", "OD-001, OD-002, OD-003"), ("OPEN.md", "OD-005"),
+            ("OPEN.md", "OD-008, OD-020 (also in products/alpha/OPEN.md)"),
+            ("products/alpha/changes/CHG-001-x.md",
+             "CHG-001, CHG-002 (also in products/alpha/changes/CHG-002-x.md)")]
+    for pin in (v.CIRCLES_SINCE, None):
+        got = said(pin)
+        if got is not None and got != want:
+            problems.append(f"pin {pin}: REF009 said {got}, expected {want}")
+    got = said(_below(v.CIRCLES_SINCE))
+    if got:
+        problems.append(f"pin {_below(v.CIRCLES_SINCE)}: REF009 said {got}, expected nothing")
+    return problems
+
+
+@check("the to-do says what waits in a circle under a heading of its own, at every version pinned, and no longer counts it under Waiting")
+def _todo_says_a_circle():
+    v = _load(VALIDATE, "validate_for_todo_circles")
+    problems = []
+    for pin in (_below(v.CIRCLES_SINCE), v.CIRCLES_SINCE):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            origin = tmp / "origin.git"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                           env={**os.environ, **_WORK_ENV})
+            seed = _Repo(tmp / "seed")
+            seed.write("framework.yaml", f'framework_version: "{pin}"\n')
+            seed.write(".framework/work.yaml",
+                       "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+            seed.write("OPEN.md", _register({"OD-090": {"status": "open", "products": "[all]"}},
+                                            products="[all]"))
+            seed.write("products/a/OPEN.md", _register({
+                "OD-001": {"status": "open", "depends_on": "[OD-002]",
+                           "affects": "[products/a/A.md]"},
+                "OD-002": {"status": "open", "depends_on": "[OD-001]",
+                           "affects": "[products/a/B.md]"},
+                "OD-003": {"status": "open", "affects": "[products/a/C.md]"},
+                "OD-004": {"status": "open", "depends_on": "[OD-003]",
+                           "affects": "[products/a/D.md]"}}))
+            seed.commit("base", "2026-06-01T09:00:00+02:00")
+            seed.git("remote", "add", "origin", str(origin))
+            seed.git("push", "-q", "origin", "main")
+            docs = tmp / "projects" / "docs"
+            docs.parent.mkdir()
+            subprocess.run(["git", "clone", "-q", str(origin), str(docs)], check=True,
+                           env={**os.environ, **_WORK_ENV})
+
+            def todo(*args: str) -> str:
+                r = subprocess.run([sys.executable, str(TODO), "--root", str(docs), *args],
+                                   capture_output=True, text=True,
+                                   env={**os.environ, **_WORK_ENV})
+                if r.returncode:
+                    problems.append(f"pin {pin}: todo.py {' '.join(args)} exit {r.returncode}: "
+                                    f"{r.stderr[-200:]}")
+                return r.stdout
+
+            page = todo()
+            circle = page.partition("## In a circle")[2].partition("\n## ")[0]
+            waiting = page.partition("## Waiting\n")[2].partition("\n## ")[0]
+            if "- OD-001, OD-002:" not in circle or "OD-004" in circle:
+                problems.append(f"pin {pin}: the to-do does not say the circle of OD-001 and "
+                                f"OD-002 under a heading of its own: {circle[:200]!r}")
+            if waiting.strip() != "- a: 1":
+                problems.append(f"pin {pin}: under Waiting the to-do says {waiting.strip()!r}, "
+                                "expected only the entry that waits for one that is to do")
+            try:
+                got = json.loads(todo("--json"))
+            except ValueError:
+                got = {}
+            # New keys, never a move: what a tracker's plan reads keeps what waits in a circle.
+            if got.get("circles") != [["OD-001", "OD-002"]] or got.get("waiting") != {"a": 3} \
+                    or len(got.get("waiting_items", [])) != 3:
+                problems.append(f"pin {pin}: the JSON says circles {got.get('circles')}, waiting "
+                                f"{got.get('waiting')} and {len(got.get('waiting_items', []))} "
+                                "items: expected the circle beside the three that wait")
+            if "in a circle" not in todo("--summary") \
+                    or "OD-001, OD-002" not in todo("--summary"):
+                problems.append(f"pin {pin}: the summary for the start of a session does not "
+                                "say the circle")
+    return problems
+
+
+@check("an AN001 a project lowered to a warning is not asked for an annotation it cannot have")
+def _lowered_an001_is_not_asked():
+    # F-1-7. Under `require_all` every warning wants an annotation; the `AN00x` are the file's
+    # own bookkeeping and no row is matched against them, so the `AN003` could never clear.
+    problems = []
+    annotations = ("require_all: true\nexpected:\n  - code: XP003\n    path: products/nowhere/\n"
+                   "    reason: >\n      a reason.\n    clears_when: >\n      an event.\n")
+    for lowered in (True, False):
+        with tempfile.TemporaryDirectory() as tmp:
+            _annotation_fixture(Path(tmp), annotations)
+            (Path(tmp) / "broken.md").unlink()
+            if lowered:
+                with open(Path(tmp) / "framework.yaml", "a", encoding="utf-8") as f:
+                    f.write("checks:\n  AN001: warn\n")
+            r = subprocess.run([sys.executable, str(VALIDATE), "--root", tmp, "--json",
+                                "--stale-days", "0"], capture_output=True, text=True)
+            try:
+                found = json.loads(r.stdout)["findings"]
+            except (ValueError, KeyError):
+                problems.append(f"the validator gave nothing readable: {r.stderr[-200:]}")
+                continue
+        an001 = [f["level"] for f in found if f["code"] == "AN001"]
+        asked = [f["message"][:9] for f in found if f["code"] == "AN003"
+                 and f["message"].startswith("[AN0")]
+        if an001 != ["warn" if lowered else "error"] or asked:
+            problems.append(f"AN001 {'lowered to warn' if lowered else 'as shipped'}: reported "
+                            f"at {an001}, and AN003 asks an annotation of {asked}")
+        # The other warnings are still asked for theirs.
+        if not any(f["code"] == "AN003" and not f["message"].startswith("[AN0") for f in found):
+            problems.append("`require_all` no longer asks the warnings of the documents for "
+                            "their annotation")
+    return problems
+
+
+@check("a fenced block is read one way everywhere: a block inside a block neither turns its comment into a heading nor hides the heading after it")
+def _one_reading_of_fenced_blocks():
+    # F-2-3. Three readings: `locate_sections`, a copy of it in the validator, and a switch at
+    # every line starting with a run, twice.
+    v = _load(VALIDATE, "validate_for_fences")
+    problems = []
+    source = VALIDATE.read_text(encoding="utf-8")
+    if "fenced = not fenced" in source or "def _fenced_lines" in source:
+        problems.append("validate.py still has a reading of fenced blocks of its own")
+    read = lambda body, **kw: [line for line, fenced in v._artifacts.fenced_lines(body, **kw)
+                               if not fenced]
+    inner = "````md\n```\n# inside 2026-09-30\n```\n````\n# outside\n"
+    tildes = "~~~\n```\n~~~\n# after\n"
+    indented = "- an item\n\n    ```\n# in a list\n    ```\n"
+    inline = "```not a fence``` and text\n# a heading\n"
+    for name, body, want, kw in (
+            ("a block inside a longer one", inner, ["# outside"], {}),
+            ("backticks inside tildes", tildes, ["# after"], {}),
+            ("a fence indented in a list item, for the headings of a register", indented,
+             ["- an item", ""], {"any_indent": True}),
+            ("the same, for a section's anchor", indented,
+             ["- an item", "", "    ```", "# in a list", "    ```"], {}),
+            ("a run of backticks closed on its line", inline,
+             ["```not a fence``` and text", "# a heading"], {})):
+        if read(body, **kw) != want:
+            problems.append(f"{name}: outside the blocks {read(body, **kw)}, expected {want}")
+    spans = v._artifacts.locate_sections(inner + "## real\n")
+    if [s.title for s in spans] != ["outside", "real"]:
+        problems.append(f"locate_sections reads {[s.title for s in spans]} of a block inside a "
+                        "block")
+    # In the validator: the comment of the inner example is no heading with a date, and the
+    # heading with a date after a run of backticks inside tildes is one.
+    for name, body, want in (("an example of a block, with a dated comment in it", inner, 0),
+                             ("a dated heading after backticks inside tildes",
+                              tildes.replace("# after", "# by 2026-10-31"), 1)):
+        files = _shapes_files(REGISTRY["version"])
+        files["OPEN.md"] += "\n" + body
+        rc, out, err = _validated(files)
+        got = None if out is None else sum(f["code"] == "REG010" for f in out["findings"])
+        if got != want:
+            problems.append(f"{name}: {got} REG010, expected {want} ({err[:120]})")
+    return problems
+
+
+@check("the commit the pin is compared with is the framework's own: not the repository a copy of it sits in, and not the one a hook's GIT_DIR names")
+def _framework_commit_is_its_own():
+    # F-2-5. `git -C <framework>` answers for whatever repository holds that folder.
+    v = _load(VALIDATE, "validate_for_its_commit")
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_its_commit")
+    problems = []
+    clean = {k: val for k, val in os.environ.items() if not k.startswith("GIT_DIR")}
+    head = subprocess.run(["git", "-C", str(ROOT), "rev-parse", "HEAD"], capture_output=True,
+                          text=True, env=clean).stdout.strip()
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        other = _Repo(tmp / "other")
+        other.commit("another repository", "2026-06-01T09:00:00+02:00", allow_empty=True)
+        # Under a hook: GIT_DIR names the repository the hook runs for.
+        kept = os.environ.get("GIT_DIR")
+        os.environ["GIT_DIR"] = str(other.path / ".git")
+        try:
+            under_hook = v.framework_head()
+        finally:
+            if kept is None:
+                del os.environ["GIT_DIR"]
+            else:
+                os.environ["GIT_DIR"] = kept
+        if head and under_hook != head:
+            problems.append(f"with GIT_DIR naming another repository the framework's commit "
+                            f"reads {under_hook}, not {head}")
+        # A copy of the framework kept inside another repository has no commit of its own.
+        outer = _Repo(tmp / "outer")
+        copy = outer.path / "vendor" / "framework"
+        for rel in ("skills/audit/scripts", "skills/audit/checks.yaml", "schemas", "src"):
+            src, dst = ROOT / rel, copy / rel
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            if src.is_dir():
+                shutil.copytree(src, dst, ignore=shutil.ignore_patterns("__pycache__"))
+            else:
+                shutil.copy(src, dst)
+        outer.commit("a project that keeps a copy", "2026-06-01T09:00:00+02:00")
+        project = tmp / "docs"
+        project.mkdir()
+        (project / "framework.yaml").write_text(
+            f"framework_version: {REGISTRY['version']}\nframework_commit: {'0123456789' * 4}\n",
+            encoding="utf-8")
+        r = subprocess.run([sys.executable, str(copy / "skills/audit/scripts/validate.py"),
+                            "--root", str(project), "--json"], capture_output=True, text=True,
+                           env=clean)
+        try:
+            codes = [f["code"] for f in json.loads(r.stdout)["findings"]]
+        except (ValueError, KeyError):
+            codes = None
+        if codes is None or "FW003" in codes or "this checkout is at" in r.stderr:
+            problems.append(f"a copy of the framework inside another repository compared that "
+                            f"repository's commit with the pin: {codes} {r.stderr[-200:]}")
+        said = io.StringIO()
+        with contextlib.redirect_stderr(said):
+            mig.say_if_the_checkout_moved(project, copy)
+        if said.getvalue():
+            problems.append(f"migrate.py says the checkout moved of a copy with no commit of "
+                            f"its own: {said.getvalue()[:200]}")
+    return problems
+
+
+@check("a bare last_review is read in the offset of the author of its commit, not of whoever rewrote it, and the templates' stamp carries the offset")
+def _bare_stamp_is_the_authors():
+    # F-1-6. After a rebase by somebody in another timezone the committer's offset is theirs:
+    # read there, a stamp written at 10:00 in one place was 10:00 in the other, hours later
+    # than the commit that carries it -- an LC007, an error, on an honest reading.
+    v = _load(VALIDATE, "validate_for_offsets")
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "r")
+        doc = "products/p/PBR.md"
+        repo.write(doc, _brief("p", "2026-06-01 09:00"))
+        repo.commit("first", "2026-06-01T09:00:00+02:00")
+        repo.write(doc, _brief("p", "2026-06-02 10:00", scope="the whole file"))
+        # Written at 10:00 +02:00; the commit rewritten an hour later by somebody at -05:00.
+        repo.commit("attest", "2026-06-02T10:00:30+02:00", "2026-06-02T04:05:00-05:00")
+        if repo.findings("LC007", env={"TZ": "UTC"}):
+            problems.append("a bare stamp equal to its author's clock is an LC007 after the "
+                            "commit was rewritten in another offset")
+        # Still an error where it is ahead of the commit, said with the clock it was read on.
+        repo.write(doc, _brief("p", "2026-06-02 12:00", scope="the whole file"))
+        repo.commit("attest ahead", "2026-06-02T10:30:00+02:00", "2026-06-02T04:35:00-05:00")
+        ahead = repo.findings("LC007", env={"TZ": "UTC"})
+        if len(ahead) != 1 or "author" not in ahead[0]["message"] \
+                or "+02:00" not in ahead[0]["message"]:
+            problems.append(f"a bare stamp ahead of its commit: {[f['message'][:200] for f in ahead]}"
+                            ", expected one LC007 read in the author's offset, +02:00")
+    bare = v.parse_moment("2026-07-29 14:30")
+    stamped = v.parse_moment("2026-07-29 14:30 +02:00")
+    if bare is None or bare.tzinfo is not None or stamped is None or stamped.tzinfo is None:
+        problems.append("a stamp without an offset, or one with it, no longer parses")
+    for path in sorted((ROOT / "templates").iterdir()):
+        if not path.is_file() or path.name == "AGENTS.md":
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("last_review:") and line != "last_review: YYYY-MM-DD HH:MM +HH:MM":
+                problems.append(f"templates/{path.name} writes {line!r}: the stamp of a "
+                                "template carries the offset")
+    start = " ".join((ROOT / "skills/start/SKILL.md").read_text(encoding="utf-8").split())
+    if "`last_review` with the offset of the clock it was read on" not in start:
+        problems.append("skills/start/SKILL.md does not say the stamp of day one carries the "
+                        "offset")
+    return problems
+
+
+@check("the checks of a pull request run again when its title or its body is edited")
+def _pr_checks_rerun_on_edit():
+    # F-7-1. Without `edited` a body corrected left a red check red, and a CHG cited after a
+    # green one was never read.
+    problems = []
+    for name in ("pull-request.yml", "branches.yml"):
+        flow = yaml.safe_load((ROOT / "ci" / name).read_text(encoding="utf-8"))
+        on = flow.get("on", flow.get(True)) or {}
+        kinds = (on.get("pull_request") or {}).get("types") or []
+        if sorted(kinds) != ["edited", "opened", "reopened", "synchronize"]:
+            problems.append(f"ci/{name} runs its pull-request checks on {kinds}: the three "
+                            "GitHub runs by default, and `edited`")
+    return problems
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4.20.0, one reading of the pin
+
+
+def _pin_forms(n: str, other: str) -> list[tuple[str, bytes, bool]]:
+    """`framework.yaml` in the forms a person writes it, each with whether the version `n`
+    reads from it: what the library, the hook and the workflow have to agree on. `other` is a
+    version that reads and is not `n`."""
+    key = "framework_version"
+    text = [
+        ("bare", f"{key}: {n}\n", True),
+        ("between double quotes", f'{key}: "{n}"\n', True),
+        ("between single quotes", f"{key}: '{n}'\n", True),
+        ("with spaces before and after", f'{key}:    "{n}"   \n', True),
+        ("with spaces inside the quotes", f'{key}: " {n} "\n', True),
+        ("with a comment after it", f'{key}: "{n}"  # adopted in June\n', True),
+        ("bare, with a comment after it", f"{key}: {n} # adopted in June\n", True),
+        ("with a comment right after the quotes", f'{key}: "{n}"# adopted\n', True),
+        ("with the line endings of Windows", f'{key}: "{n}"\r\nstale_days: 30\r\n', True),
+        ("after a byte order mark", "﻿" + f'{key}: "{n}"\n', True),
+        ("written twice, the last the one read", f'{key}: "{other}"\n{key}: "{n}"\n', True),
+        ("with a suffix", f'{key}: "{n}-rc1"\n', False),
+        ("bare, with a suffix", f"{key}: {n}-rc1\n", False),
+        ("with a fourth number", f'{key}: "{n}.1"\n', False),
+        ("with a `v` in front", f'{key}: "v{n}"\n', False),
+        ("a whole number", f"{key}: {n.split('.')[0]}\n", False),
+        ("a decimal", f"{key}: {'.'.join(n.split('.')[:2])}\n", False),
+        ("absent", "stale_days: 30\n", False),
+        ("in an empty file", "", False),
+        ("with nothing after the key", f"{key}:\n", False),
+        ("bare, with a `#` and no space before it", f"{key}: {n}#adopted\n", False),
+        ("with no space after the colon", f'{key}:"{n}"\n', False),
+        ("after a tab, which YAML refuses", f'{key}:\t"{n}"\n', False),
+        ("between quotes of two kinds", f"{key}: '{n}\"\n", False),
+        ("written twice, the last with a suffix", f'{key}: "{n}"\n{key}: "{n}-rc1"\n', False),
+    ]
+    forms = [(name, body.encode("utf-8"), reads) for name, body, reads in text]
+    # Unreadable: bytes that are not UTF-8.
+    forms.append(("in a file that is not UTF-8",
+                  f'{key}: "{n}"\n# caf\xe9\n'.encode("latin-1"), False))
+    return forms
+
+
+@check("the pin is read one way: the library, the SessionStart hook and the workflow give the same answer to the same framework.yaml, in a file and at a commit")
+def _one_reading_of_the_pin():
+    # Passo 3. The scripts read the pin through `src/framework_data_ai/pin.py`; the hook, on the
+    # standard library alone, and the Python a step of `ci/branches.yml` carries cannot import
+    # it. Up to 4.19.x the hook read `<x.y.z>-rc1` as x.y.z and the other two as no version.
+    v = _load(VALIDATE, "validate_for_the_pin")
+    hook = _load(ROOT / "hooks" / "session_start.py", "session_start_for_the_pin")
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_the_pin")
+    pin, B, TR = v._pin, v._branches, v._tracker
+    problems = []
+    # The workflow's reading, seen by what it does with it: `roles` is read from 4.14.0 pinned
+    # or no version that reads, so a join by somebody a role alone lets join is an alert only
+    # where the pin reads as a version below it.
+    below, at = "4.13.0", "4.14.0"
+    wf = yaml.safe_load((ROOT / "ci" / "branches.yml").read_text(encoding="utf-8"))
+    run = next(st["run"] for st in wf["jobs"]["main"]["steps"]
+               if str(st.get("name", "")).startswith("how each commit"))
+    script = run[run.index("<<'JOIN'\n") + 9:run.index("\nJOIN\n")]
+    forms = _pin_forms(below, at)
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        (t / "s.py").write_text(script)
+        (t / "work.yaml").write_text(
+            "mode: additive\npeople: [Admin, Junior]\nadmins: [Admin]\n"
+            "roles:\n  lead:\n    people: [Junior]\n    can: [join, administer]\n")
+        for name, body in (("join.txt", "\nJunior\n"), ("delegations.txt", ""),
+                           ("changed.txt", "a.md\n"), ("subject.txt", "join\n"),
+                           ("tip.txt", "\nJunior\n"), ("branch.txt", ""), ("same.txt", "same\n")):
+            (t / name).write_text(body)
+
+        def workflow(raw: bytes) -> tuple | None | str:
+            (t / "pin.yaml").write_bytes(raw)
+            r = subprocess.run(
+                [sys.executable, str(t / "s.py"), "abc123", "0",
+                 *(str(t / n) for n in ("join.txt", "work.yaml", "delegations.txt",
+                                        "changed.txt", "subject.txt", "tip.txt", "branch.txt",
+                                        "same.txt", "pin.yaml"))],
+                capture_output=True, text=True)
+            if r.returncode:
+                return "stopped: " + (r.stderr.strip().splitlines() or ["?"])[-1][:80]
+            return (4, 13, 0) if "as a join by Junior" in r.stdout else None
+
+        repo = _Repo(t / "repo")
+        for n, (name, raw, reads) in enumerate(forms):
+            folder = repo.path / f"case-{n}"
+            folder.mkdir()
+            (folder / "framework.yaml").write_bytes(raw)
+        repo.commit("every form", "2026-06-01T09:00:00+02:00")
+        for n, (name, raw, reads) in enumerate(forms):
+            folder = repo.path / f"case-{n}"
+            want = (4, 13, 0) if reads else None
+            got = {"the library, from the file": pin.read(folder).triple,
+                   "the library, at a commit": pin.read(folder, "HEAD").triple,
+                   "the reader of a branch": pin.triple(
+                       B.project_at(folder, "HEAD").get("framework_version")),
+                   "the tracker's reader": pin.triple(
+                       TR.at_main(folder, "framework.yaml", "HEAD").get("framework_version")),
+                   "the hook": hook.version(hook.read(folder / "framework.yaml")),
+                   "the workflow": workflow(raw)}
+            wrong = {who: said for who, said in got.items() if said != want}
+            if wrong:
+                problems.append(f"a pin {name}: expected {want}, and {wrong}")
+            # And what each does with it: every rule where no version reads.
+            project = pin.read(folder).project
+            if v.rules_hold(project, at) != (not reads) \
+                    or TR.holds(project.get("framework_version")) != (not reads):
+                problems.append(f"a pin {name}: rules_hold and the tracker's holds do not give "
+                                f"{'every rule' if not reads else 'the rules of ' + below}")
+        # A commit that has no such file, a ref that is none, a folder outside any repository:
+        # a project that pins nothing, and no error.
+        (repo.path / "nothing").mkdir()
+        for what, got in (("no such ref", pin.read(repo.path / "case-0", "no-such-ref")),
+                          ("no such file", pin.read(repo.path / "nothing", "HEAD")),
+                          ("no repository", pin.read(t, "HEAD")),
+                          ("no file", pin.read(t))):
+            if got != pin.Pin({}, None, None, None):
+                problems.append(f"the pin with {what}: {got}")
+
+        # A bare repository, where `./` has no folder to be read against: the top, as before.
+        bare = t / "bare.git"
+        subprocess.run(["git", "clone", "-q", "--bare", str(repo.path), str(bare)], check=True,
+                       env={**os.environ, **_WORK_ENV})
+        if pin.read(bare, "HEAD").triple != pin.triple(REGISTRY["version"]) \
+                or B.project_at(bare, "HEAD") != pin.read(repo.path).project:
+            problems.append(f"the pin at a commit of a bare repository: {pin.read(bare, 'HEAD')}")
+
+        # One reading of the value, whoever asks.
+        for value in (below, f" {below} ", f"v{below}", f"{below}-rc1", 4, 4.13, None, "", [below]):
+            asked = {"validate.semver": v.semver(value), "pin.triple": pin.triple(value)}
+            if isinstance(value, (str, int, float)) or value is None:
+                asked["migrate.semver"] = mig.semver(value)
+            if len({repr(a) for a in asked.values()}) != 1:
+                problems.append(f"the value {value!r} reads as {asked}")
+        if TR.holds(f"v{TR.SINCE}") is not True or TR.holds("4.17.0") or not TR.holds(TR.SINCE):
+            problems.append("the tracker's `holds` does not read a pin as the validator does: "
+                            "a `v` in front is no version that reads, which is every rule")
+
+        # What does not read stops the validator with the file's name, not a Python error, and
+        # migrate.py says why; the callers that go on have no version that reads.
+        bad = t / "unreadable"
+        bad.mkdir()
+        (bad / "framework.yaml").write_bytes(forms[-1][1])
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(bad)],
+                           capture_output=True, text=True)
+        if r.returncode != 1 or "Traceback" in r.stderr \
+                or "framework.yaml: cannot be read as UTF-8 text" not in r.stderr:
+            problems.append(f"the validator on a framework.yaml that is not UTF-8: exit "
+                            f"{r.returncode}, {r.stderr.strip()[-200:]!r}")
+        declared, _, why = mig.declared_version(bad)
+        if declared is not None or "cannot be read as UTF-8 text" not in (why or ""):
+            problems.append(f"migrate.py on a framework.yaml that is not UTF-8: {declared!r}, {why!r}")
+        if v._project_quietly(bad) != {}:
+            problems.append("_project_quietly on a file that is not UTF-8 is not empty")
+        (bad / "framework.yaml").write_text("checks: [oops\n", encoding="utf-8")
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(bad)],
+                           capture_output=True, text=True)
+        if r.returncode != 1 or "framework.yaml: does not parse as YAML." not in r.stderr:
+            problems.append(f"the validator on a framework.yaml that does not parse no longer "
+                            f"stops with its line: {r.stderr.strip()[-200:]!r}")
+        (bad / "framework.yaml").write_text("- a list\n", encoding="utf-8")
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(bad)],
+                           capture_output=True, text=True)
+        if r.returncode != 1 or "the top level has to be a mapping" not in r.stderr:
+            problems.append(f"the validator on a framework.yaml that is a list no longer stops "
+                            f"with its line: {r.stderr.strip()[-200:]!r}")
+
+        # The hook says what it could not read, and that it reads it as the validator does.
+        odd = t / "odd"
+        odd.mkdir()
+        (odd / "framework.yaml").write_bytes(forms[11][1])
+        mode, read_pin, where, said = hook.project(odd)
+        (t / ".claude-plugin").mkdir()
+        (t / ".claude-plugin" / "plugin.json").write_text(json.dumps({"version": at}))
+        hook.installed = lambda here: ("remote", "mkt", {})
+        hook.latest_release = lambda kind, record, here: ((4, 14, 0), "")
+        line = "\n".join(hook.versions(t, read_pin, where, "ask", said))
+        if read_pin is not None or f"{below}-rc1" not in said \
+                or "the project pins no version that reads in this checkout" not in line \
+                or f"`{said}`" not in line or "read as no version" not in line \
+                or "older than" in line:
+            problems.append(f"the hook on a pin with a suffix: {read_pin}, {said!r}, {line!r}")
+        (odd / "framework.yaml").write_bytes(forms[1][1])
+        mode, read_pin, where, said = hook.project(odd)
+        line = "\n".join(hook.versions(t, read_pin, where, "ask", said))
+        if read_pin != (4, 13, 0) or said or "read as no version" in line:
+            problems.append(f"the hook on a pin that reads: {read_pin}, {said!r}, {line!r}")
+
+    # No reader of its own left in the scripts the plan names.
+    for rel, gone in (("skills/audit/scripts/todo.py", 'framework.yaml")) or {}'),
+                      ("skills/digest/scripts/digest.py", 'framework.yaml", cwd=root)'),
+                      ("skills/audit/scripts/work.py", 'framework.yaml")))'),
+                      ("src/framework_data_ai/tracker.py", "def _semver"),
+                      ("skills/audit/scripts/migrate.py", "SEMVER = ")):
+        source = (ROOT / rel).read_text(encoding="utf-8")
+        if gone in source or "pin" not in source:
+            problems.append(f"{rel} still reads the pin by itself ({gone!r})")
+    return problems
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4.20.0, the library: what nothing called, what was written twice, two strict lines
+
+
+@check("the strict profiles' helpers hold nothing that nothing calls, and every module of the package imports")
+def _no_uncalled_engine_code():
+    # F-7-6. Some 940 lines of the documentary snapshots and of the code graph had no caller,
+    # and could not have run: they hashed files the main line never shipped. What `authority.py`
+    # and the other live modules import stayed. Kept so by name: each definition at the top of
+    # those modules is named by another file of the framework, or again in its own.
+    v = _load(VALIDATE, "validate_for_the_library")
+    src = ROOT / "src" / "framework_data_ai"
+    problems = []
+    for rel in ("memory/code_graph.py", "memory/providers/base.py"):
+        if (src / rel).exists():
+            problems.append(f"src/framework_data_ai/{rel} is back: nothing called it")
+    others = {p: p.read_text(encoding="utf-8")
+              for folder in ("src", "skills", "ci", "schemas", "tests/memory")
+              for p in sorted((ROOT / folder).rglob("*.py"))}
+    for rel in ("snapshots.py", "workspace.py", "memory/code_sources.py",
+                "memory/framework_sources.py", "memory/operational_io.py",
+                "memory/providers/process.py"):
+        path = src / rel
+        own = path.read_text(encoding="utf-8")
+        tree = ast.parse(own)
+        for node in tree.body:
+            names = ([node.name] if isinstance(node, (ast.FunctionDef, ast.ClassDef)) else
+                     [t.id for t in node.targets if isinstance(t, ast.Name)]
+                     if isinstance(node, ast.Assign) else [])
+            for name in names:
+                word = re.compile(rf"\b{re.escape(name)}\b")
+                if len(word.findall(own)) < 2 and not any(
+                        word.search(text) for p, text in others.items() if p != path):
+                    problems.append(f"src/framework_data_ai/{rel}: `{name}` is named nowhere "
+                                    "but where it is defined: code nothing calls")
+    for gone in ("generator_inputs", "validate_graph", "capture_framework", "build_code",
+                 "load_code", "verify_seal"):
+        if any(re.search(rf"\b{gone}\b", text) for text in others.values()):
+            problems.append(f"`{gone}` is back, or still named")
+    for path in sorted(src.rglob("*.py")):
+        name = ".".join(path.relative_to(src).with_suffix("").parts)
+        name = name[:-len(".__init__")] if name.endswith(".__init__") else name
+        if name == "__init__":
+            continue
+        try:
+            importlib.import_module(f"{v._CORE_NAME}.{name}")
+        except Exception as e:           # noqa: BLE001 -- whatever stops an import is the finding
+            problems.append(f"src/framework_data_ai/{name.replace('.', '/')}.py does not "
+                            f"import: {type(e).__name__}: {e}")
+    return problems
+
+
+@check("the front matter is split by one function, the strict profile refuses a YAML whose `schema:` is not first, and one hook refuses a JSON key written twice")
+def _one_split_of_front_matter():
+    # F-7-7. Three splits: `parse_front_matter`, the validator's count of the lines, and the
+    # strict profiles', where a line `schema:` anywhere made a bare YAML artifact.
+    v = _load(VALIDATE, "validate_for_the_split")
+    A = v._artifacts
+    authority = importlib.import_module(v._CORE_NAME + ".authority")
+    io_ = importlib.import_module(v._CORE_NAME + ".memory.operational_io")
+    problems = []
+    fenced = "---\nschema: s\nid: X-001\n---\n\n# Title\n"
+    bare = "# a manifest\n\nschema: s\nid: X-001\n"
+    late = "id: X-001\nschema: s\n"
+    prose = "# Notes\n\nNothing declared here.\n"
+    unclosed = "---\nschema: s\n# Title\n"
+    for name, text, want, lines in (
+            ("a block between dashes", fenced, ("schema: s\nid: X-001", "\n\n# Title\n", None), (1, 3)),
+            ("a bare YAML that opens with schema, after a comment", bare, (bare, "", None), (0, 5)),
+            ("a YAML whose schema is not first", late, (None, late, "no front matter"), (0, 0)),
+            ("a text with none", prose, (None, prose, "no front matter"), (0, 0)),
+            ("a block never closed", unclosed,
+             (None, unclosed, "front matter opened and never closed"), (0, 0))):
+        if A.split_front_matter(text) != want:
+            problems.append(f"{name}: split as {A.split_front_matter(text)}")
+        if v._front_matter_lines(text) != lines:
+            problems.append(f"{name}: its front matter is lines {v._front_matter_lines(text)}, "
+                            f"expected {lines}")
+        meta, body, error = A.parse_front_matter(text)
+        if (error, body) != (want[2], want[1]) or (meta is None) != (want[0] is None):
+            problems.append(f"{name}: parse_front_matter gives {meta}, {body!r}, {error}")
+    tree = types.SimpleNamespace(read=lambda path: files[path].encode("utf-8"))
+    files = {"a.md": fenced, "b.yaml": bare, "c.yaml": late, "d.md": prose, "e.md": unclosed,
+             "f.md": "---\nschema: s\nid: X-001\nid: X-002\n---\n\n# Title\n"}
+    for path, want in (("a.md", {"schema": "s", "id": "X-001"}),
+                       ("b.yaml", {"schema": "s", "id": "X-001"}), ("d.md", None)):
+        art = authority.artifact(tree, path)
+        if (art.meta if art else None) != want:
+            problems.append(f"the strict profile reads {path} as {art.meta if art else None}")
+    for path, why in (("c.yaml", "a YAML whose `schema:` is not its first line, which it read "
+                                 "as an artifact up to 4.19.x and the validator never did"),
+                      ("e.md", "a block never closed"),
+                      ("f.md", "a key written twice in the metadata")):
+        try:
+            art = authority.artifact(tree, path)
+        except ValueError:               # MemoryInputError is one
+            continue
+        problems.append(f"the strict profile does not refuse {why}: {art and art.meta}")
+    for rel in ("src/framework_data_ai/authority.py", "skills/audit/scripts/validate.py"):
+        if 'find("\\n---", 4)' in (ROOT / rel).read_text(encoding="utf-8"):
+            problems.append(f"{rel} still splits the front matter by itself")
+    # The JSON hook: one function, each reader's failure and words kept.
+    twice = '{"a": 1, "a": 2}'
+    with tempfile.TemporaryDirectory() as tmp:
+        path = Path(tmp).resolve() / "input.json"
+        path.write_text(twice)
+        for name, call, kind, words in (
+                ("the reader of a contribution policy", lambda: v._branches.read_json(twice),
+                 ValueError, "the key 'a' twice"),
+                ("the strict profile's policy reader",
+                 lambda: json.loads(twice, object_pairs_hook=authority.unique_pairs),
+                 authority.MemoryInputError, "duplicate JSON key"),
+                ("the strict profiles' reader of an input", lambda: io_.read_json(path),
+                 authority.MemoryInputError, "duplicate JSON key in operational input")):
+            try:
+                got = call()
+            except kind as e:
+                if str(e) != words:
+                    problems.append(f"{name} refuses a key written twice with {str(e)!r}")
+            else:
+                problems.append(f"{name} reads a key written twice as {got}")
+    for rel in ("src/framework_data_ai/authority.py", "src/framework_data_ai/branches.py",
+                "src/framework_data_ai/memory/operational_io.py"):
+        if "def pairs(" in (ROOT / rel).read_text(encoding="utf-8"):
+            problems.append(f"{rel} still has a hook of its own for a key written twice")
+    return problems
+
+
+@check("a strict profile invoked wrongly exits 2 with its JSON, not 1 with none")
+def _strict_profiles_say_a_wrong_invocation():
+    # F-7-3. Exit 1 is a gate that failed; `references/contributions.md` says 2 for an
+    # invocation or an input that is not valid, and that the profile always emits JSON.
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        given = Path(tmp) / "input.json"
+        given.write_text("{}")
+        for profile, args, key in (
+                ("strict-contribution", ["--trust-input", str(given)], "authorization"),
+                ("strict-contribution", ["--trust-input", str(given), "--pr-text-file",
+                                         str(given), "--emit-index"], "authorization"),
+                ("strict-release", [], "supported_state"),
+                ("strict-release", ["--trust-input", str(given), "--pr-text", "x"],
+                 "supported_state")):
+            r = subprocess.run([sys.executable, str(VALIDATE), "--profile", profile, *args,
+                                "--json"], capture_output=True, text=True, cwd=tmp)
+            try:
+                said = json.loads(r.stdout)
+            except ValueError:
+                said = None
+            if r.returncode != 2 or not isinstance(said, dict) \
+                    or said.get("gate") != "unavailable" or said.get("profile") != profile \
+                    or key not in said or f"{profile} requires" not in r.stderr:
+                problems.append(f"--profile {profile} {' '.join(args[2:]) or '(nothing else)'}: "
+                                f"exit {r.returncode}, {r.stdout.strip()[:120]!r}, "
+                                f"{r.stderr.strip()[-120:]!r}")
+    return problems
+
+
+@check("the strict profile compares a repository's address without `.git` at the end, without capitals where the forge tells none apart, and still refuses another repository")
+def _strict_profile_compares_addresses():
+    # F-7-5. Compared to the letter, a policy that wrote `.git`, or a capital the forge does not
+    # tell apart, refused every contribution with the words of a binding outside the policy.
+    # The capitals of the path only on the forges known not to tell them apart: on a server of
+    # one's own two addresses a capital apart may be two repositories, and this is the
+    # comparison that says a contribution is inside what was approved.
+    v = _load(VALIDATE, "validate_for_addresses")
+    authority = importlib.import_module(v._CORE_NAME + ".authority")
+    problems = []
+    for a, b, same in (
+            ("atlas/documents", "atlas/documents", True),
+            ("atlas/documents", "atlas/documents.git", True),
+            ("Atlas/documents", "atlas/documents", True),
+            ("https://example.invalid/atlas/api.git", "https://example.invalid/atlas/api", True),
+            ("https://Example.INVALID/atlas/api", "git@example.invalid:atlas/api.git", True),
+            *((f"https://{forge}/Atlas/API", f"git@{forge.upper()}:atlas/api.git", True)
+              for forge in sorted(authority.CASELESS_FORGES)),
+            ("https://example.invalid/Atlas/API", "https://example.invalid/atlas/api", False),
+            ("atlas/Documents", "atlas/documents", False),
+            ("https://github.com.example.invalid/Atlas/api",
+             "https://github.com.example.invalid/atlas/api", False),
+            ("https://github.com:8443/Atlas/api", "https://github.com:8443/atlas/api", False),
+            ("https://github.com/atlas/api", "https://gitlab.com/atlas/api", False),
+            ("atlas/documents", "atlas/documents-fork", False),
+            ("atlas/documents", "beta/documents", False),
+            ("https://example.invalid/atlas/api", "https://other.invalid/atlas/api", False),
+            ("https://example.invalid/atlas/api", "https://example.invalid/atlas/api/extra", False),
+            ("atlas/documents", None, False), ("", "atlas/documents", False)):
+        if authority.same_repository(a, b) is not same:
+            problems.append(f"{a!r} and {b!r}: {'not ' if same else ''}read as one repository")
+    if sorted(authority.CASELESS_FORGES) != ["bitbucket.org", "github.com", "gitlab.com"]:
+        problems.append(f"the forges that tell no capitals apart: {sorted(authority.CASELESS_FORGES)}")
+    source = (ROOT / "src/framework_data_ai/authority.py").read_text(encoding="utf-8")
+    if 'docs["repository"] != policy["document_repository"]' in source \
+            or 'observed["repository"] != policy["repositories"][rid]' in source \
+            or source.count("same_repository(") != 3:
+        problems.append("authority.py still compares an address to the letter, or not at the "
+                        "two places the policy binds one")
+    return problems
+
+
+@check("work.py and branches.py say once what they said twice: git's environment, the delegates, the views regenerated, the line of an open join, who decides")
+def _no_doubles_between_work_and_branches():
+    # F-3-4. Read, not run: the commands these serve have their own checks.
+    v = _load(VALIDATE, "validate_for_the_doubles")
+    work = (ROOT / "skills/audit/scripts/work.py").read_text(encoding="utf-8")
+    branches = (ROOT / "src/framework_data_ai/branches.py").read_text(encoding="utf-8")
+    problems = []
+    if "ENV = B.ENV\n" not in work:
+        problems.append("work.py writes git's environment again")
+    if work.count('"--emit-index", "--json", "--stale-days", "36500"') != 1:
+        problems.append("work.py regenerates the views in more than one place")
+    if "return B.delegates(p.root)" not in work or 'p.held(B.DELEGATION_REF).values() if c.get("to")' in work:
+        problems.append("work.py reads the delegates by itself")
+    if "branch if local else remote_branch" in work.replace(
+            "line = branch if local else remote_branch", "") or "own if mine else" in work:
+        problems.append("work.py works out the line of an open join more than once")
+    if "def deciders(" in branches or hasattr(v._branches, "deciders") \
+            or "_branches.deciders(" in VALIDATE.read_text(encoding="utf-8"):
+        problems.append("`deciders` is back: it was `holders(..., \"join\", ...)` under a "
+                        "second name")
+    return problems
+
+
+@check("migrate.py reads the retired codes once, for the pins and for the annotations, and a catalog that does not read stops neither")
+def _one_rule_for_retired_codes():
+    # F-6-7. The rule and the bare reading of the catalog were written twice, and the call
+    # `--adopt` makes was outside every `try`: a Python error at the moment of writing.
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_retired")
+    problems = []
+    at = mig.semver(REGISTRY["version"])
+    earlier, later = f"{at[0]}.{at[1]}.0", f"{at[0]}.{at[1] + 1}.0"
+    with tempfile.TemporaryDirectory() as tmp:
+        fw, root = Path(tmp) / "framework", Path(tmp) / "docs"
+        (fw / "skills/audit").mkdir(parents=True)
+        (fw / "schemas").mkdir()
+        (root / ".framework").mkdir(parents=True)
+        shutil.copy(ROOT / mig.REGISTRY_REL, fw / mig.REGISTRY_REL)
+        (fw / "skills/audit/checks.yaml").write_text(yaml.safe_dump({"checks": {
+            "ZZ001": {"level": "retired", "retired_in": earlier, "title": "gone"},
+            "ZZ002": {"level": "warn", "retired_in": earlier, "title": "gone by the version"},
+            "ZZ003": {"level": "warn", "retired_in": later, "title": "going"},
+            "ZZ004": {"level": "warn", "title": "here"}}}))
+        (root / "framework.yaml").write_text(
+            "checks:\n" + "".join(f"  ZZ00{n}: off\n" for n in (1, 2, 3, 4)))
+        (root / ".framework/expected-findings.yaml").write_text(yaml.safe_dump({"expected": [
+            {"code": f"ZZ00{n}", "path": "a.md", "reason": "r", "clears_when": "c"}
+            for n in (1, 2, 3, 4)]}))
+        retired, arrival = mig.retired_codes(fw)
+        pins = sorted(f["code"] for f in mig.retired_pins(root, fw))
+        notes = sorted(re.search(r"\[(ZZ\d+)\]", f["message"]).group(1)
+                       for f in mig.retired_annotations(root, fw))
+        if sorted(retired) != ["ZZ001", "ZZ002"] or pins != ["ZZ001", "ZZ002"] \
+                or notes != ["ZZ001", "ZZ002"] or arrival != REGISTRY["version"]:
+            problems.append(f"retired at {arrival}: {sorted(retired)}, the pins {pins}, the "
+                            f"annotations {notes}; expected ZZ001 and ZZ002 for all three")
+        for broken in ("checks: [oops\n", "- a list\n", None):
+            if broken is None:
+                (fw / "skills/audit/checks.yaml").unlink()
+            else:
+                (fw / "skills/audit/checks.yaml").write_text(broken)
+            try:
+                got = (mig.retired_pins(root, fw), mig.retired_annotations(root, fw))
+            except Exception as e:       # noqa: BLE001 -- any error here is the finding
+                problems.append(f"a catalog that does not read ({broken!r}) stops the reading "
+                                f"of the retired codes: {type(e).__name__}: {e}")
+                continue
+            if got != ([], []):
+                problems.append(f"a catalog that does not read ({broken!r}) retires {got}")
+    source = (ROOT / "skills/audit/scripts/migrate.py").read_text(encoding="utf-8")
+    if source.count('.get("retired_in")') != 1 \
+            or source.count('"skills/audit/checks.yaml").read_text') != 1:
+        problems.append("migrate.py states the rule of a retired code, or opens the catalog, "
+                        "in more than one place")
+    return problems
+
+
+@check("migrate.py compares from an export or from a commit named, refuses the ones that are not the version declared, refuses to adopt onto bytes no commit holds, and puts framework.yaml back when AGENTS.md cannot be written")
+def _adoption_from_an_export_and_its_refusals():
+    # F-6-5. `references/adoption.md` cited a `test_adoption.py` that never existed: the roads
+    # of `--from-framework` and `--from-commit`, their refusals and the put-back were proved by
+    # nothing. They are here.
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_the_roads")
+    script = ROOT / "skills/audit/scripts/migrate.py"
+    previous = _previous_version()
+    if previous is None:
+        return ["no earlier version in the registry's history: the move cannot be built"]
+    if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"],
+                      capture_output=True, text=True).stdout.strip():
+        return ["NOT RUN, the adoption from an export and from a commit: the working tree is "
+                "dirty, and the adoption binds committed bytes. Commit and run again"]
+    old_sha, why = mig.commit_declaring(previous, ROOT)
+    if old_sha is None:
+        return [f"no commit declares {previous}: {why}"]
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        target, old, export, dirty = (tmp / n for n in ("target", "old", "export", "dirty"))
+        for clone in (target, dirty):
+            c = subprocess.run(["git", "clone", "-q", "--local", "--no-hardlinks", str(ROOT),
+                                str(clone)], capture_output=True, text=True)
+            if c.returncode:
+                return ["could not clone the framework for the adoption: " + c.stderr]
+        (dirty / "left-here.txt").write_text("bytes no commit holds\n")
+        head = subprocess.run(["git", "-C", str(target), "rev-parse", "HEAD"],
+                              capture_output=True, text=True).stdout.strip()
+        for folder, sha in ((old, old_sha), (export, head)):
+            folder.mkdir()
+            tar = subprocess.run(["git", "-C", str(ROOT), "archive", "--format=tar", sha],
+                                 capture_output=True)
+            if tar.returncode or subprocess.run(["tar", "-x", "-C", str(folder)],
+                                                input=tar.stdout).returncode:
+                return [f"could not export {sha[:12]}: {tar.stderr.decode()[-200:]}"]
+        incomplete = tmp / "incomplete"
+        shutil.copytree(old, incomplete)
+        (incomplete / mig.VALIDATE_REL).unlink()
+        pin = f'framework_version: "{previous}"\n'
+
+        def project(name: str, more: str = "", agents: str | None = None) -> Path:
+            folder = tmp / name
+            folder.mkdir()
+            (folder / "framework.yaml").write_text(pin + more)
+            if agents is not None:
+                (folder / "AGENTS.md").write_text(agents)
+            return folder
+
+        def run(folder: Path, *args: str, framework: Path = target) -> tuple[int, dict, str]:
+            r = subprocess.run([sys.executable, str(script), "--root", str(folder),
+                                "--framework", str(framework), "--json", *args],
+                               capture_output=True, text=True)
+            try:
+                return r.returncode, json.loads(r.stdout), r.stderr
+            except ValueError:
+                return r.returncode, {}, r.stderr
+
+        plain = project("plain")
+        # The two roads, and what each says of where the previous framework came from.
+        for args, want in (
+                (("--from-framework", str(old)),
+                 {"kind": "explicit-export", "version": previous, "commit_verified": False}),
+                (("--from-commit", old_sha),
+                 {"kind": "explicit-commit", "version": previous, "commit": old_sha,
+                  "commit_verified": True})):
+            code, out, err = run(plain, *args)
+            if out.get("previous_source") != want or out.get("problems"):
+                problems.append(f"{args[0]}: exit {code}, read from "
+                                f"{out.get('previous_source')}, problems {out.get('problems')} "
+                                f"{err[-200:]}")
+        # The refusals: nothing compared, and the reason said.
+        for args, says in (
+                (("--from-framework", str(incomplete)),
+                 f"previous framework lacks {mig.VALIDATE_REL}; supply a complete export"),
+                (("--from-framework", str(export)),
+                 "previous framework export does not declare the requested version"),
+                (("--from-commit", "not-a-commit"),
+                 "previous framework commit is not a valid Git commit ID"),
+                (("--from-commit", "0123456789" * 4), "previous framework commit unavailable"),
+                (("--from-commit", head),
+                 "previous framework commit and declared version disagree")):
+            code, out, err = run(plain, *args)
+            said = " ".join(out.get("problems") or [])
+            if code == 0 or says not in said or out.get("previous_source") or out.get("new"):
+                problems.append(f"{' '.join(args)[:60]}: exit {code}, {said[:200]!r}; expected "
+                                f"a refusal saying {says!r}")
+        code, out, err = run(plain, "--from-framework", str(old), "--from-commit", old_sha)
+        if code != 2 or "not allowed with" not in err:
+            problems.append(f"--from-framework with --from-commit: exit {code}, {err[-120:]!r}")
+        if (plain / "framework.yaml").read_text() != pin:
+            problems.append("a comparison wrote framework.yaml")
+        # Adopted from an export, onto an export: the number, and no pin invented.
+        moved = project("moved")
+        code, out, err = run(moved, "--adopt", "--from-framework", str(old), framework=export)
+        if code or out.get("adopted") != REGISTRY["version"] \
+                or "framework_commit" in (moved / "framework.yaml").read_text():
+            problems.append(f"--adopt from an export onto an export: exit {code}, "
+                            f"{out.get('problems')}, {(moved / 'framework.yaml').read_text()!r}")
+        # Not adopted: a project that pins a commit, onto a target that has none; and onto a
+        # checkout with bytes no commit holds.
+        pinned = project("pinned", f'framework_commit: "{old_sha}"\n')
+        for folder, args, framework, says in (
+                (pinned, ("--adopt", "--from-framework", str(old)), export,
+                 "pinned adoption requires a clean target Git checkout"),
+                (project("onto-dirty"), ("--adopt",), dirty,
+                 "adoption requires a clean committed target framework")):
+            before = (folder / "framework.yaml").read_text()
+            code, out, err = run(folder, *args, framework=framework)
+            said = " ".join(out.get("problems") or [])
+            if code == 0 or says not in said or "not adopted, and nothing written" not in said \
+                    or out.get("adopted") or (folder / "framework.yaml").read_text() != before:
+                problems.append(f"{folder.name}: exit {code}, {said[:200]!r}, and "
+                                f"framework.yaml {(folder / 'framework.yaml').read_text()!r}")
+        # Both or neither: the number goes back when the sections cannot be written.
+        back = project("back", "# a comment the project keeps\n",
+                       agents="# Agents\n\nThe project's own rules.\n")
+        before = (back / "framework.yaml").read_bytes()
+        real, kept_argv, said = os.replace, sys.argv, io.StringIO()
+
+        def refuse(src, dst, *a, **kw):
+            if str(dst).endswith("AGENTS.md"):
+                raise PermissionError(13, "the disk says no", str(dst))
+            return real(src, dst, *a, **kw)
+        os.replace = refuse
+        sys.argv = [str(script), "--root", str(back), "--framework", str(target), "--json",
+                    "--adopt", "--from-commit", old_sha]
+        try:
+            with contextlib.redirect_stdout(said), contextlib.redirect_stderr(io.StringIO()):
+                code = mig.main()
+        except SystemExit as e:
+            code = e.code
+        finally:
+            os.replace, sys.argv = real, kept_argv
+        try:
+            out = json.loads(said.getvalue())
+        except ValueError:
+            out = {}
+        told = " ".join(out.get("problems") or [])
+        if not code or "framework.yaml was put back as it was" not in told \
+                or out.get("adopted") or (back / "framework.yaml").read_bytes() != before \
+                or (back / "AGENTS.md.migrate").exists() \
+                or "own rules" not in (back / "AGENTS.md").read_text():
+            problems.append(f"AGENTS.md could not be written: exit {code}, {told[:300]!r}, "
+                            f"framework.yaml {(back / 'framework.yaml').read_text()!r}")
+        # The same where the file beside cannot even be written, nor taken away: a folder of
+        # its name. Up to 4.19.x a Python error, and the number left written.
+        (back / "AGENTS.md.migrate").mkdir()
+        code, out, err = run(back, "--adopt", "--from-commit", old_sha)
+        told = " ".join(out.get("problems") or [])
+        if code == 0 or "Traceback" in err or "framework.yaml was put back as it was" not in told \
+                or (back / "framework.yaml").read_bytes() != before:
+            problems.append(f"AGENTS.md.migrate is a folder: exit {code}, {told[:300]!r}, "
+                            f"{err[-200:]!r}, framework.yaml "
+                            f"{(back / 'framework.yaml').read_text()!r}")
+        (back / "AGENTS.md.migrate").rmdir()
+        # And the same adoption, the disk willing: both written.
+        code, out, err = run(back, "--adopt", "--from-commit", old_sha)
+        if code or out.get("adopted") != REGISTRY["version"] or not out.get("agents_written") \
+                or "a comment the project keeps" not in (back / "framework.yaml").read_text():
+            problems.append(f"the same adoption, the disk willing: exit {code}, "
+                            f"{out.get('problems')}, {err[-200:]}")
+    guide = " ".join((ROOT / "references/adoption.md").read_text(encoding="utf-8").split())
+    if "test_adoption.py" in guide:
+        problems.append("references/adoption.md still cites `test_adoption.py`, which does "
+                        "not exist")
+    if "`tests/selfcheck.py`" not in guide:
+        problems.append("references/adoption.md does not say where the roads of the adoption "
+                        "are proved")
     return problems
 
 

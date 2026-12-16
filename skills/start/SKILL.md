@@ -160,7 +160,10 @@ question about what we are building.
 
 Copy from `templates/` at the plugin root, fill the **front matter** and leave the body to
 the interview and the corpus. `created` and `last_review` take the real instant, to the
-minute, and the same instant: a creation is not a reading, and this is the one time a run
+minute, and the same instant, `last_review` with the offset of the clock it was read on, as
+`attest.py` writes it (`2026-07-29 14:30 +02:00`; `date '+%Y-%m-%d %H:%M %:z'` prints it): a
+stamp without one is read in the offset of whoever authored the commit, and one with it is an
+instant wherever it is read. A creation is not a reading, and this is the one time a run
 writes `last_review` -- from then on a person attests with `skills/audit/scripts/attest.py`,
 from the plugin's 4.17.0 every document you propose in one command, `attest.py --all <code>`,
 as the preamble says, and `LC008` asks no note of a document born attesting itself. `owners` takes **the answer to the question the preamble told you to ask** and

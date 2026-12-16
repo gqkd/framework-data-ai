@@ -451,9 +451,11 @@ indistinguishable from the first: you lose the only thing the field exists to es
 that is whether the review came before or after the change it was supposed to take in. The
 format is `YYYY-MM-DD HH:MM +HH:MM`, and it is what `skills/audit/scripts/attest.py` writes:
 the moment a person ran it, with the offset of their clock, so that the value is an instant
-wherever it is read from. The two older forms are still accepted: `YYYY-MM-DD HH:MM` without
-an offset is read in the offset of the commit that carries the line, or in the validating
-machine's offset while the line is not committed, and the finding built on it says which;
+wherever it is read from. The templates carry it, and `start` writes it so on day one. The two
+older forms are still accepted: `YYYY-MM-DD HH:MM` without an offset is read in the offset of
+the author of the commit that carries the line -- not the committer's, which a rebase rewrites
+--, or in the validating machine's offset while the line is not committed, and the finding
+built on it says which;
 the date alone counts as midnight. A half-filled value, `2026-07-29 HH:MM`, does **not**
 count as midnight: it is `LC004`, because letting it through would mean presenting a
 document that was never reviewed as reviewed today.

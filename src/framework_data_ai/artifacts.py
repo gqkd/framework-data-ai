@@ -73,6 +73,19 @@ def as_list(v) -> list:
     return v if isinstance(v, list) else [v]
 
 
+def unique_pairs(items, error=ValueError, said="the key {key!r} twice"):
+    """The `object_pairs_hook` of a JSON reader for which a key written twice is a file that
+    does not read: Python's own keeps the last and says nothing. One implementation (4.20.0)
+    for the reader of a contribution policy and the strict profiles' two, each with its own
+    failure and words: `functools.partial(unique_pairs, error=..., said=...)`."""
+    out = {}
+    for key, value in items:
+        if key in out:
+            raise error(said.format(key=key))
+        out[key] = value
+    return out
+
+
 def jsonify(o):
     """YAML gives back date and datetime objects; JSON Schema validates JSON.
 
@@ -102,17 +115,30 @@ def is_bare_yaml(text: str) -> bool:
     return False
 
 
-def parse_front_matter(text: str) -> tuple[dict | None, str, str | None]:
-    """Returns (meta, body, error)."""
+def split_front_matter(text: str) -> tuple[str | None, str, str | None]:
+    """A document as the text of its metadata and its body: `(raw, body, error)`.
+
+    THE ONE SPLIT (4.20.0). It was written three times -- here, in the validator's count of the
+    front matter's lines and in the strict profiles --, and the third had a rule of its own: a
+    file with a line `schema:` anywhere was a bare YAML artifact there, and only one whose first
+    line that is neither blank nor a comment is `schema:` here. Between `---` and the next line
+    that begins with `---`; or the whole file, for a bare YAML artifact (`is_bare_yaml`); `raw`
+    is None, with why, where the block is opened and never closed or there is none."""
     if text.startswith("---\n"):
         end = text.find("\n---", 4)
         if end == -1:
             return None, text, "front matter opened and never closed"
-        raw, body = text[4:end], text[end + 4:]
-    elif is_bare_yaml(text):
-        raw, body = text, ""
-    else:
-        return None, text, "no front matter"
+        return text[4:end], text[end + 4:], None
+    if is_bare_yaml(text):
+        return text, "", None
+    return None, text, "no front matter"
+
+
+def parse_front_matter(text: str) -> tuple[dict | None, str, str | None]:
+    """Returns (meta, body, error)."""
+    raw, body, error = split_front_matter(text)
+    if error:
+        return None, body, error
     try:
         meta = yaml.safe_load(raw)
     except yaml.YAMLError as e:
@@ -246,6 +272,38 @@ def discover(root: Path, scan: dict, registry: dict, report: FindingSink,
 
 
 
+def fenced_lines(body: str, any_indent: bool = False):
+    """Each line of a body, and whether it is inside a fenced block, the lines of the fence
+    included: an opening run of three or more backticks or tildes, closed by a run of the same
+    character at least as long, with nothing after it. A longer fence therefore holds a shorter
+    one, and a fence of tildes one of backticks: the example of a fenced block inside a fenced
+    block, which a reader that switches at every run reads inside out. A run of backticks with a
+    backtick after it on its line is inline code, not a fence.
+
+    THE ONE READING. There were three -- this one in `locate_sections`, a copy of it in the
+    validator, and a switch at every line that starts with a run, twice, in the checks on the
+    headings of a register and of a roadmap -- and the switch read a nested example as the end
+    of the block: a comment line of the example became a heading, and a heading after it text.
+    `any_indent`: a fence however far it is indented, as those two checks always read one -- a
+    block inside a list item is indented with it --; without it, at most three spaces, beyond
+    which Markdown has an indented block and not a fence.
+    """
+    lead = r"\s*" if any_indent else r" {0,3}"
+    fence = None
+    for line in body.splitlines():
+        if fence:
+            yield line, True
+            if re.fullmatch(lead + re.escape(fence[0]) + "{" + str(fence[1]) + r",}\s*", line):
+                fence = None
+            continue
+        opening = re.match(r"^" + lead + r"(`{3,}|~{3,})(.*)$", line)
+        if opening and not (opening[1][0] == "`" and "`" in opening[2]):
+            fence = (opening[1][0], len(opening[1]))
+            yield line, True
+            continue
+        yield line, False
+
+
 @dataclass(frozen=True)
 class SectionSpan:
     """One ATX heading, with inclusive one-based source lines (including its marker)."""
@@ -269,18 +327,10 @@ def locate_sections(body: str, *, first_line: int = 1) -> tuple[SectionSpan, ...
         raise ValueError("first_line must be one-based")
     lines = body.splitlines()
     headings = []
-    fence = None
     pending = None
-    for offset, line in enumerate(lines):
+    for offset, (line, fenced) in enumerate(fenced_lines(body)):
         number = first_line + offset
-        if fence:
-            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) +
-                            "{" + str(fence[1]) + r",}\s*", line):
-                fence = None
-            continue
-        opening = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
-        if opening and not (opening[1][0] == "`" and "`" in opening[2]):
-            fence = (opening[1][0], len(opening[1]))
+        if fenced:
             pending = None
             continue
         marker = SECTION_MARK.fullmatch(line.strip())

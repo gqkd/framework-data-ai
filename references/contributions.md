@@ -21,9 +21,14 @@ python3 -I -B /path/to/framework/skills/audit/scripts/validate.py \
 ```
 
 Strict mode always emits JSON. Exit 0 is a passed **bounded mechanical gate**, 1 a failed
-gate and 2 an invalid invocation/input. It rejects index writes and a caller's changed-file
-list: paths are recomputed from Git objects, retaining deletions, mode changes and both
+gate and 2 an invalid invocation/input -- from the plugin's 4.20.0 an invocation that is wrong
+too, which up to 4.19.x was exit 1 with no JSON. It rejects index writes and a caller's
+changed-file list: paths are recomputed from Git objects, retaining deletions, mode changes and both
 sides of a rename. Links/submodules needing observation fail instead of being followed.
+It reads a document's metadata as the validator splits it: between `---` lines, or the whole
+of a YAML file whose first line that is neither blank nor a comment is `schema:`. From 4.20.0
+a file with a line `schema:` further down, which this profile alone read as a bare YAML
+artifact, is refused as an input that does not read, as a block never closed is.
 It is not a complete documentary audit: keep the ordinary validator and semantic review.
 
 ## The trust boundary belongs to the CI controller
@@ -82,6 +87,16 @@ reading the file; a product's file that does not read is read by none: `CHG006` 
 in the additive mode `work.py join --finish` and `--merge` refuse them.
 Nothing has to move: a project splits when it wants, and a block at the root stays there. Below
 4.16.0 pinned only `.framework/contribution-policy.json` is read.
+
+The addresses of the policy, `document_repository` and each of `repositories`, are compared
+with what the controller observed as one repository however written: with or without `.git` at
+the end, in any of the forms `git@host:org/repo`, `ssh://` and `https://`, the host in any
+capitals, and on `github.com`, `gitlab.com` and `bitbucket.org`, which tell none apart,
+without regard to the capitals of the rest (4.20.0; to the letter up to 4.19.x, where a `.git`
+refused every contribution with `AUT001`). On any other host the path is compared with its
+capitals: there two addresses a capital apart may be two repositories. The address a product's
+manifest declares for a code repository is still compared with the observed one as before,
+capitals of the path included.
 
 The policy binds existing CHG paths to machine-readable path prefixes, required repository
 sets, specifically affected artifacts and mandatory test IDs. These are operational

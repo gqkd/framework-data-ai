@@ -180,6 +180,29 @@ checks:
       A typo in a repository with nineteen decisions stands beside eighteen correct spellings;
       a repository with one decision falls back to the schema.
 
+  FM007:
+    level: warn
+    title: a list or a mapping where one identifier goes
+    prevents: >
+      An identifier that YAML read as something else, and a run that said nothing at all. A
+      note written beside an identifier, `depends_on: [OD-NNN: once the contract is signed]`,
+      is a key and a value to YAML, and a second pair of brackets is a list inside the list.
+      Where the checks look an identifier up they found something no set can hold, and until
+      the plugin of 4.20.0 the validator died there with a Python error: no report, no index,
+      and CI red without a word on the document that did it. From 4.20.0 pinned, or no version
+      that reads, each such value is said, with the field it sits in and what YAML read, and is
+      taken out of what the checks read: a list keeps its identifiers, a single field reads as
+      empty. The fields are the ones an identifier is looked up from: `id`, `products`,
+      `consumers`, `derives_from`, `depends_on`, `supersedes` and `leaves_open` of a document;
+      `depends_on`, `decide_with`, `products` and `closed_by` of an entry; `blocked_by` of a
+      term; `commitment` of a risk; `products` of a commitment; `used_by` and `decided_in` of a
+      stack row; `used_by` of a `code` entry. The schema says the shape of most of them, as
+      `FM002`, in the schema's words; `consumers` and the `products` of a decision it does not
+      type, and there this is the only finding. A warning: the error, where the schema has
+      one, is `FM002`'s. Below 4.20.0 pinned nothing is taken out and nothing more is said,
+      unless the run would have died: then each value is an `FM002`, in one line, and the run
+      reports -- the document did not validate before either.
+
   # ── Sections ───────────────────────────────────────────────────────────────
   SEC001:
     level: warn
@@ -326,9 +349,9 @@ checks:
       date, because a rebase moves the second without anybody touching the document; the
       opposite choice from `LC007`, and both are right, because the instant a text changed is
       the author's and the instant a line could first exist is the committer's. A bare
-      `last_review` is read in the offset of the commit that carries it, the same rule as
-      `LC007`, so the comparison is between instants and the verdict does not move with the
-      machine that runs it.
+      `last_review` is read in the offset of the author of the commit that carries it, the same
+      rule as `LC007`, so the comparison is between instants and the verdict does not move with
+      the machine that runs it.
 
       Silent where there is no repository at all, which is a project distributed as an archive:
       unverifiable is not the same claim as violated, the same position `FW003` takes, and the
@@ -399,8 +422,11 @@ checks:
       precision `last_review` is written at; no tolerance beyond it; equality is not "after". The
       honest procedure writes the instant the command runs at and commits a minute later, and
       reading the value as the end of its minute would have reported exactly those. A value with
-      an offset is an instant. A bare value is read in the offset of the commit that carries it,
-      which is by construction the writer's clock; for a line not yet committed it is read in
+      an offset is an instant. A bare value is read in the offset its author wrote the commit
+      that carries it in, which is by construction the writer's clock -- from the plugin of
+      4.20.0 the author's and not the committer's, which a rebase by somebody in another
+      timezone rewrites, and which made an honest stamp read hours late --; for a line not yet
+      committed it is read in
       this machine's offset, and every finding says which of the two it used, so a validator run
       in a container at UTC on a tree written at +02:00 produces a finding that names its own
       assumption rather than a mystery.
@@ -499,6 +525,26 @@ checks:
   REF004:
     level: warn
     title: cycle in the supersedence chain
+
+  REF009:
+    level: warn
+    title: open entries, or change contracts, that wait for one another in a circle
+    prevents: >
+      Work that is never to do and reads as waiting. An entry waits for what its `depends_on`
+      names, and so does a change contract; two that name each other, or three in a ring, are
+      each to do only once another of them is closed, so none ever is. Every name resolved --
+      `REG005` and `REF001` ask only that it exists -- and the to-do counted them under what
+      waits, as if for something that will happen; only the increments of a roadmap were looked
+      at for a circle (`RMP002`). From 4.20.0 pinned, or no version that reads, a circle is
+      said once, on the document of its first identifier, with the others'. Only among what
+      can still wait: an entry `open` or `parked` that no decision closed, a change `draft` or
+      `approved`; a circle among closed entries or changes already done holds nobody, and a
+      finding on a change nobody may touch again could not be cleared. An entry that names
+      itself is a circle of one. The repair is to take off the `depends_on` that is not an
+      order; two entries that have to be decided in one sitting say so with `decide_with`,
+      which holds neither back. A warning, because the registers still read and everything
+      outside the circle is computed as before. `todo.py` says the circle under a heading of
+      its own, at every version pinned. Below 4.20.0 pinned, nothing is said here.
 
   REF005:
     level: warn
@@ -720,6 +766,13 @@ checks:
       digits (`KI-2015-03`) stay dates; what it misses is a year written after a word in
       capitals and a hyphen, "FY-2026", "EOY-2026", "MVP-2026", which reads as a code.
 
+      A line inside a fenced block is an example, not a heading. From the plugin of 4.20.0 the
+      block is read as every other reader here reads one: closed by a run of the character that
+      opened it, at least as long, so that a block shown inside a longer one, or a run of
+      backticks inside a block of tildes, does not end it. Before, every line that started with
+      a run switched the reading, and such an example turned a comment of it into a heading and
+      the heading after it into text.
+
   REG011:
     level: warn
     title: an entry in the root register does not say which products it binds
@@ -901,6 +954,25 @@ checks:
       pinned it is not reported: there a `STACK.md` or a `COMMITMENTS.md` under `products/<p>/`
       is a `LOC001`.
 
+  REG018:
+    level: warn
+    title: a register that is not the root's carries the markers of a generated region
+    prevents: >
+      Text nothing reads, in the file an agent reads first. The union of every register is
+      the root's alone: `--emit-index` writes it between `<!-- generated: open-union -->` and
+      `<!-- /generated -->` in the root `OPEN.md` and nowhere else. The template of a register
+      carries that section, for the root, and a product's register copied whole keeps the
+      markers. Nothing is ever written between them there, and they still do what they do at
+      the root: what sits between them is not compared with `entries:` (`REG015`) nor read for
+      a field repeated in the body (`REG016`), so an entry a person writes there is seen by a
+      reader and by no check, and a register with no `entries:` at all passes for the union
+      and is excused `REG004`. From 4.20.0 pinned, or no version that reads, a register
+      anywhere but at the root that carries an opening marker, whatever its name, is said. The
+      repair is to delete the section with its two markers and move what was written between
+      them above it. Those readings do not change, at any version: only the finding is new. A
+      warning, because nothing is wrong with what the register declares. Below 4.20.0 pinned,
+      nothing is said.
+
   # ── STACK ──────────────────────────────────────────────────────────────────
   STK001:
     level: warn
@@ -920,6 +992,11 @@ checks:
       says a choice was made when the record of it is missing. Without this the schema
       accepts `status: chosen` with nothing behind it, which is exactly the ambiguity the
       artifact exists to remove.
+
+      A `used_by` that matches no product is said too. From 4.20.0 pinned, or no version that
+      reads, `all` and `none` are not looked up as products: before, `used_by: [all]` matched
+      only where some other document had written `products: [all]`, and was a finding
+      everywhere else.
 
   XP005:
     level: warn
@@ -993,13 +1070,20 @@ checks:
     title: data contract consumer is not a known product
     prevents: >
       Either the consumer is external and belongs in prose, or it is a typo and the
-      contract has no reader.
+      contract has no reader. From 4.20.0 pinned, or no version that reads, `all` and `none`
+      are not looked up as products, as in `XP003`.
 
   XP003:
     level: warn
     title: product with no product brief
     prevents: >
       The definition of the product exists only in somebody's head or in a sales pitch.
+      From 4.20.0 pinned, or no version that reads, the two reserved words of `products:` are
+      not products: `products: [all]` or `[none]` on any document used to give "product 'all'
+      has no PBR", a finding no brief could clear, which under `require_all` had to be
+      annotated. Below 4.20.0 pinned it is still said, so that such an annotation still finds
+      it; `migrate.py` lists the annotation among what the adoption makes obsolete, an
+      `AN001` to take away.
 
   XP004:
     level: warn
@@ -1160,6 +1244,13 @@ checks:
       which the report says (`FW005`, or this code where the project pins a version before
       4.12.0).
 
+      The commit compared is the framework's own. From the plugin of 4.20.0 git is asked
+      without what a hook exports (`GIT_DIR` and the like) and only where the repository it
+      finds has the framework's folder for its top: a copy of the framework kept inside another
+      repository answered with that repository's commit, and under a hook with the commit of
+      the repository the hook ran for. Where the framework has no checkout of its own, the pin
+      cannot be verified and nothing is said, as for a framework installed without history.
+
   FW005:
     level: warn
     title: framework_commit is not a commit
@@ -1277,6 +1368,11 @@ checks:
       Those two can say an exposure on the machine the session runs on -- `EXC006` among other
       names --, which the join, run on another one, never sees; there the way out is the repair.
       On the branch of a join it fires as on the main line.
+
+      Never on an `AN001`, an `AN002` or another `AN003`, whatever level the project gives them:
+      they are this file's own bookkeeping, no row is ever matched against one, and an
+      annotation asked of one could not be written. Until the plugin of 4.20.0 an `AN001`
+      lowered to `warn` was asked for it.
 
   LOC001:
     level: warn

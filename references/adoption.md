@@ -151,9 +151,13 @@ root's policy changes, so a request of the strict profile selected before the la
 The normal migration and selfcheck gates still apply. No automated check can approve a new
 architectural choice or declare that a human reviewed an annotation.
 
-`test_adoption.py` checks real complete baseline and new archives, foreign import
-isolation, wrong or missing sources, dirty and Gitless pinned adoption, and the isolated
-approved write.
+`tests/selfcheck.py` checks the comparison from a real complete export of the previous
+version and from a commit named (`--from-framework`, `--from-commit`), wrong or missing
+sources, the adoption refused onto a target with uncommitted bytes and, for a project that
+pins a commit, onto a target that is no Git checkout, and `framework.yaml` put back when
+`AGENTS.md` cannot be written. That an export imports its own package and not another
+checkout's is checked in `tests/memory/test_references.py`, on a branch that ships the
+documentary engine's CLI.
 
 ## 2. Turning on verification is a separate decision
 

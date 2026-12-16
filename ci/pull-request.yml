@@ -21,6 +21,11 @@ permissions:
 
 on:
   pull_request:
+    # `edited` beside the three GitHub runs by default: the check reads the title and the body of
+    # the pull request, and without it a body corrected left a red check red, and a `CHG` cited
+    # after a green one was never read. A change of the base branch is an `edited` too. Every
+    # step runs on each of the four.
+    types: [opened, synchronize, reopened, edited]
 
 jobs:
   contract:

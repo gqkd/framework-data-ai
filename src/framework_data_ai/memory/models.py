@@ -117,32 +117,3 @@ def validate(name: str, value) -> None:
 def _validator(name, content):
     return jsonschema.Draft202012Validator(schema(name, _read_contract(content)))
 
-
-def validate_graph(graph: dict) -> None:
-    validate("graph", graph)
-    sources = {s["id"]: s for s in graph["sources"]}
-    nodes = {n["id"]: n for n in graph["nodes"]}
-    edges = {e["id"]: e for e in graph["edges"]}
-    if any(len(index) != len(graph[key]) for index, key in (
-            (sources, "sources"), (nodes, "nodes"), (edges, "edges"))):
-        raise ValueError("duplicate graph identity")
-    rules = contract()["relations"]
-    for item in [*nodes.values(), *edges.values()]:
-        p = item["provenance"]
-        if p["assertion_method"] == "inferred":
-            raise ValueError("inferences belong outside the authoritative projection")
-        for location in p["sources"]:
-            source = sources.get(location["source"])
-            if not source or not 1 <= location["start_line"] <= location["end_line"] <= source["lines"]:
-                raise ValueError("source localization is not in this snapshot")
-        if "relation" not in item:
-            continue
-        if item["source"] not in nodes or item["target"] not in nodes:
-            raise ValueError("edge endpoint is not in this graph")
-        inverse_of = rules[item["relation"]].get("inverse_of")
-        if inverse_of:
-            origin = edges.get(p["rule"]["origin_edge"])
-            if (not origin or origin["relation"] not in inverse_of or
-                    (origin["source"], origin["target"]) != (item["target"], item["source"]) or
-                    origin["provenance"]["sources"] != p["sources"]):
-                raise ValueError("inverse does not preserve its originating edge")

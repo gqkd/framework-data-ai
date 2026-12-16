@@ -172,7 +172,12 @@ data folder (`CLAUDE_PLUGIN_DATA`) -- when it cannot be read it says so and uses
 kept --; and the one the project pins. The mode and
 the pin are read as the to-do reads them: from the main line's `.framework/work.yaml` and, in the
 mode, its `framework.yaml`; from the checkout's where the main line does not read, and the
-checkout's pin outside the mode. A plugin older than the latest release is said first, and older
+checkout's pin outside the mode. From the plugin's 4.20.0 the pin is a version where the line
+holds three numbers and nothing after them but a comment, as the validator and every script read
+it (`src/framework_data_ai/pin.py`): up to 4.19.x the hook took the three numbers a value began
+with, so `4.19.0-rc1` was 4.19.0 for the hook and no version for the validator. A value that does
+not read so is no version that reads -- every rule of the plugin holds --, and the line of the
+versions says what is written and that it is read so. A plugin older than the latest release is said first, and older
 than the pin more strongly, since there the problems are certain: the agent tells the person and
 asks them to accept going on with it or to update first, an answer recorded nowhere, which is a
 fact of their machine. It asks when the session starts, and on a resumption, a `/clear`, a

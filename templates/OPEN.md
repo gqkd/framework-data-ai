@@ -6,7 +6,7 @@ status: active
 products: [product-a, product-b, product-c]
 owners: [NAME]
 created: YYYY-MM-DD HH:MM
-last_review: YYYY-MM-DD HH:MM
+last_review: YYYY-MM-DD HH:MM +HH:MM
 # review_scope: written beside `last_review` by `attest.py`, after a person rereads a
 # document that already exists: what the reading covered and what it did not. Not on
 # day one, because a creation is not a reading.
@@ -233,9 +233,11 @@ content across: it lives in the `DEC`.
 
 # §5 · Everything open, by product
 
-**Only in the register at the root, and only between the markers.** Delete this whole
-section from a product's register and from the substrate's: it is the composition, and a
-composition inside one of the things being composed is a second copy that goes stale.
+**Only in the register at the root, and only between the markers.** A product's register
+and the substrate's end at `§4`: delete this whole section from them, heading and markers
+included, before the first commit. It is the composition, and a composition inside one of
+the things being composed is a second copy that goes stale; the markers left in a product's
+register are `REG018`, because what is written between them there is read by no check.
 
 Written by `validate.py --emit-index`. The markers are the boundary and they are also the
 permission: everything outside them is yours, and a file that does not carry them is not

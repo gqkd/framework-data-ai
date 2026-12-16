@@ -38,7 +38,10 @@ issue named there a wait and never a repair; an increment for the increments it 
 node is TO DO when everything it waits for is closed on the main
 line; AFTER THE JOIN when what it waits for is closed on the branch of a thread that is ready;
 AFTER THREAD X when it is closed on a thread open and not ready yet; WAITING otherwise, and then
-it is only counted.
+it is only counted. Those that wait IN A CIRCLE -- each for another of the same circle, or one
+for itself -- are never to do until a `depends_on` comes off: they are named under a heading of
+their own and not counted among those that wait (4.20.0, at every version pinned; the validator
+says the same circle as `REF009` from 4.20.0 pinned).
 
 TWO NODES TO DO ARE IN ONE THREAD when they are one `decide_with` group, when they forecast one
 anchor -- one `<path>#<anchor>`, two of one document one inside the other by name (`#delta`,
@@ -915,10 +918,8 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
     # the `scan` above is still the checkout's --: a pin in this checkout and not landed, or a
     # checkout nobody brought up to the adoption, would give two people reading the same remote
     # two sets of rules.
-    try:
-        pinned = v.yaml.safe_load(git(root, "show", f"{base}:{B.prefix(root)}framework.yaml")) or {}
-    except v.yaml.YAMLError:
-        pinned = {}
+    # Read by the one reader of the pin (`pin.read`, 4.20.0).
+    pinned = v._pin.read(root, base).project
     apart = v.rules_hold(pinned if isinstance(pinned, dict) else {}, APART_SINCE)
     hotfix_on = v.rules_hold(pinned if isinstance(pinned, dict) else {}, HOTFIX_SINCE)
     link_on = v.rules_hold(pinned if isinstance(pinned, dict) else {}, LINK_SINCE)
@@ -1028,7 +1029,8 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
     ready = sorted(n for n, t in open_threads.items() if t["ready"])
 
     # What a join brought and nobody has read since, where a join waits for no reading: as
-    # `LC009` reads it, a bare `last_review` in the offset of the commit that wrote the line.
+    # `LC009` reads it, a bare `last_review` in the offset of the author of the commit that
+    # wrote the line.
     # A shallow clone has no history to read it from, and the to-do says so rather than stop.
     unread: list[dict] | None = []
     if v.rereading_optional(work, pinned if isinstance(pinned, dict) else {}):
@@ -1097,6 +1099,17 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
                       key=order)
     edges = sorted({(p, n.key) for n in others for p in open_preds(n)},
                    key=lambda e: (order(e[1]), order(e[0])))
+    # What waits in a circle (4.20.0, at every version pinned): each for another of the same
+    # circle, so that none is ever to do. Counted under what waits it read as waiting for
+    # something that will happen; said apart, as the circle it is (`B.circles`, as `REF009`
+    # reads it in the validator), by the first identifier of each node.
+    node_of = {i: n.key for n in others for i in n.ids}
+    circles = [sorted(ring, key=order) for ring in B.circles(
+        {n.key: {node_of[p] for p in open_preds(n) if p in node_of} for n in waiting_nodes})]
+    circling: dict[str, int] = {}
+    for n in waiting_nodes:
+        if any(n.key in ring for ring in circles):
+            circling[n.home] = circling.get(n.home, 0) + 1
     # Out of the threads until somebody anchors them: where a mandate is kept apart, every entry
     # with no `affects`, which is an exception for the next join to clear and no longer a node
     # that ties its whole product to itself; before, those of every product.
@@ -1139,6 +1152,7 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
             "threads": free, "open": open_threads, "after_thread": after_thread,
             "after_join": after_join, "waiting": waiting, "drafts": drafts,
             "waiting_nodes": [{"node": n, "preds": open_preds(n)} for n in waiting_nodes],
+            "circles": circles, "circling": circling,
             "edges": edges, "unanchored": unanchored, "abandoned": abandoned, "effects": effects,
             "hotfixes": hotfixes, "hotfix_days": hotfix_days, "link_on": link_on,
             "ready": ready, "join": join, "unread": unread, "tree": main_tree,
@@ -1264,8 +1278,12 @@ def _unread(repo, joins: dict, tree: Tree, base: str, now: datetime, out: list) 
         attested = None
         if value is not None:
             line = v._review_line(repo.blob(base, rel) or "")
-            committed = repo.blame(rel, line, rev=base)[1] if line else None
-            attested = v.as_instant(value, committed.tzinfo if committed else None)[0]
+            # In the author's offset, as `v.Attestation.offset` reads it: the committer's is
+            # whoever last rewrote the commit.
+            _, committed, authored, _ = repo.blame(rel, line, rev=base) if line \
+                else (None, None, None, False)
+            at = authored or committed
+            attested = v.as_instant(value, at.tzinfo if at else None)[0]
         hit = v.unread_join(repo, joins, rel, attested)
         if hit:
             out.append({"path": rel, "merged": hit[1], "days": (now - hit[1]).days})
@@ -1528,9 +1546,19 @@ def markdown(r: dict) -> str:
         out.append("## Without anchors: out of the threads until somebody anchors them, at a join")
         out += [f"- {describe(n, tree)}" for n in r["unanchored"]]
         out.append("")
-    if r["waiting"]:
+    # What waits in a circle is said as one, and not counted under what waits.
+    circling = r.get("circling") or {}
+    if r.get("circles"):
+        out.append("## In a circle: each waits for another of the same circle, and none is ever "
+                   "to do")
+        out += [f"- {', '.join(ring)}: take off the `depends_on` that is not an order"
+                for ring in r["circles"]]
+        out.append("")
+    waiting = {p: c - circling.get(p, 0) for p, c in r["waiting"].items()
+               if c - circling.get(p, 0) > 0}
+    if waiting:
         out.append("## Waiting")
-        out += [f"- {p}: {c}" for p, c in sorted(r["waiting"].items())]
+        out += [f"- {p}: {c}" for p, c in sorted(waiting.items())]
         out.append("")
     if r["effects"]:
         out.append("## Effects waiting, by document")
@@ -1601,6 +1629,9 @@ def summary(r: dict) -> str:
                      "code is merged"
                      + (f"; repairs {', '.join(n.repairs)}" if n.repairs else "")
                      + _parking(r, n).replace(" -- ", "; ", 1))
+    for ring in (r.get("circles") or [])[:5]:
+        lines.append(f"- in a circle, never to do until a `depends_on` comes off: "
+                     f"{', '.join(ring)}")
     for path, targets in sorted(r["effects"].items()):
         lines.append(f"- effects waiting on {path}: {len(targets)}")
     if r["unread"] is None:
@@ -1647,6 +1678,9 @@ def as_json(r: dict) -> dict:
             "waiting_items": [{**w["node"].as_dict(tree), "home": w["node"].home,
                                "waits_for": w["preds"]} for w in r.get("waiting_nodes", [])],
             "edges": [{"from": a, "to": b} for a, b in r.get("edges", [])],
+            # A new key (4.20.0), never a move: `waiting` and `waiting_items` still hold what
+            # waits in a circle, and this says which of it does.
+            "circles": r.get("circles", []),
             "drafts": r["drafts"], "unanchored": [n.ids for n in r["unanchored"]],
             "hotfixes": [{**n.as_dict(tree), "days": r.get("hotfix_days", {}).get(n.key),
                           **({"branch": f"{r['prefix']}{B.PARKING}{hotfix_branch(n)}"}

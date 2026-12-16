@@ -38,9 +38,10 @@ from typing import Callable
 
 import yaml
 
+from . import pin as _pin
 from . import temporary
 
-from .artifacts import Artifact, as_list, as_map, discover, parse_front_matter
+from .artifacts import Artifact, as_list, as_map, discover, parse_front_matter, unique_pairs
 from .references import ReferenceIndex, canonical_repo
 from .references import product_dirs as _declared_dirs
 
@@ -530,13 +531,6 @@ def holders(work: dict | None, delegated: set[str], action: str, read_roles: boo
     return {n for n in named if can(work, delegated, n, action, read_roles, areas, by_product)}
 
 
-def deciders(work: dict | None, delegated: set[str], read_roles: bool = False) -> set[str]:
-    """Who runs a join, and decides with it: the holders of `join`. Without `roles` -- not
-    written, or not read below the version that reads it -- the admins, the deputies and
-    whoever holds a delegation, as before."""
-    return holders(work, delegated, "join", read_roles)
-
-
 def product_holding(work: dict | None, action: str, read_roles: bool, areas,
                     by_product=frozenset()) -> str:
     """Who holds `action` on each of `areas` by product, as a refusal says it after `holding`:
@@ -639,6 +633,34 @@ def roles_why(found: "Areas", *trees) -> "Areas":
     return Areas(frozenset(why), {a: tuple(sorted(r)) for a, r in sorted(why.items())})
 
 
+def circles(waits: dict[str, set[str]]) -> list[list[str]]:
+    """The circles of a graph of waits, `what -> what it waits for`: each the sorted names that
+    wait for one another, directly or through the others, and one name alone where it waits for
+    itself; in the order of their first names, and none where nothing waits in a circle. A name
+    waited for that is no key of `waits` is not followed: it waits for nothing here. One
+    reading, for the validator (`REF009`) and for the to-do, which says a circle as one."""
+    def reached(start: str) -> set[str]:
+        seen: set[str] = set()
+        stack = list(waits.get(start, ()))
+        while stack:
+            name = stack.pop()
+            if name in seen or name not in waits:
+                continue
+            seen.add(name)
+            stack.extend(waits[name])
+        return seen
+    reach = {name: reached(name) for name in waits}
+    out: list[list[str]] = []
+    placed: set[str] = set()
+    for name in sorted(waits):
+        if name in placed or name not in reach[name]:
+            continue
+        ring = sorted(other for other in reach[name] if name in reach[other])
+        placed.update(ring)
+        out.append(ring)
+    return out
+
+
 def work_at(root: Path, ref: str) -> dict:
     """`.framework/work.yaml` as `ref` holds it; empty where it does not, or does not parse."""
     return _yaml_at(root, ref, WORK)
@@ -646,8 +668,9 @@ def work_at(root: Path, ref: str) -> dict:
 
 def project_at(root: Path, ref: str) -> dict:
     """`framework.yaml` as `ref` holds it, the version it pins with it; empty where it does not,
-    or does not parse -- a pin that does not read, which has the rules of the reader."""
-    return _yaml_at(root, ref, "framework.yaml")
+    or does not parse -- a pin that does not read, which has the rules of the reader. Read by
+    the one reader of the pin (`pin.read`, 4.20.0)."""
+    return _pin.read(root, ref).project
 
 
 def _yaml_at(root: Path, ref: str, rel: str) -> dict:
@@ -882,15 +905,8 @@ def _change_folder(key) -> str | None:
 
 def read_json(text: str):
     """JSON whose objects carry each key once: a key written twice is a file that does not read,
-    as the strict profile reads the policy."""
-    def pairs(items):
-        out = {}
-        for key, value in items:
-            if key in out:
-                raise ValueError(f"the key {key!r} twice")
-            out[key] = value
-        return out
-    return json.loads(text, object_pairs_hook=pairs)
+    as the strict profile reads the policy (`artifacts.unique_pairs`)."""
+    return json.loads(text, object_pairs_hook=unique_pairs)
 
 
 def merge_policy(root: dict, files: dict) -> tuple[dict, list[tuple[str, str, str]]]:

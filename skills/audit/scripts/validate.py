@@ -89,6 +89,7 @@ _branches = importlib.import_module(f"{_CORE_NAME}.branches")
 _effects = importlib.import_module(f"{_CORE_NAME}.effects")
 _temporary = importlib.import_module(f"{_CORE_NAME}.temporary")
 _tracker = importlib.import_module(f"{_CORE_NAME}.tracker")
+_pin = importlib.import_module(f"{_CORE_NAME}.pin")
 
 # Public compatibility aliases: old callers keep importing validate.py directly.
 Artifact = _artifacts.Artifact
@@ -372,6 +373,37 @@ WAIT_REF_SINCE = "4.18.0"
 AGENTS_CAP_SINCE = "4.19.0"
 AGENTS_CAP_LINES = 200
 AGENTS_CAP_CHARS = 12000
+# FROM 4.20.0 A LIST OR A MAPPING WHERE ONE IDENTIFIER GOES IS SAID AS WHAT IT IS (`ID_SHAPE_SINCE`,
+# `FM007`). A note written beside an identifier -- `depends_on: [OD-NNN: once the contract is
+# signed]` -- is read by YAML as a key and a value, and a second pair of brackets as a list inside
+# the list: where the checks look for an identifier they then found something no set and no map
+# can hold, and until the plugin of 4.20.0 the validator died there, with a Python error, no
+# report and no index. Every value of that shape in a field of `ID_FIELDS`, `ROW_ID_FIELDS` and
+# `ID_SCALARS` is taken out of what the checks read (`neutralise_ids`), and where the project
+# pins this version or a later one, or no version that reads, each is an `FM007`, a warning that
+# says what YAML read. Below, nothing is taken out unless the run would have died, and then each
+# is an `FM002` in one line: an error, on a document that did not validate before either.
+ID_SHAPE_SINCE = "4.20.0"
+# FROM 4.20.0 THE TWO RESERVED WORDS OF `products:` ARE NOT PRODUCTS (`RESERVED_WORDS_SINCE`).
+# `all` and `none` say how many products are bound, and were counted among the products the
+# repository has: `products: [all]` on any document gave an `XP003`, "product 'all' has no PBR",
+# and whether `used_by: [all]` or `consumers: [all]` matched a product (`STK001`, `VER003`,
+# `XP002`) depended on some other document having said `[all]`. From this version pinned, or no
+# version that reads, neither word is a product, and neither is looked up as one. Below, as
+# before, so that an annotation written on the false finding still finds it.
+RESERVED_WORDS_SINCE = "4.20.0"
+# FROM 4.20.0 A PRODUCT'S REGISTER THAT CARRIES THE MARKERS OF A GENERATED REGION IS SAID
+# (`COPIED_MARKERS_SINCE`, `REG018`). The union is the root's alone, and the generator writes
+# nowhere else; copied with the template into `products/<p>/OPEN.md`, the markers take what sits
+# between them out of what `REG015` and `REG016` read, and excuse a register with no `entries:`
+# from `REG004`. A warning where the project pins this version or a later one, or no version
+# that reads; the readings themselves do not change, at any version.
+COPIED_MARKERS_SINCE = "4.20.0"
+# FROM 4.20.0 A CIRCLE OF `depends_on` IS SAID (`CIRCLES_SINCE`, `REF009`): open entries, or
+# change contracts not yet done, each of which waits for another of the same circle. Only the
+# increments of a roadmap were looked at (`RMP002`). A warning where the project pins this
+# version or a later one, or no version that reads; the to-do says the circle at every version.
+CIRCLES_SINCE = "4.20.0"
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -542,19 +574,22 @@ def load_project(root: Path) -> dict:
     configured, and the first sign of it is CI failing on the very files you excluded.
     """
     path = root / "framework.yaml"
-    if not path.exists():
-        return {}
-    try:
-        project = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError as e:
+    # Read by the one reader of the pin (`src/framework_data_ai/pin.py`, 4.20.0), which stops
+    # nobody; what does not read stops here, in this function's words.
+    pin = _pin.read(root)
+    if pin.error:
         # A traceback here is the worst place for one: this file is the first thing read,
         # so a stray quote in it makes the validator die before it has looked at a single
         # document, with a message about a unicode string and no filename in it. The other
-        # failures in this function exit with the path and the repair; so does this one now.
-        sys.exit(f"{path}: does not parse as YAML.\n"
-                 f"{str(e).strip()}")
-    if not isinstance(project, dict):
-        sys.exit(f"{path}: the top level has to be a mapping")
+        # failures in this function exit with the path and the repair; so does this one, and
+        # from 4.20.0 a file that is not UTF-8, or that the system does not let read.
+        kind, detail = pin.error
+        if kind == "yaml":
+            sys.exit(f"{path}: does not parse as YAML.\n{detail}")
+        if kind == "mapping":
+            sys.exit(f"{path}: the top level has to be a mapping")
+        sys.exit(f"{path}: cannot be read as UTF-8 text.\n{detail}")
+    project = pin.project
 
     def reject(unknown: list, where: str, allowed: set) -> None:
         if unknown:
@@ -632,11 +667,7 @@ def _project_quietly(root: Path) -> dict:
     """`framework.yaml`, or an empty map: for a reader of `work.yaml` that is not handed the
     project, read here and quietly -- `load_project` stops on what it cannot read, and the
     validator, which reads it first, says so."""
-    try:
-        data = yaml.safe_load((root / "framework.yaml").read_text(encoding="utf-8")) or {}
-    except (OSError, UnicodeError, yaml.YAMLError):
-        return {}
-    return data if isinstance(data, dict) else {}
+    return _pin.read(root).project
 
 
 def load_work(root: Path, report: "Report", project: dict | None = None) -> dict | None:
@@ -1122,8 +1153,9 @@ def apply_annotations(report: Report, rows: list[dict], require_all: bool,
     # Snapshotted before anything is added, so an `AN00x` cannot be annotated and cannot be
     # counted as an unannotated warning. It is the report's own bookkeeping, not a finding
     # about a document.
+    found = list(report.findings)
     by_pair: dict[tuple[str, str], list[Finding]] = {}
-    for f in list(report.findings):
+    for f in found:
         by_pair.setdefault((f.code, f.path), []).append(f)
 
     for row in rows:
@@ -1180,7 +1212,10 @@ def apply_annotations(report: Report, rows: list[dict], require_all: bool,
 
     if not require_all:
         return
-    for f in list(report.findings):
+    # The findings as they stood before this function added its own: an `AN001` a project
+    # lowered to `warn` cannot be annotated -- no row is ever matched against it --, so asking
+    # for its annotation was an `AN003` nothing could satisfy.
+    for f in found:
         if f.level != "warn" or f.accepted or (f.code in outside and not f.counted):
             continue
         if only is not None:
@@ -1577,14 +1612,12 @@ def _front_matter_lines(text: str) -> tuple[int, int]:
     A bare `.yaml` artifact is front matter throughout; a document without any has an
     empty range, so nothing in it can be an attestation line.
     """
+    raw, _, error = _artifacts.split_front_matter(text)      # the one split (4.20.0)
+    if error:
+        return 0, 0
     if text.startswith("---\n"):
-        end = text.find("\n---", 4)
-        if end == -1:
-            return 0, 0
-        return 1, text[:end].count("\n") + 1
-    if is_bare_yaml(text):
-        return 0, text.count("\n") + 1
-    return 0, 0
+        return 1, raw.count("\n") + 2
+    return 0, text.count("\n") + 1
 
 
 def split_attestation(text: str) -> tuple[str, str]:
@@ -1999,7 +2032,16 @@ class Attestation:
     @property
     def instant(self) -> tuple[datetime, str]:
         """The attested value as an instant, and a sentence saying which clock read it."""
-        return as_instant(self.value, self.committed.tzinfo if self.committed else None)
+        return as_instant(self.value, self.offset)
+
+    @property
+    def offset(self):
+        """The offset a bare value is read in: the author's, of the commit that carries the line.
+        Not the committer's, which a rebase, an amend or a cherry-pick by somebody elsewhere
+        rewrites with their own clock while the value and its author stay: read there, an
+        honest stamp moved by hours, into an `LC007` or out of an `LC006`."""
+        at = self.authored or self.committed
+        return at.tzinfo if at else None
 
 
 def _offset(dt: datetime) -> str:
@@ -2015,8 +2057,9 @@ def as_instant(value: datetime, offset) -> tuple[datetime, str]:
     """A wall clock value made into an instant, with the sentence that says which clock.
 
     A `last_review` written with an offset is an instant already. A bare one is what a person
-    saw on their own clock, and the repository knows one thing about that clock: the offset of
-    the commit that carries the line, which is by construction the writer's. For a line not
+    saw on their own clock, and the repository knows one thing about that clock: the offset the
+    author of the commit that carries the line wrote it in, which is by construction the
+    writer's -- the committer's is whoever last rewrote the commit. For a line not
     yet committed there is no commit, so the only clock left is this machine's, and that
     assumption is said in every finding built on it -- a validator run in a container at UTC
     on a tree written at +02:00 reads a fresh attestation two hours later than it was written,
@@ -2028,7 +2071,7 @@ def as_instant(value: datetime, offset) -> tuple[datetime, str]:
         return value, f"with its own offset {_offset(value)}"
     if offset is not None:
         v = value.replace(tzinfo=offset)
-        return v, f"read in the offset of the commit that carries it, {_offset(v)}"
+        return v, f"read in the offset of the author of the commit that carries it, {_offset(v)}"
     v = value.replace(tzinfo=datetime.now().astimezone().tzinfo)
     return v, (f"read in this machine's offset, {_offset(v)}, because the line is not "
                "committed")
@@ -2358,10 +2401,10 @@ def check_review_scope(attestations: list[Attestation], repo: Repository | None,
             continue
         prior_note = _normalized(previous.get("review_scope"))
         prior_value = parse_moment(previous.get("last_review"))
-        # Compared as instants, in the offset of the commit that wrote the line: a commit that
-        # only added the offset to the same minute did not move the stamp.
+        # Compared as instants, in the offset of the author of the commit that wrote the line:
+        # a commit that only added the offset to the same minute did not move the stamp.
         if (prior_note and prior_note.casefold() == note.casefold() and prior_value is not None
-                and not _same_minute(prior_value, att.value, att.committed.tzinfo)):
+                and not _same_minute(prior_value, att.value, att.offset)):
             report.add("LC008", a.rel,
                        f"commit {att.sha[:12]} moved `last_review` from "
                        f"{previous.get('last_review')} to {raw} and left `review_scope` as it "
@@ -2542,17 +2585,17 @@ def read_joins(repo: Repository) -> dict[str, str]:
         # and the version that reads them does not make its own signer one who joins.
         oid = (repo.oid(first, _branches.WORK), repo.oid(first, "framework.yaml"))
         if oid not in roles:
-            read = []
-            for rel in (_branches.WORK, "framework.yaml"):
-                try:
-                    data = yaml.safe_load(repo.blob(first, rel) or "") or {}
-                except yaml.YAMLError:
-                    data = {}
-                read.append(data if isinstance(data, dict) else {})
-            roles[oid] = (read[0], roles_read(read[1]), product_roles_read(read[1]))
+            try:
+                work = yaml.safe_load(repo.blob(first, _branches.WORK) or "") or {}
+            except yaml.YAMLError:
+                work = {}
+            # The pin by the one reader of it (`pin.of_text`, 4.20.0), on the text read here.
+            pinned = _pin.of_text(repo.blob(first, _pin.FILE) or "").project
+            roles[oid] = (work if isinstance(work, dict) else {}, roles_read(pinned),
+                          product_roles_read(pinned))
         work, on, by_product = roles[oid]
         given = {to for to, since in delegations if since <= repo.when(merge)}
-        deciders = _branches.deciders(work, given, on)
+        deciders = _branches.holders(work, given, "join", on)
         # From `PRODUCT_ROLES_SINCE` pinned at the first parent, or no version that reads: a
         # signer who holds `join` by product on every area the merge's `area:` lines say, each
         # `prodotto:<f>` a folder of `products/` there -- a name of the first level, as the
@@ -2793,6 +2836,78 @@ def check_unread_joins(arts: list[Artifact], attestations: list[Attestation],
                        "attest.py on a thread or a parking branch: the next join brings the stamp.")
 
 
+# WHERE ONE IDENTIFIER GOES, OR A LIST OF THEM: the fields the checks read by putting what they
+# hold in a set or a map -- of the document, and of a row of one of its maps, the lists first and
+# then the single ones. `ID_SHAPE_SINCE` says what is done with a value there that is neither.
+ID_SCALARS = ("id",)
+ID_FIELDS = ("products", "consumers", "derives_from", "depends_on", "supersedes", "leaves_open")
+ROW_ID_FIELDS = {
+    "entries": (("depends_on", "decide_with", "products"), ("closed_by",)),
+    "terms": ((), ("blocked_by",)),
+    "risks": ((), ("commitment",)),
+    "commitments": (("products",), ()),
+    "stack": (("used_by", "decided_in"), ()),
+    "code": (("used_by",), ()),
+}
+
+
+def _shape_said(value) -> str:
+    """A list or a mapping found where one identifier goes, said for a person."""
+    if isinstance(value, dict) and len(value) == 1:
+        (key, note), = value.items()
+        return (f"a mapping, `{key}: {note}`: YAML reads what is written after the colon beside "
+                f"{str(key)!r} as the value of a key, and the identifier is gone with it")
+    return "a mapping" if isinstance(value, dict) else "a list"
+
+
+def neutralise_ids(arts: list[Artifact]) -> list[tuple[str, str, str]]:
+    """Take out of the front matter the checks read every list or mapping that sits where one
+    identifier goes, and say each: the document, where in it, and what was found.
+
+    AFTER THE SCHEMA HAS READ THE DOCUMENT AS WRITTEN (`check_front_matter`), and before
+    anything resolves an identifier. `depends_on: [OD-NNN: a note]` is one colon away from
+    `depends_on: [OD-NNN]`, and what YAML gives back for it cannot be put in a set: eleven
+    places in this file did, and each took the run down with a Python error -- no report, no
+    index, and CI red without a word on the document that did it. The schema says the shape of
+    most of these fields, as `FM002`; two it does not type at all, `consumers` of a data
+    contract and `products` of a decision, so skipping the value in each check would have left
+    those two silent. Taken out here instead, once, and said by the caller: a list keeps its
+    identifiers and loses the rest, a single field is read as empty.
+    """
+    out: list[tuple[str, str, str]] = []
+
+    def many(holder: dict, key: str, rel: str, where: str) -> None:
+        value = holder.get(key)
+        if isinstance(value, dict):
+            out.append((rel, where, _shape_said(value)))
+            holder[key] = []
+        elif isinstance(value, list) and any(isinstance(x, (list, dict)) for x in value):
+            out.extend((rel, f"{where}[{i}]", _shape_said(x)) for i, x in enumerate(value)
+                       if isinstance(x, (list, dict)))
+            holder[key] = [x for x in value if not isinstance(x, (list, dict))]
+
+    def one(holder: dict, key: str, rel: str, where: str) -> None:
+        value = holder.get(key)
+        if isinstance(value, (list, dict)):
+            out.append((rel, where, _shape_said(value)))
+            holder[key] = None
+
+    for a in arts:
+        for key in ID_SCALARS:
+            one(a.meta, key, a.rel, key)
+        for key in ID_FIELDS:
+            many(a.meta, key, a.rel, key)
+        for field, (lists, singles) in ROW_ID_FIELDS.items():
+            for name, row in as_map(a.meta.get(field)).items():
+                if not isinstance(row, dict):
+                    continue
+                for key in lists:
+                    many(row, key, a.rel, f"{field}/{name}/{key}")
+                for key in singles:
+                    one(row, key, a.rel, f"{field}/{name}/{key}")
+    return out
+
+
 def check_references(arts: list[Artifact], registry: dict, report: Report, *, references=None,
                      depends: bool = False) -> None:
     """`depends`: from `CHANGE_DEPENDS_SINCE` pinned, the `depends_on` of a change contract is
@@ -2955,6 +3070,9 @@ def check_release(arts: list[Artifact], report: Report) -> None:
 
 
 UNION_MARK = "<!-- generated: open-union -->"
+# The opening marker of a generated region, whatever its name: what `body_ids` and `REG016` take
+# out of a body from, to the closing one.
+GENERATED_OPEN = re.compile(r"<!-- generated:.*?-->")
 
 
 
@@ -3889,6 +4007,26 @@ def check_open_register(arts: list[Artifact], report: Report, project: dict | No
                        "none, and an agent sent to work on this product finds a directory "
                        "that says nothing is open.")
 
+    # THE MARKERS OF A GENERATED REGION IN A REGISTER THAT IS NOT THE ROOT'S (`REG018`, from
+    # `COPIED_MARKERS_SINCE` pinned). The template of a register carries the union's section,
+    # for the root, and a product's register copied whole keeps it: the generator writes
+    # nothing there, and yet what sits between the markers is not read as this register's own
+    # (`body_ids`, `REG016`), and the marker excuses a register with no `entries:` (`REG004`).
+    # Said here, on the register; none of those readings changes.
+    if rules_hold(project or {}, COPIED_MARKERS_SINCE):
+        for a in opens:
+            if a.rel.replace("\\", "/") != "OPEN.md" and GENERATED_OPEN.search(a.body):
+                report.add("REG018", a.rel,
+                           "this register carries the markers of a generated region, "
+                           "`<!-- generated: ... -->` and `<!-- /generated -->`. They are the "
+                           "root's: `--emit-index` writes the union of every register between "
+                           "them in the root `OPEN.md` and nowhere else. Here nothing is "
+                           "written between them, and what a person writes there no check "
+                           "reads -- an entry under a heading is not compared with `entries:`, "
+                           "and a register with no `entries:` at all passes for the union. "
+                           "Delete the section with its two markers, and move what was written "
+                           "between them above it.")
+
     # A date in a heading binds every entry filed under it, and no field of any entry
     # records it. The tier headings of this framework's own template used to read "decide
     # within the first month", which put a term of time on sixteen entries at once in the
@@ -3905,11 +4043,9 @@ def check_open_register(arts: list[Artifact], report: Report, project: dict | No
         # a bash snippet saying `# rigenerato il 2026-09-30` was reported as a heading
         # carrying a date. A false finding costs the trip to the document, and the second
         # trip is the one where somebody stops reading the output.
-        fenced = False
-        for i, line in enumerate(a.body.splitlines(), 1):
-            if line.lstrip().startswith(("```", "~~~")):
-                fenced = not fenced
-                continue
+        # Read as every other reader of a body reads one (`fenced_lines`): a switch at every
+        # line that starts with a run took a block inside a block for the end of the outer one.
+        for i, (line, fenced) in enumerate(_artifacts.fenced_lines(a.body, any_indent=True), 1):
             if fenced:
                 continue
             heading = CODE_LIKE.sub("", line) if codes_out else line
@@ -4209,6 +4345,58 @@ def check_open_register(arts: list[Artifact], report: Report, project: dict | No
                        f"{', '.join(undecided)}: high cost to reverse and no default in "
                        "force. These have to be decided even on incomplete information, "
                        "because the cost of waiting exceeds the cost of being wrong.")
+
+
+def check_circles(arts: list[Artifact], registry: dict, report: Report,
+                  project: dict | None = None) -> None:
+    """`REF009`, from `CIRCLES_SINCE` pinned: a circle of `depends_on` among what is still to do.
+
+    An entry waits for what its `depends_on` names, and so does a change contract: where two
+    wait for each other, or three in a ring, each is to do only once another of them is closed,
+    and none ever is. Nothing said it -- `REG005` and `REF001` ask that each name exists, and
+    only the increments of a roadmap were looked at for a circle (`RMP002`) -- and the to-do
+    counted them under what waits, as if for something that will happen.
+
+    Only what can still wait: an entry `open` or `parked` and not closed by a decision, a change
+    `draft` or `approved`, as `AFF001` reads them. A circle among closed entries, or among
+    changes already done, holds nobody, and a warning on an immutable change nobody may touch
+    again would be one nothing can clear. One finding a circle, on the document of its first
+    name, with the others' documents."""
+    if not rules_hold(project or {}, CIRCLES_SINCE):
+        return
+    view = _branches.View.of(arts, registry)
+    home: dict[str, str] = {}
+    waits: dict[str, set[str]] = {}
+
+    def node(name, rel: str, named) -> None:
+        if not isinstance(name, str) or name in home:
+            return                       # declared twice is `REG007` or `ID001`, said there
+        home[name] = rel
+        waits[name] = {d for d in as_list(named) if isinstance(d, str)}
+
+    for a in sorted(arts, key=lambda a: a.rel.replace("\\", "/")):
+        if a.type == "open-register":
+            for name, row in as_map(a.meta.get("entries")).items():
+                if isinstance(row, dict) and row.get("status") in ("open", "parked") \
+                        and not view.closed(str(name)):
+                    node(name, a.rel, row.get("depends_on"))
+        elif a.type == "change-contract" and a.meta.get("status") in ("draft", "approved"):
+            node(a.id, a.rel, a.meta.get("depends_on"))
+    for ring in _branches.circles({n: {d for d in named if d in home}
+                                   for n, named in waits.items()}):
+        where = sorted({home[n] for n in ring} - {home[ring[0]]})
+        also = f" (also in {', '.join(where)})" if where else ""
+        if len(ring) == 1:
+            said = (f"{ring[0]} names itself in `depends_on`: it waits for itself, and is never "
+                    "to do.")
+        else:
+            said = (f"{', '.join(ring)}{also} wait for one another through `depends_on`: each "
+                    "is to do only once another of them is closed, so none ever is, and the "
+                    "to-do gives none of them to take.")
+        report.add("REF009", home[ring[0]],
+                   said + " Take off the `depends_on` that is not an order -- two entries that "
+                   "have to be decided in one sitting say so with `decide_with`, which holds "
+                   "neither back.")
 
 
 def check_change_contracts(arts: list[Artifact], report: Report, *, references=None) -> None:
@@ -4596,7 +4784,7 @@ def check_pull_request(arts: list[Artifact], pr_text: str | None,
                        f"change set does not touch {what}. Either the classification was "
                        f"wrong, or the update is missing.{extra}")
 
-SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
+SEMVER = _pin.SEMVER
 
 
 def semver(v) -> tuple[int, int, int] | None:
@@ -4608,9 +4796,11 @@ def semver(v) -> tuple[int, int, int] | None:
     either a crash or a silent False. Parsing to a triple makes `1.10.0` sort after
     `1.9.0`, which string comparison gets backwards and which is the first place this would
     have gone wrong without being noticed.
+
+    The reading is `pin.triple`'s (`src/framework_data_ai/pin.py`), the one every reader of a
+    pin has from 4.20.0; this name stays for the callers that have it.
     """
-    m = SEMVER.match(v.strip()) if isinstance(v, str) else None
-    return (int(m.group(1)), int(m.group(2)), int(m.group(3))) if m else None
+    return _pin.triple(v)
 
 
 def rules_hold(project: dict, since: str) -> bool:
@@ -4692,6 +4882,30 @@ def check_framework_version(root: Path, project: dict, registry: dict,
 COMMIT = re.compile(r"^[0-9a-fA-F]{7,40}$")
 
 
+def _framework_git(*args: str) -> subprocess.CompletedProcess | None:
+    """git asked about the framework's own checkout, or None where the framework has none.
+
+    ITS OWN, AND NOT THE ONE IT HAPPENS TO SIT IN. `git -C <framework>` answers for whatever
+    repository holds that folder: a copy of the framework kept inside another repository -- a
+    plugin folder under a project, a vendored tree -- gave that repository's commit, and under a
+    hook, which exports `GIT_DIR`, the commit of the repository the hook runs for. Either is
+    not the framework's, and compared with the pin it was a false `FW003`. So git is asked
+    without what a hook exports (`GIT_REDIRECTS`), and only where the top of the repository it
+    finds is the framework's folder itself; elsewhere there is nothing to ask, which is the
+    answer a framework installed without history already gives."""
+    env = {k: v for k, v in os.environ.items() if k not in _artifacts.GIT_REDIRECTS}
+    try:
+        top = subprocess.run(["git", "-C", str(FRAMEWORK), "rev-parse", "--show-toplevel"],
+                             capture_output=True, text=True, timeout=10, env=env)
+        if top.returncode != 0 or not top.stdout.strip() \
+                or not os.path.samefile(top.stdout.strip(), FRAMEWORK):
+            return None
+        return subprocess.run(["git", "-C", str(FRAMEWORK), *args], capture_output=True,
+                              text=True, timeout=10, env=env)
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def framework_head() -> str | None:
     """The commit this framework checkout is actually at, or None when it cannot be asked.
 
@@ -4700,23 +4914,16 @@ def framework_head() -> str | None:
     nothing about whether it is being honoured. Where the pin matters -- a CI job, which gets
     the framework by checking it out -- git is there.
     """
-    try:
-        r = subprocess.run(["git", "-C", str(FRAMEWORK), "rev-parse", "HEAD"],
-                           capture_output=True, text=True, timeout=10)
-    except (OSError, subprocess.SubprocessError):
+    r = _framework_git("rev-parse", "HEAD")
+    if r is None:
         return None
     return r.stdout.strip() or None if r.returncode == 0 else None
 
 
 def framework_has(commit: str) -> bool | None:
     """Whether this framework checkout contains that commit. None when it cannot be asked."""
-    try:
-        r = subprocess.run(["git", "-C", str(FRAMEWORK), "cat-file", "-e",
-                            f"{commit}^{{commit}}"], capture_output=True, text=True,
-                           timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return None
-    return r.returncode == 0
+    r = _framework_git("cat-file", "-e", f"{commit}^{{commit}}")
+    return None if r is None else r.returncode == 0
 
 
 def framework_is_shallow() -> bool:
@@ -4726,13 +4933,8 @@ def framework_is_shallow() -> bool:
     the framework out that way. In a shallow clone every commit but one is absent, so "this
     framework does not contain your pin" is true of almost everything and means nothing.
     """
-    try:
-        r = subprocess.run(["git", "-C", str(FRAMEWORK), "rev-parse",
-                            "--is-shallow-repository"], capture_output=True, text=True,
-                           timeout=10)
-    except (OSError, subprocess.SubprocessError):
-        return False
-    return r.returncode == 0 and r.stdout.strip() == "true"
+    r = _framework_git("rev-parse", "--is-shallow-repository")
+    return r is not None and r.returncode == 0 and r.stdout.strip() == "true"
 
 
 def agents_over_cap(text: str) -> list[str]:
@@ -4918,6 +5120,20 @@ def check_triage(arts: list[Artifact], report: Report, *, references=None) -> No
                    "`not-a-candidate`, which is what stops the next cycle re-reading them.")
 
 
+def declared_products(arts: list[Artifact], project: dict | None) -> tuple[set, frozenset]:
+    """The products the documents name in `products:`, and the words a check does not look up
+    among them. From `RESERVED_WORDS_SINCE` pinned, or no version that reads, `all` and `none`
+    are not products -- they say how many are bound -- and are not looked up as one: before,
+    `products: [all]` on any document made `all` a product with no `PBR` (`XP003`), and made
+    `used_by: [all]` match where, without it, the same line matched nothing. Below, as before:
+    the two words among the products, and none passed over."""
+    products = {p for a in arts for p in as_list(a.meta.get("products"))}
+    if not rules_hold(project or {}, RESERVED_WORDS_SINCE):
+        return products, frozenset()
+    words = frozenset((ALL_PRODUCTS, NO_PRODUCTS))
+    return products - words, words
+
+
 def check_stack(arts: list[Artifact], report: Report, project: dict | None = None) -> None:
     """What a stack entry's `status` claims, against what it carries.
 
@@ -4937,7 +5153,7 @@ def check_stack(arts: list[Artifact], report: Report, project: dict | None = Non
     accepted = {a.id for a in arts
                 if a.type == "decision-record" and a.meta.get("status") == "accepted" and a.id}
     known_dec = {a.id for a in arts if a.type == "decision-record" and a.id}
-    products = {p for a in arts for p in as_list(a.meta.get("products"))}
+    products, words = declared_products(arts, project)
 
     if rules_hold(project or {}, ROWS_SPLIT_SINCE):
         stacks = [a for a in arts if a.type == "operational-stack"]
@@ -5017,7 +5233,7 @@ def check_stack(arts: list[Artifact], report: Report, project: dict | None = Non
                                "on a decision still in draft or already superseded is a "
                                "tool whose reason has moved.")
             for p in as_list(row.get("used_by")):
-                if products and p not in products:
+                if products and p not in products and p not in words:
                     report.add("STK001", a.rel,
                                f"{cap!r} says it is used by {p!r}, which matches no product "
                                "here. Either the product is undocumented or the name is a "
@@ -5026,7 +5242,7 @@ def check_stack(arts: list[Artifact], report: Report, project: dict | None = Non
 
 def check_cross_product(arts: list[Artifact], report: Report,
                         project: dict | None = None) -> None:
-    products = {p for a in arts for p in as_list(a.meta.get("products"))}
+    products, words = declared_products(arts, project)
 
     # A PRODUCT MAY NOT BE CALLED BY A WORD THAT ANSWERS A QUESTION ABOUT PRODUCTS. `all` and
     # `none` are reserved in `products:`, and a product carrying either name makes every use
@@ -5085,7 +5301,7 @@ def check_cross_product(arts: list[Artifact], report: Report,
         if a.type != "data-contract":
             continue
         for c in as_list(a.meta.get("consumers")):
-            if products and c not in products:
+            if products and c not in products and c not in words:
                 report.add("XP002", a.rel,
                            f"consumer {c!r} matches no known product")
 
@@ -5170,7 +5386,7 @@ def check_cross_product(arts: list[Artifact], report: Report,
                     # clean. `STK001` already applies this test to `used_by` on a stack row,
                     # which is the same field answering the same question -- it was checked
                     # in one file and not in the other.
-                    if products and p not in products:
+                    if products and p not in products and p not in words:
                         report.add("VER003", a.rel,
                                    f"{key!r} says it is used by {p!r}, which matches no "
                                    "product here. Either that product is undocumented or "
@@ -5327,11 +5543,8 @@ def check_roadmap(arts: list[Artifact], report: Report, project: dict | None = N
         plan = roadmap_plan(a.meta)
         stages, increments = plan["stages"], plan["increments"]
         headings: list[str] = []
-        fenced = False
-        for line in a.body.splitlines():
-            if line.lstrip().startswith(("```", "~~~")):
-                fenced = not fenced
-            elif not fenced and (m := INC_HEADING.match(line)):
+        for line, fenced in _artifacts.fenced_lines(a.body, any_indent=True):
+            if not fenced and (m := INC_HEADING.match(line)):
                 headings.append(m.group(1))
         declared = set(increments) if increments else set(headings)
 
@@ -6151,7 +6364,8 @@ def _anchor_problem(path: str, anchor: str | None, living: dict, registry: dict)
                     f"one section inside another by its name, so a join would take an effect "
                     f"on `#{anchor}` as within a forecast on `#{named.marker}`." + fix)
         return None
-    unfenced = "\n".join(line for line, fenced in _fenced_lines(target.body) if not fenced)
+    unfenced = "\n".join(line for line, fenced in _artifacts.fenced_lines(target.body)
+                         if not fenced)
     loose = anchor in set(SECTION_MARK.findall(unfenced))
     fenced = not loose and anchor in set(SECTION_MARK.findall(target.body))
     return (f"`#{anchor}` is neither a key of {path}"
@@ -6162,24 +6376,6 @@ def _anchor_problem(path: str, anchor: str | None, living: dict, registry: dict)
             + (" -- the marker is inside a fenced block, which is an example --" if fenced else "")
             + ", so nothing could tell which pieces of work meet on it. Without an anchor, it is "
             "the whole document.")
-
-
-def _fenced_lines(body: str):
-    """Each line of a body, and whether it is inside a fenced block, as `locate_sections` reads
-    one: an opening run of three or more backticks or tildes, closed by a run as long."""
-    fence = None
-    for line in body.splitlines():
-        if fence:
-            yield line, True
-            if re.fullmatch(r" {0,3}" + re.escape(fence[0]) + "{" + str(fence[1]) + r",}\s*", line):
-                fence = None
-            continue
-        opening = re.match(r"^ {0,3}(`{3,}|~{3,})(.*)$", line)
-        if opening and not (opening[1][0] == "`" and "`" in opening[2]):
-            fence = (opening[1][0], len(opening[1]))
-            yield line, True
-            continue
-        yield line, False
 
 
 def check_affects(arts: list[Artifact], registry: dict, report: Report) -> None:
@@ -6786,56 +6982,91 @@ def main() -> int:
             and last[0] in quiet.joins
 
     arts = discover(root, scan, registry, report)
-    references = ReferenceIndex(arts, registry)
-    for a in arts:
-        check_front_matter(a, registry, report)
-        check_placeholders(a, registry, report)
-        check_sections(a, registry, report)
-        check_lifecycle(a, stale_days, now, report, by_join if quiet else None)
-    check_references(arts, registry, report, references=references,
-                     depends=rules_hold(project, CHANGE_DEPENDS_SINCE))
-    check_release(arts, report)
-    importlib.import_module(f"{_CORE_NAME}.release_sets").check(arts, registry, report)
-    check_change_contracts(arts, report, references=references)
-    check_policy(root, report, project)
-    check_withdrawals(arts, report, references=references)
-    check_hotfixes(arts, report, project, references=references)
-    check_pull_request(arts, pr_text, changed_files, report, references=references)
-    check_framework_version(root, project, registry, report)
-    check_framework_pin(project, report)
-    check_agents_cap(root, report, project)
-    check_open_register(arts, report, project)
-    check_manifest_derived_fields(arts, report)
-    unanswerable = check_unanswerable(arts, registry, report, project)
-    unenforced = check_placement(arts, registry, report, project)
-    check_product_of_the_directory(arts, registry, report, project)
-    attestations = read_attestations(arts, repo)
-    uncommitted, gaps = check_review_gap(attestations, repo, report, changed_files, quiet)
-    check_pr_review(gaps, changed_files, report)
-    check_review_not_ahead(attestations, datetime.now().astimezone(), report)
-    check_unread_joins(arts, attestations, repo, quiet, datetime.now().astimezone(), report)
-    check_register_halves(arts, registry, report)
-    check_body_repeats_a_field(arts, registry, report)
-    check_key_typos(arts, registry, report)
-    check_review_scope(attestations, repo, report)
-    check_glossary_terms(arts, report)
-    check_decisions_leave_open(arts, report, project)
-    check_commitments_and_risks(arts, report, project)
-    check_triage(arts, report, references=references)
-    check_stack(arts, report, project)
-    check_cross_product(arts, report, project)
-    check_roadmap(arts, report, project)
-    work = load_work(root, report, project)
-    exchange = check_exchange(root, *exchange_declared, arts, references, repo, work, report,
-                              project)
-    if not (args.emit_index and not args.check):
-        check_generated_regions(root, arts, report)  # a run that rewrites them has the answer
-    check_effects(root, arts, registry, report)
-    check_choices(root, report, project)
-    check_decisions(root, report, project)
-    check_affects(arts, registry, report)
-    if args.base is not None:
-        check_branch(root, args.base, arts, registry, scan, repo, work, report, project)
+
+    shapes_on = rules_hold(project, ID_SHAPE_SINCE)
+
+    def run_checks(take_out: bool) -> tuple:
+        """Every check on the documents, in their order. `take_out`: each list or mapping where
+        one identifier goes is taken out of what the checks read, after the schema has seen it
+        (`neutralise_ids`), and said -- an `FM007` from `ID_SHAPE_SINCE` pinned, an `FM002`
+        below."""
+        for a in arts:
+            check_front_matter(a, registry, report)
+            check_placeholders(a, registry, report)
+            check_sections(a, registry, report)
+            check_lifecycle(a, stale_days, now, report, by_join if quiet else None)
+        for rel, where, what in neutralise_ids(arts) if take_out else ():
+            said = (f"`{where}` holds {what}, where one identifier goes. It is not read: "
+                    "nothing resolves it, and what it was written to bind or to wait for is "
+                    "bound to nothing. Write the identifier alone, and the note in the body.")
+            if shapes_on:
+                report.add("FM007", rel, said)
+            else:
+                report.add("FM002", rel, said + " Until the plugin of 4.20.0 the validator "
+                           "stopped on this value with a Python error and reported nothing.")
+        references = ReferenceIndex(arts, registry)
+        check_references(arts, registry, report, references=references,
+                         depends=rules_hold(project, CHANGE_DEPENDS_SINCE))
+        check_release(arts, report)
+        importlib.import_module(f"{_CORE_NAME}.release_sets").check(arts, registry, report)
+        check_change_contracts(arts, report, references=references)
+        check_policy(root, report, project)
+        check_withdrawals(arts, report, references=references)
+        check_hotfixes(arts, report, project, references=references)
+        check_pull_request(arts, pr_text, changed_files, report, references=references)
+        check_framework_version(root, project, registry, report)
+        check_framework_pin(project, report)
+        check_agents_cap(root, report, project)
+        check_open_register(arts, report, project)
+        check_circles(arts, registry, report, project)
+        check_manifest_derived_fields(arts, report)
+        unanswerable = check_unanswerable(arts, registry, report, project)
+        unenforced = check_placement(arts, registry, report, project)
+        check_product_of_the_directory(arts, registry, report, project)
+        attestations = read_attestations(arts, repo)
+        uncommitted, gaps = check_review_gap(attestations, repo, report, changed_files, quiet)
+        check_pr_review(gaps, changed_files, report)
+        check_review_not_ahead(attestations, datetime.now().astimezone(), report)
+        check_unread_joins(arts, attestations, repo, quiet, datetime.now().astimezone(), report)
+        check_register_halves(arts, registry, report)
+        check_body_repeats_a_field(arts, registry, report)
+        check_key_typos(arts, registry, report)
+        check_review_scope(attestations, repo, report)
+        check_glossary_terms(arts, report)
+        check_decisions_leave_open(arts, report, project)
+        check_commitments_and_risks(arts, report, project)
+        check_triage(arts, report, references=references)
+        check_stack(arts, report, project)
+        check_cross_product(arts, report, project)
+        check_roadmap(arts, report, project)
+        work = load_work(root, report, project)
+        exchange = check_exchange(root, *exchange_declared, arts, references, repo, work, report,
+                                  project)
+        if not (args.emit_index and not args.check):
+            check_generated_regions(root, arts, report)  # a run that rewrites them has the answer
+        check_effects(root, arts, registry, report)
+        check_choices(root, report, project)
+        check_decisions(root, report, project)
+        check_affects(arts, registry, report)
+        if args.base is not None:
+            check_branch(root, args.base, arts, registry, scan, repo, work, report, project)
+        return unanswerable, unenforced, uncommitted, exchange
+
+    # BELOW `ID_SHAPE_SINCE` NOTHING IS TAKEN OUT UNLESS THE RUN WOULD HAVE DIED. A value of the
+    # wrong shape in a field of identifiers did not stop every run: where no check put it in a
+    # set, the project read as it reads now, and an error said on it there would turn red a
+    # project that was green. So the documents are read as written, and only when that ends in
+    # the Python error it always ended in are the values taken out, each said in one line as
+    # an `FM002`, and the documents read again: a run that used to report nothing reports. A
+    # run that still dies after that died of something else, and says so as it did.
+    discovered = len(report.findings)
+    try:
+        unanswerable, unenforced, uncommitted, exchange = run_checks(shapes_on)
+    except TypeError:
+        if shapes_on:
+            raise
+        del report.findings[discovered:]
+        unanswerable, unenforced, uncommitted, exchange = run_checks(True)
     # Last, and it has to be: an annotation is a statement about the set of findings, so it
     # cannot be joined until every check has finished producing them.
     if annotations or (root / ANNOTATIONS).exists():

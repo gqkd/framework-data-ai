@@ -97,15 +97,16 @@ def adopt_clears(finding: dict) -> bool:
     return (finding.get("code") == "AN003"
             and about is not None and about.group(1) in ADOPT_CLEARS)
 
-SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
 VERSION_LINE = re.compile(r"^version:\s*['\"]?(\d[\d.]*)", re.M)
 # `# 2.0.0 -> 2.1.0.` and the one that opens the history, `# 1 -> 1.1.0.`
 NOTE_OPENS = re.compile(r"^#\s*(\d[\d.]*)\s*->\s*(\d+\.\d+\.\d+)\.")
 
 
 def semver(v):
-    m = SEMVER.match(str(v).strip())
-    return tuple(int(g) for g in m.groups()) if m else None
+    """A version as a triple, by the one reading of it (`pin.triple`, 4.20.0), of this
+    checkout's package: the same for the version declared, the one of the arrival and the one
+    of a rule."""
+    return _framework_module(FRAMEWORK, "pin").triple(v if isinstance(v, str) else str(v))
 
 
 def git(args, cwd, **kw):
@@ -122,30 +123,36 @@ def declared_version(root: Path):
     different repairs.
     """
     cfg = root / "framework.yaml"
-    if not cfg.exists():
-        return None, cfg, None
-    try:
-        data = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
-    except yaml.YAMLError as e:
-        first = str(e).strip().splitlines()[0]
-        return None, cfg, (f"{cfg} does not parse as YAML: {first}. Nothing can be read out "
-                           "of it, including which version this repository was written "
-                           "against, and the validator will stop on the same line.")
-    if not isinstance(data, dict):
+    # Read by the one reader of the pin (`src/framework_data_ai/pin.py`, 4.20.0), of this
+    # checkout: the file, and why it does not read where it does not.
+    pin = _framework_module(FRAMEWORK, "pin").read(root)
+    if pin.error is None:
+        return pin.value, cfg, None
+    kind, detail = pin.error
+    if kind == "mapping":
         return None, cfg, f"{cfg}: the top level has to be a mapping."
-    return data.get("framework_version"), cfg, None
+    first = (detail.splitlines() or [""])[0]
+    said = "does not parse as YAML" if kind == "yaml" else "cannot be read as UTF-8 text"
+    return None, cfg, (f"{cfg} {said}: {first}. Nothing can be read out "
+                       "of it, including which version this repository was written "
+                       "against, and the validator will stop on the same line.")
 
 
 COMMIT = re.compile(r"^[0-9a-fA-F]{7,40}$")
+# What points git at another repository than the one holding the folder it is asked about -- a
+# hook exports them --: as `artifacts.GIT_REDIRECTS`, kept here as this tool keeps its own names.
+GIT_REDIRECTS = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                 "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE")
 
 
 def say_if_the_checkout_moved(root: Path, framework: Path) -> None:
     """The same line `validate.py` prints, for the same reason, in the other entry point.
 
     Written here rather than imported, and the duplication is the established shape of this
-    file: `semver` and `VERSION_LINE` are here twice already, because this tool has to run
-    against two validators and must not depend on either of them. Importing the current one
-    to say a sentence about git would be a dependency bought for a message.
+    file: `VERSION_LINE` is here twice already, because this tool has to run against two
+    validators and must not depend on either of them -- `semver` was too, up to 4.20.0, and is
+    now the package's `pin.triple`, which is no validator's. Importing the current one to say a
+    sentence about git would be a dependency bought for a message.
 
     Stderr, before anything is read. See `validate.py` for why the ordering is the point:
     the fault this reports is the one that stops the report carrying it from being produced.
@@ -158,8 +165,20 @@ def say_if_the_checkout_moved(root: Path, framework: Path) -> None:
     if not isinstance(pinned, str) or not COMMIT.match(pinned.strip()):
         return
     pinned = pinned.strip()
-    head = git(["rev-parse", "HEAD"], framework)
-    shallow = git(["rev-parse", "--is-shallow-repository"], framework)
+    # The framework's own checkout, as `validate.py` asks for it (`_framework_git`): without what
+    # a hook exports, and only where the repository git finds has the framework's folder for its
+    # top -- a copy kept inside another repository would answer with that repository's commit.
+    env = {k: v for k, v in os.environ.items() if k not in GIT_REDIRECTS}
+    top = git(["rev-parse", "--show-toplevel"], framework, env=env)
+    try:
+        own = top.returncode == 0 and bool(top.stdout.strip()) \
+            and os.path.samefile(top.stdout.strip(), framework)
+    except OSError:
+        own = False
+    if not own:
+        return
+    head = git(["rev-parse", "HEAD"], framework, env=env)
+    shallow = git(["rev-parse", "--is-shallow-repository"], framework, env=env)
     if head.returncode != 0 or shallow.stdout.strip() == "true":
         return
     at = head.stdout.strip()
@@ -1035,6 +1054,30 @@ def apply_sections(text: str, plan: dict) -> tuple[str, list[str]]:
     return text, done
 
 
+def retired_codes(framework: Path) -> tuple[dict, str | None]:
+    """The codes retired for a project that adopts `framework`, each with its entry in the
+    catalog, and the version of arrival as its registry writes it.
+
+    ONE RULE, READ ONCE (4.20.0). A code is retired where the catalog says `level: retired`, or
+    where the version of arrival is the one its `retired_in` names or a later one. The rule and
+    the reading of the catalog were written twice, for the pins and for the annotations, each
+    with the file opened bare: a catalog that did not read was a Python error, and of the three
+    calls the one `--adopt` makes was outside every `try`. Read by `catalog`, which says None
+    where the file does not read: then nothing is retired, and nobody is stopped here."""
+    try:
+        arrival = registry_version((framework / REGISTRY_REL).read_text(encoding="utf-8"))
+    except (OSError, UnicodeError):
+        arrival = None
+    at = semver(arrival) if arrival else None
+    out = {}
+    for code, spec in (catalog(framework) or {}).items():
+        spec = spec if isinstance(spec, dict) else {}
+        gone = semver(str(spec.get("retired_in") or ""))
+        if spec.get("level") == "retired" or (at and gone and at >= gone):
+            out[str(code)] = spec
+    return out, arrival
+
+
 def retired_pins(root: Path, framework: Path) -> list[dict]:
     """The `checks:` lines of the project that pin a code the new catalog has retired.
 
@@ -1061,18 +1104,12 @@ def retired_pins(root: Path, framework: Path) -> list[dict]:
     pins = settings.get("checks") if isinstance(settings, dict) else None
     if not isinstance(pins, dict):
         return []
-    catalog = yaml.safe_load((framework / "skills/audit/checks.yaml")
-                             .read_text(encoding="utf-8")).get("checks") or {}
-    try:
-        arrival = semver(registry_version((framework / REGISTRY_REL).read_text(encoding="utf-8")))
-    except OSError:
-        arrival = None
+    retired, _ = retired_codes(framework)
     out = []
     for code, override in pins.items():
-        spec = catalog.get(code) or {}
-        gone = semver(str(spec.get("retired_in") or ""))
-        if spec.get("level") != "retired" and not (arrival and gone and arrival >= gone):
+        if str(code) not in retired:
             continue
+        spec = retired[str(code)]
         level = override.get("level") if isinstance(override, dict) else override
         out.append({"code": code, "path": "framework.yaml", "level": "retired",
                     "message": (f"pinned at {level!r} in framework.yaml, and retired in "
@@ -1125,22 +1162,15 @@ def retired_annotations(root: Path, framework: Path) -> list[dict]:
             files.append((rel, rows))
     if not files:
         return []
-    catalog = yaml.safe_load((framework / "skills/audit/checks.yaml")
-                             .read_text(encoding="utf-8")).get("checks") or {}
-    try:
-        arrival = registry_version((framework / REGISTRY_REL).read_text(encoding="utf-8"))
-    except OSError:
-        arrival = None
+    retired, arrival = retired_codes(framework)
     out = []
     for rel, row in ((rel, row) for rel, rows in files for row in rows):
         if not isinstance(row, dict):
             continue
         code, where = str(row.get("code") or ""), str(row.get("path") or "")
-        spec = catalog.get(code) or {}
-        gone = semver(str(spec.get("retired_in") or ""))
-        if spec.get("level") != "retired" and not (semver(arrival) and gone
-                                                   and semver(arrival) >= gone):
+        if code not in retired:
             continue
+        spec = retired[code]
         out.append({"code": "AN001", "path": rel, "level": "error",
                     "message": (f"an annotation names [{code}] {where}, and {code} was retired "
                                 f"in {spec.get('retired_in', 'an earlier version')}: once the "
@@ -2262,11 +2292,17 @@ def main() -> int:
                     report["adopted"] = current
                     report["agents_written"] = written
                 except OSError as e:
-                    staged.unlink(missing_ok=True)
+                    # The number first (4.20.0): the file beside was removed before it, and
+                    # where that could not be done -- a folder of that name -- the run ended
+                    # there with a Python error and the number stayed written.
                     if before is None:
                         cfg.unlink(missing_ok=True)
                     else:
                         cfg.write_bytes(before)
+                    try:
+                        staged.unlink(missing_ok=True)
+                    except OSError:
+                        pass
                     report["problems"].append(
                         f"not adopted, and nothing written: {AGENTS_REL} could not be written "
                         f"({e}), so {cfg.name} was put back as it was.")

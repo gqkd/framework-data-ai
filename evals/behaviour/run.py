@@ -52,6 +52,14 @@ baseline arm, so that the two arms differ in the framework alone. What the files
 not whether the sandbox could start, which a run has no one to ask. What a skill does under the
 sandbox is measured by the version that tries it on a machine.
 
+THE TOOL CALLS OF A RUN, IN ORDER, from 4.20.0. A long skill is a core and a file for each of
+its steps, `skills/<skill>/references/`, which the core says to read before the first write of
+the step: whether a run did is in neither its answer nor what it left in git. So the runner keeps,
+in the order the run made them, each `Read` with the path of its file, each `Skill`, each `Bash`
+with its command on one line and each `Write` or `Edit` with its path, and prints them after
+everything else, numbered: a step file read after the first command or write of its step is seen
+there. A call a subagent made is marked, since the session that launched it read nothing by it.
+
 A CODE SESSION A SKILL LAUNCHES IS STOOD IN FOR, from 4.13.0. A documentation session launches
 the code session with `exchange.py code --launch`, on the person's yes, and a run has the
 interpreter granted: a skill that does not stop at "launch?" would start a real code session,
@@ -794,15 +802,36 @@ def probe(timeout: int, baseline: bool = False, plugin_dir: Path | None = None
         shutil.rmtree(stand_in, ignore_errors=True)
 
 
+# The tools whose calls the runner keeps, in order: what a run read, and what could write.
+TRACED = {"Read": "file_path", "Skill": "skill", "Bash": "command", "Write": "file_path",
+          "Edit": "file_path", "NotebookEdit": "notebook_path"}
+
+
+def tool_call(content: dict, subagent: bool = False) -> str | None:
+    """One line for a tool call of the transcript, or nothing for a tool the runner does not
+    keep: the tool's name, then the path a `Read`, a `Write` or an `Edit` was given, the name of
+    a `Skill`, or the command of a `Bash`, on one line and cut at 300 characters. `subagent`
+    marks a call made by an agent the session launched."""
+    name = content.get("name")
+    if name not in TRACED:
+        return None
+    given = " ".join(str((content.get("input") or {}).get(TRACED[name], "")).split())
+    if len(given) > 300:
+        given = given[:300] + " [...]"
+    return f"{name:<6}{'(subagent) ' if subagent else ''}{given}"
+
+
 def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
             beside: list[str] | None = None, plugin_dir: Path | None = None,
             scene: str | None = None
-            ) -> tuple[str, list[str], list[str], str, list[str], list[str]]:
+            ) -> tuple[str, list[str], list[str], str, list[str], list[str], list[str]]:
     """Return the closing text, the skills invoked, what was written, the validator, what
     changed in git and beside the project -- for a case that names something `beside` it --
     followed by each code session the fake recorded as launched -- for every case, and after a
     timeout those alone --, and the files each branch made or moved changes, for a case that
-    names something `beside` it, which also gets `--add-dir` on the folder of the copy.
+    names something `beside` it, which also gets `--add-dir` on the folder of the copy; and
+    last, from 4.20.0, the tool calls of the run in their order, as `tool_call` writes each --
+    none for a run that was not made, timed out or never reached a model.
     `plugin_dir`, absolute, is passed to `claude --plugin-dir`, for the skills, agents and hooks
     of that checkout to load in place of the plugin installed, which nothing here reads -- a run
     that loaded both is not told apart. The fixture and the validator stay those of
@@ -834,7 +863,7 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
             shutil.rmtree(tmp, ignore_errors=True)
             shutil.rmtree(stand_in, ignore_errors=True)
             return (f"NOT A MEASUREMENT. The scene `{scene}` could not be set, and the case was "
-                    f"not run: {e}"), [], [], "not run", [], []
+                    f"not run: {e}"), [], [], "not run", [], [], []
     before = git_state(tmp, cwd, beside) if beside else set()
     base = subprocess.run(["git", "-C", str(cwd), "rev-parse", "HEAD"], capture_output=True,
                           text=True).stdout.strip() if beside else ""
@@ -872,9 +901,9 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
         calls += [f"+ gh called, the fake standing in for it: {call}"
                   for call in gh_calls(forge, env)]
         shutil.rmtree(stand_in, ignore_errors=True)
-        return "TIMED OUT before answering", [], [], "not run", calls, []
+        return "TIMED OUT before answering", [], [], "not run", calls, [], []
 
-    texts, skills, bash, used = [], [], [], False
+    texts, skills, bash, used, trace = [], [], [], False, []
     for line in out.splitlines():
         if not line.strip().startswith("{"):
             continue
@@ -891,6 +920,10 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
                     skills.append(str(c.get("input", {}).get("skill", "")).split(":")[-1])
                 if c.get("type") == "tool_use" and c.get("name") == "Bash":
                     bash.append(str(c.get("input", {}).get("command", "")))
+                if c.get("type") == "tool_use":
+                    said = tool_call(c, subagent=bool(ev.get("parent_tool_use_id")))
+                    if said:
+                        trace.append(said)
     written, valid = inspect(fixture, cwd)
     after = git_state(tmp, cwd, beside) if beside else set()
     moved = ([f"- {line}" for line in sorted(before - after)]
@@ -915,7 +948,7 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
     if not texts and not used:
         return ("NOT A MEASUREMENT. This run produced no assistant turn at all -- no text, "
                 "no tool use. The account was out of quota, or the CLI could not start.",
-                [], written, valid, moved, changes)
+                [], written, valid, moved, changes, [])
     # A run that used a tool reached a model, whatever its text says: a `gh` other than the fake,
     # given no account of GitHub's, may answer that it is not logged in.
     if not used and UNUSABLE.search(" ".join(texts)):
@@ -923,9 +956,9 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
                 "quota, or not logged in. It scores as `none` fired and nothing written, which "
                 "is the same shape as a description that stopped working.\n\n"
                 + (texts[-1] if texts else "")), \
-               [], written, valid, moved, changes
+               [], written, valid, moved, changes, []
     return ((texts[-1] if texts else "(no closing text)"), skills, written, valid, moved,
-            changes)
+            changes, trace)
 
 
 def main() -> int:
@@ -1015,7 +1048,9 @@ def main() -> int:
         if not reached[0]:
             print(f"! NOT RUN: the probe before the runs failed: {reached[1]}")
             continue
-        text, skills, written, valid, moved, changes = run_one(
+        # The tool calls come last, from 4.20.0: whatever stands in for `run_one` with the six
+        # values of before is read as before, and prints no block of them.
+        text, skills, written, valid, moved, changes, *traced = run_one(
             fx, c["prompt"], args.timeout, baseline=args.baseline, beside=c["beside"],
             plugin_dir=plugin_dir, scene=c.get("scene"))
         if text.startswith("NOT A MEASUREMENT. The scene"):
@@ -1044,6 +1079,13 @@ def main() -> int:
         if c["beside"] and not timed_out:
             print("files each branch made or moved changes against the main line before the run: "
                   + ("\n  " + "\n  ".join(changes) if changes else "no branch made or moved"))
+        # Last, and after everything a run printed before 4.20.0: the longest block, and the one
+        # a reader looks at for one thing, whether a step's file was read before its first write.
+        if traced and not unusable and not timed_out:
+            calls = traced[0]
+            print("tool calls, in order (Read, Skill, Bash, Write, Edit): "
+                  + ("\n  " + "\n  ".join(f"{n:>3} {call}" for n, call in enumerate(calls, 1))
+                     if calls else "none"))
     return 0
 
 

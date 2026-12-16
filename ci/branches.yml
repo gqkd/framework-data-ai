@@ -54,6 +54,11 @@ permissions:
 
 on:
   pull_request:
+    # `edited` beside the three GitHub runs by default: the check reads the title and the body of
+    # the pull request, and without it a body corrected left a red check red, and a `CHG` cited
+    # after a green one was never read. A change of the base branch is an `edited` too. Every
+    # step runs on each of the four.
+    types: [opened, synchronize, reopened, edited]
   push:
     branches: [main]
 
@@ -246,7 +251,13 @@ jobs:
           # as three numbers, as `validate.rules_hold` reads it; below, `admins` and `deputies`.
           # `product_roles` from 4.16.0, where it is a mapping: who holds `join` by product on what
           # the merge lands comes from the framework (`validate.py --landing`), with the areas.
-          said_pin = read(pin).get("framework_version") if pin else None
+          # The pin as every reader of it reads it (`src/framework_data_ai/pin.py`, 4.20.0): a
+          # string of three numbers and nothing else; a file that is not UTF-8, like one that
+          # does not parse, is no version that reads.
+          try:
+              said_pin = read(pin).get("framework_version") if pin else None
+          except UnicodeError:
+              said_pin = None
           number = (re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", said_pin.strip())
                     if isinstance(said_pin, str) else None)
           roles_on = number is None or tuple(map(int, number.groups())) >= (4, 14, 0)

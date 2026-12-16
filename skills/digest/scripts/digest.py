@@ -455,12 +455,8 @@ def main_line(root: Path, v) -> tuple[str, dict, dict] | None:
         where = B.prefix(root)
     except B.BranchError:
         return None
-    shown = git("show", f"{base}:{where}framework.yaml", cwd=root)
-    try:
-        pinned = (yaml.safe_load(shown.stdout) or {}) if shown.returncode == 0 else {}
-    except yaml.YAMLError:
-        pinned = {}
-    return base, B.work_at(root, base), pinned if isinstance(pinned, dict) else {}
+    # The pin, by the one reader of it (`pin.read`, 4.20.0).
+    return base, B.work_at(root, base), v._pin.read(root, base).project
 
 
 def refuse_without_main_line(root: Path, v) -> None:

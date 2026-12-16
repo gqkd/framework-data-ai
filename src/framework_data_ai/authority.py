@@ -8,14 +8,18 @@ product's file another change's request does not cite does not count, so that a 
 for one product does not invalidate a request of another. This profile runs only with the
 runtime of the version pinned, so it has no version constant.
 """
+from functools import partial
 from pathlib import Path
 import json
 import re
+import sys
 
 import jsonschema
 import yaml
 
-from .artifacts import Artifact, as_list, document_selected, load_scan, locate_sections
+from .artifacts import (Artifact, as_list, document_selected, load_scan, locate_sections,
+                        split_front_matter)
+from .artifacts import unique_pairs as _unique_pairs
 from .branches import DOUBLED, merge_policy, product_folders, product_policy, repository_product
 from .git_snapshot import GitSnapshot, ancestor, commit, relative, MAX_TOTAL, git
 from .memory.models import FRAMEWORK, canonical, digest, validate, _read_contract
@@ -38,18 +42,42 @@ def mapping(data):
     return result
 
 
+# The forges that do not tell the capitals of an address apart: there `Org/Repo` and `org/repo`
+# are one repository. On any other host -- a server of one's own, where the two may be two
+# folders -- an address is compared with its capitals, as before.
+CASELESS_FORGES = frozenset({"github.com", "gitlab.com", "bitbucket.org"})
+
+
+def same_repository(observed, approved) -> bool:
+    """Whether the address the controller observed is the one the policy approves: one
+    repository however its address is written -- with or without `.git` at the end, by any of
+    the three forms `canonical_repo` reads as one, the host in any capitals --, and on the
+    forges of `CASELESS_FORGES` without regard to the capitals of the rest (4.20.0). Compared
+    to the letter up to 4.19.x, a policy that wrote `.git` refused every contribution with the
+    words of a binding outside the policy."""
+    if not (isinstance(observed, str) and isinstance(approved, str)):
+        return False
+    a, b = canonical_repo(observed), canonical_repo(approved)
+    if a.partition("/")[0] in CASELESS_FORGES:
+        a, b = a.casefold(), b.casefold()
+    return a == b
+
+
 def artifact(tree, path):
     text = tree.read(path).decode("utf-8").replace("\r\n", "\n")
+    # The split is the one every reader has (`artifacts.split_front_matter`, 4.20.0); the
+    # mapping is read by the loader that refuses a key written twice, as before.
+    raw, body, error = split_front_matter(text)
+    if error is None:
+        return Artifact(Path(path), path, mapping(raw.encode()), body)
     if text.startswith("---\n"):
-        end = text.find("\n---", 4)
-        if end < 0:
-            raise MemoryInputError("unclosed artifact metadata")
-        meta, body = mapping(text[4:end].encode()), text[end + 4:]
-    elif re.search(r"^schema:", text, re.M):
-        meta, body = mapping(text.encode()), ""
-    else:
-        return None
-    return Artifact(Path(path), path, meta, body)
+        raise MemoryInputError("unclosed artifact metadata")
+    if re.search(r"^schema:", text, re.M):
+        # Up to 4.19.x this profile alone read such a file as a bare YAML artifact, whatever
+        # came before the line; the validator reads it as no artifact (`FM001`). Refused, not
+        # passed over: what was read as a document does not become one nobody reads.
+        raise MemoryInputError("artifact metadata does not open with `schema:`")
+    return None
 
 
 def artifacts(tree, project, policy, registry, *, include_generated=False):
@@ -183,6 +211,20 @@ def runtime(project, requested_pin, framework_root=FRAMEWORK):
     return registry, rules
 
 
+def skill_hash(rules, core):
+    """One hash for a skill whole, read at the pinned commit. From 4.20.0 a long skill is a core,
+    `SKILL.md`, and the files of its steps in `references/` beside it: a rule moved to a step file
+    is still a rule of the skill. The hash covers the core and then every file under that folder,
+    in order of name, each with its path, so that a line moved from one file to the next, or a
+    file renamed, changes it as a byte changed does. A skill with no such file hashes as its
+    core alone, as before."""
+    folder = core.rsplit("/", 1)[0] + "/references/"
+    steps = sorted(path for path in rules.entries if path.startswith(folder))
+    if not steps:
+        return digest(rules.read(core))
+    return digest(canonical([[path, digest(rules.read(path))] for path in (core, *steps)]))
+
+
 def evaluate(control, text, api, *, framework_root=FRAMEWORK):
     report = api.Report({})
     # Explicit strict profile: project/PR severity overrides cannot disable these gates.
@@ -208,7 +250,7 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
         current_policy = json.loads(tip.read(POLICY), object_pairs_hook=unique_pairs)
         if policy != current_policy:
             raise MemoryInputError("selected policy has changed on the approved branch")
-        if docs["repository"] != policy["document_repository"]:
+        if not same_repository(docs["repository"], policy["document_repository"]):
             raise MemoryInputError("document repository differs from the approved policy")
         project = mapping(before.read("framework.yaml"))
         if (project != mapping(tip.read("framework.yaml"))
@@ -218,8 +260,9 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
         pin = rules.revision
         rule_hashes = {p: digest(rules.read(p)) for p in
                        ("FRAMEWORK.md", "references/preamble.md", "references/routing-table.md",
-                        "references/operational-memory.md", "references/contributions.md",
-                        "skills/audit/SKILL.md")}
+                        "references/operational-memory.md", "references/contributions.md")}
+        # The same key as before the skill was divided: its value now covers the step files too.
+        rule_hashes["skills/audit/SKILL.md"] = skill_hash(rules, "skills/audit/SKILL.md")
         rule_hashes["AGENTS.md"] = digest(before.read("AGENTS.md"))
         base_arts, base_blocked = artifacts(before, project, policy, registry)
         head_arts, head_blocked = artifacts(after, project, policy, registry)
@@ -233,7 +276,8 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
         changes = {"documents": before.changed(after)}
         code_set = {}
         for rid, observed in control["repositories"].items():
-            if rid not in policy["repositories"] or observed["repository"] != policy["repositories"][rid]:
+            if rid not in policy["repositories"] or not same_repository(
+                    observed["repository"], policy["repositories"][rid]):
                 raise MemoryInputError("code repository binding is outside the approved policy")
             owner, key = rid.removeprefix("repository:").rsplit(":", 1)
             declarations = index.repositories.get((owner, key), [])
@@ -403,19 +447,23 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
                              *limits])
 
 
-def unique_pairs(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise MemoryInputError("duplicate JSON key")
-        result[key] = value
-    return result
+unique_pairs = partial(_unique_pairs, error=MemoryInputError, said="duplicate JSON key")
+
+
+UNAVAILABLE = ('{"profile":"strict-contribution","gate":"unavailable",'
+               '"authorization":"not-verified","review_required":true}')
 
 
 def main(args, api):
     if (args.emit_index or args.check or args.list_checks or args.stale_days is not None
             or args.changed_files or args.pr_text is not None or not args.trust_input or not args.pr_text_file):
-        raise SystemExit("strict-contribution requires --trust-input and --pr-text-file; no writes or caller path list")
+        # An invocation that is wrong is exit 2 with the JSON every answer of this profile is,
+        # as `references/contributions.md` says; up to 4.19.x it was exit 1, a gate that
+        # failed, with no JSON.
+        print("strict-contribution requires --trust-input and --pr-text-file; no writes or caller path list",
+              file=sys.stderr)
+        print(UNAVAILABLE)
+        return 2
     try:
         control = read_json(args.trust_input)
         if str(args.pr_text_file) == "-":
@@ -425,7 +473,7 @@ def main(args, api):
         result = evaluate(control, text, api)
         validate("contribution-report", result)
     except (OSError, ValueError, TypeError, KeyError, RecursionError, yaml.YAMLError, jsonschema.ValidationError):
-        print('{"profile":"strict-contribution","gate":"unavailable","authorization":"not-verified","review_required":true}')
+        print(UNAVAILABLE)
         return 2
     print(canonical(result).decode(), end="")
     return 0 if result["gate"] == "passed" else 1

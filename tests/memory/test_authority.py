@@ -436,11 +436,95 @@ class ContributionAuthority(unittest.TestCase):
         self.control["framework_commit"] = "a" * 40
         self.assertIn("AUT001", self.codes())
 
+    def test_a_byte_changed_in_a_step_file_of_audit_changes_the_hash_of_its_rules(self):
+        first = self.run_gate()
+        self.assertEqual(first["findings"], [], first)
+        key, core = "skills/audit/SKILL.md", (self.runtime / "skills/audit/SKILL.md").read_bytes()
+        steps = sorted((self.runtime / "skills/audit/references").glob("*.md"))
+        self.assertTrue(steps, "the audit skill has no step file: the test is not running")
+        # The core alone is not what is hashed: a rule moved to a step file stays in the hash.
+        self.assertNotEqual(first["rules"][key], models.digest(core))
+        # A skill with no step file hashes as its core alone.
+        rules = authority.GitSnapshot.open(self.runtime, self.pin)
+        self.assertEqual(authority.skill_hash(rules, "skills/release/SKILL.md"),
+                         models.digest((self.runtime / "skills/release/SKILL.md").read_bytes()))
+        # The same runtime with one byte more in one step file, committed, and the project
+        # pinned to it: every other hash holds, and the skill's does not.
+        other = self.case / "framework"
+        shutil.copytree(self.runtime, other)
+        with (other / steps[-1].relative_to(self.runtime)).open("ab") as stream:
+            stream.write(b"\n")
+        fixture.git(other, "add", "--all")
+        fixture.git(other, "commit", "-m", "One byte in a step file of audit")
+        pin = fixture.git(other, "rev-parse", "HEAD")
+
+        def repin():
+            config = yaml.safe_load((self.docs / "framework.yaml").read_text())
+            config["framework_commit"] = pin
+            (self.docs / "framework.yaml").write_text(yaml.safe_dump(config))
+        self.base_change(repin)
+        self.control["framework_commit"] = pin
+        second = authority.evaluate(self.control, "Implements CHG-001.", v, framework_root=other)
+        models.validate("contribution-report", second)
+        self.assertEqual(second["findings"], [], second)
+        self.assertEqual(set(second["rules"]), set(first["rules"]))
+        self.assertNotEqual(second["rules"][key], first["rules"][key])
+        self.assertEqual({k: h for k, h in second["rules"].items() if k != key},
+                         {k: h for k, h in first["rules"].items() if k != key})
+        # A step file renamed, its bytes as they were, changes it too.
+        fixture.git(other, "mv", steps[-1].relative_to(self.runtime).as_posix(),
+                    "skills/audit/references/zz-renamed.md")
+        fixture.git(other, "commit", "-m", "A step file renamed")
+        renamed = authority.GitSnapshot.open(other, fixture.git(other, "rev-parse", "HEAD"))
+        self.assertNotEqual(authority.skill_hash(renamed, key), second["rules"][key])
+
     def test_duplicate_policy_key_is_refused(self):
         original = (self.docs / authority.POLICY).read_text()
         self.base_change(lambda: (self.docs / authority.POLICY).write_text(
             original[:-1] + ', "document_repository": "forged"}'))
         self.assertIn("AUT001", self.codes())
+
+    # From 4.20.0 an address is one repository however the policy writes it -- `.git` at the
+    # end, the host in capitals --, where up to 4.19.x it was compared to the letter and every
+    # contribution refused. Another repository is still outside the policy, and so is one a
+    # capital of the path apart on a host not known to tell none apart.
+    def rewrite_addresses(self, document, code):
+        def move():
+            self.policy["document_repository"] = document
+            self.policy["repositories"] = {rid: code(url)
+                                           for rid, url in self.policy["repositories"].items()}
+            fixture.write(self.docs, authority.POLICY, json.dumps(self.policy))
+        self.base_change(move)
+
+    def test_an_address_with_git_at_the_end_or_a_host_in_capitals_is_the_same_repository(self):
+        self.rewrite_addresses("synthetic/documents.git",
+                               lambda url: url.removesuffix(".git").replace("example.invalid", "Example.INVALID"))
+        result = self.run_gate()
+        self.assertEqual(result["findings"], [], result)
+        self.assertEqual(result["gate"], "passed")
+
+    def test_a_capital_of_the_path_is_another_repository_on_a_host_of_ones_own(self):
+        self.rewrite_addresses("synthetic/documents",
+                               lambda url: url.replace("/synthetic/", "/Synthetic/"))
+        self.assertIn("AUT001", self.codes())
+
+    def test_another_code_repository_is_still_outside_the_policy(self):
+        self.rewrite_addresses("synthetic/documents",
+                               lambda url: url.replace("/synthetic/", "/elsewhere/"))
+        self.assertIn("AUT001", self.codes())
+
+    def test_another_document_repository_is_still_outside_the_policy(self):
+        self.rewrite_addresses("synthetic/other-documents", lambda url: url)
+        self.assertIn("AUT001", self.codes())
+
+    # A strict profile invoked wrongly answers as for an input that does not read: exit 2, and
+    # the JSON it always prints (4.20.0; exit 1 with none before).
+    def test_a_wrong_invocation_is_exit_2_with_json(self):
+        run = subprocess.run([sys.executable, "-I", "-B", str(self.runtime / "skills/audit/scripts/validate.py"),
+                              "--profile", "strict-contribution", "--emit-index", "--json"],
+                             cwd=self.case, capture_output=True, text=True, timeout=40)
+        self.assertEqual(run.returncode, 2, run.stderr + run.stdout)
+        self.assertEqual(json.loads(run.stdout)["gate"], "unavailable")
 
     # From 4.16.0 the block of a change of `products/<p>/changes/` may sit in
     # `products/<p>/contribution-policy.json`: read with the root's, compared with the approved

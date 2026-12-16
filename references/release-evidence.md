@@ -76,6 +76,9 @@ python3 -I -B /path/to/framework/skills/audit/scripts/validate.py \
   --profile strict-release --trust-input /trusted/release/input.json --json
 ```
 
+It always prints JSON: exit 0 a gate passed, 1 a gate failed, 2 an input that does not read
+or, from the plugin's 4.20.0, an invocation that is wrong (exit 1 with no JSON up to 4.19.x).
+
 `schemas/memory/release-input.v1.json` specifies the caller API. Trusted CI supplies the
 clean framework pin; documentary identity/root/selected commit/approved tip; manifest path;
 requested state; authorized classifications/exclusions; repository identity/root and

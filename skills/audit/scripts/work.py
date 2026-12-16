@@ -239,8 +239,9 @@ S = importlib.import_module(f"{v._CORE_NAME}.strict_yaml")
 TR = importlib.import_module(f"{v._CORE_NAME}.tracker")
 E = v._effects
 SLUG = re.compile(r"^[a-z0-9][a-z0-9-]*$")
-# Git's own words are read below -- a refusal, a lease that failed -- so git speaks one language.
-ENV = {**os.environ, "LC_ALL": "C", "LANG": "C", "GIT_TERMINAL_PROMPT": "0"}
+# Git's own words are read below -- a refusal, a lease that failed -- so git speaks one language:
+# the environment of `branches.git`, written once.
+ENV = B.ENV
 
 
 class _Notes:
@@ -1782,8 +1783,12 @@ def main_roles(p: Project) -> dict:
 
 
 def delegated(p: Project) -> set[str]:
-    """Whoever the delegations the last fetch brought name."""
-    return {c.get("to") for c in p.held(B.DELEGATION_REF).values() if c.get("to")}
+    """Whoever the delegations the last fetch brought name: read by `branches.delegates`, as
+    the validator reads them."""
+    try:
+        return B.delegates(p.root)
+    except B.BranchError as e:
+        v.refuse(str(e))
 
 
 def roles_on(p: Project) -> bool:
@@ -2521,8 +2526,9 @@ def _join_tree(p: Project, branch: str) -> Path:
     return path
 
 
-def _regenerate(root: Path) -> list[str]:
-    """The views regenerated from the tree at `root`, staged: what each of them derives from."""
+def _regenerate(root: Path, then: str = "") -> list[str]:
+    """The views regenerated from the tree at `root`, staged: what each of them derives from.
+    `then`: what the refusal adds where the caller has left something to pick up again."""
     r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root", str(root),
                         "--emit-index", "--json", "--stale-days", "36500"],
                        capture_output=True, text=True)
@@ -2532,7 +2538,7 @@ def _regenerate(root: Path) -> list[str]:
         written = None
     if written is None:
         v.refuse(f"the views could not be regenerated (exit {r.returncode}): "
-                 f"{(r.stderr or '').strip()[-300:]}.")
+                 f"{(r.stderr or '').strip()[-300:]}.{then}")
     for rel in written:
         git(root, "add", "--", rel)
     return written
@@ -3736,12 +3742,15 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
     # by `--finish`.
     in_join: set[str] = set()
     if held:
-        own = held.branch
-        mine = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{own}",
-                   check=False).stdout.strip()
-        in_join = {n for n, _ in _joined(p, own if mine else f"refs/remotes/{p.remote}/{own}")}
-        if not _join_takes(p, who, args, own, own if mine else f"refs/remotes/{p.remote}/{own}",
-                           wanted if named else [], in_join, flag):
+        # The join's branch, and its line as this clone has it -- its own branch where there is
+        # one, the remote's otherwise --, read once for everything below.
+        branch = held.branch
+        remote_branch = f"refs/remotes/{p.remote}/{branch}"
+        local = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}",
+                    check=False).stdout.strip()
+        line = branch if local else remote_branch
+        in_join = {n for n, _ in _joined(p, line)}
+        if not _join_takes(p, who, args, branch, line, wanted if named else [], in_join, flag):
             return 1
     if not _tied(p, r, who, args, wanted, in_join, bool(held), flag):
         return 1
@@ -3763,7 +3772,6 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
         main_arts = main_arts if main_arts is not None else p.view(p.base).arts
         return B.roles_why(widen, main_arts)
     if held:
-        branch = held.branch
         if _join_landed(p, branch):
             v.refuse(f"{branch} is on {p.base} already: `join{flag} --close` releases what it "
                      "landed.")
@@ -3774,8 +3782,6 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
                          f"signs; then `join{flag} --merge` lands it")
             v.refuse(f"{branch} is finished: {then}, `join{flag} --abandon` drops it. A thread "
                      "ready since waits for the next join.")
-        remote_branch = f"refs/remotes/{p.remote}/{branch}"
-        local = git(p.root, "rev-parse", "--verify", "-q", f"refs/heads/{branch}", check=False).stdout.strip()
         if local and git(p.root, "merge-base", "--is-ancestor", remote_branch, local,
                          check=False).returncode:
             v.refuse(f"{branch} here is behind or apart from {p.remote}'s: bring it to the remote's "
@@ -3784,16 +3790,16 @@ def _join_start(p: Project, who: str, args, roles: dict) -> int:
             v.refuse(f"{branch} is open, and merged {', '.join(n for n, _ in _joined(p, remote_branch)) or 'no thread yet'}: "
                      "name the threads to merge in it, as when it was opened -- a thread ready since "
                      f"is not added by itself: `join --who \"{who}\"{flag} <thread> ...`.")
-        merged = {n for n, _ in _joined(p, branch if local else remote_branch)}
+        merged = in_join
         adding = [x for x in wanted if x not in merged]
         codes = _code_gate(p, r, roles, who, args, adding, wanted, True,
-                           _merge_requests(p, branch if local else remote_branch), flag)
+                           _merge_requests(p, line), flag)
         if codes is None:
             return 1
         # From `v.PRODUCT_ROLES_SINCE`: `join` on what the join writes already and on the
         # forecast of the threads it adds, and on `--widen`, before any merge.
         _may_join(p, roles, who, lambda: _summed(
-            _join_areas(p, branch if local else remote_branch, False),
+            _join_areas(p, line, False),
             _forecast(p, r, adding, codes), widened_roles()),
             "Nothing was merged.")
         # From `v.AREA_LOCKS_SINCE`: the locks of what the threads added and `--widen` write that
@@ -7690,19 +7696,8 @@ def cmd_sync(p: Project, args) -> int:
         return 1
 
     # Regenerated from the merged tree, which is what each of them derives from.
-    r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root", str(p.root),
-                        "--emit-index", "--json", "--stale-days", "36500"],
-                       capture_output=True, text=True)
-    try:
-        written = json.loads(r.stdout).get("generated", []) if r.returncode in (0, 1) else None
-    except json.JSONDecodeError:
-        written = None
-    if written is None:
-        v.refuse(f"the views could not be regenerated (exit {r.returncode}): "
-                 f"{(r.stderr or '').strip()[-300:]}. The merge is resolved and not committed: "
-                 "repair what stops the validator, then `sync --continue`.")
-    for rel in written:
-        git(p.root, "add", "--", rel)
+    written = _regenerate(p.root, " The merge is resolved and not committed: repair what stops "
+                                  "the validator, then `sync --continue`.")
     incoming = git(p.root, "rev-parse", "MERGE_HEAD").stdout.strip()
     into = (target.read_text().split() + ["", ""])[1] if target.exists() else p.base
     into = into or p.base
@@ -7764,8 +7759,7 @@ SINCE_HOOKS = (4, 9, 0)
 
 
 def _semver(text: str) -> tuple[int, ...] | None:
-    m = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", str(text or "").strip())
-    return tuple(map(int, m.groups())) if m else None
+    return v._pin.triple(str(text or ""))
 
 
 # The placeholders of the workflows in `ci/`, which a project fills when it copies one.
@@ -7797,11 +7791,7 @@ def pinned(p: Project) -> tuple[str, str]:
                  if not git(p.root, "rev-parse", "--verify", "-q", f"{b}^{{commit}}",
                             check=False).returncode), None)
     if base and B.work_at(p.root, base).get("mode") == "additive":
-        try:
-            data = v.yaml.safe_load(str(B.git(p.root, "show",
-                                              f"{base}:{B.prefix(p.root)}framework.yaml")))
-        except (B.BranchError, v.yaml.YAMLError):
-            data = {}
+        data = v._pin.read(p.root, base).project     # the one reader of the pin (4.20.0)
         where = f"on {base}"
     else:
         data, where = v.load_project(p.root), "in this checkout"

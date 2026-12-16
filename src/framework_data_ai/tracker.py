@@ -59,6 +59,7 @@ from urllib.parse import urlsplit
 
 import yaml
 
+from . import pin as _pin
 from .references import canonical_repo
 
 SINCE = "4.18.0"
@@ -82,16 +83,13 @@ def _git(root: Path, *args: str) -> subprocess.CompletedProcess:
                           encoding="utf-8", errors="replace", timeout=60)
 
 
-def _semver(text) -> tuple[int, int, int] | None:
-    m = re.fullmatch(r"\s*v?(\d+)\.(\d+)\.(\d+)\s*", str(text or ""))
-    return tuple(int(x) for x in m.groups()) if m else None
-
-
 def holds(pin) -> bool:
     """Whether 4.18.0's rules hold for a project pinning `pin`: that version or a later one, or
-    none that reads -- as `validate.rules_hold` answers for every rule."""
-    declared = _semver(pin)
-    return declared is None or declared >= _semver(SINCE)
+    none that reads -- as `validate.rules_hold` answers for every rule, and by the same reading
+    of the value (`pin.triple`, 4.20.0): a `v` in front, which this used to pass over, is no
+    version that reads."""
+    declared = _pin.triple(pin)
+    return declared is None or declared >= _pin.triple(SINCE)
 
 
 def main_ref(root: Path) -> str | None:
@@ -107,10 +105,13 @@ def _prefix(root: Path) -> str:
 
 def at_main(root: Path, rel: str, base: str | None = None) -> dict:
     """`rel` as the main line holds it -- `base`, where the caller names it --, parsed; empty where
-    there is no main line, no such file, or a file that does not parse."""
+    there is no main line, no such file, or a file that does not parse. `framework.yaml` is read
+    by the one reader of the pin (`pin.read`, 4.20.0)."""
     base = base or main_ref(root)
     if base is None:
         return {}
+    if rel == _pin.FILE:
+        return _pin.read(root, base).project
     r = _git(root, "show", f"{base}:{_prefix(root)}{rel}")
     if r.returncode:
         return {}

@@ -1,6 +1,7 @@
 """Opt-in release verification from caller-authenticated inputs. Never merge or deploy."""
 from datetime import datetime
 from pathlib import Path
+import sys
 
 import jsonschema
 import yaml
@@ -205,15 +206,23 @@ def evaluate(control, api, *, framework_root=FRAMEWORK):
                              "no source execution, remote operation, manifest rewrite or lifecycle update was performed"])
 
 
+UNAVAILABLE = '{"profile":"strict-release","gate":"unavailable","supported_state":"not-established"}'
+
+
 def main(args, api):
     if (not args.trust_input or args.pr_text is not None or args.pr_text_file or args.changed_files
             or args.emit_index or args.check or args.list_checks or args.stale_days is not None):
-        raise SystemExit("strict-release requires only --trust-input; no PR context, writes or path list")
+        # Exit 2 with the profile's JSON, as an input that does not read: up to 4.19.x exit 1,
+        # a gate that failed, with no JSON.
+        print("strict-release requires only --trust-input; no PR context, writes or path list",
+              file=sys.stderr)
+        print(UNAVAILABLE)
+        return 2
     try:
         result = evaluate(read_json(args.trust_input), api)
         validate("release-report", result)
     except (OSError, ValueError, TypeError, KeyError, RecursionError, yaml.YAMLError, jsonschema.ValidationError):
-        print('{"profile":"strict-release","gate":"unavailable","supported_state":"not-established"}')
+        print(UNAVAILABLE)
         return 2
     print(canonical(result).decode(), end="")
     return 0 if result["gate"] == "passed" else 1

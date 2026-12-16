@@ -46,6 +46,18 @@ that floor is told so, as a plugin behind is, asked the same way: adopt a recent
 plugin at the tag of the version pinned, a checkout of its own read in place. A pin that does not
 read is not older than anything: the texts read it as the newest.
 
+The pin, read as every other reader reads it (4.20.0). The scripts read `framework_version` with
+YAML and take it for a version where it is a string of three numbers and nothing else
+(`src/framework_data_ai/pin.py`); this hook, on the standard library alone, reads the line. Up to
+4.19.x it took the three numbers a value began with, so that `4.19.0-rc1` was 4.19.0 here and no
+version for the validator, which gave the project every rule while this hook compared it as 4.19.0.
+Now the line has to hold the three numbers and nothing after them but a comment -- between
+quotes or not, with spaces around --, and where the file says the key twice the last line is the
+one read, as YAML reads it. What does not read is no version, and the line on the versions says
+what is written and that it is read so. A line is not YAML: a file that does not parse somewhere
+else stops the scripts and still reads here, and a pin written in a form of YAML that is not this
+line -- the key between quotes, a block scalar, a tag -- reads there and is no version here.
+
 Where the mode is declared and the pin is the version that brought it or later, or none, it runs
 `todo.py --summary` and prints what it says; where that fails it prints one line saying so, and
 where to look, and where the versions cannot be compared it says so in one line and goes on to the
@@ -68,7 +80,11 @@ from pathlib import Path
 
 PLUGIN = "framework-data-ai"
 MODE = re.compile(r"^mode:[ \t]*['\"]?additive['\"]?[ \t]*(?:#.*)?$", re.M)
-PIN = re.compile(r"^framework_version:[ \t]*['\"]?(\d+)\.(\d+)\.(\d+)", re.M)
+# The whole line, as YAML and then `pin.triple` read it (4.20.0): three numbers and nothing else,
+# between quotes of one kind -- spaces or tabs inside them left out, a comment right after them --
+# or bare, where a comment needs a space before it. A tab outside the quotes is not YAML.
+PIN = re.compile(r"^framework_version: +(?:(['\"])[ \t]*(\d+)\.(\d+)\.(\d+)[ \t]*\1 *(?:#.*)?"
+                 r"|(\d+)\.(\d+)\.(\d+)(?: +#.*)? *)\r?$")
 # What makes a `framework.yaml` the framework's: the line `start` always writes, whatever its value.
 MARK = re.compile(r"^framework_version:", re.M)
 RELEASE = re.compile(r"\trefs/tags/v(\d+)\.(\d+)\.(\d+)(?:\^\{\})?$", re.M)
@@ -148,9 +164,28 @@ def read(path: Path) -> str:
         return ""
 
 
+def pin_line(text: str) -> str | None:
+    """The last line of the file that begins with `framework_version:`, which is the one YAML
+    keeps where the key is written twice; None where there is none."""
+    lines = [line for line in text.split("\n") if MARK.match(line)]
+    return lines[-1] if lines else None
+
+
 def version(text: str) -> tuple[int, ...] | None:
-    m = PIN.search(text)
-    return tuple(map(int, m.groups())) if m else None
+    """The version that line pins: three numbers and nothing after them, or None -- no version
+    that reads, as for every other reader of the pin (4.20.0)."""
+    line = pin_line(text)
+    m = PIN.match(line) if line is not None else None
+    return tuple(int(n) for n in m.groups()[1:] if n is not None) if m else None
+
+
+def written(text: str) -> str:
+    """What the line says where it does not read as a version, to be shown: `""` where there is
+    no line, or it reads."""
+    line = pin_line(text)
+    if line is None or PIN.match(line):
+        return ""
+    return line.partition(":")[2].strip()[:40]
 
 
 def shown(v: tuple[int, ...] | None) -> str:
@@ -182,14 +217,15 @@ def main_line(root: Path) -> tuple[str, str, str] | None:
             pinned.stdout.lstrip(chr(0xFEFF)) if pinned.returncode == 0 else "")
 
 
-def project(root: Path) -> tuple[bool, tuple[int, ...] | None, str]:
-    """Whether the project is in the additive mode, the version it pins, and where that was
-    read: as the to-do reads them."""
+def project(root: Path) -> tuple[bool, tuple[int, ...] | None, str, str]:
+    """Whether the project is in the additive mode, the version it pins, where that was read --
+    as the to-do reads them --, and what is written there where it does not read as a version."""
     line = main_line(root)
     if line is not None and MODE.search(line[1]):
-        return True, version(line[2]), f"on {line[0]}"
+        return True, version(line[2]), f"on {line[0]}", written(line[2])
     mode = line is None and bool(MODE.search(read(root / ".framework" / "work.yaml")))
-    return mode, version(read(root / "framework.yaml")), "in this checkout"
+    text = read(root / "framework.yaml")
+    return mode, version(text), "in this checkout", written(text)
 
 
 def plugins_root() -> Path:
@@ -339,9 +375,11 @@ def update_road(kind: str, market: str, here: Path,
             "that folder; then a new session or `/reload-plugins`.")
 
 
-def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str) -> list[str]:
+def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str,
+             said: str = "") -> list[str]:
     """The lines on the three versions; `how` is `ask` at the start of an attended session,
-    `again` when it did not just start, `alone` when nobody attends it."""
+    `again` when it did not just start, `alone` when nobody attends it; `said`, what the
+    project's `framework_version` holds where it does not read as a version."""
     try:
         meta = json.loads((here / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
         mine = version("framework_version: " + str(meta.get("version", "")))
@@ -352,6 +390,12 @@ def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str) -> l
     release = (shown(latest) + (f" ({note})" if note else "")) if latest else f"unknown ({note})"
     out = [f"{PLUGIN}: this plugin is {shown(mine)}; the latest release is {release}; the "
            f"project pins {shown(pin) if pin else 'no version that reads'} {where}."]
+    if said and not pin:
+        # 4.20.0: three numbers and nothing after them, as the validator reads it. Up to 4.19.x
+        # this hook read `4.19.0-rc1` as 4.19.0 and compared it; the scripts gave it every rule.
+        out[0] += (f" Its `framework_version` says `{said}`, which is not three numbers "
+                   "separated by dots and nothing else: it is read as no version, so every rule "
+                   "of this plugin holds for the project, as for the validator (`FW004`).")
     behind_pin = bool(mine and pin and mine < pin)
     behind = bool(mine and latest and mine < latest)
     floor = floor_of(mine)
@@ -419,7 +463,7 @@ def main() -> int:
         root = documentation(start)
         if root is None:
             return 0
-        mode, pin, where = project(root)
+        mode, pin, where, said = project(root)
         here = Path(__file__).resolve().parents[1]
     except Exception:
         return 0
@@ -427,7 +471,7 @@ def main() -> int:
     try:
         how = ("alone" if os.environ.get(ALONE[0]) == ALONE[1] else
                "again" if source in AGAIN else "ask")
-        print("\n".join(versions(here, pin, where, how)))
+        print("\n".join(versions(here, pin, where, how, said)))
     except Exception as e:
         print(f"{PLUGIN}: the plugin's version could not be compared here: "
               f"{type(e).__name__}: {e}"[:300])
