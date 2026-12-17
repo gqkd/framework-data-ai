@@ -121,8 +121,13 @@ What the commits and the registers say is never asked. Ask, in one message:
    one, and otherwise the cell is empty; nothing is refused for it. Who answers for the agreed
    delivery is `release.owner`, asked with the date.
 
-The agreed delivery date is asked at the first run and when the release changes. If it was
-promised to a customer, it is a commitment: name the `CMT` in `release.commitment` and say
+The agreed delivery date is asked at the first run and when the release changes; `release.start`
+does not change with the release: it is the first day of the hours. From 4.21.0 pinned, or no
+version that reads, the first day of the project, `project.start`, is asked once -- at the first
+run, or where `--inventory` gives `project_start` -- and never guessed from `release.start`,
+which is later where the digest came to a project already under way: the plan sends it to the
+tracker as `projectStart`, and sends none until it is written. If the delivery date was promised
+to a customer, it is a commitment: name the `CMT` in `release.commitment` and say
 whether the register's wording carries the same date.
 
 Never ask which items were worked on, closed or opened.

@@ -47,6 +47,8 @@ waits:
 milestones:
   - {name: Demo, date: 2026-12-15}
 """
+# With the first day of the project, asked once (4.21.0).
+DATED = STATE.replace("product: atlas\n", "product: atlas\nproject: {start: 2026-09-01}\n")
 
 
 def git(cwd: Path, *args: str) -> str:
@@ -179,6 +181,158 @@ class DigestTracker(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
         self.assertIn("FRAMEWORK_TRACKER_KEY is not set", r.stderr)
         self.assertEqual(self.calls(), [])
+
+    # ── the first day of the project (4.21.0) ──────────────────────────────
+
+    def dated(self, text: str | None = None) -> None:
+        """The state file with the first day of the project, `project.start`, committed."""
+        store = self.docs / "_meta" / "digest"
+        (store / "state-atlas.yaml").write_text(text or DATED, encoding="utf-8")
+        commit(store, "the first day of the project")
+
+    def test_the_plan_carries_the_project_start_from_its_version(self):
+        self.dated()
+        r = self.run_digest("--plan-json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("projectStart", json.loads(r.stdout), "below 4.21.0, the plan of before")
+        self.pin("4.21.0")
+        r = self.run_digest("--plan-json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        plan = json.loads(r.stdout)
+        # `project.start`: not `release.start`, not the delivery, not a day of work.
+        self.assertEqual(plan["projectStart"], "2026-09-01")
+        self.assertLessEqual(set(plan) | {"boardId"}, fake_tracker.TOOLS["sync_framework_plan"])
+        r = self.run_digest("--plan-send")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        sent = [c for c in self.calls() if c["tool"] == "sync_framework_plan"]
+        self.assertEqual(len(sent), 1, r.stderr)
+        self.assertFalse(sent[0]["error"], r.stderr)
+        self.assertEqual(sent[0]["arguments"]["projectStart"], "2026-09-01")
+        self.assertIn("tracker: sync_framework_plan sent\n", r.stderr)
+        # Where the state file is not on the machine, nothing to say of it.
+        (self.docs / "_meta" / "digest" / "state-atlas.yaml").unlink()
+        r = self.run_digest("--plan-json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("projectStart", json.loads(r.stdout))
+
+    def test_without_the_project_start_none_is_sent_and_the_inventory_asks_it(self):
+        # `release.start` is the first day of the hours, later than the project's where the
+        # digest came to a project under way: never sent in its place.
+        r = self.run_digest("--inventory", "--date", "2026-12-14")
+        self.assertNotIn("project_start", yaml.safe_load(r.stdout) or {}, "below 4.21.0")
+        self.pin("4.21.0")
+        r = self.run_digest("--plan-json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotIn("projectStart", json.loads(r.stdout))
+        r = self.run_digest("--inventory", "--date", "2026-12-14")
+        self.assertIn("to ask once", (yaml.safe_load(r.stdout) or {}).get("project_start", ""),
+                      r.stdout + r.stderr)
+        self.dated()
+        r = self.run_digest("--inventory", "--date", "2026-12-14")
+        self.assertNotIn("project_start", yaml.safe_load(r.stdout) or {}, r.stdout + r.stderr)
+
+    def test_a_tracker_that_does_not_take_the_project_start_gets_the_plan_without(self):
+        self.pin("4.21.0")
+        self.dated()
+        known = fake_tracker.TOOLS["sync_framework_plan"]
+        fake_tracker.TOOLS["sync_framework_plan"] = known - {"projectStart"}
+        try:
+            r = self.run_digest("--plan-send")
+        finally:
+            fake_tracker.TOOLS["sync_framework_plan"] = known
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        sent = [c for c in self.calls() if c["tool"] == "sync_framework_plan"]
+        self.assertEqual(len(sent), 2, r.stderr)
+        self.assertTrue(sent[0]["error"])
+        self.assertIn("projectStart", sent[0]["arguments"])
+        self.assertFalse(sent[1]["error"], r.stderr)
+        self.assertNotIn("projectStart", sent[1]["arguments"])
+        self.assertEqual({k: v for k, v in sent[0]["arguments"].items() if k != "projectStart"},
+                         sent[1]["arguments"])
+        self.assertIn("tracker: sync_framework_plan sent without projectStart: the tracker "
+                      "refused the plan with it", r.stderr)
+        # One line: the refusal of the first is not a "not sent" for the person to report.
+        self.assertNotIn("not sent", r.stderr)
+
+    def broken(self, how: str, only_dated: bool = True) -> subprocess.CompletedProcess:
+        """`--plan-send` against a tracker that breaks on the plan as `how` says, on the dated one
+        alone or on every one."""
+        fake_tracker.BROKEN["sync_framework_plan"] = how
+        if only_dated:
+            fake_tracker.BROKEN_WITH.add("projectStart")
+        try:
+            return self.run_digest("--plan-send")
+        finally:
+            fake_tracker.BROKEN.clear()
+            fake_tracker.BROKEN_WITH.clear()
+
+    def test_a_tracker_that_breaks_gets_no_second_plan(self):
+        # No answer, or a failure of the server's, may come after the plan arrived: not again.
+        self.pin("4.21.0")
+        self.dated()
+        for how, said in (("503", "not sent: HTTP 503"), ("drop", "not sent: no answer")):
+            with self.subTest(how=how):
+                self.log.write_text("", encoding="utf-8")
+                r = self.broken(how)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                sent = [c for c in self.calls() if c["tool"] == "sync_framework_plan"]
+                self.assertEqual(len(sent), 1, r.stderr)
+                self.assertIn("projectStart", sent[0]["arguments"])
+                self.assertIn(f"tracker: sync_framework_plan {said}", r.stderr)
+
+    def test_every_refusal_the_tracker_answers_gets_the_plan_without(self):
+        self.pin("4.21.0")
+        self.dated()
+        for how in ("400", "rpc"):
+            with self.subTest(how=how):
+                self.log.write_text("", encoding="utf-8")
+                r = self.broken(how)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+                sent = [c for c in self.calls() if c["tool"] == "sync_framework_plan"]
+                self.assertEqual([("projectStart" in c["arguments"], c["error"]) for c in sent],
+                                 [(True, True), (False, False)], r.stderr)
+                self.assertIn("sync_framework_plan sent without projectStart", r.stderr)
+                self.assertNotIn("not sent", r.stderr)
+
+    def test_the_second_refusal_is_said(self):
+        self.pin("4.21.0")
+        self.dated()
+        r = self.broken("rpc", only_dated=False)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        sent = [c for c in self.calls() if c["tool"] == "sync_framework_plan"]
+        self.assertEqual([("projectStart" in c["arguments"], c["error"]) for c in sent],
+                         [(True, True), (False, True)], r.stderr)
+        self.assertEqual(r.stderr.count("tracker: sync_framework_plan not sent: Invalid params"),
+                         1, r.stderr)
+        self.assertNotIn("sent without projectStart", r.stderr)
+
+    def test_a_project_with_no_version_that_reads_sends_the_date(self):
+        self.pin("4.21.0")
+        self.dated()
+        (self.docs / "framework.yaml").write_text("# no version written\n", encoding="utf-8")
+        commit(self.docs, "no version")
+        git(self.docs, "push", "-q", "origin", "HEAD:main")
+        git(self.docs, "fetch", "-q", "origin")
+        r = self.run_digest("--plan-json")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertEqual(json.loads(r.stdout).get("projectStart"), "2026-09-01")
+
+    def test_the_project_start_is_checked(self):
+        self.pin("4.21.0")
+        # A valid one passes `--check` as a key of the state file.
+        self.dated()
+        r = self.run_digest("--check", "--date", "2026-12-14")
+        self.assertNotIn("project", r.stdout + r.stderr)
+        later = STATE.replace("product: atlas\n", "product: atlas\nproject: {start: 2026-12-01}\n")
+        self.dated(later)
+        r = self.run_digest("--check", "--date", "2026-12-14")
+        self.assertIn("`project.start` is 2026-12-01, after `release.start` 2026-11-02",
+                      r.stdout + r.stderr)
+        self.dated(STATE.replace("product: atlas\n", "product: atlas\nproject: {start: soon}\n"))
+        r = self.run_digest("--check", "--date", "2026-12-14")
+        self.assertIn("`project` holds `start` alone", r.stdout + r.stderr)
+        r = self.run_digest("--plan-json")
+        self.assertNotIn("projectStart", json.loads(r.stdout))
 
     # ── the waits ──────────────────────────────────────────────────────────
 

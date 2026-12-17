@@ -33930,7 +33930,8 @@ def _tracker_texts():
             "**The commands call it, not the model.**", "**It never changes a command's outcome.**",
             "| `framework_thread_taken` |", "| `framework_join` |", "`mine: true`",
             "| `sync_framework_plan` |", "| `sync_framework_waits` |", "| `sync_questionnaires` |",
-            "the hours somebody worked, day by day", "leaves by its id\n  alone",
+            "**The first day of the project (4.21.0).**", "sync_framework_plan sent without "
+            "projectStart", "the hours somebody worked, day by day", "leaves by its id\n  alone",
             "`sandbox.network.allowedDomains`", "The framework does not write the person's settings"),
         "references/preamble.md": (
             "**The tracker is told by the commands, not by you.**",
@@ -34532,7 +34533,9 @@ def _adoption_lists_the_orphaned_annotation():
     mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_the_orphan")
     if mig.semver(REGISTRY["version"]) < mig.semver(v.RESERVED_WORDS_SINCE):
         return []
-    previous = _previous_version()
+    # The move crosses the version that retired the finding: from the one before it, which stops
+    # being the previous one the first time a version ships on top of it.
+    previous = _previous_version(v.RESERVED_WORDS_SINCE)
     if previous is None:
         return ["no earlier version in the registry's history: the move cannot be built"]
     if subprocess.run(["git", "-C", str(ROOT), "status", "--porcelain"],

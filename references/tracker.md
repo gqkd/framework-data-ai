@@ -63,6 +63,21 @@ tracker`, which says it. The exit status is the command's own. Every call can be
 puts a board that missed a call back in step -- but for a join whose `landed` was lost, which a
 lead of the board approves by hand.
 
+**The first day of the project (4.21.0).** From 4.21.0 pinned, or no version that reads, the plan
+carries `projectStart`, `YYYY-MM-DD`, the first day of the project: `project.start` of the
+product's state file, asked once and moved by no release; with several products, each board its
+own. It is never guessed from `release.start`, the first day whose hours the digest counts, later
+than the project's where the digest came to a project already under way. A machine without the
+state file, a state file without `project.start` -- `--inventory` says it is to ask --, and the
+plans of the root's and the platform's threads leave it out, and the board chooses its own first
+day. A tracker that does not know an argument refuses the
+whole call, so a tracker that does not take `projectStart` yet would lose the plan: one that
+refuses the plan with it, answering -- an error of the protocol, `isError`, an HTTP 4xx --, gets it
+once more without, and the one line is `sync_framework_plan sent without projectStart`, not a
+"not sent". After no answer, or a failure of the server's (5xx), it is not sent again: the first
+may have arrived. What a tracker does with a plan without `projectStart` is its own; the next
+plan sent with it says the date again.
+
 ## The tools, when, and who sends them
 
 | Tool | Arguments | When | Sent by |
@@ -73,7 +88,7 @@ lead of the board approves by hand.
 | `framework_pending_reservations` | `repo`, `mine: true` | at the start of `contribute`: the reservations the board asked for the person whose key it is | `work.py tracker pending` |
 | `framework_reservation_result` | `boardId`, `thread`, `ok`, `branch` or `error` | one of them done or refused | `work.py tracker reserved`, by `contribute` |
 | `framework_join` | `join`, `repo`, `state`, `threads`, `who` | a join opened (`open`), its review starting (`review`), landed (`landed`), abandoned (`abandoned`); the threads it merged, the parking branches left out | `work.py join`, `join --from` (`open`); `join --drop` (the join left `abandoned`, its resume `open`); `join --merge` and `join --close` (`landed`, once the main line holds the join, whatever the step said after); `join --abandon`; `work.py tracker join-review`, by `contribute` |
-| `sync_framework_plan` | `boardId`, the plan | after a join landed, and at the start of `contribute` | `digest.py --plan-send` |
+| `sync_framework_plan` | `boardId`, the plan; from 4.21.0 pinned, or no version that reads, `projectStart` | after a join landed, and at the start of `contribute` | `digest.py --plan-send` |
 | `sync_framework_waits` | `boardId`, `waits` | a wait written, changed or resolved: the whole list, the resolved ones too | `digest.py` |
 | `sync_questionnaires` | `boardId`, `questionnaires` | a round of questions published, followed, summed up, its answers closed | `consult.py` |
 
@@ -100,7 +115,8 @@ lead of the board approves by hand.
 ## What leaves, and what never does
 
 - **Leaves**: the threads, who holds them and their branches, the elements by their id and their
-  title, the to-do, the estimates and the milestones, the joins, the waits -- what is waited, of
+  title, the to-do, the estimates and the milestones, the first day of the project, the joins,
+  the waits -- what is waited, of
   whom, since when and until when, what it blocks or slows -- and the state of the
   questionnaires.
 - **Never leaves**: the hours somebody worked, day by day; the person's key; anything else of the

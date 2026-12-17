@@ -29,7 +29,9 @@ its plan with `--plan-send`, which `contribute` runs at its start and after a jo
 `--plan-json` prints that plan and writes nothing, the store not even brought up to date: the
 threads to take and those open, the activities in order with the estimate of their size, the
 milestones, the entries out of the threads with what they wait for, the arcs between them, and
-the roadmap's increments by stage. The threads of no product -- those of the root's register and
+the roadmap's increments by stage; from 4.21.0 pinned, or no version that reads, also
+`projectStart`, `project.start`, asked once, which a tracker that refuses it receives once more
+without (`references/tracker.md`). The threads of no product -- those of the root's register and
 of the platform's, named `radice-` and `platform-` by the to-do -- have their own plan, for a board
 that follows `radice` or `platform` as its product: `--product radice` or `--product platform`
 gives the threads, those open, what waits and the arcs, with no estimate, milestone or roadmap.

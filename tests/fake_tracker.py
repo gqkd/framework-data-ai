@@ -30,8 +30,9 @@ TOOLS = {
     "framework_pending_reservations": {"repo", "mine"},
     "framework_reservation_result": {"boardId", "thread", "ok", "branch", "error"},
     "framework_join": {"join", "repo", "state", "threads", "who"},
-    "sync_framework_plan": {"boardId", "generatedAt", "base", "people", "threads", "open", "rows",
-                            "activities", "milestones", "edges", "functional", "waiting"},
+    "sync_framework_plan": {"boardId", "generatedAt", "base", "projectStart", "people", "threads",
+                            "open", "rows", "activities", "milestones", "edges", "functional",
+                            "waiting"},
     "sync_framework_waits": {"boardId", "generatedAt", "waits"},
     "sync_questionnaires": {"boardId", "questionnaires"},
 }
@@ -45,6 +46,12 @@ REQUIRED = {
     "sync_framework_waits": {"boardId", "waits"},
     "sync_questionnaires": {"boardId", "questionnaires"},
 }
+# The tools the server receives, records and then fails on, tool -> how: "503" and "400", that
+# HTTP status for the whole batch; "drop", the connection closed with no answer; "rpc", an error
+# of the protocol for the call alone. With `BROKEN_WITH` not empty, only the calls whose arguments
+# hold one of its names break. A test sets them and puts them back.
+BROKEN: dict = {}
+BROKEN_WITH: set = set()
 LEAD_ONLY = {"sync_framework_plan", "sync_framework_waits", "sync_questionnaires",
              "framework_join"}
 
@@ -113,13 +120,29 @@ def handler_for(state: State):
                 return
             body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)))
             batch = body if isinstance(body, list) else [body]
-            out = []
+            out, hows = [], []
             for msg in batch:
                 p = msg.get("params") or {}
                 name, args = p.get("name"), p.get("arguments") or {}
+                how = BROKEN.get(name) if not BROKEN_WITH or BROKEN_WITH & set(args) else None
+                hows.append(how)
+                if how == "rpc":
+                    state.record({"tool": name, "arguments": args, "error": True})
+                    out.append({"jsonrpc": "2.0", "id": msg.get("id"),
+                                "error": {"code": -32602, "message": "Invalid params"}})
+                    continue
                 res = answer(state, name, args)
-                state.record({"tool": name, "arguments": args, "error": bool(res.get("isError"))})
+                state.record({"tool": name, "arguments": args,
+                              "error": bool(res.get("isError")) or how is not None})
                 out.append({"jsonrpc": "2.0", "id": msg.get("id"), "result": res})
+            whole = next((h for h in hows if h in ("503", "400", "drop")), None)
+            if whole == "drop":
+                self.close_connection = True
+                return
+            if whole:
+                self.send_response(int(whole))
+                self.end_headers()
+                return
             data = json.dumps(out if isinstance(body, list) else out[0]).encode("utf-8")
             self.send_response(200)
             self.send_header("Content-Type", "application/json")

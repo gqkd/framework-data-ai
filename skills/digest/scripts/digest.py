@@ -99,7 +99,10 @@ write one wait in the state file and resolve one, its comments kept, then commit
 push it; where the main line declares a tracker (`src/framework_data_ai/tracker.py`), the waits
 go to the product's board after them, after a run that writes the workbook, and with
 `--waits-send`. `--plan-json` prints the plan the board draws and writes nothing; `--plan-send`
-sends it. An item excluded goes with its identifier alone, and a wait on one is not sent.
+sends it. An item excluded goes with its identifier alone, and a wait on one is not sent. From
+4.21.0 pinned, or no version that reads (`PROJECT_START_SINCE`), the plan carries `projectStart`,
+`project.start` of the state file, asked once (`--inventory` says it is missing); a tracker that
+refuses it gets the plan once more without, in one line.
 
 Exit codes: 0 done, 1 refused, 2 cannot run, 3 written and committed but not pushed.
 Needs PyYAML, jsonschema (the registers are read through the validator), XlsxWriter and `git`;
@@ -169,6 +172,14 @@ FROM_MAIN_SINCE = "4.12.0"
 # may have been written in another clone, every run that reads the store for a digest first
 # brings it up to date from its remote (`refresh_store`), with or without a mention.
 BY_FOLDER_SINCE = "4.12.0"
+# From 4.21.0 pinned, or no version that reads: the plan sent to the tracker carries
+# `projectStart`, the first day of the project -- `project.start` of the state file, asked once,
+# which a new release does not move; never `release.start`, the first day whose hours the digest
+# counts, later than the project's where the digest came to a project already under way. Without
+# it nothing is sent, and the board chooses its own first day; `--inventory` says it is to ask.
+# Below, the plan of before. A tracker that does not take the field refuses the whole plan, so one
+# that refuses it, answering, gets it once more without (`plan_send`).
+PROJECT_START_SINCE = "4.21.0"
 
 THEMES = {"architettura": "Architettura", "sviluppo": "Sviluppo", "deploy": "Deploy"}
 # What a snapshot written before 4.2.0 calls a theme, read as what it is called now.
@@ -201,9 +212,14 @@ STATES = {
     "evaluation-report": {"active": "closed"},
 }
 
-STATE_KEYS = {"format", "product", "release", "items", "order", "days", "waits", "plan",
-              "milestones", "gantt"}
+STATE_KEYS = {"format", "product", "project", "release", "items", "order", "days", "waits",
+              "plan", "milestones", "gantt"}
 RELEASE_KEYS = {"name", "delivery", "start", "commitment", "owner"}
+# `project.start` (4.21.0): the first day of the project, asked once and no later than
+# `release.start`, the first day whose hours the digest counts -- the same day where the hours
+# were rebuilt from the project's start; earlier where the digest came to a project already under
+# way, whose days between have no hours, and need none. Read for the plan's `projectStart` alone.
+PROJECT_KEYS = {"start"}
 ITEM_KEYS = {"title", "what", "theme", "scope", "size", "seen", "closed_on", "out_reason",
              "hours_before", "excluded", "split_into", "gone", "owner"}
 WAIT_KEYS = {"what", "owner", "asked", "needed_by", "without", "missing", "blocks", "slows",
@@ -803,6 +819,8 @@ class Context:
     refreshed: dict | None = None        # whether the store was brought up to date, and why not
     joins_by_area: bool = False          # the main line pins `AREA_LOCKS_SINCE`: several joins
     wait_ref: bool = False               # the project pins `WAIT_REF_SINCE`: a wait may hold `ref`
+    project_start: bool = False          # the project pins `PROJECT_START_SINCE`: the plan carries
+                                         # `projectStart`
 
 
 def prepare(root: Path, product: str | None, when: date, baseline: bool,
@@ -851,6 +869,7 @@ def prepare(root: Path, product: str | None, when: date, baseline: bool,
                   baseline, notes=disagree)
     ctx.refreshed = refreshed
     ctx.wait_ref = v.rules_hold(pinned, v.WAIT_REF_SINCE)
+    ctx.project_start = v.rules_hold(pinned, PROJECT_START_SINCE)
     if from_main:
         ctx.base = line[0]
         ctx.people = v._branches.names(line[1].get("people"))
@@ -986,6 +1005,15 @@ def check(ctx: Context) -> list[str]:
         P.append("`release.start` is the first day of the project, YYYY-MM-DD")
     elif start >= when:
         P.append(f"`release.start` is {start}: the project starts before the digest's date")
+    project = state.get("project")
+    if project is not None:
+        first = as_date(project.get("start")) if isinstance(project, dict) else None
+        if not isinstance(project, dict) or set(project) - PROJECT_KEYS or first is None:
+            P.append("`project` holds `start` alone, the first day of the project, YYYY-MM-DD, "
+                     "where it came before `release.start`")
+        elif start is not None and first > start:
+            P.append(f"`project.start` is {first}, after `release.start` {start}: the project "
+                     "starts no later than the first day the digest counts; leave it out")
     rel = str(release.get("name", ""))
     gantt = state.get("gantt")
     if gantt is not None and not isinstance(gantt, dict):
@@ -2609,6 +2637,12 @@ def inventory(ctx: Context) -> dict:
            "state_format": state.get("format"),
            "previous": ({"digest": ctx.prev.name, "date": ctx.prev.date.isoformat()}
                         if ctx.prev else None)}
+    project = state.get("project")
+    if ctx.project_start and not (isinstance(project, dict) and as_date(project.get("start"))):
+        # Asked once: until it is written the plan sends no first day (4.21.0).
+        out["project_start"] = ("to ask once: the first day of the project, `project.start`, no "
+                                "later than `release.start`; until it is written the plan the "
+                                "tracker receives has no `projectStart`")
     days = dated(state.get("days"))
     if ctx.prev:
         lo, d, need = ctx.prev.date, ctx.prev.date, []
@@ -3185,7 +3219,8 @@ def todo_of(root: Path) -> tuple[dict | None, str | None]:
 def plan(ctx: Context, todo: dict | None) -> dict:
     """The plan of the product in the tracker's format (`references/tracker.md`): the threads to
     take and those open, the activities in order with their estimate, the milestones, what
-    waits and why, the arcs between them, and the roadmap's increments by stage."""
+    waits and why, the arcs between them, and the roadmap's increments by stage; from 4.21.0
+    pinned, or no version that reads, the first day of the project."""
     v = load_validator()
     product = ctx.product
     prefix = f"{product}-"
@@ -3384,7 +3419,14 @@ def plan(ctx: Context, todo: dict | None) -> dict:
             milestones.append({"name": str(m["name"]), "date": _iso(as_date(m["date"])),
                                **({"owner": str(m["owner"])} if m.get("owner") else {})})
 
+    # The first day of the project, `project.start`, where the state file says it as a date: the
+    # first day the board lets one choose. Never sent where it does not, and never guessed from
+    # `release.start`, which may be later.
+    project = (ctx.state or {}).get("project")
+    start = as_date(project.get("start")) if ctx.project_start and isinstance(project, dict) \
+        else None
     out = {"generatedAt": instant(ctx), "base": (todo or {}).get("base") or ctx.base,
+           **({"projectStart": start.isoformat()} if start else {}),
            "people": sorted(people), "threads": threads, "open": open_,
            "activities": activities, "milestones": milestones, "edges": kept,
            "waiting": waiting}
@@ -3590,7 +3632,26 @@ def plan_send(ctx: Context, todo: dict | None) -> None:
                   "sent without it, it would take the board's titles and estimates away; a lead "
                   "with the digest's store sends it")
             return
-        _report(t.send([("sync_framework_plan", plan(ctx, todo))], ctx.product))
+        payload = plan(ctx, todo)
+        dated = "projectStart" in payload
+        out = t.send([("sync_framework_plan", payload)], ctx.product, tell=not dated)
+        if dated:
+            if out and not out[0]["ok"] and out[0].get("answered"):
+                # A tracker that does not take `projectStart` yet refuses the whole plan: sent
+                # once more without it, so the board keeps its plan, and said in one line. Only
+                # on a refusal the tracker answered: after no answer the first may have arrived.
+                refused = out[0]["error"]
+                out = t.send([("sync_framework_plan",
+                               {k: x for k, x in payload.items() if k != "projectStart"})],
+                             ctx.product, tell=False)
+                if out and out[0]["ok"]:
+                    t.say("sync_framework_plan sent without projectStart: the tracker refused "
+                          f"the plan with it ({refused})")
+                else:
+                    t.tell(out)
+            else:
+                t.tell(out)
+        _report(out)
     except Exception as e:  # noqa: BLE001 -- the tracker never changes the digest's outcome
         print(f"tracker: not sent ({type(e).__name__}: {e})", file=sys.stderr)
 

@@ -18,7 +18,11 @@
    history, need `scope: out` and nothing else: propose that for all of them in one line and
    write it on one yes. Every item closed inside the release needs its size, its closing date
    and its hours, as `hours_before`; ask for them, all in one table.
-4. **The release**: its name, the agreed delivery date and the first day of the project.
+4. **The release**: its name, the agreed delivery date and the first day of the project,
+   `release.start`, from which the hours are rebuilt. From 4.21.0 pinned, or no version that
+   reads, the first day of the project is also written as `project.start`: the same day, or an
+   earlier one where the hours are rebuilt from a later day, with no hours for the days between.
+   The plan the tracker receives starts the board there.
 5. **The days before the baseline**, from the first day of the project: each one rebuilt in
    bulk, the hours on the product by theme and out of the perimeter, the hours outside it by
    category. A working day nobody worked is declared empty; a Saturday or a Sunday only when

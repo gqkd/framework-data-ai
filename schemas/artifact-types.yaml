@@ -4499,7 +4499,54 @@
 # and no end as running, with the line that, where nobody waits on it, it is owed again. `AG002`
 # reads the disk, not git: a path present but ignored is said in CI alone. A root `regole/` that
 # held typed documents takes them out of the documents from 4.20.0 pinned, each then an `AG002`.
-version: "4.20.0"
+#
+# 4.20.0 -> 4.21.0. The first day of the project in the plan the tracker receives. A board that lets
+# one choose a period from a day to another wants its first day, the day the project started, and
+# the framework is where that date is written. From 4.21.0 pinned, or no version that reads
+# (`PROJECT_START_SINCE` in `digest.py`), the plan `digest.py --plan-send` sends, and `--plan-json`
+# prints, carries `projectStart`, `YYYY-MM-DD`, beside `generatedAt` and `base`: `project.start` of
+# the product's state file, a key of its own, `project: {start: YYYY-MM-DD}`, asked once and moved
+# by no release; each product's board the date of its own state file. It is never guessed from
+# `release.start`, the first day whose hours the digest counts: a digest that came to a project
+# already under way started its days later than the project, and moving `release.start` back
+# would ask the hours of every day between. `project.start` is no later than `release.start`, and
+# `--check` refuses one that is not a date or comes after; `--inventory` gives `project_start`
+# while it is to ask, and the skill asks it once, at the first run too. Without it -- or without
+# the state file on the machine, and in the plans of the root's and the platform's threads -- the
+# plan has no `projectStart`, and the board chooses its own first day. A tracker refuses an
+# argument it does not know, and with it the whole plan: one that refuses the plan carrying
+# `projectStart`, answering -- an error of the protocol, `isError`, an HTTP 4xx --, gets it once more
+# without, and the one line is `tracker: sync_framework_plan sent without projectStart: ...`, a plan
+# sent, not a "not sent" to report; after no answer, or a failure of the server (5xx), nothing is
+# sent again, since the first may have arrived. `Tracker.send` takes `tell`, true by default, and
+# says the lines of the calls sent through `Tracker.tell`; an outcome not sent says whether the
+# server `answered`. `references/workstation.md` no longer gives a version number to the script
+# that will launch the critic outside Claude Code. A check of the selfcheck that crosses the
+# version which retired a finding builds its project at the version before that one, and no longer
+# at the version before the current: after 4.20.0 the two differ.
+#
+# THE LEVEL. MINOR. A field more in what is sent, from 4.21.0 pinned or no version that reads, and
+# a key more in the digest's state file; the validator, the registers and every output but the plan
+# and the inventory are as they were.
+#
+# ADOPTION: each person who runs the digest updates the plugin first: a digest before 4.21.0
+# refuses a state file holding `project`, as an unknown key, and the start of a session already says
+# a plugin older than the pin. The project adopts 4.21.0 once its tracker takes `projectStart` in
+# `sync_framework_plan`; until then a project that pins 4.21.0, or no version that reads -- which
+# follows the plugin --, sends each plan twice once `project.start` is written, the second without
+# the date. At the first digest after the adoption the skill asks each product's first day once.
+# `migrate.py --root <project>` and `--adopt`, in the additive mode on the branch of a join; nothing
+# in the documents to correct. Copies of `ci/` move their `ref:` or sha to `v4.21.0`.
+#
+# WHAT IT COSTS. A tracker that never takes `projectStart` receives two calls for every plan that
+# carries it, the first refused.
+#
+# KNOWN ISSUES, rare and undone by the next run. A tracker that refuses the dated plan for another
+# reason it answers -- not a lead of the board any more, a key revoked, a refusal that passes --
+# receives it once more: refused again, the line says the second refusal; accepted, the line blames
+# the date, and that plan goes without it. What a tracker does with a plan without the date is its
+# own; the next plan says it again.
+version: "4.21.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

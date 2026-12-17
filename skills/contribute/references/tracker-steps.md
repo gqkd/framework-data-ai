@@ -35,7 +35,9 @@ python3 "$F/../../digest/scripts/digest.py" --root <documentation> --product <p>
 - **A join**: `tracker join-review` before the reviser is launched on it (*The join*).
 
 Every line beginning `tracker:` is the tracker's, on stderr: one that says something was not sent,
-or could not be asked, is said to the person in a line of the answer, and the work goes on -- the
+or could not be asked, is said to the person in a line of the answer, and the work goes on --
+`sync_framework_plan sent without projectStart` is a plan sent, without the first day of the
+project (`references/tracker.md`) --; the
 tracker never stops it, and the next plan puts its board back in step. Do not call the tracker's
 tools for these yourself, even where this harness has its server: the commands do. A thread of
 the root or the platform taken in another clone, or before the tracker was declared, names no

@@ -33,10 +33,13 @@ The state file, format 2, with one item of each shape:
 ```yaml
 format: 2
 product: atlas
+project:                           # 4.21.0: asked once; the plan sends it as `projectStart`,
+  start: 2026-06-01                # and none while it is missing; no later than release.start
 release:
   name: "1.0"                      # the current release: the perimeter is measured against it
   delivery: 2026-10-13             # the agreed delivery date
-  start: 2026-09-22                # the first day of the project
+  start: 2026-09-22                # the first day whose hours are counted, the project's first
+                                   # where they were rebuilt from it: a new release does not move it
   commitment: null                 # the CMT, when the date was promised to a customer
   owner: Direzione                 # optional: who answers for the agreed delivery, on the Gantt
 items:

@@ -12,7 +12,9 @@
    vanished since the last digest with the closing day its commit proposes, the `DEC` that are
    another name for an entry they decided, the items the commits cite day by day with the
    commits beside them, the repositories it could not read, the open waits with their status,
-   whether the milestones were ever declared, and whether the store is set up -- where the
+   whether the milestones were ever declared, from 4.21.0 pinned, or no version that reads,
+   whether the first day of the project is still to ask (`project_start`: ask it once, and
+   write `project.start`), and whether the store is set up -- where the
    project pins 4.12.0 or later, or no version that reads, also whether it was brought up to
    date from its remote, fast-forward only, and why not: say it when it was not. Every run
    brings it up to date first, with whatever other clones pushed -- another product's state

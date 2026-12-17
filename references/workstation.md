@@ -246,7 +246,7 @@ plugin, and one at the end of each turn. Nothing removes the files of `revisioni
 each, they are kept. It does not check that the critic's text has its fixed shape, whose closing line
 has no fixed words. It holds at every pin, as the guard does: it is a tool, not a rule of a
 document, and it changes the outcome of no check of the validator. Outside Claude Code the same
-log will be written by the script that launches the critic as a process (4.21.0).
+log will be written by the script that launches the critic as a process, in a later version.
 
 **Updating the plugin changes the sessions of the working folder** -- as the README says, then
 a new session or `/reload-plugins` -- whatever version a project pins and with no `--adopt`: the

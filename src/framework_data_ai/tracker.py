@@ -251,7 +251,9 @@ class Tracker:
 
     def rpc(self, calls: list[tuple[str, dict]]) -> list[dict]:
         """The calls, in batches of at most twenty, each answered as `{"tool", "ok", "result"}` or
-        `{"tool", "ok": False, "error"}`. A batch the server does not answer fails each of its
+        `{"tool", "ok": False, "error", "answered"}` -- `answered` where the server refused the
+        call itself, with an error of the protocol, `isError` or an HTTP 4xx, and not where it
+        gave no answer or failed (5xx). A batch the server does not answer fails each of its
         calls with the reason; nothing raises."""
         out: list[dict] = []
         for start in range(0, len(calls), BATCH):
@@ -268,12 +270,13 @@ class Tracker:
                     answer = json.loads(resp.read().decode("utf-8") or "null")
             except urllib.error.HTTPError as e:
                 said = _said(e)
-                out += [{"tool": n, "ok": False, "error": f"HTTP {e.code}{said}"} for n, _ in chunk]
+                out += [{"tool": n, "ok": False, "error": f"HTTP {e.code}{said}",
+                         "answered": 400 <= e.code < 500} for n, _ in chunk]
                 continue
             except (urllib.error.URLError, OSError, ValueError, http.client.HTTPException) as e:
                 reason = getattr(e, "reason", None) or e
-                out += [{"tool": n, "ok": False, "error": f"no answer ({reason})"}
-                        for n, _ in chunk]
+                out += [{"tool": n, "ok": False, "error": f"no answer ({reason})",
+                         "answered": False} for n, _ in chunk]
                 continue
             answers = answer if isinstance(answer, list) else [answer]
             by_id = {a.get("id"): a for a in answers if isinstance(a, dict)}
@@ -296,10 +299,12 @@ class Tracker:
                 self.boards[product] = b if isinstance(b, dict) and b.get("id") else None
         return self.boards[product]
 
-    def send(self, calls: list[tuple[str, dict]], product: str | None = None) -> list[dict]:
+    def send(self, calls: list[tuple[str, dict]], product: str | None = None,
+             tell: bool = True) -> list[dict]:
         """Send `calls` for `product`: the board's id put in where a tool takes one, the leads'
         tools left out for a person who is not one, one line on stderr for each call -- sent,
-        refused, or not sent and why. Returns the outcomes of the calls sent."""
+        refused, or not sent and why; with `tell` false the lines of the calls sent are the
+        caller's to say (`tell`). Returns the outcomes of the calls sent."""
         board = None
         if any(name not in BY_REPO for name, _ in calls):
             if not product:
@@ -319,23 +324,28 @@ class Tracker:
                 args = {"boardId": board["id"], **args}
             ready.append((name, args))
         outcomes = self.rpc(ready)
+        if tell:
+            self.tell(outcomes)
+        return outcomes
+
+    def tell(self, outcomes: list[dict]) -> None:
+        """One line on stderr for each call sent: sent, or not sent and why."""
         for o in outcomes:
             self.say(f"{o['tool']} {'sent' if o['ok'] else 'not sent: ' + o['error']}")
-        return outcomes
 
 
 def _outcome(name: str, a: dict | None) -> dict:
     if not isinstance(a, dict):
-        return {"tool": name, "ok": False, "error": "no answer for this call"}
+        return {"tool": name, "ok": False, "error": "no answer for this call", "answered": False}
     if "error" in a:
         e = a["error"]
-        return {"tool": name, "ok": False,
+        return {"tool": name, "ok": False, "answered": True,
                 "error": str(e.get("message") if isinstance(e, dict) else e)}
     res = a.get("result") or {}
     if res.get("isError"):
         text = " ".join(c.get("text", "") for c in res.get("content") or []
                         if isinstance(c, dict)).strip()
-        return {"tool": name, "ok": False, "error": text or "refused"}
+        return {"tool": name, "ok": False, "error": text or "refused", "answered": True}
     data = res.get("structuredContent")
     if data is None:
         for c in res.get("content") or []:
