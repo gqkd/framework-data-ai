@@ -136,6 +136,31 @@ WORKBOOK = Path(__file__).resolve().parent / "workbook.py"
 STORE = Path("_meta") / "digest"
 
 
+def _core_module(name: str):
+    """A module of this checkout's package, `src/framework_data_ai/<name>.py`, in the namespace
+    `validate.py` gives the package, which it then finds made."""
+    space = "_framework_data_ai_" + hashlib.sha256(str(FRAMEWORK).encode()).hexdigest()[:16]
+    if space not in sys.modules:
+        spec = importlib.util.spec_from_file_location(
+            space, FRAMEWORK / "src/framework_data_ai/__init__.py",
+            submodule_search_locations=[str(FRAMEWORK / "src/framework_data_ai")])
+        core = importlib.util.module_from_spec(spec)
+        sys.modules[space] = core
+        spec.loader.exec_module(core)
+    return importlib.import_module(f"{space}.{name}")
+
+
+def read_yaml(text):
+    """The framework's one YAML reader (`strict_yaml.safe_load`, 4.22.1): `yaml.safe_load`'s
+    outcome, read by libyaml where it reads the text as the Python reader does."""
+    return _core_module("strict_yaml").safe_load(text)
+
+
+def read_yaml_file(path: Path):
+    """`read_yaml` of a file of the framework, read once a process (`strict_yaml.load_file`)."""
+    return _core_module("strict_yaml").load_file(path)
+
+
 def store_of(root: Path) -> Path:
     """The digest's private store for `root`: its own `_meta/digest`, or, from a thread's worktree,
     which has none, the main checkout's -- the first worktree git lists --, where the store is
@@ -438,7 +463,7 @@ def discover(root: Path, v, ref: str | None = None) -> tuple[list, list]:
     """Every artifact the validator would look at, and the files whose front matter is broken:
     in the working tree, or as `ref` holds them, read with the working tree's `scan`, as the
     to-do reads the main line."""
-    registry = yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+    registry = read_yaml_file(v.REGISTRY)
     try:
         project = v.load_project(root)
     except SystemExit as e:          # an unknown key or bad YAML in framework.yaml
@@ -480,7 +505,7 @@ def refuse_without_main_line(root: Path, v) -> None:
     and pins a version where the registers are the main line's: refused, as the to-do refuses,
     rather than the working tree read in silence."""
     try:
-        work = yaml.safe_load((root / v._branches.WORK).read_text(encoding="utf-8-sig")) or {}
+        work = read_yaml((root / v._branches.WORK).read_text(encoding="utf-8-sig")) or {}
     except (OSError, yaml.YAMLError):
         return
     if not (isinstance(work, dict) and work.get("mode") == "additive"):
@@ -663,7 +688,7 @@ class Snap:
     @property
     def frozen(self) -> dict:
         if self._frozen is None:
-            self._frozen = yaml.safe_load(
+            self._frozen = read_yaml(
                 (self.path / "frozen.yaml").read_text(encoding="utf-8")) or {}
         return self._frozen
 
@@ -716,7 +741,7 @@ def read_state(store: Path, product: str) -> tuple[dict | None, str | None]:
     if not path.exists():
         return None, f"{path} does not exist: the first run declares it, with --baseline"
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
+        data = read_yaml(path.read_text(encoding="utf-8"))
     except yaml.YAMLError as e:
         return None, f"{path} does not parse: {str(e).splitlines()[0]}"
     if not isinstance(data, dict):
@@ -1260,7 +1285,7 @@ def check(ctx: Context) -> list[str]:
               if p.name != f"state-{ctx.product}.yaml"]
     for p in others:
         try:
-            other = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+            other = read_yaml(p.read_text(encoding="utf-8")) or {}
         except yaml.YAMLError:
             continue
         for d, entry in dated(other.get("days")).items():
@@ -2339,8 +2364,7 @@ FILE = re.compile(r"^diff --git a/(.+?) b/(.+)$")
 
 
 def ids_regex() -> re.Pattern:
-    registry = yaml.safe_load((FRAMEWORK / "schemas" / "artifact-types.yaml")
-                              .read_text(encoding="utf-8"))
+    registry = read_yaml_file(FRAMEWORK / "schemas" / "artifact-types.yaml")
     return re.compile(r"\b((?:%s)-\d{3,})\b" % "|".join(registry["id_prefixes"]))
 
 
@@ -2548,8 +2572,7 @@ def worked(ctx: Context, since: str) -> tuple[dict, list, list, dict, dict]:
     item closed is the day of the commit that names it.
     """
     rx = ids_regex()
-    registry = yaml.safe_load((FRAMEWORK / "schemas" / "artifact-types.yaml")
-                              .read_text(encoding="utf-8"))
+    registry = read_yaml_file(FRAMEWORK / "schemas" / "artifact-types.yaml")
     skip = set(registry["scan"]["skip_files"])
     mine = set(ctx.voci) | set(ctx.alias)
     found: dict[str, dict[str, list]] = {}
@@ -3034,6 +3057,8 @@ def rewrite_waits(text: str, state: dict, waits: list[dict], change: tuple) -> t
     want = _norm({**state, "waits": waits})
 
     def same(candidate: str) -> bool:
+        # The Python reader alone (4.22.1), not `read_yaml`: how a wait is written turns on
+        # this reading, and it stays the reading it was.
         try:
             return _norm(yaml.safe_load(candidate)) == want
         except yaml.YAMLError:
@@ -3157,12 +3182,12 @@ def wait_add(ctx: Context, given: str) -> int:
     else:
         new, how = rewrite_waits(text, state, waits + [w], ("add", w))
         path.write_text(new, encoding="utf-8")
-        state["waits"] = yaml.safe_load(new).get("waits")
+        state["waits"] = read_yaml(new).get("waits")
         print(f"wait written in {path.relative_to(ctx.root)} ({how})")
     pushed, how = commit_state_and_push(ctx.root, ctx.product,
                                         f"wait: {w.get('ref') or w.get('what')}")
     print(how)
-    ctx.state = yaml.safe_load(path.read_text(encoding="utf-8"))
+    ctx.state = read_yaml(path.read_text(encoding="utf-8"))
     send_waits(ctx)
     return 0 if pushed else 3
 
@@ -3195,7 +3220,7 @@ def wait_resolve(ctx: Context, ref: str, day: date) -> int:
     print(f"wait {ref!r} resolved on {day.isoformat()} in {path.relative_to(ctx.root)} ({how})")
     pushed, how = commit_state_and_push(ctx.root, ctx.product, f"wait resolved: {ref}")
     print(how)
-    ctx.state = yaml.safe_load(path.read_text(encoding="utf-8"))
+    ctx.state = read_yaml(path.read_text(encoding="utf-8"))
     send_waits(ctx)
     return 0 if pushed else 3
 

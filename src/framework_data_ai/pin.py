@@ -37,6 +37,8 @@ from typing import NamedTuple
 
 import yaml
 
+from . import strict_yaml
+
 FILE = "framework.yaml"
 KEY = "framework_version"
 SEMVER = re.compile(r"^(\d+)\.(\d+)\.(\d+)$")
@@ -73,7 +75,7 @@ def of_text(text: str | bytes) -> Pin:
         except UnicodeError as e:
             return Pin({}, None, None, ("encoding", str(e)))
     try:
-        data = yaml.safe_load(text) or {}
+        data = strict_yaml.safe_load(text) or {}
     except yaml.YAMLError as e:
         return Pin({}, None, None, ("yaml", str(e).strip()))
     if not isinstance(data, dict):

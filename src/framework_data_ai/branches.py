@@ -27,6 +27,7 @@ too, one for each area (`lock_name`, `lock_area`), and an area a person writes r
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -39,6 +40,7 @@ from typing import Callable
 import yaml
 
 from . import pin as _pin
+from . import strict_yaml
 from . import temporary
 
 from .artifacts import (Artifact, artifact_of, as_list, as_map, document_selected, id_pattern,
@@ -677,7 +679,7 @@ def project_at(root: Path, ref: str) -> dict:
 def _yaml_at(root: Path, ref: str, rel: str) -> dict:
     try:
         text = str(git(root, "show", f"{ref}:{prefix(root)}{rel}"))
-        data = yaml.safe_load(text) or {}
+        data = strict_yaml.safe_load(text) or {}
     except (BranchError, yaml.YAMLError):
         return {}
     return data if isinstance(data, dict) else {}
@@ -696,9 +698,51 @@ def merge_bases(root: Path, a: str, b: str) -> list[str]:
 
 def base_views(root: Path, a: str, b: str, registry: dict,
                scan: dict) -> tuple[list[str], list["View"]]:
-    """Every common ancestor of `a` and `b`, and what each holds."""
+    """Every common ancestor of `a` and `b`, and what each holds (`view_at`)."""
     bases = merge_bases(root, a, b)
-    return bases, [View.of(snapshot(root, base, registry, scan), registry) for base in bases]
+    return bases, [view_at(root, base, registry, scan) for base in bases]
+
+
+# THE VIEW OF A COMMIT, READ ONCE A PROCESS (4.22.1). `work.py` keeps the views it reads by commit
+# (`Project.view`), and the validator it runs in its own process read the same commits again --
+# the main line's tip and the common base, for every thread a join checks with `--base` --, each
+# a tree of two thousand documents on the project of `tests/timing/`. Kept here by the commit, a
+# full sha, whose tree never changes; by the folder of the documentation in the repository
+# (`prefix`), which is what a root changes of what `snapshot` reads -- the temporary worktree of
+# each thread's check is another root on the same folder --; and by what the scan and the
+# registry say, compared by their content. The views are shared, as `Project.view` shares them:
+# nobody writes into one, and the `path` of their artifacts is the temporary directory of the
+# read, gone, never opened again. The last few kept.
+VIEWS_KEPT = 8
+_VIEWS: dict[tuple, "View"] = {}
+_SHA = re.compile(r"[0-9a-f]{40}([0-9a-f]{24})?")
+
+
+def _content(value) -> bytes | None:
+    """A key for what a scan or a registry says, whoever read it, or None where it is not one:
+    its JSON with the keys sorted, which two readings of one file give alike."""
+    try:
+        text = json.dumps(value, sort_keys=True, default=repr, ensure_ascii=False)
+    except (TypeError, ValueError, RecursionError):
+        return None
+    return hashlib.blake2b(text.encode("utf-8", "surrogatepass"), digest_size=20).digest()
+
+
+def view_at(root: Path, sha: str, registry: dict, scan: dict) -> "View":
+    """What the commit `sha` holds, `View.of(snapshot(root, sha, ...))`, read once a process
+    where `sha` is a full one (`_VIEWS`); `BranchError` as `snapshot` raises it."""
+    rules = (_content(scan), _content(registry))
+    if not _SHA.fullmatch(sha) or None in rules:
+        return View.of(snapshot(root, sha, registry, scan), registry)
+    where = prefix(root)
+    key = (where, sha, *rules)
+    view = _VIEWS.pop(key, None)
+    if view is None:
+        view = View.of(snapshot(root, sha, registry, scan, where=where), registry)
+    _VIEWS[key] = view                   # the newest last
+    while len(_VIEWS) > VIEWS_KEPT:
+        del _VIEWS[next(iter(_VIEWS))]
+    return view
 
 
 def declared_by(views: list["View"]) -> set[tuple[str, str]]:
@@ -712,7 +756,7 @@ def shared(root: Path, a: str, b: str, registry: dict, scan: dict) -> set[tuple[
 
 
 def snapshot(root: Path, ref: str, registry: dict, scan: dict,
-             report=None) -> list[Artifact]:
+             report=None, *, where: str | None = None) -> list[Artifact]:
     """The artifacts of the documentation as `ref` holds it, with paths relative to the root.
 
     Read from the tree and its blobs, not with `git archive`, which honours `export-ignore`:
@@ -734,8 +778,9 @@ def snapshot(root: Path, ref: str, registry: dict, scan: dict,
     (`artifact_of`), whose front matter is parsed once a process (`parse_front_matter`). Only
     the documents selected are asked of `cat-file`, each blob once. What a folder on the disk
     could not hold as git does -- two names one file system folds into one, a name it refuses
-    -- is read as git holds it, where the write stopped the reading or lost a file."""
-    where = prefix(root)
+    -- is read as git holds it, where the write stopped the reading or lost a file. `where`, the
+    root's `prefix` where the caller has it."""
+    where = prefix(root) if where is None else where
     listing = git(root, "ls-tree", "-r", "-z", "--full-tree", ref, *([where] if where else []),
                   binary=True)
     blobs = []
@@ -798,8 +843,15 @@ class View:
     decisions: dict[str, Artifact]                     # path of a decision -> the decision
 
     @classmethod
-    def of(cls, arts: list[Artifact], registry: dict) -> "View":
-        index = ReferenceIndex(arts, registry)
+    def of(cls, arts: list[Artifact], registry: dict,
+           index: ReferenceIndex | None = None) -> "View":
+        """`index`, the one the caller built on these same `arts` with this registry and the
+        default repository, in the same pass over them (4.22.1): the validator's, built once a run
+        of its checks, where each `View.of` built its own again."""
+        if (index is None or index.document_repository != "local"
+                or len(index.artifacts) != len(arts)
+                or any(x is not y for x, y in zip(index.artifacts, arts))):
+            index = ReferenceIndex(arts, registry)
         local = index.local_prefixes
         declared: dict[tuple[str, str], list[str]] = {}
         for ident, targets in index.declarations.items():

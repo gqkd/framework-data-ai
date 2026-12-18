@@ -1120,12 +1120,14 @@ def _still_reads(old: str, new: str, path: str) -> None:
     """A passage leaves the front matter, or a `.yaml`, reading as it read: the views and every
     check read them, and a passage is not read back as `Campi` is. ValueError where it would not."""
     if path.endswith((".yaml", ".yml")):
+        # Read by the Python reader alone (4.22.1): whether `join --effects` writes or stops
+        # turns on this reading.
         try:
-            strict_yaml.load(old)
+            strict_yaml.load_pure(old)
         except Exception:   # noqa: BLE001  (it did not read before: nothing to keep)
             return
         try:
-            strict_yaml.load(new)
+            strict_yaml.load_pure(new)
         except Exception as err:   # noqa: BLE001
             raise ValueError(f"the YAML would no longer read -- {str(err).splitlines()[0]}: the "
                              "passage and its text are whole lines, as they read.") from None
@@ -1339,7 +1341,7 @@ def _on_row(lines: list[str], plain: str, e: Effect) -> list[str]:
     out = lines[:head] + [key.rstrip()] + row + lines[stop:]
     # What was meant, and nothing else: the row as `Campi` says it, every other key as it was.
     after = _meta("\n".join(out) + "\n")
-    want = strict_yaml.load(e.fields or "")
+    want = strict_yaml.load_pure(e.fields or "")    # the Python reader alone, as `_still_reads`
     rows = lambda m: {str(k): v for k, v in as_map(m.get(name)).items()}
     if after is None or rows(after).get(e.anchor) != want \
             or {k: v for k, v in after.items() if k != name} != {k: v for k, v in meta.items() if k != name} \

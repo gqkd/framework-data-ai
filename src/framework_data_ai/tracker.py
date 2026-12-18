@@ -60,6 +60,7 @@ from urllib.parse import urlsplit
 import yaml
 
 from . import pin as _pin
+from . import strict_yaml
 from .references import canonical_repo
 
 SINCE = "4.18.0"
@@ -116,7 +117,7 @@ def at_main(root: Path, rel: str, base: str | None = None) -> dict:
     if r.returncode:
         return {}
     try:
-        data = yaml.safe_load(r.stdout) or {}
+        data = strict_yaml.safe_load(r.stdout) or {}
     except yaml.YAMLError:
         return {}
     return data if isinstance(data, dict) else {}

@@ -21,6 +21,7 @@ import subprocess
 
 import yaml
 
+from . import strict_yaml
 from .artifacts import FindingSink, as_map
 
 INCOMING, INTEGRATED, SESSIONS = "in-arrivo", "integrati", "sessioni"
@@ -409,7 +410,7 @@ def _integrated(ex: Exchange, el: Element, in_history, report: FindingSink,
                    "which is the difference between integrated and moved.")
         return
     try:
-        blocks = _blocks(yaml.safe_load(el.entries[MARK].read_text(encoding="utf-8")))
+        blocks = _blocks(strict_yaml.safe_load(el.entries[MARK].read_text(encoding="utf-8")))
     except (yaml.YAMLError, UnicodeError):
         blocks = None
     if blocks is None:

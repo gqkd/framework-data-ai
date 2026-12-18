@@ -174,7 +174,7 @@ def say_if_the_checkout_moved(root: Path, framework: Path) -> None:
     the fault this reports is the one that stops the report carrying it from being produced.
     """
     try:
-        cfg = yaml.safe_load((root / "framework.yaml").read_text(encoding="utf-8")) or {}
+        cfg = read_yaml((root / "framework.yaml").read_text(encoding="utf-8")) or {}
     except (OSError, yaml.YAMLError):
         return                       # `declared_version` reports an unreadable config
     pinned = cfg.get("framework_commit") if isinstance(cfg, dict) else None
@@ -431,7 +431,7 @@ def previous_framework(args, declared, root, framework):
         yield tree, {"kind": "explicit-export", "version": declared,
                      "commit_verified": False}
         return
-    config = yaml.safe_load((root / "framework.yaml").read_text(encoding="utf-8")) if (root / "framework.yaml").exists() else {}
+    config = read_yaml((root / "framework.yaml").read_text(encoding="utf-8")) if (root / "framework.yaml").exists() else {}
     pin = args.from_commit or (config.get("framework_commit") if isinstance(config, dict)
                               and not args.from_version else None)
     if pin is not None:
@@ -466,7 +466,7 @@ def catalog(tree: Path) -> dict | None:
     """The `checks:` of a framework tree, or None where it cannot be read: then nothing is
     listed, because every check would read as new."""
     try:
-        data = yaml.safe_load((tree / "skills/audit/checks.yaml").read_text(encoding="utf-8"))
+        data = read_yaml((tree / "skills/audit/checks.yaml").read_text(encoding="utf-8"))
     except (OSError, UnicodeError, yaml.YAMLError):
         return None
     checks = data.get("checks") if isinstance(data, dict) else None
@@ -667,7 +667,7 @@ def additive_declared(root: Path) -> bool:
     """Whether `.framework/work.yaml` declares `mode: additive`, read as the validator reads it:
     a file that does not parse declares nothing here, and the validator says why."""
     try:
-        data = yaml.safe_load((root / WORK_REL).read_text(encoding="utf-8")) or {}
+        data = read_yaml((root / WORK_REL).read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeError, yaml.YAMLError):
         return False
     return isinstance(data, dict) and data.get("mode") == "additive"
@@ -685,7 +685,7 @@ def exchange_declared(root: Path, framework: Path) -> tuple[str | None, str | No
     if not path.exists():
         return None, None
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = read_yaml(path.read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeError, yaml.YAMLError) as e:
         return None, f"{SESSIONS_REL} does not parse: {str(e).strip().splitlines()[0]}"
     if not isinstance(data, dict):
@@ -721,6 +721,12 @@ def _framework_module(framework: Path, name: str):
         sys.modules[space] = core
         spec.loader.exec_module(core)
     return importlib.import_module(f"{space}.{name}")
+
+
+def read_yaml(text):
+    """The framework's one YAML reader (`strict_yaml.safe_load`, 4.22.1), of this checkout:
+    `yaml.safe_load`'s outcome, read by libyaml where it reads the text as the Python reader does."""
+    return _framework_module(FRAMEWORK, "strict_yaml").safe_load(text)
 
 
 def _temporary():
@@ -1593,7 +1599,7 @@ def retired_pins(root: Path, framework: Path) -> list[dict]:
     if not cfg.exists():
         return []
     try:
-        settings = yaml.safe_load(cfg.read_text(encoding="utf-8")) or {}
+        settings = read_yaml(cfg.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError:
         return []
     pins = settings.get("checks") if isinstance(settings, dict) else None
@@ -1649,7 +1655,7 @@ def retired_annotations(root: Path, framework: Path) -> list[dict]:
     files = []
     for path, rel in annotation_files(root):
         try:
-            data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+            data = read_yaml(path.read_text(encoding="utf-8")) or {}
         except (OSError, UnicodeError, yaml.YAMLError):
             continue                  # missing, or the validator says why it does not read
         rows = data.get("expected") if isinstance(data, dict) else None
@@ -1715,7 +1721,7 @@ def without_pins(text: str, codes) -> str:
 
 def adoption_problem(root, framework, current):
     """Never write a Git pin for a dirty/different tree or preserve a stale package pin."""
-    cfg = yaml.safe_load((root / "framework.yaml").read_text(encoding="utf-8")) if (root / "framework.yaml").exists() else {}
+    cfg = read_yaml((root / "framework.yaml").read_text(encoding="utf-8")) if (root / "framework.yaml").exists() else {}
     top = git(["rev-parse", "--show-toplevel"], framework)
     if top.returncode or Path(top.stdout.strip()).resolve() != framework:
         if isinstance(cfg, dict) and "framework_commit" in cfg:
@@ -1777,7 +1783,7 @@ def adopt(cfg: Path, version: str, commit: str | None, drop=()) -> str | None:
     if drop:
         text = without_pins(text, drop)
         try:
-            left = (yaml.safe_load(text) or {}).get("checks") or {}
+            left = (read_yaml(text) or {}).get("checks") or {}
         except yaml.YAMLError:
             left = {}
         still = sorted(c for c in drop if isinstance(left, dict) and c in left)
@@ -2283,7 +2289,7 @@ def split(root: Path, framework: Path, apply: bool) -> dict:
         return report
     try:
         project = V.load_project(root)
-        registry = yaml.safe_load((framework / REGISTRY_REL).read_text(encoding="utf-8"))
+        registry = read_yaml((framework / REGISTRY_REL).read_text(encoding="utf-8"))
         if not all(V.rules_hold(project, getattr(V, n)) for n in SPLIT_SINCE):
             report["problems"].append(
                 f"not split, and nothing written: {root / 'framework.yaml'} pins "
@@ -2576,7 +2582,7 @@ additive mode.""")
     declared = args.from_version or declared
     compare_explicitly = bool(args.from_framework or args.from_commit)
     if not unreadable and not args.from_version and cfg.exists():
-        settings = yaml.safe_load(cfg.read_text(encoding="utf-8"))
+        settings = read_yaml(cfg.read_text(encoding="utf-8"))
         pin = settings.get("framework_commit") if isinstance(settings, dict) else None
         if pin is not None:
             head = git(["rev-parse", "HEAD"], framework)

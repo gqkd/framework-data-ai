@@ -207,7 +207,7 @@ def local_config(root: Path) -> dict:
         raise Refusal("this machine has not said where the team's site is checked out: run "
                       "`consult.py setup --checkout <folder>` once.")
     try:
-        data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+        data = v.read_yaml(p.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as e:
         raise Refusal(f"{p} does not parse: {e}")
     problems = local_problems(data)

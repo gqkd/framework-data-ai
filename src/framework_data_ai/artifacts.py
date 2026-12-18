@@ -18,6 +18,8 @@ from typing import Protocol
 
 import yaml
 
+from . import strict_yaml
+
 SECTION_MARK = re.compile(r"<!--\s*section:\s*([a-z0-9-]+)\s*-->")
 
 
@@ -143,7 +145,8 @@ def split_front_matter(text: str) -> tuple[str | None, str, str | None]:
 # gate's project -- 2,000 documents, 40 threads -- the parse was four fifths of the to-do's time
 # and of `list`'s. Keyed by the text itself: the result is a function of the text alone (the
 # loader is `yaml.SafeLoader`, whose constructors nothing in the framework changes -- the strict
-# reader subclasses it), so no commit moving, no checkout changing and no other repository read
+# reader subclasses it; from 4.22.1 `strict_yaml.safe_load`, which gives the same outcome and
+# reads in C where it can), so no commit moving, no checkout changing and no other repository read
 # by the same process can make an entry stale. Every hit gives a copy of the mapping of its own,
 # from its pickle, never the one an earlier caller holds: a reader that writes into what it was
 # given cannot reach another's, as it could not when each parsed its own. A mapping that does
@@ -180,7 +183,7 @@ def _parse_front_matter(text: str) -> tuple[dict | None, str, str | None]:
     if error:
         return None, body, error
     try:
-        meta = yaml.safe_load(raw)
+        meta = strict_yaml.safe_load(raw)
     except yaml.YAMLError as e:
         return None, body, f"invalid YAML: {str(e).splitlines()[0]}"
     if not isinstance(meta, dict):

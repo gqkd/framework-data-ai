@@ -31,7 +31,7 @@ def contract() -> dict:
 @lru_cache(maxsize=8)
 def _read_contract(content: bytes) -> dict:
     try:
-        return strict_yaml.load(content)
+        return strict_yaml.load_pure(content)
     except strict_yaml.DuplicateKey:
         raise ValueError("duplicate key in memory contract") from None
 

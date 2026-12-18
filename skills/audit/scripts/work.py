@@ -338,7 +338,7 @@ class Project:
         self.remote, self.main = args.remote, args.main
         self.base = f"{self.remote}/{self.main}"
         self.retries, self.pause = args.retries, args.pause
-        self.registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+        self.registry = v.read_yaml_file(v.REGISTRY)
         self.scan = v.load_scan(self.registry, v.load_project(self.root))
         self.prefix = str(self.work.get("branch_prefix") or "work/")
         index = v.ReferenceIndex([], self.registry)
@@ -402,11 +402,13 @@ class Project:
         if sha in self._views:
             self._views.move_to_end(sha)
             return self._views[sha]
+        # Through the views the process keeps (`B.view_at`, 4.22.1), which the validator this
+        # process runs reads too: the main line's tip and the common bases, at every thread.
         try:
-            arts = B.snapshot(self.root, sha or ref, self.registry, self.scan)
+            view = B.view_at(self.root, sha, self.registry, self.scan) if sha else \
+                B.View.of(B.snapshot(self.root, ref, self.registry, self.scan), self.registry)
         except B.BranchError as e:
             v.refuse(f"{ref}: {e}")
-        view = B.View.of(arts, self.registry)
         if sha:
             self._views[sha] = view
             while len(self._views) > self.VIEWS_KEPT:
@@ -687,7 +689,7 @@ def _digest_state(p: "Project", product: str) -> dict | None:
     for top in tops:
         f = top / B.prefix(p.root) / "_meta" / "digest" / f"state-{product}.yaml"
         try:
-            data = v.yaml.safe_load(f.read_text(encoding="utf-8"))
+            data = v.read_yaml(f.read_text(encoding="utf-8"))
         except (OSError, UnicodeError, v.yaml.YAMLError):
             continue
         if isinstance(data, dict):
@@ -8841,7 +8843,7 @@ def cmd_doctor(p: Project, args) -> int:
         config_dir = Path(os.environ.get("GH_CONFIG_DIR") or Path(
             os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "gh")
         try:
-            hosts = v.yaml.safe_load((config_dir / "hosts.yml").read_text(encoding="utf-8"))
+            hosts = v.read_yaml((config_dir / "hosts.yml").read_text(encoding="utf-8"))
         except (OSError, UnicodeError, v.yaml.YAMLError):
             hosts = None
         access = sorted(map(str, hosts)) if isinstance(hosts, dict) else []
@@ -9008,7 +9010,7 @@ def cmd_doctor(p: Project, args) -> int:
          "parent folder: two would share the exchange")
     say(f"note  repositories beside it: {', '.join(d.name for d in beside if d.name not in others) or 'none'}")
     try:
-        sessions = v.yaml.safe_load((p.root / ".framework" / "sessions.yaml").read_text(encoding="utf-8")) or {}
+        sessions = v.read_yaml((p.root / ".framework" / "sessions.yaml").read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeError, v.yaml.YAMLError):
         sessions = {}
     declared = sessions.get("exchange") if isinstance(sessions, dict) else None

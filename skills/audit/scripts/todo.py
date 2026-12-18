@@ -874,7 +874,7 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
     for `work.py`'s readers that want none of it, reads them not: a forecast reads the tree of
     each common base and the diff of each thread ready, a cost `todo.py --summary` pays too, at
     the start of every session."""
-    registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+    registry = v.read_yaml_file(v.REGISTRY)
     scan = v.load_scan(registry, v.load_project(root))
     base = f"{remote}/{main}"
     if not git(root, "rev-parse", "--verify", "-q", f"{base}^{{commit}}").strip():
@@ -1406,7 +1406,7 @@ def reread_alone(root: Path, remote: str, main: str) -> dict:
     `<remote>/<main>`, or `main` where this clone has no such branch, when it declares `mode:
     additive`; the working tree otherwise, which wants no `.framework/work.yaml` and no
     repository. By the pin of what it reads."""
-    registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+    registry = v.read_yaml_file(v.REGISTRY)
     inside = bool(git(root, "rev-parse", "--show-toplevel"))
     base = next((ref for ref in (f"{remote}/{main}", main) if inside and git(
         root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}").strip()), None)
@@ -1936,7 +1936,7 @@ def lost_waits(root: Path, ref: str, declared: str, arrival: str | None = None) 
     waits it loses too; from it a hotfix waits for nothing, and it is said only with the known
     issues it comes to repair, which what its increment required kept from it. `migrate.py`
     prints it before `--adopt`; nothing is written."""
-    registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+    registry = v.read_yaml_file(v.REGISTRY)
     was = {"framework_version": declared}
     now = {"framework_version": arrival or registry.get("version")}
     if v.rules_hold(was, v.GROUPING_SINCE) or not v.rules_hold(now, v.GROUPING_SINCE):

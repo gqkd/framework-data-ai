@@ -89,9 +89,11 @@ def evaluation(manifest, index, normalized):
     return evr
 
 
-def check(arts, registry, report):
-    """Additive documentary lint: only new metadata opts in; never a deployment check."""
-    index = ReferenceIndex(arts, registry)
+def check(arts, registry, report, index=None):
+    """Additive documentary lint: only new metadata opts in; never a deployment check. `index`,
+    the validator's, built on these same `arts` in the same run of its checks (4.22.1)."""
+    if index is None:
+        index = ReferenceIndex(arts, registry)
     for manifest in arts:
         if manifest.type != "release-manifest" or "release_set" not in manifest.meta:
             continue

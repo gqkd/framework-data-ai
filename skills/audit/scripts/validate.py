@@ -93,6 +93,11 @@ _effects = importlib.import_module(f"{_CORE_NAME}.effects")
 _temporary = importlib.import_module(f"{_CORE_NAME}.temporary")
 _tracker = importlib.import_module(f"{_CORE_NAME}.tracker")
 _pin = importlib.import_module(f"{_CORE_NAME}.pin")
+_strict_yaml = importlib.import_module(f"{_CORE_NAME}.strict_yaml")
+# The one YAML reader (4.22.1): `yaml.safe_load`'s outcome, read by libyaml where it reads a
+# text as the Python reader does, and the framework's own files read once a process.
+read_yaml = _strict_yaml.safe_load
+read_yaml_file = _strict_yaml.load_file
 
 # Public compatibility aliases: old callers keep importing validate.py directly.
 Artifact = _artifacts.Artifact
@@ -113,7 +118,7 @@ ReferenceIndex = _references.ReferenceIndex
 
 def reference_index(arts: list[Artifact]) -> ReferenceIndex:
     """Compatibility path for callers invoking one check rather than the full CLI."""
-    return ReferenceIndex(arts, yaml.safe_load(REGISTRY.read_text(encoding="utf-8")))
+    return ReferenceIndex(arts, read_yaml_file(REGISTRY))
 
 # A date inside a trigger, in any of the shapes one gets written in: `2026-09-30`, the
 # same thing quoted or with the full stop a prose bullet leaves behind, `30/09/2026`,
@@ -759,7 +764,7 @@ def load_exchange(root: Path) -> tuple[str | None, Path | None]:
     if not path.exists():
         return None, None
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = read_yaml(path.read_text(encoding="utf-8")) or {}
     except (yaml.YAMLError, UnicodeError) as e:
         sys.exit(f"{path}: does not parse as YAML.\n{str(e).strip()}")
     if not isinstance(data, dict):
@@ -827,7 +832,7 @@ def load_work(root: Path, report: "Report", project: dict | None = None) -> dict
     if not path.exists():
         return None
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = read_yaml(path.read_text(encoding="utf-8")) or {}
     except (yaml.YAMLError, UnicodeError) as e:
         sys.exit(f"{path}: does not parse as YAML.\n{str(e).strip()}")
     if not isinstance(data, dict):
@@ -1087,7 +1092,7 @@ def check_roles(work: dict, root: Path, report: "Report", roles_on: bool = False
                           ", and with no `deputies` nobody decides an open decision, approves "
                           "a change or joins the threads either: everything waits."))
         try:
-            sessions = yaml.safe_load((root / SESSIONS).read_text(encoding="utf-8")) or {}
+            sessions = read_yaml((root / SESSIONS).read_text(encoding="utf-8")) or {}
         except (OSError, UnicodeError, yaml.YAMLError):
             sessions = {}
         if not (isinstance(sessions, dict) and sessions.get("exchange")):
@@ -1184,7 +1189,7 @@ def _annotation_file(path: Path, rel: str) -> tuple[list[dict], bool]:
     root_file = rel == ANNOTATIONS
     holds = ("expected", "require_all") if root_file else ("expected",)
     try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+        data = read_yaml(path.read_text(encoding="utf-8")) or {}
     except yaml.YAMLError as e:
         # A product's file named on the last line too: `migrate.py` says the last line of a
         # validator that stops as the problem of the adoption. The root's message is the one
@@ -1417,7 +1422,7 @@ def load_scan(registry: dict, project: dict) -> dict:
 
 def load_config(project: dict) -> tuple[dict, int]:
     """Framework defaults, overlaid with the project's own `framework.yaml`."""
-    base = yaml.safe_load(CHECKS.read_text(encoding="utf-8"))
+    base = read_yaml_file(CHECKS)
     checks: dict[str, dict] = {}
     for code, spec in (base.get("checks") or {}).items():
         spec = dict(spec or {})
@@ -1886,6 +1891,23 @@ def refuse(message: str) -> None:
     sys.exit(2)
 
 
+# WHAT A PROCESS KEEPS OF THE HISTORY, ACROSS VALIDATOR RUNS (4.22.1). `work.py` runs the
+# validator in its own process (`run`), twenty times in a join of ten threads, and each run asked
+# git again what the last one had: the line of `last_review` of each document blamed, the commit
+# that last changed each text. Kept by what decides each answer, never by a name that can move --
+# a ref, HEAD, `start` as written --, and only what was answered: a refusal exits. A long process
+# lets them go at `KEPT_IN_PROCESS` entries, all at once.
+KEPT_IN_PROCESS = 200_000
+_BLAMES: dict[tuple, tuple] = {}
+_TEXT_CHANGES: dict[tuple, "tuple[str, datetime, str] | None"] = {}
+
+
+def _object_id(data: bytes, like: str) -> str:
+    """The object git would name `data` as a file, in the hash of the object id `like`."""
+    digest = hashlib.sha256 if len(like) == 64 else hashlib.sha1
+    return digest(b"blob %d\0" % len(data) + data).hexdigest()
+
+
 @dataclass
 class Repository:
     """What the checks on attestations read out of git, once per run.
@@ -1926,6 +1948,12 @@ class Repository:
     _blobs: dict[str, str | None] = field(default_factory=dict)
     _oids: dict[str, str | None] = field(default_factory=dict)
     _folders: dict[str, bool] = field(default_factory=dict)
+    _head: str | None = None             # what `tip` names, once asked (`head`)
+    _head_known: bool = False
+    _revs: dict[str, str | None] = field(default_factory=dict)   # a `rev` blamed at, resolved
+    _dirs: tuple[Path, str] | None = None    # the worktree's git folder, the common one (`_git_dirs`)
+    _dirs_read: bool = False
+    _moved: bool = False                 # this process committed with the instance open (`moved`)
 
     @classmethod
     def open(cls, root: Path, tip: str = "HEAD", plain: bool = False,
@@ -2011,8 +2039,64 @@ class Repository:
         return self._when[sha]
 
     def head(self) -> str | None:
-        r = _git(["rev-parse", "--verify", "-q", self.tip], self.root)
-        return r.stdout.strip() if r is not None and r.returncode == 0 else None
+        """The commit `tip` names, asked of git once an instance (4.22.1).
+
+        `last_text_change` asks it of every document it reads, and a join's validator runs read
+        about four hundred documents each: 8,754 `git rev-parse` on the join of ten threads of
+        `tests/timing/`, every one on the same tip. What it names moves only where this process
+        commits with the instance open, and the one place that does, `attest.commit_attestations`,
+        says so with `moved`. A call git gave no answer to is not kept: the next one asks again,
+        as every call did."""
+        if not self._head_known:
+            r = _git(["rev-parse", "--verify", "-q", self.tip], self.root)
+            if r is None:
+                return None
+            self._head = r.stdout.strip() if r.returncode == 0 else None
+            self._head_known = True
+        return self._head
+
+    def moved(self) -> None:
+        """This process has just committed with the instance open: `head` and a `rev` asked
+        again, and nothing blamed on the working tree from here is kept (`blame`), since the
+        history this instance read is no longer the one HEAD has."""
+        self._head_known = False
+        self._revs.clear()
+        self._moved = True
+
+    def _git_dirs(self) -> tuple[Path, str] | None:
+        """This worktree's git folder and the repository's common one, asked once an instance and
+        only by what is kept across validator runs (`last_text_change`, `blame`): one process, where
+        `head` took one for each document. None where git does not say."""
+        if not self._dirs_read:
+            self._dirs_read = True
+            r = _git(["rev-parse", "--git-dir", "--git-common-dir"], self.root)
+            lines = r.stdout.split("\n") if r is not None and r.returncode == 0 else []
+            if len(lines) == 3 and lines[0] and lines[1] and not lines[2]:
+                where = os.path.abspath(self.root)
+                self._dirs = (Path(os.path.join(where, lines[0])),
+                              os.path.normpath(os.path.join(where, lines[1])))
+        return self._dirs
+
+    def common_dir(self) -> str | None:
+        """The repository every worktree of it shares, as git names it: one key of what is kept."""
+        dirs = self._git_dirs()
+        return dirs[1] if dirs is not None else None
+
+    def in_history(self, sha: str) -> bool:
+        """Whether the history this instance read from `tip` holds the commit `sha`."""
+        self.commits
+        return sha in self._parents
+
+    def resolved(self, rev: str) -> str | None:
+        """The object `rev` names, asked once an instance; `tip` is `head`'s."""
+        if rev == self.tip:
+            return self.head()
+        if rev not in self._revs:
+            r = _git(["rev-parse", "--verify", "-q", f"{rev}^{{commit}}"], self.root)
+            if r is None:
+                return None
+            self._revs[rev] = r.stdout.strip() if r.returncode == 0 else None
+        return self._revs[rev]
 
     def commits_of(self, rel: str) -> list[tuple[str, datetime]]:
         """The commits touching `rel`, newest first, each with its author instant."""
@@ -2036,6 +2120,88 @@ class Repository:
 
     def blame(self, rel: str, line: int,
               rev: str | None = None) -> tuple[str | None, datetime | None, datetime | None, bool]:
+        """`_blame`, kept for the process (4.22.1): a join runs the validator twenty times in
+        one process, and each run blamed the line of `last_review` of every attested document
+        again -- 4,473 `git blame` on the join of ten threads of `tests/timing/` --, most of them
+        on files nothing had touched in between. What is kept is keyed by what decides the
+        answer (`_blame_key`); a call with no key runs as before."""
+        key = self._blame_key(rel, line, rev)
+        if key is not None:
+            found = _BLAMES.get(key)
+            if found is not None:
+                return found
+        found = self._blame(rel, line, rev)
+        if key is not None:
+            if len(_BLAMES) >= KEPT_IN_PROCESS:
+                _BLAMES.clear()
+            _BLAMES[key] = found
+        return found
+
+    def _blame_key(self, rel: str, line: int, rev: str | None) -> tuple | None:
+        """What decides `git blame -w -M -L line,line` of `rel`, or None where it is not known.
+
+        AT A COMMIT, THE COMMIT: `rev` resolved, whose history never changes. ON THE WORKING TREE,
+        what git reads there: the commit where git starts to give the file's lines out (`_reached`),
+        whose history never changes either, the object HEAD holds for the file, and the bytes of
+        the file on the disk, where a line not yet committed or changed only there is: what is not
+        committed is what differs between the two. HEAD's history is the one this instance read
+        only where `tip` is HEAD and no commit was made since (`moved`), and a file HEAD does not
+        hold is blamed against the index: not kept. A MERGE IN PROGRESS adds its other side to
+        what git blames the working tree against (`MERGE_HEAD`), after HEAD, and git gives the
+        whole file to the first of them that holds the same object: so where the bytes on the
+        disk are HEAD's object, the answer is the one without the merge, and kept as that one --
+        a join validates its branch between each merge and its commit, on files the merge did
+        not touch --; where they are not, nothing is kept. Beside these, the repository
+        (`common_dir`), the folder of the documentation, the path, the line and `plain`, which
+        changes how git is asked."""
+        dirs = self._git_dirs()
+        if dirs is None:
+            return None
+        here, common = dirs
+        if rev is not None:
+            sha = self.resolved(rev)
+            return (common, self.prefix, rel, line, self.plain, "at", sha) if sha else None
+        if self.tip != "HEAD" or self._moved or not self.has_head or not self.is_tracked(rel):
+            return None
+        try:
+            data = (self.root / rel).read_bytes()
+        except OSError:
+            return None
+        held = self.oid("HEAD", rel)
+        if (here / "MERGE_HEAD").exists() and (held is None or held != _object_id(data, held)):
+            return None
+        reached = self._reached(rel)
+        if reached is None:
+            return None
+        return (common, self.prefix, rel, line, self.plain, "tree", reached, held,
+                hashlib.blake2b(data, digest_size=20).digest())
+
+    def _reached(self, rel: str) -> str | None:
+        """The first commit, back from HEAD, that the history lists for `rel`: up to it git's blame
+        passes the whole file on, from a commit that does not change it to its parent, and at a
+        merge that does not to the first parent holding the same object -- the walk
+        `last_text_change` takes over what does not touch the file, on the objects it asks. The
+        commits listed are not enough: the same change on two sides, one a cherry-pick of the
+        other, merged once with each side first, lists the same commits with the same parents
+        under two merges that give the line to different sides. None where the walk ends
+        elsewhere: nothing kept."""
+        touching = self.touching(rel)
+        sha, seen = self.head(), set()
+        while sha is not None and sha not in seen:
+            if sha in touching:
+                return sha
+            seen.add(sha)
+            parents = self.parents_of(sha)
+            if len(parents) > 1:
+                here = self.oid(sha, rel)
+                sha = next((p for p in parents if here is not None and self.oid(p, rel) == here),
+                           None)
+            else:
+                sha = parents[0] if parents else None
+        return None
+
+    def _blame(self, rel: str, line: int,
+               rev: str | None = None) -> tuple[str | None, datetime | None, datetime | None, bool]:
         """Which commit wrote line `line` of `rel` as it stands in the working tree, or at `rev`.
 
         Returns the sha, its committer and author instants in the offset the commit
@@ -2392,7 +2558,29 @@ def last_text_change(repo: Repository, rel: str,
     touching = repo.touching(rel)
     if not touching:
         return None
-    sha, seen = start or repo.head(), set()
+    sha = start or repo.head()
+    # Kept for the process (4.22.1) by the commit the walk starts from, resolved -- a full sha
+    # the history read from `tip` holds, whose history never changes, and never `start` as
+    # written or HEAD --, the repository, the folder and the path apart, since `attested_text`
+    # reads the path from the root, and the two rules of the pin that change what the walk reads
+    # (`plain`, `endings`). Asked of every living document by `LC006`, `PR005`, the joins nobody
+    # read and the stamps a join owes, several times a run.
+    common = repo.common_dir() if sha is not None and repo.in_history(sha) else None
+    key = (common, sha, repo.prefix, rel, repo.plain, repo.endings) if common else None
+    if key is not None and key in _TEXT_CHANGES:
+        return _TEXT_CHANGES[key]
+    found = _text_change_from(repo, rel, touching, sha)
+    if key is not None:
+        if len(_TEXT_CHANGES) >= KEPT_IN_PROCESS:
+            _TEXT_CHANGES.clear()
+        _TEXT_CHANGES[key] = found
+    return found
+
+
+def _text_change_from(repo: Repository, rel: str, touching: set[str],
+                      sha: str | None) -> tuple[str, datetime, str] | None:
+    """`last_text_change`'s walk, from `sha`."""
+    seen: set[str] = set()
     while sha is not None and sha not in seen:
         seen.add(sha)
         parents = repo.parents_of(sha)
@@ -2797,7 +2985,7 @@ def read_joins(repo: Repository) -> dict[str, str]:
         oid = (repo.oid(first, _branches.WORK), repo.oid(first, "framework.yaml"))
         if oid not in roles:
             try:
-                work = yaml.safe_load(repo.blob(first, _branches.WORK) or "") or {}
+                work = read_yaml(repo.blob(first, _branches.WORK) or "") or {}
             except yaml.YAMLError:
                 work = {}
             # The pin by the one reader of it (`pin.of_text`, 4.20.0), on the text read here.
@@ -2907,7 +3095,7 @@ def read_work_quietly(root: Path) -> dict:
     readings run before `load_work`, which reports what the file gets wrong and stops on what
     does not parse."""
     try:
-        work = yaml.safe_load((root / _branches.WORK).read_text(encoding="utf-8")) or {}
+        work = read_yaml((root / _branches.WORK).read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeError, yaml.YAMLError):
         return {}
     return work if isinstance(work, dict) else {}
@@ -4965,7 +5153,8 @@ def check_table_cells(arts: list[Artifact], report: Report, project: dict | None
 
 
 def check_circles(arts: list[Artifact], registry: dict, report: Report,
-                  project: dict | None = None) -> None:
+                  project: dict | None = None, *,
+                  references: ReferenceIndex | None = None) -> None:
     """`REF009`, from `CIRCLES_SINCE` pinned: a circle of `depends_on` among what is still to do.
 
     An entry waits for what its `depends_on` names, and so does a change contract: where two
@@ -4981,7 +5170,7 @@ def check_circles(arts: list[Artifact], registry: dict, report: Report,
     name, with the others' documents."""
     if not rules_hold(project or {}, CIRCLES_SINCE):
         return
-    view = _branches.View.of(arts, registry)
+    view = _branches.View.of(arts, registry, references)
     home: dict[str, str] = {}
     waits: dict[str, set[str]] = {}
 
@@ -6615,7 +6804,8 @@ def check_exchange(root: Path, declared: str | None, place: Path | None, arts: l
 
 def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, scan: dict,
                  repo: "Repository | None", work: dict | None, report: Report,
-                 project: dict | None = None) -> None:
+                 project: dict | None = None, *,
+                 references: ReferenceIndex | None = None) -> None:
     """What this branch adds, against the main line it will land on: `BR001`-`BR006`.
 
     THREE TREES, OR MORE. The working tree, which is the branch as it stands; the tip of `base`,
@@ -6636,8 +6826,8 @@ def check_branch(root: Path, base: str, arts: list[Artifact], registry: dict, sc
                "compared with its main line through the history. Nothing was checked.")
     try:
         tip = _branches.resolve(root, base)
-        head = _branches.View.of(arts, registry)
-        main = _branches.View.of(_branches.snapshot(root, tip, registry, scan), registry)
+        head = _branches.View.of(arts, registry, references)
+        main = _branches.view_at(root, tip, registry, scan)
         # Every common ancestor, not the one git picks: when the main line holds a commit of
         # another line this branch also holds -- an earlier commit of the branch landed by a pull
         # request, then the main line merged in -- there are two, and either alone would count
@@ -6997,6 +7187,16 @@ def _not_additive(old: Artifact, new: Artifact, free=ROW_STATE) -> list[str]:
             continue
         out.append(f"`{key}`")
     was, now = _own_text(old), _own_text(new)
+    # THE BODY ALONE, AND NOTHING TO COMPARE WHERE THE BRANCH'S LINES BEGIN WITH THE MAIN LINE'S
+    # (4.22.1): the same lines, or lines added after the last, which is the addition this check
+    # lets through. `SequenceMatcher`, with no junk and `autojunk=False`, finds the longest block
+    # earliest in `was` and then in `now`, so on such a pair it finds the whole of `was` at the
+    # start of `now` and says nothing but `equal` and `insert`: 2,130 comparisons on the join of
+    # ten threads of `tests/timing/`, most of the time `check_additive` took. On the lists of
+    # lines and not the text: a last line lengthened where the body ends without a newline, or a
+    # generated region the branch closes at the end, begin the text and not the lines.
+    if now[:len(was)] == was:
+        return out
     for tag, i1, i2, _, _ in difflib.SequenceMatcher(None, was, now, autojunk=False).get_opcodes():
         if tag in ("replace", "delete"):
             line = next((l.strip() for l in was[i1:i2] if l.strip()), "")
@@ -7283,7 +7483,8 @@ def _anchor_problem(path: str, anchor: str | None, living: dict, registry: dict)
             "the whole document.")
 
 
-def check_affects(arts: list[Artifact], registry: dict, report: Report) -> None:
+def check_affects(arts: list[Artifact], registry: dict, report: Report, *,
+                  references: ReferenceIndex | None = None) -> None:
     """`AFF001`: every anchor an open entry or a change forecasts in `affects` exists.
 
     The one input of the computed threads a person writes -- from 4.11.0 pinned, but for an
@@ -7295,7 +7496,7 @@ def check_affects(arts: list[Artifact], registry: dict, report: Report) -> None:
     must not leave a warning on a closed entry or an immutable change nobody may touch again."""
     living = {a.rel.replace("\\", "/"): a for a in arts if a.meta.get("lifecycle") == "living"}
     # Closed as the to-do reads it: by its row, or by a decision accepted.
-    view = _branches.View.of(arts, registry)
+    view = _branches.View.of(arts, registry, references)
     for a in sorted(arts, key=lambda a: a.rel):
         if a.type == "open-register":
             owners = [(f"entry {k}", row.get("affects")) for k, row
@@ -7891,7 +8092,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     if not root.is_dir():
         sys.exit(f"{root}: no such directory. `--root` is the project being checked, not "
                  "the framework and not a file.")
-    registry = yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+    registry = read_yaml_file(REGISTRY)
     project = load_project(root)
     # Before the warning on the checkout, which goes to stderr and changes nothing printed here:
     # the job reads stdout, and only this.
@@ -8000,7 +8201,8 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             check_references(arts, registry, report, references=references,
                              depends=rules_hold(project, CHANGE_DEPENDS_SINCE))
             check_release(arts, report)
-            importlib.import_module(f"{_CORE_NAME}.release_sets").check(arts, registry, report)
+            importlib.import_module(f"{_CORE_NAME}.release_sets").check(arts, registry, report,
+                                                                        references)
             check_change_contracts(arts, report, references=references)
             check_policy(root, report, project)
             check_withdrawals(arts, report, references=references)
@@ -8016,7 +8218,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                                   on_branch)
             check_known_issues(arts, registry, report, project, on_branch=on_branch)
             check_table_cells(arts, report, project)
-            check_circles(arts, registry, report, project)
+            check_circles(arts, registry, report, project, references=references)
             check_manifest_derived_fields(arts, report)
             unanswerable = check_unanswerable(arts, registry, report, project)
             unenforced = check_placement(arts, registry, report, project)
@@ -8045,9 +8247,10 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             check_effects(root, arts, registry, report, project)
             check_choices(root, report, project)
             check_decisions(root, report, project)
-            check_affects(arts, registry, report)
+            check_affects(arts, registry, report, references=references)
             if args.base is not None:
-                check_branch(root, args.base, arts, registry, scan, repo, work, report, project)
+                check_branch(root, args.base, arts, registry, scan, repo, work, report, project,
+                             references=references)
             return unanswerable, unenforced, uncommitted, exchange
 
         # BELOW `ID_SHAPE_SINCE` NOTHING IS TAKEN OUT UNLESS THE RUN WOULD HAVE DIED. A value of the

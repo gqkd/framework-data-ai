@@ -258,6 +258,7 @@ def commit_attestations(root: Path, repo: v.Repository, only: set[str] | None = 
                "not a change.\n")
     r = v._git(["commit", "-q", "--only", "-m", message, "--", *(rel for rel, _ in readings)],
                root)
+    repo.moved()                         # HEAD is another commit now, if git made it
     if r is None or r.returncode != 0:
         v.refuse("git refused the commit: "
                  + ((r.stderr or r.stdout).strip() if r is not None else "git did not run")

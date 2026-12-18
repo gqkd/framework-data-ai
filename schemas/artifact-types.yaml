@@ -4659,7 +4659,75 @@
 # is corrected there. After `--drop-act` the `--take` is given again, and that choice stays. A
 # document whose lines end in both ways comes out of an effect with every
 # line ending as CRLF.
-version: "4.22.0"
+#
+# 4.22.0 -> 4.22.1. Faster, and nothing else. The framework's YAML is parsed by libyaml where PyYAML
+# has it, and what a command asked git or computed again and again it keeps for the rest of its
+# process. Every output of every command is 4.22.0's, byte for byte, but the framework's own
+# version where a command names it.
+#
+# ONE READER, IN C WHERE IT GIVES WHAT PYTHON GIVES. `strict_yaml.safe_load` and `strict_yaml.load`
+# take every reading on the path of a command: they parse with `yaml.CSafeLoader` and build the
+# values with the same Python constructors. The two parsers do not read everything alike -- libyaml
+# 0.2.5 takes `k: a<tab>b` and `[perché?]`, reads an empty tag as `''` where Python reads null, and
+# refuses a BOM that does not open the text --, so the outcome is always the pure Python reader's. A
+# text with a form the two read apart goes to it straight: a tab, a line break other than `\n`, a
+# BOM, a character it refuses, a line opened by `%`, a tag, a `?` that opens a token, a merge key,
+# brackets or indentation some hundreds deep. A text libyaml read goes to it when its nodes nest a
+# hundred levels deep or a plain scalar inside brackets holds a `?`. Any exception of libyaml, or of
+# the values built from its nodes, has it read the text again, and its whole message stands. libyaml
+# is used at 0.2.5 alone, the version the two are held to one outcome on; any other, or none, reads
+# in Python, as before, silently. The pure reader alone where the framework reads a value back to
+# decide what to write -- `exchange._plain`, `digest.rewrite_waits`, the two readings by which
+# `join --effects` writes or stops -- and in the strict profiles' readers of a pull request's texts.
+# The registry and `checks.yaml` are read once a process, each caller given a copy of its own.
+#
+# WHAT A PROCESS KEEPS. The tip of a repository once an instance, forgotten after the commit
+# `attest.py` makes. The reference index once a view, and the view of a commit once a process
+# (`branches.view_at`). The last change of a text's reading, by the resolved commit, the root's
+# folder, the path and the two rules the pin moves (`PLAIN_NAMES_SINCE`, `LINE_ENDINGS_SINCE`).
+# The line `git blame` gives, across the validator's runs, by the commit git's own walk reaches for
+# the file, the object at HEAD and the bytes on disk -- during a merge in progress only where the
+# bytes are HEAD's, where git gives the file whole to HEAD. A body whose lines begin with the main
+# line's is an addition with no diff computed. A join of ten threads ran 14,677 git processes and
+# runs 1,873.
+#
+# MEASURED on 2026-12-18 with `tests/timing/measure.py`, on the projects `large_project.py` builds
+# -- 2,000 documents, registers of 10,000 lines, 10 and 40 threads --, 4.22.0 and this version one
+# after the other on one machine, quiet, in seconds:
+#
+#                                     10 threads        40 threads
+#   validate.py                      4.18 ->  2.21     4.18 ->   2.19
+#   todo.py                          5.84 ->  3.02    14.47 ->   8.44
+#   work.py list                     5.00 ->  2.51    11.24 ->   6.72
+#   work.py join (open, merge)      73.46 -> 31.65   350.79 -> 168.30
+#   work.py join --effects          13.67 ->  7.00    63.55 ->  30.19
+#   work.py check (the rehearsal)    8.75 ->  4.61    10.97 ->   6.89
+#   the join, up to its rehearsal   95.88 -> 43.26   425.31 -> 205.38
+#
+# What every step printed, shas, paths and instants aside, is the same in both; so is what
+# `validate`, `todo`, `work.py list` and `check` print on the 33 projects of `evals/fixtures/build`,
+# 165 outputs, but the framework's version `validate` names to a project that pins none.
+#
+# THE LEVEL. PATCH. Nothing arrives and nothing is required; the commands take about half the time.
+# Which reader runs: `python3 -c "import yaml; print(yaml.__with_libyaml__)"`, and libyaml's
+# version, `yaml._yaml.get_version_string()`. `FRAMEWORK_DATA_AI_YAML=python` forces the Python
+# reader.
+#
+# ADOPTION: update the plugin. Nothing to migrate; copies of `ci/` move their `ref:` or sha to
+# `v4.22.1`.
+#
+# KNOWN ISSUES. The two readers are held to one outcome with Python 3.14, PyYAML 6.0.3 and libyaml
+# 0.2.5; the CI runs the comparison on its own Python. A text with one of the forms above reads at
+# the Python reader's speed, today's. Where the Python reader runs out of recursion depends on the
+# caller's stack; from a hundred levels it reads, as before. The registry's copy is kept by path,
+# `mtime_ns` and size: a file rewritten in the same instant at the same size within one process
+# would be read old, and the framework's files are not written during a command. The blame's key
+# reads the bytes on disk raw, without the filters of `.gitattributes`: one changed within a
+# process does not change the key. A repository instance asks git one question more at its start
+# (`--git-dir --git-common-dir`), also where nothing is kept. A process keeps up to 8 views of
+# commits and up to 200,000 entries in each of its two memories. `todo.compute` inside a join still
+# reads its trees through `snapshot`.
+version: "4.22.1"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

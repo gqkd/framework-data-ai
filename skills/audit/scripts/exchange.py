@@ -382,7 +382,7 @@ def integrate(root: Path, path: Path, shown: str, ident: str, commit: str | None
                  "`references/contributions.md` says: nothing is moved.")
     if os.path.lexists(target):
         try:
-            blocks = X._blocks(v.yaml.safe_load(_read_unfollowed(target / X.MARK) or "")) or []
+            blocks = X._blocks(v.read_yaml(_read_unfollowed(target / X.MARK) or "")) or []
         except Unsafe:                        # a link put there since the look above
             v.refuse(_links_said([target / X.MARK]))
         except (OSError, v.yaml.YAMLError, UnicodeError):
@@ -3422,7 +3422,7 @@ class Code:
 
     def change(self) -> tuple[dict | None, str | None]:
         """The change as the checkout of `--root` holds it: front matter and path."""
-        registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+        registry = v.read_yaml_file(v.REGISTRY)
         project = v.load_project(self.root)
         config, _ = v.load_config(project)
         for a in v.discover(self.root, v.load_scan(registry, project), registry,
@@ -5994,7 +5994,8 @@ def _join_into(folder: Path, target: Path, block: int) -> None:
 
 def _plain(value: str) -> str:
     """A key or a place of the first block of `INTEGRATO`, as written where YAML reads it back
-    the same, quoted otherwise."""
+    the same, quoted otherwise. Read back by the Python reader alone (4.22.1), not `v.read_yaml`:
+    how a value is written turns on this reading, and it stays the reading it was."""
     try:
         if v.yaml.safe_load(f"x: {value}") == {"x": value}:
             return value
@@ -6277,7 +6278,7 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
                                (args.claude, args.claude_config) if args.claude else None)
         return code.status()
     if args.command == "integrate":
-        registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+        registry = v.read_yaml_file(v.REGISTRY)
         config, _ = v.load_config(project)
         arts = v.discover(root, v.load_scan(registry, project), registry, v.Report(config))
         return integrate(root, path, shown, args.ident, args.commit, v.Report(config),
@@ -6293,7 +6294,7 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
                   "waits in it: the first brief written by `cycle` creates it.")
         return 0
 
-    registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+    registry = v.read_yaml_file(v.REGISTRY)
     config, _ = v.load_config(project)
     arts = v.discover(root, v.load_scan(registry, project), registry, v.Report(config))
     references = v.ReferenceIndex(arts, registry)
