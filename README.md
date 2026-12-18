@@ -377,7 +377,8 @@ no thread goes on a parking branch with `work.py open --branch`. Who may do what
 lists, whatever its name -- the framework brings four, three of them read from `admins`,
 `deputies` and the other `people` where no `roles` are written --, and the commands ask them.
 The join is run by whoever holds `join`: `work.py join` merges the ready threads into a branch of
-its own, the living documents are rewritten there from the effects, the whole is reviewed before
+its own, the living documents are written there from the effects -- from 4.22.0 by
+`join --effects`, byte for byte, from the text each effect carries --, the whole is reviewed before
 anybody decides, the changes are approved after the review, and `join --merge` lands it on the
 main line by a merge of its own, the one push of the main line the tooling makes, on the person's
 yes. From 4.16.0 pinned, joins whose areas do not meet, two products for example, are open
@@ -397,7 +398,7 @@ python3 skills/audit/scripts/validate.py --root ../my-project --emit-index
 <!-- generated: counts -->
 *Generated from `schemas/artifact-types.yaml` and `skills/audit/checks.yaml`. Edit those, not this line.*
 
-**30 artifact types. 130 checks** (28 error, 100 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
+**30 artifact types. 139 checks** (28 error, 109 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
 <!-- /generated -->
 
 The count is generated because the one that used to be here was wrong by fifteen: true when it

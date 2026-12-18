@@ -39,10 +39,12 @@ Requires pyyaml and jsonschema.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import difflib
 import hashlib
 import importlib
 import importlib.util
+import io
 import json
 import os
 import re
@@ -432,6 +434,108 @@ CONFIG_AREA_SINCE = "4.20.0"
 # is read as any folder, and nothing is said.
 RULES_FOLDER = _artifacts.RULES_FOLDER
 RULES_FOLDER_SINCE = "4.20.0"
+# FROM 4.22.0 AN INSTRUCTION FILE OF CLAUDE CODE THAT LEAVES `AGENTS.md` OUT IS SAID
+# (`CLAUDE_IMPORT_SINCE`, `AG003`). Claude Code reads `AGENTS.md` by itself only where no
+# `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` is in the folder or above it; with one of
+# them it reads those alone, and `AGENTS.md` -- the project's rules and the framework's sections --
+# reaches no session unless one of them imports it, `@AGENTS.md` outside code, directly or through
+# a file it imports, within the four hops Claude Code follows, or is a link to it
+# (`CLAUDE_FILES`, `check_claude_import`). A warning where the project pins this version or a later
+# one, or no version that reads; below, nothing. Read: the two the project commits. `CLAUDE.local.md`
+# counts for Claude Code and not here: a person's file, which git ignores, would make the finding one
+# machine's -- `--adopt` refusing there alone, an annotation of it an `AN001` on every other. The
+# setting that has Claude Code read both files is a person's too, in their own settings, which no
+# file of the project declares and nothing here reads.
+CLAUDE_IMPORT_SINCE = "4.22.0"
+CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
+CLAUDE_IMPORT_HOPS = 4
+# FROM 4.22.0 AN OPEN REGISTER IS KEPT SHORT, AND WHAT MAKES IT GROW IS SAID
+# (`SHORT_REGISTERS_SINCE`).
+# The register is the file a session reads before deciding anything, and it grew in two places
+# nothing looked at: the parking lot, one line each by its own rule, where a line became a
+# paragraph and nobody deleted one; and an entry closed with its body left in §1, the register
+# then reading as open what a `DEC` has closed. Three warnings, where the project pins this
+# version or a later one, or no version that reads (`check_short_registers`):
+#
+#   REG019  a line of the parking lot -- a list item under the level-one heading that starts
+#           with `# §3`, with the lines that continue it -- over `PARKING_LINE_CHARS`
+#           characters: an entry to write, not a line;
+#   REG020  a line of the parking lot nobody touched for more than `PARKING_LINE_DAYS` days, by
+#           the author instant of the newest commit `git blame` gives for its lines: one call per
+#           register and run, on the lines of §3 alone, walking only the commits after the
+#           cutoff (`Repository.written`), none where §3 has no line. Outside a repository
+#           (`history: none`) nothing is dated, and the report says so once;
+#   REG021  an entry `decided` whose heading still sits in §1 or §2: the body leaves for one
+#           line in §4, and the row of `entries:` stays, which `depends_on` resolve against.
+#
+# REG020 and REG021 are not said on a thread's or a parking branch of the additive mode: there a
+# line of the main line cannot be removed nor a body moved (`BR005`), and the join, which can,
+# says them. Below, nothing is said. Thresholds of the framework, not of a project.
+SHORT_REGISTERS_SINCE = "4.22.0"
+PARKING_LINE_CHARS = 600
+PARKING_LINE_DAYS = 60
+# FROM 4.22.0 A KNOWN ISSUE WHOSE CLOSING HAS ALREADY HAPPENED IS SAID (`KI_TRIGGERS_SINCE`).
+# A `KI` carried what closes it in its prose -- "closes when CHG-x is implemented" -- and nothing
+# read it: the change landed, or the premise fell, and the entry stayed open, read as true by
+# every session that opened the register. On a `KI` row, three optional keys, which the registry
+# declares at every pin and nothing reads below: `closes_when`, one condition in the grammar of
+# an effect's `Quando` -- `dopo il merge di CHG-<n>`, `dopo l'atto su DEC-<n>` or `ICG-<n>` --;
+# `measured_at`, the commit of the code a premise on the code was measured at,
+# `[<code repository>@]<commit>`; `checked_on`, the day somebody last checked the entry against
+# what is true. Two warnings, on a `KI` `open` or `parked`, where the project pins this version
+# or a later one, or no version that reads (`check_known_issues`):
+#
+#   REG022  its closing has happened: its `closes_when` holds; without one, every change
+#           contract whose `derives_from` names it -- not one that names it in its `depends_on`
+#           too, which waits for it, nor one `rolled-back` or `withdrawn` -- is `implemented` or
+#           `verified`, and there is one; or it names a `closed_by`, which `View.closed`, and so
+#           the to-do, already reads as closed;
+#   REG023  a key of it that does not read: a `closes_when` outside the grammar, on the act of a
+#           `CHG` -- a known issue closes when the code is merged --, naming what the repository
+#           does not declare, or one that can no longer hold -- the change withdrawn or rolled
+#           back, the decision or the classification superseded --; a `measured_at` that is not
+#           a commit; a `checked_on` that is not a day, or a day to come.
+#
+# One finding per entry and code, each with its identifier. Not said on a thread's or a parking
+# branch of the additive mode, as `REG020` and `REG021`: the join closes what a thread repairs.
+# From the same pin the to-do lists the known issues nobody checked for `KI_REREAD_DAYS` days, by
+# `checked_on` (`todo.py`, `reread`): a proposal to the person, and no finding.
+KI_TRIGGERS_SINCE = "4.22.0"
+KI_REREAD_DAYS = 90
+# FROM 4.22.0 A CELL OF A TABLE IN A LIVING DOCUMENT IS KEPT SHORT (`SHORT_CELLS_SINCE`, `TBL001`).
+# A table is read across, and a cell that holds a paragraph is the row nobody reads to the end;
+# where a register keeps its entries in rows -- `RSK`, `STACK` -- the cell is the only place the
+# entry can grow. A warning, one per document with the count and the lines, for a cell over
+# `TABLE_CELL_CHARS` characters outside a fenced block, a region the generator writes and the
+# framework's sections of `AGENTS.md`, where the project pins this version or a later one, or no
+# version that reads; below, nothing is said. An entry written as a card -- one fact a line, with its label -- has no cell.
+SHORT_CELLS_SINCE = "4.22.0"
+TABLE_CELL_CHARS = 200
+# FROM 4.22.0 AN EFFECT CARRIES THE TEXT IT WRITES, AND `join --effects` WRITES IT
+# (`EFFECT_TEXT_SINCE`, `effects.py`). Beside `Da` and `Perché`, `Tipo` -- `aggiunge`,
+# `sostituisce`, `toglie` -- and `Testo`, a fenced block word for word, `Campi` the row of an
+# entry, and `Quando`, `dopo il merge di CHG-<n>` or `dopo l'atto su DEC-<n>`: the join applies
+# it byte for byte, where before the agent rewrote the document from a sentence, `Diventa vero`,
+# and the review took off or corrected most of what it added. Where the project pins this version
+# or a later one, or no version that reads, `EFF001` reads the new lines and holds each to where
+# it is anchored (`effects.fit`); `EFF004`, a warning, says an effect still described, but on a
+# row of a table, `RSK` or `STACK`, which whoever runs the join writes; the effects a join left
+# waiting for their condition are kept in `_in-attesa/<area>/effetti.md`, out of the scan of
+# typed documents (`load_scan`, `skip_root`), read by `EFF001`, and `EFF005`, a warning, says one
+# whose condition can no longer hold -- a change withdrawn or rolled back, a decision superseded.
+# Below, the three lines alone, any other label a line that does not read, and `_in-attesa/` a
+# folder as any other, as before.
+EFFECT_TEXT_SINCE = "4.22.0"
+
+
+def area_table(project: dict) -> int:
+    """The table of the areas a project's pin reads (`branches.TABLE_CONFIG`, `TABLE_PENDING`),
+    passed to its readers as `config`: from `EFFECT_TEXT_SINCE` the folders of `_in-attesa/` the
+    areas they name, from `CONFIG_AREA_SINCE` the configuration an area of its own, below the
+    table of 4.16.0."""
+    if rules_hold(project, EFFECT_TEXT_SINCE):
+        return _branches.TABLE_PENDING
+    return _branches.TABLE_CONFIG if rules_hold(project, CONFIG_AREA_SINCE) else 0
 
 
 def plain_git(plain: bool) -> tuple[list[str], dict]:
@@ -1292,11 +1396,22 @@ def annotation_misplaced(root: Path, arts: list[Artifact]) -> Callable[[dict], s
 def load_scan(registry: dict, project: dict) -> dict:
     """The scan of `artifacts.load_scan`, and from `RULES_FOLDER_SINCE` pinned, or no version that
     reads, `regole/` at the root out of it (`skip_root`): the rules a project moved out of
-    `AGENTS.md`, plain text. Every script of the framework reads the scan through here -- the
-    to-do, `work.py`, the exchange, the digest, `migrate.py` --, so that they read one tree."""
+    `AGENTS.md`, plain text; from `CLAUDE_IMPORT_SINCE`, `CLAUDE.md` at the root too; from
+    `EFFECT_TEXT_SINCE`, `_in-attesa/` too, the effects a join left waiting. Every script of the
+    framework reads the scan through here -- the to-do, `work.py`, the exchange, the digest,
+    `migrate.py` --, so that they read one tree."""
     scan = _artifacts.load_scan(registry, project)
     if rules_hold(project, RULES_FOLDER_SINCE):
         scan["skip_root"] = frozenset({RULES_FOLDER})
+    # From `CLAUDE_IMPORT_SINCE` pinned `AG003` asks a `CLAUDE.md` at the root to import
+    # `AGENTS.md`, a line with no front matter: read as a document it would be an `FM001`, an
+    # error, for following the warning. It is Claude Code's configuration, as `.claude/` is, and
+    # the strict profiles guard it as they guard `AGENTS.md` (`authority.claude_files`).
+    if rules_hold(project, CLAUDE_IMPORT_SINCE):
+        scan["skip_root_files"] = frozenset({"CLAUDE.md"})
+    # From `EFFECT_TEXT_SINCE` the effects a join left waiting, plain text as `_filoni/` is.
+    if rules_hold(project, EFFECT_TEXT_SINCE):
+        scan["skip_root"] = frozenset({*scan.get("skip_root", ()), _effects.PENDING})
     return scan
 
 
@@ -2037,6 +2152,64 @@ class Repository:
         self._blobs[key] = text
         return text
 
+    def written(self, rel: str, first: int, last: int,
+                since: datetime | None = None) -> dict[int, tuple[datetime, bool] | None] | None:
+        """When each line from `first` to `last` of `rel`, as it stands in the working tree, was
+        written: the author instant of the commit `git blame` gives it, and whether that commit is
+        the boundary `since` puts -- None for a line not yet committed. None where `rel` has no
+        commit or git gives no answer: what `REG020` then does not date, as a line not yet
+        committed is not old.
+
+        ONE CALL FOR THE RANGE, `--porcelain`, and not `blame` once a line: a register's parking
+        lot is read in one process, whatever its length. The author and not the committer: a
+        line a join takes again with `cherry-pick` keeps the instant it was written. `-w -M` and
+        no `ignoreRevsFile`, as `blame` above: a line moved or re-indented is not a line
+        touched.
+
+        `since`, AND THE WALK STOPS THERE. The question is only whether a line is older than a
+        cutoff, and a blame walks every commit that ever touched the file: on the long register
+        of `tests/timing/` given a parking lot and 300 commits a day apart, 10,270 lines, 2.0 to
+        2.4 seconds for its parking lot alone, at every run of the validator on the main line or
+        a join's branch; 0.33 to 0.44 bounded, with 59 commits after the cutoff. With `--since`
+        git walks the commits after the cutoff, and gives every line unchanged since then to the
+        boundary -- the most recent commit committed before it, `boundary` in the porcelain --,
+        written at or before it: older than the cutoff, its instant a bound and not the line's.
+        The walk goes by the committer's dates: in a history whose dates run backwards across
+        the cutoff -- a commit dated before its parent, which a clock set wrong or a rewritten
+        date makes -- a line a whole walk gives to a younger commit may go to the boundary, a
+        warning said early; a line older than the cutoff is never given a younger commit."""
+        if not self.has_head or not self.is_tracked(rel) or last < first:
+            return None
+        options, _ = plain_git(self.plain)
+        bound = [f"--since=@{int(since.timestamp())}"] if since is not None else []
+        try:
+            r = subprocess.run(["git", "-C", str(self.root), *options,
+                                "-c", "blame.ignoreRevsFile=", "blame", "-w", "-M", "--porcelain",
+                                *bound, "-L", f"{first},{last}", "--", rel],
+                               capture_output=True, timeout=120)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        if r.returncode != 0:
+            return None
+        when: dict[str, datetime] = {}
+        edge: set[str] = set()
+        out: dict[int, tuple[datetime, bool] | None] = {}
+        sha, line = "", 0
+        for row in r.stdout.decode("utf-8", "replace").split("\n"):
+            if row.startswith("\t"):
+                out[line] = None if not sha or set(sha) == {"0"} or sha not in when \
+                    else (when[sha], sha in edge)
+                continue
+            head = row.split(" ")
+            if len(head) >= 3 and re.fullmatch(r"[0-9a-f]{40,64}", head[0]) \
+                    and head[1].isdigit() and head[2].isdigit():
+                sha, line = head[0], int(head[2])
+            elif head[0] == "author-time" and len(head) == 2 and head[1].isdigit():
+                when[sha] = datetime.fromtimestamp(int(head[1]), timezone.utc)
+            elif head[0] == "boundary" and len(head) == 1:
+                edge.add(sha)
+        return out
+
     def close(self) -> None:
         for proc in (self._batch, self._check):
             if proc is not None:
@@ -2704,10 +2877,10 @@ def landing_report(root: Path, merge: str, registry: dict, scan: dict) -> dict:
     if any(B.can(work, given, n, "join", on) for n in names):
         return {}
     before, after = B.snapshot(root, first, registry, scan), B.snapshot(root, sha, registry, scan)
-    # By the table the first parent pins, as `work.py` read it at `--merge` (`CONFIG_AREA_SINCE`).
+    # By the table the first parent pins, as `work.py` read it at `--merge` (`area_table`).
     found = B.roles_why(B.areas_of(root, first, sha, before, after,
                                    line.signed_merge_requests(),
-                                   config=rules_hold(project, CONFIG_AREA_SINCE)), before)
+                                   config=area_table(project)), before)
     why = {a: list(r[:3]) for a, r in found.why.items()} or {B.AREA_ALL: []}
     areas = frozenset(why)
     people = {n for rows in table.values() for held, _ in rows.values() for n in held}
@@ -3646,7 +3819,7 @@ def _as_value(s) -> str:
 
 
 def check_body_repeats_a_field(arts: list[Artifact], registry: dict,
-                               report: Report) -> None:
+                               report: Report, project: dict | None = None) -> None:
     """A field the map owns, written in the body again, found two ways because it takes two.
 
     THE LABEL FINDS THE SHAPE AND THE VALUE FINDS THE FACT, AND EACH IS BLIND WHERE THE OTHER
@@ -3681,6 +3854,10 @@ def check_body_repeats_a_field(arts: list[Artifact], registry: dict,
             continue
         rule = (maps.get(decl["map"]) or {}).get("fields") or {}
         owned = {f for key in ("required", "optional", "lists") for f in (rule.get(key) or ())}
+        # The keys of a known issue are fields of the map from `KI_TRIGGERS_SINCE` pinned: below,
+        # a body that writes `Closes when:` repeats nothing the project's version declares.
+        if a.type == "open-register" and not rules_hold(project or {}, KI_TRIGGERS_SINCE):
+            owned -= set(KI_KEYS)
         if not owned:
             continue
         enums = set(rule.get("enums") or {})
@@ -3761,7 +3938,8 @@ def check_body_repeats_a_field(arts: list[Artifact], registry: dict,
                         "nothing looking for a label would find it. Same duplication, and the "
                         "line numbers are where it is.")
             report.add("REG016", a.rel,
-                       f"`{field}` is a field of `{decl['map']}:` since 3.0.0, and the body "
+                       f"`{field}` is a field of `{decl['map']}:` since "
+                       f"{KI_TRIGGERS_SINCE if field in KI_KEYS else '3.0.0'}, and the body "
                        f"writes it again on {len(where)} line(s): {shown}{more}. {what}")
 
 
@@ -4385,6 +4563,405 @@ def check_open_register(arts: list[Artifact], report: Report, project: dict | No
                        f"{', '.join(undecided)}: high cost to reverse and no default in "
                        "force. These have to be decided even on incomplete information, "
                        "because the cost of waiting exceeds the cost of being wrong.")
+
+
+def _body_offset(a: Artifact) -> int:
+    """How many lines of the file come before the first line of `a.body`: line `n` of the body,
+    1-based, is line `n` plus this of the file. Read as `discover` reads the file, with universal
+    newlines, which keeps the count; 0 where the body is not the tail of the file."""
+    try:
+        text = a.path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return 0
+    return text[:len(text) - len(a.body)].count("\n") if text.endswith(a.body) else 0
+
+
+# A list item at the head of a line, its marker and the column its text starts at.
+LIST_ITEM = re.compile(r"^(?P<indent> {0,3})(?P<mark>[-*+]|\d{1,9}[.)])(?P<gap>[ \t]+|$)")
+THEMATIC_BREAK = re.compile(r"^\s*(?:-\s*){3,}$|^\s*(?:\*\s*){3,}$|^\s*(?:_\s*){3,}$")
+
+
+def parking_lines(body: str) -> list[tuple[int, int, str]]:
+    """The lines of the parking lot of a register's body, as `(first, last, text)`: the body's
+    lines, 1-based, and the text on one line without its marker.
+
+    A line of the parking lot is a list item under the level-one heading that starts with
+    `# §3`, up to the next level-one heading -- where `work.py` parks the lines of an act taken
+    off (`_park`) and `sync` keeps them --, with the lines that continue it: indented to its text,
+    a nested item among them, or written straight after it. Prose that is no item is not a line:
+    the guidance a template writes under the heading, copied into every project, would otherwise
+    be the oldest line of each. A fenced block continues the item it sits in and opens none; a
+    heading, a thematic break or a blank line followed by what is not indented ends it."""
+    out: list[tuple[int, int, str]] = []
+    inside = False
+    item: list | None = None             # [first, last, parts, column]
+    blank = False
+
+    def close() -> None:
+        nonlocal item
+        if item is not None:
+            out.append((item[0], item[1], " ".join(p for p in item[2] if p)))
+        item = None
+
+    for n, (line, fenced) in enumerate(_artifacts.fenced_lines(body, any_indent=True), 1):
+        if not fenced and line.startswith("# "):
+            close()
+            inside = line.startswith("# §3")
+            continue
+        if not inside:
+            continue
+        if fenced:
+            if item is not None:
+                item[1] = n
+                item[2].append(line.strip())
+            continue
+        if not line.strip():
+            blank = True
+            continue
+        indent = len(line) - len(line.lstrip(" "))
+        mark = LIST_ITEM.match(line)
+        nested = item is not None and indent >= item[3]
+        if mark and not nested:
+            close()
+            column = len(mark.group(0)) if mark.group("gap") else len(mark.group(0)) + 1
+            item = [n, n, [line[len(mark.group(0)):].strip()], column]
+        elif item is not None and (nested or not blank) and not line.lstrip().startswith("#") \
+                and not THEMATIC_BREAK.match(line):
+            item[1] = n
+            item[2].append(line.strip())
+        else:
+            close()
+        blank = False
+    close()
+    return out
+
+
+# The heading of an entry of an open register, the identifier first: `### OD-033 · (was K7) Title`.
+ENTRY_HEADING_ID = re.compile(r"^#{2,4}\s+((?:OD|KI)-\d+)\b")
+
+
+def check_short_registers(arts: list[Artifact], repo: "Repository | None", report: Report,
+                          project: dict | None = None, now: datetime | None = None,
+                          on_branch: bool = False) -> None:
+    """`REG019`, `REG020` and `REG021`, from `SHORT_REGISTERS_SINCE` pinned: an open register
+    kept short. One finding per register and code, with the count and the lines, since an
+    annotation joins on the code and the path (`apply_annotations`).
+
+    `REG020` asks `repo.written` once per register, on the lines of its parking lot alone, and
+    not at all where the lot has no line, outside a repository or on a thread's or a parking
+    branch (`on_branch`), where `REG021` is not said either: there a line of the main line cannot
+    be removed nor a body moved, and the join says them."""
+    if not rules_hold(project or {}, SHORT_REGISTERS_SINCE):
+        return
+    now = now or datetime.now().astimezone()
+    for a in arts:
+        if a.type != "open-register":
+            continue
+        offset = None
+
+        def at(n: int) -> int:
+            nonlocal offset
+            if offset is None:
+                offset = _body_offset(a)
+            return n + offset
+
+        parked = parking_lines(a.body)
+        long = [(at(first), len(text)) for first, _, text in parked
+                if len(text) > PARKING_LINE_CHARS]
+        if long:
+            report.add("REG019", a.rel,
+                       f"{len(long)} line{'s' if len(long) > 1 else ''} of the parking lot "
+                       f"over {PARKING_LINE_CHARS} characters, at line"
+                       f"{'s' if len(long) > 1 else ''} "
+                       + ", ".join(f"{n} ({size})" for n, size in long[:8])
+                       + (f" and {len(long) - 8} more" if len(long) > 8 else "")
+                       + ". A line of the parking lot points to an idea, one each; one that "
+                       "needs a paragraph has become an entry -- a question with its answers, "
+                       "an `OD` in §1, or a `KI` in §2 -- or the work of a document of its own. "
+                       "Write it there and take the line off, or bring it back to one line.")
+        if repo is not None and parked and not on_branch:
+            cutoff = now - timedelta(days=PARKING_LINE_DAYS)
+            ages = repo.written(a.rel, at(parked[0][0]), at(parked[-1][1]), since=cutoff)
+            old = []
+            for first, last, _ in parked if ages else ():
+                stamps = [ages.get(at(n), None) for n in range(first, last + 1)]
+                if not stamps or any(s is None for s in stamps):
+                    continue                     # a line not yet committed is not old
+                newest = max(t for t, _ in stamps)
+                if newest < cutoff:
+                    # Given to the boundary, the line is at least as old as the instant said.
+                    bound = all(edge for t, edge in stamps if t == newest)
+                    old.append((at(first), f"{(now - newest).days} days"
+                                + (" or more" if bound else "")))
+            if old:
+                report.add("REG020", a.rel,
+                           f"{len(old)} line{'s' if len(old) > 1 else ''} of the parking lot "
+                           f"nobody touched for more than {PARKING_LINE_DAYS} days, at line"
+                           f"{'s' if len(old) > 1 else ''} "
+                           + ", ".join(f"{n} ({days})" for n, days in old[:8])
+                           + (f" and {len(old) - 8} more" if len(old) > 8 else "")
+                           + ", by `git blame`. A parking lot that never empties is a second "
+                           "backlog nobody reads. Take each off, or qualify it: an entry in §1 "
+                           "or §2 when it has become a question, or the line it repeats, with "
+                           "a reference to this one, when an idea came back.")
+        if on_branch:
+            continue
+        entries = as_map(a.meta.get("entries"))
+        closed = {i for i, row in entries.items()
+                  if isinstance(row, dict) and row.get("status") == "decided"}
+        if not closed:
+            continue
+        whole: list[tuple[str, int, str]] = []
+        section = ""
+        for n, (line, fenced) in enumerate(_artifacts.fenced_lines(a.body, any_indent=True), 1):
+            if fenced:
+                continue
+            if line.startswith("# "):
+                section = "§1" if line.startswith("# §1") else "§2" if line.startswith("# §2") \
+                    else ""
+                continue
+            m = ENTRY_HEADING_ID.match(line)
+            if section and m and m.group(1) in closed:
+                whole.append((m.group(1), at(n), section))
+        if whole:
+            ids = sorted({i for i, _, _ in whole})
+            report.add("REG021", a.rel,
+                       f"{', '.join(ids)} {'is' if len(ids) == 1 else 'are'} `decided` and still "
+                       "written whole, at line"
+                       f"{'s' if len(whole) > 1 else ''} "
+                       + ", ".join(f"{n} ({s})" for _, n, s in whole[:8])
+                       + (f" and {len(whole) - 8} more" if len(whole) > 8 else "")
+                       + ". The register then reads as open what a decision has closed, and "
+                       "the body is read again by every session that opens it. The body "
+                       "leaves for one line in §4 -- the date, the identifier, what closed it "
+                       "and one line on what was decided --, its reasoning lives in what "
+                       "closed it, and the row of `entries:` stays, `decided` with its "
+                       "`closed_by`, which the `depends_on` of other entries resolve against.")
+
+
+# What a `closes_when` says (`KI_TRIGGERS_SINCE`): a condition of the grammar of an effect's
+# `Quando`, read by its one reader, `effects.condition_of`, and where it stands by
+# `effects.standing`, as `join --effects`, `EFF005` and the to-do read an effect's; the act on a
+# `CHG`, which an effect may wait for, a known issue refuses (`REG023`): it closes when the code
+# is merged.
+# The keys of a known issue this version reads, which below its pin no check reads: `REG016`
+# does not take them for fields of the map there (`check_body_repeats_a_field`).
+KI_KEYS = ("closes_when", "measured_at", "checked_on")
+# A day, as `checked_on` is written.
+DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def checked_day(value, today: date) -> tuple[date | None, str | None]:
+    """A known issue's `checked_on`, read: the day, or None with what is wrong with it; `(None,
+    None)` where there is none, or where it is no string and no day, which the schema says
+    (`FM002`). YAML gives a day written bare as a `date`, an instant as a `datetime`, a day
+    quoted as a string."""
+    if value is None or value == "":
+        return None, None
+    if isinstance(value, datetime):
+        return None, "is an instant: write the day alone, YYYY-MM-DD"
+    if isinstance(value, date):
+        day = value
+    elif isinstance(value, str) and DAY.match(value.strip()):
+        try:
+            day = date.fromisoformat(value.strip())
+        except ValueError:
+            return None, f"{value!r} is no day of the calendar"
+    elif isinstance(value, str):
+        return None, f"{value!r} is not a day, YYYY-MM-DD"
+    else:
+        return None, None
+    if day > today:
+        return None, f"{day.isoformat()} is a day to come: write the day it was checked"
+    return day, None
+
+
+def ki_open(row: dict) -> bool:
+    """A known issue still to look at, for `REG022` and the to-do's list to reread: `open` or
+    `parked` by its row. One that names a `closed_by` is closed for `View.closed` and the to-do;
+    `REG022` says it, and the list leaves it out."""
+    return row.get("status") in ("open", "parked") and not row.get("closed_by")
+
+
+def check_known_issues(arts: list[Artifact], registry: dict, report: Report,
+                       project: dict | None = None, today: date | None = None,
+                       on_branch: bool = False) -> None:
+    """`REG022` and `REG023`, from `KI_TRIGGERS_SINCE` pinned: a known issue whose closing has
+    already happened, and a key of it that does not read. One finding per entry and code; not on
+    a thread's or a parking branch (`on_branch`), where the join closes."""
+    if on_branch or not rules_hold(project or {}, KI_TRIGGERS_SINCE):
+        return
+    today = today or datetime.now().astimezone().date()
+    bare = lambda ident: ident.rsplit("/", 1)[-1]
+    states = {a.id: str(a.meta.get("status")) for a in arts
+              if a.type in _effects.ACT_TYPES and isinstance(a.id, str)}
+    # The changes that repair each known issue: those whose `derives_from` names it and whose
+    # `depends_on` does not -- one that names it in both waits for it, as the to-do reads it --,
+    # and that are not gone. By the bare identifier, as `REG002`: a `KI` is one sequence across
+    # the registers (`REG007`).
+    repairs: dict[str, list[str]] = {}
+    for a in arts:
+        if a.type != "change-contract" or not isinstance(a.id, str) \
+                or a.meta.get("status") in ("rolled-back", "withdrawn"):
+            continue
+        waits = {str(x) for x in as_list(a.meta.get("depends_on"))}
+        for ref in as_list(a.meta.get("derives_from")):
+            if isinstance(ref, str) and ref.startswith("KI-") and ref not in waits:
+                repairs.setdefault(ref, []).append(a.id)
+    code = registry["types"]["architecture"]["maps"]["verified_code"]["keys"].strip("^$")
+    measured = re.compile(rf"^(?:{code}@)?[0-9a-fA-F]{{7,40}}$")
+    number = lambda ident: int(re.sub(r"\D", "", bare(ident)) or 0)
+    grammar = ("one condition in the grammar -- `dopo il merge di CHG-<n>`, `dopo l'atto su "
+               "DEC-<n>` or `dopo l'atto su ICG-<n>` --, or leave the trigger in the prose")
+    for a in arts:
+        if a.type != "open-register":
+            continue
+        for ki, row in as_map(a.meta.get("entries")).items():
+            if not (isinstance(ki, str) and ki.startswith("KI-") and isinstance(row, dict)):
+                continue
+            still = row.get("status") in ("open", "parked")
+            bad: list[str] = []
+            # A day where a condition or a commit goes: YAML reads it as one, and the schema, which
+            # reads the JSON of it, takes it for a string. Another value that is no string is
+            # the schema's (`FM002`).
+            for key in ("closes_when", "measured_at"):
+                if isinstance(row.get(key), (date, datetime)):
+                    bad.append(f"`{key}: {row.get(key)}` is a day, not "
+                               + ("a condition" if key == "closes_when" else "a commit"))
+            at = row.get("measured_at")
+            if isinstance(at, str) and not measured.match(at.strip()):
+                bad.append(f"`measured_at: {at}` is not a commit of the code: 7 to 40 hexadecimal "
+                           "characters, after the code repository and `@` where it is not the "
+                           "only one -- `product.<name>@<commit>`, `platform.<name>@<commit>`")
+            _, wrong = checked_day(row.get("checked_on"), today)
+            if wrong:
+                bad.append(f"`checked_on`: {wrong}")
+            when = row.get("closes_when")
+            # Written, whatever it holds: a `closes_when` replaces the reading of `derives_from`,
+            # and one that does not read is a `REG023` to correct, not a reason to read it.
+            written = when.strip() != "" if isinstance(when, str) else when is not None
+            cond, holds = None, None
+            if isinstance(when, str) and when.strip():
+                cond = _effects.condition_of(when.strip())
+                ident = bare(cond[1]) if cond else ""
+                if cond is None:
+                    bad.append(f"`closes_when: {when}` does not read: write {grammar}")
+                elif cond[0] == "act" and ident.startswith("CHG-"):
+                    bad.append(f"`closes_when: {when}` waits for the act on a change: a known "
+                               f"issue closes when the code is merged -- write `dopo il merge di "
+                               f"{ident}`")
+                elif ident not in states:
+                    bad.append(f"`closes_when: {when}` names {ident}, which this repository "
+                               "does not declare")
+                elif still:
+                    holds = _effects.standing(cond, states[ident])
+                    if holds == _effects.DEAD:
+                        bad.append(f"`closes_when: {when}` can no longer hold: {ident} is "
+                                   f"`{states[ident]}`. Rewrite the trigger, or close the entry")
+            if bad:
+                report.add("REG023", a.rel, f"{ki}: {'; '.join(bad)}.")
+            if not still:
+                continue
+            status = row.get("status")
+            partial = ("If the repair was partial, close it and open what is left as a new `KI` "
+                       "with a new number, or write in it what is left and give it a "
+                       "`closes_when`")
+            named = row.get("closed_by")
+            if named:
+                report.add("REG022", a.rel, (
+                    f"{ki} is `{status}` and names `closed_by: {named}`, which the to-do already "
+                    "reads as closed. If that closed it, set `status: decided` and move it as "
+                    "the register's rules say; if not yet, take `closed_by` off, and write what "
+                    "closes it in `closes_when`."))
+            elif written:
+                if holds == _effects.HOLDS:
+                    ident = bare(cond[1])
+                    report.add("REG022", a.rel, (
+                        f"{ki} is `{status}`, and its `closes_when` holds: `{when.strip()}`, "
+                        f"{ident} is `{states[ident]}`. Close it -- `status: decided`, "
+                        f"`closed_by: {ident}` -- and move it as the register's rules say. "
+                        f"{partial}, which then replaces this one."))
+            else:
+                by = sorted(set(repairs.get(ki, ())), key=number)
+                if by and all(_effects.standing(("merge", c), states.get(c)) == _effects.HOLDS
+                              for c in by):
+                    last, others = by[-1], by[:-1]
+                    report.add("REG022", a.rel, (
+                        f"{ki} is `{status}`, and its repair has landed: "
+                        + ", ".join(f"{c} `{states[c]}`" for c in by)
+                        + f" derive{'s' if len(by) == 1 else ''} from it. Close it -- `status: "
+                        f"decided`, `closed_by: {last}`"
+                        + (f", the last written -- the field holds one identifier, and a list "
+                           f"there is an `FM007` --, citing {', '.join(others)} in its body"
+                           if others else "")
+                        + " -- and move it as the register's rules say. "
+                        + f"{partial}, which then replaces this reading of `derives_from`."))
+
+
+def table_cells_over(body: str, limit: int) -> list[tuple[int, int]]:
+    """`(line, length)` of each cell of a table in `body` over `limit` characters: a row is a
+    line that starts with `|`, the separator row aside, cut at every `|` not escaped, as GitHub
+    reads it, a code span included. Not inside a fenced block, nor between the markers of a
+    region the generator writes, whatever its name."""
+    out: list[tuple[int, int]] = []
+    generated = False
+    for n, (line, fenced) in enumerate(_artifacts.fenced_lines(body, any_indent=True), 1):
+        if fenced:
+            continue
+        if generated:
+            generated = "<!-- /generated -->" not in line
+            continue
+        if GENERATED_OPEN.search(line):
+            generated = "<!-- /generated -->" not in line[GENERATED_OPEN.search(line).end():]
+            continue
+        row = line.strip()
+        if not row.startswith("|") or TABLE_RULE.match(row):
+            continue
+        cells = re.split(r"(?<!\\)\|", row)[1:]
+        if cells and not cells[-1].strip():
+            cells = cells[:-1]
+        longest = max((len(c.strip()) for c in cells), default=0)
+        if longest > limit:
+            out.append((n, longest))
+    return out
+
+
+def check_table_cells(arts: list[Artifact], report: Report, project: dict | None = None) -> None:
+    """`TBL001`, from `SHORT_CELLS_SINCE` pinned: a cell of a table in a living document over
+    `TABLE_CELL_CHARS` characters, one finding a document with the count and the lines.
+
+    Not in the framework's sections of `AGENTS.md`, which `--adopt` rewrites with the
+    framework's text: a finding there would have no repair the project may make, as `AG002`
+    leaves them to the framework."""
+    if not rules_hold(project or {}, SHORT_CELLS_SINCE):
+        return
+    for a in arts:
+        if a.meta.get("lifecycle") != "living" or "|" not in a.body:
+            continue
+        over = table_cells_over(a.body, TABLE_CELL_CHARS)
+        if not over:
+            continue
+        offset = _body_offset(a)
+        if a.type == "agents-control-plane":
+            try:
+                text = a.path.read_text(encoding="utf-8", errors="replace")
+            except OSError:
+                text = ""
+            theirs = {n for s in _branches._sections(text) if s["id"]
+                      for n in range(s["start"], s["end"])}
+            over = [(n, size) for n, size in over if n + offset - 1 not in theirs]
+            if not over:
+                continue
+        report.add("TBL001", a.rel,
+                   f"{len(over)} row{'s' if len(over) > 1 else ''} of a table with a cell over "
+                   f"{TABLE_CELL_CHARS} characters, at line{'s' if len(over) > 1 else ''} "
+                   + ", ".join(f"{n + offset} ({size})" for n, size in over[:8])
+                   + (f" and {len(over) - 8} more" if len(over) > 8 else "")
+                   + ". A table is read across, and a cell that holds a paragraph is the row "
+                   "nobody reads to the end. Keep in the cell the fact, and move the "
+                   "reasoning where it is argued -- a `DEC`, an entry, a section of its own -- "
+                   "with the cell naming it; where the whole row is an entry with its reasons, "
+                   "write it as a card, one fact a line with its label.")
 
 
 def check_circles(arts: list[Artifact], registry: dict, report: Report,
@@ -5109,8 +5686,12 @@ def check_agents_pointers(root: Path, report: Report, project: dict, registry: d
         if s["id"]:
             inside.update(range(s["start"], s["end"]))
     names = framework_names(registry)
-    # The exchange a project names by its folder, as `.framework/sessions.yaml` declares it.
+    # The exchange a project names by its folder, as `.framework/sessions.yaml` declares it; and
+    # from `EFFECT_TEXT_SINCE` pinned the effects a join keeps waiting, whose files come and go
+    # with the joins as the threads' do -- below, a folder of that name is the project's own.
     beside = {exchange.name} if exchange else set()
+    if rules_hold(project, EFFECT_TEXT_SINCE):
+        beside.add(_effects.PENDING)
     missing: dict[str, int] = {}
     named: set[str] = set()
     fence = None
@@ -5147,6 +5728,86 @@ def check_agents_pointers(root: Path, report: Report, project: dict, registry: d
                        f"sent to read it. Point to it in a line -- \"Read `{rel}` before <when>\" "
                        "--, or, for notes kept only as history, name it in a line that says no "
                        "session needs it; or take it away.")
+
+
+# An import of a Claude Code instruction file: `@` and a path, not after a letter, a digit or
+# another `@` -- an address is no import --, outside code spans and fenced code, which Claude Code
+# does not read for imports.
+_CLAUDE_IMPORT = re.compile(r"(?<![\w@`])@([^\s`'\"<>()\[\]{}]+)")
+
+
+def claude_imports(text: str) -> list[str]:
+    """The paths a Claude Code instruction file imports, as written: `@<path>` outside fenced code
+    and code spans, the punctuation that ends a sentence taken off."""
+    out, fence = [], None
+    for line in text.split("\n"):
+        f = _FENCE_LINE.match(line)
+        if f and (fence is None or f.group(1) == fence):
+            fence = None if fence else f.group(1)
+            continue
+        if fence:
+            continue
+        for m in _CLAUDE_IMPORT.finditer(_CODE_SPAN.sub(" ", line)):
+            path = m.group(1).rstrip(".,;:!?")
+            if path:
+                out.append(path)
+    return out
+
+
+def _reaches_agents(start: Path, root: Path, agents: Path) -> bool:
+    """Whether Claude Code, reading `start`, reads `agents`: `start` is a link to it, or imports
+    it, directly or through the files it imports, within `CLAUDE_IMPORT_HOPS`. Only the files
+    inside `root` are read along the way."""
+    try:
+        target = agents.resolve()
+        if start.resolve() == target:
+            return True
+    except (OSError, RuntimeError):
+        return False
+    seen, level = set(), [start]
+    for _ in range(CLAUDE_IMPORT_HOPS):
+        following = []
+        for f in level:
+            try:
+                where = f.resolve()
+                if where in seen or not where.is_relative_to(root.resolve()):
+                    continue
+                seen.add(where)
+                text = f.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError, RuntimeError, ValueError):
+                continue
+            for given in claude_imports(text):
+                try:
+                    named = Path(given).expanduser()
+                    named = named if named.is_absolute() else f.parent / named
+                    if named.resolve() == target:
+                        return True
+                except (OSError, RuntimeError, ValueError):
+                    continue
+                if named.is_file():
+                    following.append(named)
+        level = following
+    return False
+
+
+def check_claude_import(root: Path, report: Report, project: dict) -> None:
+    """`AG003`: where the project has an `AGENTS.md` and one or more of `CLAUDE_FILES`, none of
+    which imports it or is a link to it, from `CLAUDE_IMPORT_SINCE` pinned -- one finding on each.
+    Claude Code then reads those files in its place, and no session loads `AGENTS.md`."""
+    if not rules_hold(project, CLAUDE_IMPORT_SINCE):
+        return
+    agents = root / "AGENTS.md"
+    if not _there(agents):
+        return
+    present = [name for name in CLAUDE_FILES if _there(root / name)]
+    if not present or any(_reaches_agents(root / name, root, agents) for name in present):
+        return
+    for name in present:
+        report.add("AG003", name,
+                   f"`{name}` does not import `AGENTS.md`: where it is, Claude Code reads it in "
+                   "the place of `AGENTS.md`, and no session loads the project's rules nor the "
+                   "framework's sections. Write a line `@AGENTS.md` in it, outside code -- "
+                   "`@../AGENTS.md` from `.claude/` --, or remove it if it holds nothing of its own.")
 
 
 def check_framework_pin(project: dict, report: Report) -> None:
@@ -6301,10 +6962,21 @@ def _own_text(a: Artifact) -> list[str]:
                       else m.group(0), a.body).splitlines()
 
 
-def _not_additive(old: Artifact, new: Artifact) -> list[str]:
+# The keys of a row of an open register a thread's branch may change, as a state is written there
+# and not as an effect (`BR005`): `status` and `closed_by`; from `KI_TRIGGERS_SINCE` pinned on the
+# branch, or no version that reads, also `checked_on` and `measured_at`, which a reading of the
+# entry against what is true writes -- the honest write that takes a known issue off the to-do's
+# list to reread. The owner's decision (4.22.0): every other key, and the body, stay effects.
+ROW_STATE = ("status", "closed_by")
+ROW_CHECKED = ("checked_on", "measured_at")
+
+
+def _not_additive(old: Artifact, new: Artifact, free=ROW_STATE) -> list[str]:
     """What a branch did to a living document that is not an addition: empty when all it did
     was add lines to the body, outside the regions the generator owns, add entries to a register
-    that is a map, move an entry's `status` or `closed_by`, or attest a reading."""
+    that is a map, move a key of an entry among `free` -- `status` or `closed_by`, and
+    from `KI_TRIGGERS_SINCE` `checked_on` and `measured_at` (`ROW_CHECKED`) --, or attest a
+    reading."""
     out = []
     for key in sorted(set(old.meta) | set(new.meta), key=str):
         if key in ATTESTATION_FIELDS or old.meta.get(key) == new.meta.get(key):
@@ -6317,7 +6989,7 @@ def _not_additive(old: Artifact, new: Artifact) -> list[str]:
                     out.append(f"entry {entry} removed")
                 elif isinstance(a, dict) and isinstance(b, dict):
                     moved = sorted({str(f) for f in set(a) | set(b) if a.get(f) != b.get(f)}
-                                   - {"status", "closed_by"})
+                                   - set(free))
                     if moved:
                         out.append(f"entry {entry}: {', '.join(moved)}")
                 elif a != b:
@@ -6350,6 +7022,10 @@ def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
     `STACK.md` the branch created is not an addition either: its rows are effects, as the
     root's, on a file the main line holds -- the root's while the product has none --, and the
     file is created by a join or by `migrate.py --split --apply`. Below, as before.
+
+    From `KI_TRIGGERS_SINCE` pinned on the branch, or no version that reads, a row of an open
+    register may change its `checked_on` and `measured_at` too, beside its `status` and
+    `closed_by` (`ROW_CHECKED`). Below, those two are changes as any other key.
     """
     try:
         works = [_branches.work_at(root, b) for b in bases]
@@ -6367,6 +7043,7 @@ def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
     # `LOG`, parking lines -- is checked as a thread's is.
     norm = lambda a: a.rel.replace("\\", "/")
     rows = rules_hold(project or {}, ROWS_SPLIT_SINCE)
+    free = ROW_STATE + (ROW_CHECKED if rules_hold(project or {}, KI_TRIGGERS_SINCE) else ())
     found: dict[str, list[str]] = {}
     for n, view in enumerate(before):
         here = {}
@@ -6380,7 +7057,7 @@ def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
                 here[norm(old)] = ["deleted or moved: a living document leaves the main line at "
                                    "a join"]
             else:
-                here[norm(old)] = _not_additive(old, new)
+                here[norm(old)] = _not_additive(old, new, free)
         for rel in now:
             parts = rel.split("/")
             if rows and rel not in was and len(parts) == 3 and parts[0] == "products" \
@@ -6399,28 +7076,48 @@ def check_additive(root: Path, bases: list[str], before: list["_branches.View"],
         report.add("BR005", rel, (
             f"changed on this branch other than by adding, against where it left the main line: "
             f"{said}. In the additive mode a thread writes new files, new entries, parking lines "
-            "and states -- not a mandate withdrawn, which is a join's --; what a living document "
+            "and states -- not a mandate withdrawn, which is a join's --"
+            + (", and the day an entry was checked, `checked_on` and `measured_at`"
+               if ROW_CHECKED[0] in free else "")
+            + "; what a living document "
             "should say becomes an effect in "
             f"`{_effects.THREADS}/<thread>/{_effects.EFFECTS}`, and the join rewrites the "
             "document."))
 
 
-def check_effects(root: Path, arts: list[Artifact], registry: dict, report: Report) -> None:
+def check_effects(root: Path, arts: list[Artifact], registry: dict, report: Report,
+                  project: dict | None = None) -> None:
     """`EFF001`: the pending effects of every thread, in the format the to-do and the join read.
 
     Each effect names a living document of this tree and, where it has an anchor, the key of
     an entry of a register that is a map, or a section marker that labels a heading
     (`_anchor_problem`). Where it comes from is said, and not checked against anything: the
-    plan fixes the three lines, not what a source may be.
+    plan fixes the lines, not what a source may be.
+
+    From `EFFECT_TEXT_SINCE` pinned, or no version that reads, the format with the text
+    (`effects.read`, full): each line read, and an effect written held to where it is anchored
+    (`effects.fit`) -- with no `Prima`, `aggiunge` alone on the whole document, `sostituisce`
+    alone on an entry of a register, `Campi` on an entry alone, nothing on a row of a table; a
+    passage, `Prima`, anywhere its lines are, which the join finds --; `EFF004` an effect
+    described, but on `RSK` and `STACK`, whose rows whoever runs the join writes; and the effects
+    a join left waiting, in `_in-attesa/<area>/effetti.md`, read alike, with `EFF005` on one whose
+    condition can no longer hold -- a change withdrawn or rolled back, a decision or a
+    classification superseded. Below, the three lines alone, as before.
     """
-    folder = root / _effects.THREADS
-    if not folder.is_dir():
+    full = rules_hold(project or {}, EFFECT_TEXT_SINCE)
+    files = sorted((root / _effects.THREADS).glob(f"*/{_effects.EFFECTS}")) \
+        if (root / _effects.THREADS).is_dir() else []
+    pending = sorted((root / _effects.PENDING).rglob(_effects.EFFECTS)) \
+        if full and (root / _effects.PENDING).is_dir() else []
+    if not files and not pending:
         return
     living = {a.rel.replace("\\", "/"): a for a in arts if a.meta.get("lifecycle") == "living"}
-    for path in sorted(folder.glob(f"*/{_effects.EFFECTS}")):
+    states = {str(a.id): str(a.meta.get("status")) for a in arts
+              if a.type in _effects.ACT_TYPES and isinstance(a.id, str)}
+    for path in [*files, *pending]:
         rel = path.relative_to(root).as_posix()
         try:
-            effects, problems = _effects.read(path.read_text(encoding="utf-8"))
+            effects, problems = _effects.read(path.read_text(encoding="utf-8"), full=full)
         except (OSError, UnicodeError) as e:
             report.add("EFF001", rel, f"cannot be read: {e}")
             continue
@@ -6432,6 +7129,36 @@ def check_effects(root: Path, arts: list[Artifact], registry: dict, report: Repo
                 report.add("EFF001", rel, f"line {eff.line}: {problem}" + (
                     " An effect is what a living document should say; a new file or an immutable "
                     "one is written directly." if eff.path not in living else ""))
+                continue
+            if not full:
+                continue
+            # The anchor is there (`_anchor_problem`): what it names, by the maps of its type.
+            where = _effects.key_class(living[eff.path].type, living[eff.path].meta, eff.anchor) \
+                or _effects.SECTION
+            unfit = _effects.fit(eff, where) if not _effects._format_problems(eff) else None
+            if unfit:
+                report.add("EFF001", rel, f"line {eff.line}: {eff.target} {unfit}")
+            if not eff.written and where != _effects.ROW \
+                    and living[eff.path].type not in _effects.ROW_MAPS:
+                report.add("EFF004", rel, (
+                    f"line {eff.line}: {eff.target} is described (`Diventa vero`), with no text: "
+                    f"from {EFFECT_TEXT_SINCE} pinned an effect carries what the document will say, "
+                    "`Tipo` and `Testo` -- or the passage it changes, `Prima` --, which `join "
+                    "--effects` writes byte for byte, and it stops on one described until its text "
+                    "is written in its place, on the yes of whoever runs the join. Only on `RSK` "
+                    "and `STACK` does an effect stay described, for whoever runs the join to "
+                    "write."))
+            cond = eff.condition
+            if path in pending and cond is not None:
+                ident = cond[1].rsplit("/", 1)[-1]
+                state = states.get(ident)
+                if _effects.standing(cond, state) == _effects.DEAD:
+                    report.add("EFF005", rel, (
+                        f"line {eff.line}: {eff.target} waits for `{eff.when}`, and {ident} is "
+                        f"`{state}`: its condition can no longer hold, and no join will write it. "
+                        "Take it off this file, or rewrite it -- its `Quando` or its text -- for "
+                        "what holds now, on the branch of a join that holds its area, committed "
+                        "by `join --corrections`."))
 
 
 # Where the choices of form a thread took by default are read: from this version, the file is one
@@ -7022,15 +7749,69 @@ def report_lines(findings: list, whole: bool) -> list[str]:
 
 # ─────────────────────────────────────────────────────────────────────────────
 
-def main() -> int:
+def run(argv: list[str], *, env: dict[str, str | None] | None = None,
+        stderr: io.TextIOBase | None = None) -> tuple[int, str]:
+    """The validator on `argv`, as `validate.py <argv>` in a process of its own, in this one
+    (4.22.0): its exit code and what it printed. `env` the variables set for the run -- None
+    takes one off --, as a caller passed them to the process; what it says on stderr goes to
+    `stderr`, and nowhere without one, as it went to a pipe nobody read.
+
+    WHY, AND WHAT KEEPS IT THE SAME RUN. `work.py` ran the validator eight times as a process,
+    twice for each thread a join merges: a Python started, its modules imported and every
+    document parsed again, each time, on a project of 2,000 documents. In this process the
+    front matter already parsed is parsed once (`artifacts._PARSED`, keyed by the text, which
+    no checkout can make stale), and nothing starts. What a run used to be given fresh it is
+    given again at every call: `RULES_VERSION`, the one state of this module `main` sets, put
+    back as it was; the variables of `env` set and put back, which the validator and the git it
+    runs read when they are asked (`GITHUB_HEAD_REF`, read where HEAD is detached); the exit of
+    `sys.exit` and of `refuse` read as the process's code -- a message, printed, and 1, as
+    Python's --, and a run that breaks said on `stderr` with its traceback and 1, never in the
+    caller's face. Output and code the same, byte for byte, as the process's."""
+    global RULES_VERSION
+    out, err = io.StringIO(), stderr if stderr is not None else io.StringIO()
+    rules, saved = RULES_VERSION, {k: os.environ.get(k) for k in (env or {})}
+    RULES_VERSION = None
+    try:
+        for k, x in (env or {}).items():
+            if x is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = x
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = main(list(argv), prog=Path(__file__).name)
+            except SystemExit as e:
+                code = e.code
+                if code is None:
+                    code = 0
+                elif not isinstance(code, int):
+                    print(code, file=err)
+                    code = 1
+            except Exception:           # noqa: BLE001  (a run that breaks, as a process says it)
+                import traceback
+                traceback.print_exc(file=err)
+                code = 1
+    finally:
+        RULES_VERSION = rules
+        for k, x in saved.items():
+            if x is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = x
+    return code, out.getvalue()
+
+
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     # The Windows console is not UTF-8, and without this a character outside the codepage
     # ends the validator with a UnicodeEncodeError instead of with its verdict. A tool
-    # that crashes when it has something to say is worse than an absent one.
-    for stream in (sys.stdout, sys.stderr):
-        if hasattr(stream, "reconfigure"):
-            stream.reconfigure(errors="replace")
+    # that crashes when it has something to say is worse than an absent one. Run from the
+    # command line only: in another's process (`run`) the streams are that process's.
+    if argv is None:
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                stream.reconfigure(errors="replace")
 
-    ap = argparse.ArgumentParser(description="Validate a Data & AI framework repository")
+    ap = argparse.ArgumentParser(prog=prog, description="Validate a Data & AI framework repository")
     ap.add_argument("--root", default=".", type=Path)
     ap.add_argument("--json", action="store_true")
     ap.add_argument("--all", action="store_true",
@@ -7079,7 +7860,7 @@ def main() -> int:
                          "what `migrate.py` passes, with the version of arrival, so that what "
                          "the project will be told once it adopts is seen before; `FW001` still "
                          "compares the version declared")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     if args.rules_version is not None:
         if semver(args.rules_version) is None:
             ap.error(f"--rules-version {args.rules_version!r}: not three numbers")
@@ -7171,128 +7952,138 @@ def main() -> int:
     # report, and `Repository.open` says so with exit 2 rather than with a clean report.
     repo = Repository.open(root, plain=rules_hold(project, PLAIN_NAMES_SINCE),
                            endings=rules_hold(project, LINE_ENDINGS_SINCE))
-    # Where a join waits for no reading: what the joins brought, read once.
-    quiet = quiet_joins(root, repo, project, args.base)
-    # A thread's or a parking branch, whose warnings the join counts (`WARNINGS_AT_THE_JOIN_SINCE`).
-    at_the_join = rules_hold(project, WARNINGS_AT_THE_JOIN_SINCE)
-    on_branch = mode_branch(root, read_work_quietly(root)) == "branch"
-
-    def by_join(rel: str) -> bool:
-        """On a branch of the mode read as one (`Quiet.branch`), or born in a join and last
-        changed by one -- on a join's branch read with `--base`, by this join too --: owes no
-        stamp. One that lacked it before a join changed it, or whose last change came outside a
-        join, still does."""
-        if quiet.branch:
-            return True
-        born, last = repo.commits_of(rel), last_text_change(repo, rel)
-        return bool(born) and born[-1][0] in quiet.joins and last is not None \
-            and last[0] in quiet.joins
-
-    arts = discover(root, scan, registry, report)
-
-    shapes_on = rules_hold(project, ID_SHAPE_SINCE)
-
-    def run_checks(take_out: bool) -> tuple:
-        """Every check on the documents, in their order. `take_out`: each list or mapping where
-        one identifier goes is taken out of what the checks read, after the schema has seen it
-        (`neutralise_ids`), and said -- an `FM007` from `ID_SHAPE_SINCE` pinned, an `FM002`
-        below."""
-        for a in arts:
-            check_front_matter(a, registry, report)
-            check_placeholders(a, registry, report)
-            check_sections(a, registry, report)
-            check_lifecycle(a, stale_days, now, report, by_join if quiet else None)
-        for rel, where, what in neutralise_ids(arts) if take_out else ():
-            said = (f"`{where}` holds {what}, where one identifier goes. It is not read: "
-                    "nothing resolves it, and what it was written to bind or to wait for is "
-                    "bound to nothing. Write the identifier alone, and the note in the body.")
-            if shapes_on:
-                report.add("FM007", rel, said)
-            else:
-                report.add("FM002", rel, said + " Until the plugin of 4.20.0 the validator "
-                           "stopped on this value with a Python error and reported nothing.")
-        references = ReferenceIndex(arts, registry)
-        check_references(arts, registry, report, references=references,
-                         depends=rules_hold(project, CHANGE_DEPENDS_SINCE))
-        check_release(arts, report)
-        importlib.import_module(f"{_CORE_NAME}.release_sets").check(arts, registry, report)
-        check_change_contracts(arts, report, references=references)
-        check_policy(root, report, project)
-        check_withdrawals(arts, report, references=references)
-        check_hotfixes(arts, report, project, references=references)
-        check_pull_request(arts, pr_text, changed_files, report, references=references)
-        check_framework_version(root, project, registry, report)
-        check_framework_pin(project, report)
-        check_agents_cap(root, report, project)
-        check_agents_pointers(root, report, project, registry, exchange_declared[1])
-        check_open_register(arts, report, project)
-        check_circles(arts, registry, report, project)
-        check_manifest_derived_fields(arts, report)
-        unanswerable = check_unanswerable(arts, registry, report, project)
-        unenforced = check_placement(arts, registry, report, project)
-        check_product_of_the_directory(arts, registry, report, project)
-        attestations = read_attestations(arts, repo)
-        uncommitted, gaps = check_review_gap(attestations, repo, report, changed_files, quiet)
-        check_pr_review(gaps, changed_files, report)
-        check_review_not_ahead(attestations, datetime.now().astimezone(), report)
-        check_unread_joins(arts, attestations, repo, quiet, datetime.now().astimezone(), report)
-        check_register_halves(arts, registry, report)
-        check_body_repeats_a_field(arts, registry, report)
-        check_key_typos(arts, registry, report)
-        check_review_scope(attestations, repo, report)
-        check_glossary_terms(arts, report)
-        check_decisions_leave_open(arts, report, project)
-        check_commitments_and_risks(arts, report, project)
-        check_triage(arts, report, references=references)
-        check_stack(arts, report, project)
-        check_cross_product(arts, report, project)
-        check_roadmap(arts, report, project)
-        work = load_work(root, report, project)
-        exchange = check_exchange(root, *exchange_declared, arts, references, repo, work, report,
-                                  project)
-        if not (args.emit_index and not args.check):
-            check_generated_regions(root, arts, report)  # a run that rewrites them has the answer
-        check_effects(root, arts, registry, report)
-        check_choices(root, report, project)
-        check_decisions(root, report, project)
-        check_affects(arts, registry, report)
-        if args.base is not None:
-            check_branch(root, args.base, arts, registry, scan, repo, work, report, project)
-        return unanswerable, unenforced, uncommitted, exchange
-
-    # BELOW `ID_SHAPE_SINCE` NOTHING IS TAKEN OUT UNLESS THE RUN WOULD HAVE DIED. A value of the
-    # wrong shape in a field of identifiers did not stop every run: where no check put it in a
-    # set, the project read as it reads now, and an error said on it there would turn red a
-    # project that was green. So the documents are read as written, and only when that ends in
-    # the Python error it always ended in are the values taken out, each said in one line as
-    # an `FM002`, and the documents read again: a run that used to report nothing reports. A
-    # run that still dies after that died of something else, and says so as it did.
-    discovered = len(report.findings)
+    # Closed however the run ends -- a check that raises, a refusal --: the git it keeps open
+    # for the run (`_batch`, `_check`) died with the process, and in another's (`run`, 4.22.0)
+    # it would outlive the run.
     try:
-        unanswerable, unenforced, uncommitted, exchange = run_checks(shapes_on)
-    except TypeError:
-        if shapes_on:
-            raise
-        del report.findings[discovered:]
-        unanswerable, unenforced, uncommitted, exchange = run_checks(True)
-    # Last, and it has to be: an annotation is a statement about the set of findings, so it
-    # cannot be joined until every check has finished producing them.
-    if annotations or (root / ANNOTATIONS).exists():
-        # On a thread's or a parking branch the warnings are the join's to count but the two
-        # that can say an exposure on this machine (`EXPOSURES`), and an annotation on what
-        # `rereading: optional` silences on this branch is not looked for -- nor on a join's
-        # read without `--base`, silenced as a thread (`Quiet.branch`): it is read where the
-        # text lands. Below `WARNINGS_AT_THE_JOIN_SINCE`, as before.
-        silenced = ("LC006", "LC001", "PR005") \
-            if at_the_join and quiet is not None and quiet.branch else ()
-        apply_annotations(report, annotations, require_all, annotations_rel,
-                          unread=(tuple(f"EXC00{n}" for n in range(1, 8))
-                                  if exchange != "read" else ()) + silenced,
-                          outside=OUTSIDE_REQUIRE_ALL,
-                          only=EXPOSURES if at_the_join and on_branch else None,
-                          misplaced=annotation_misplaced(root, arts))
-    if repo is not None:
-        repo.close()
+        # Where a join waits for no reading: what the joins brought, read once.
+        quiet = quiet_joins(root, repo, project, args.base)
+        # A thread's or a parking branch, whose warnings the join counts (`WARNINGS_AT_THE_JOIN_SINCE`).
+        at_the_join = rules_hold(project, WARNINGS_AT_THE_JOIN_SINCE)
+        on_branch = mode_branch(root, read_work_quietly(root)) == "branch"
+
+        def by_join(rel: str) -> bool:
+            """On a branch of the mode read as one (`Quiet.branch`), or born in a join and last
+            changed by one -- on a join's branch read with `--base`, by this join too --: owes no
+            stamp. One that lacked it before a join changed it, or whose last change came outside a
+            join, still does."""
+            if quiet.branch:
+                return True
+            born, last = repo.commits_of(rel), last_text_change(repo, rel)
+            return bool(born) and born[-1][0] in quiet.joins and last is not None \
+                and last[0] in quiet.joins
+
+        arts = discover(root, scan, registry, report)
+
+        shapes_on = rules_hold(project, ID_SHAPE_SINCE)
+
+        def run_checks(take_out: bool) -> tuple:
+            """Every check on the documents, in their order. `take_out`: each list or mapping where
+            one identifier goes is taken out of what the checks read, after the schema has seen it
+            (`neutralise_ids`), and said -- an `FM007` from `ID_SHAPE_SINCE` pinned, an `FM002`
+            below."""
+            for a in arts:
+                check_front_matter(a, registry, report)
+                check_placeholders(a, registry, report)
+                check_sections(a, registry, report)
+                check_lifecycle(a, stale_days, now, report, by_join if quiet else None)
+            for rel, where, what in neutralise_ids(arts) if take_out else ():
+                said = (f"`{where}` holds {what}, where one identifier goes. It is not read: "
+                        "nothing resolves it, and what it was written to bind or to wait for is "
+                        "bound to nothing. Write the identifier alone, and the note in the body.")
+                if shapes_on:
+                    report.add("FM007", rel, said)
+                else:
+                    report.add("FM002", rel, said + " Until the plugin of 4.20.0 the validator "
+                               "stopped on this value with a Python error and reported nothing.")
+            references = ReferenceIndex(arts, registry)
+            check_references(arts, registry, report, references=references,
+                             depends=rules_hold(project, CHANGE_DEPENDS_SINCE))
+            check_release(arts, report)
+            importlib.import_module(f"{_CORE_NAME}.release_sets").check(arts, registry, report)
+            check_change_contracts(arts, report, references=references)
+            check_policy(root, report, project)
+            check_withdrawals(arts, report, references=references)
+            check_hotfixes(arts, report, project, references=references)
+            check_pull_request(arts, pr_text, changed_files, report, references=references)
+            check_framework_version(root, project, registry, report)
+            check_framework_pin(project, report)
+            check_agents_cap(root, report, project)
+            check_agents_pointers(root, report, project, registry, exchange_declared[1])
+            check_claude_import(root, report, project)
+            check_open_register(arts, report, project)
+            check_short_registers(arts, repo, report, project, datetime.now().astimezone(),
+                                  on_branch)
+            check_known_issues(arts, registry, report, project, on_branch=on_branch)
+            check_table_cells(arts, report, project)
+            check_circles(arts, registry, report, project)
+            check_manifest_derived_fields(arts, report)
+            unanswerable = check_unanswerable(arts, registry, report, project)
+            unenforced = check_placement(arts, registry, report, project)
+            check_product_of_the_directory(arts, registry, report, project)
+            attestations = read_attestations(arts, repo)
+            uncommitted, gaps = check_review_gap(attestations, repo, report, changed_files, quiet)
+            check_pr_review(gaps, changed_files, report)
+            check_review_not_ahead(attestations, datetime.now().astimezone(), report)
+            check_unread_joins(arts, attestations, repo, quiet, datetime.now().astimezone(), report)
+            check_register_halves(arts, registry, report)
+            check_body_repeats_a_field(arts, registry, report, project)
+            check_key_typos(arts, registry, report)
+            check_review_scope(attestations, repo, report)
+            check_glossary_terms(arts, report)
+            check_decisions_leave_open(arts, report, project)
+            check_commitments_and_risks(arts, report, project)
+            check_triage(arts, report, references=references)
+            check_stack(arts, report, project)
+            check_cross_product(arts, report, project)
+            check_roadmap(arts, report, project)
+            work = load_work(root, report, project)
+            exchange = check_exchange(root, *exchange_declared, arts, references, repo, work, report,
+                                      project)
+            if not (args.emit_index and not args.check):
+                check_generated_regions(root, arts, report)  # a run that rewrites them has the answer
+            check_effects(root, arts, registry, report, project)
+            check_choices(root, report, project)
+            check_decisions(root, report, project)
+            check_affects(arts, registry, report)
+            if args.base is not None:
+                check_branch(root, args.base, arts, registry, scan, repo, work, report, project)
+            return unanswerable, unenforced, uncommitted, exchange
+
+        # BELOW `ID_SHAPE_SINCE` NOTHING IS TAKEN OUT UNLESS THE RUN WOULD HAVE DIED. A value of the
+        # wrong shape in a field of identifiers did not stop every run: where no check put it in a
+        # set, the project read as it reads now, and an error said on it there would turn red a
+        # project that was green. So the documents are read as written, and only when that ends in
+        # the Python error it always ended in are the values taken out, each said in one line as
+        # an `FM002`, and the documents read again: a run that used to report nothing reports. A
+        # run that still dies after that died of something else, and says so as it did.
+        discovered = len(report.findings)
+        try:
+            unanswerable, unenforced, uncommitted, exchange = run_checks(shapes_on)
+        except TypeError:
+            if shapes_on:
+                raise
+            del report.findings[discovered:]
+            unanswerable, unenforced, uncommitted, exchange = run_checks(True)
+        # Last, and it has to be: an annotation is a statement about the set of findings, so it
+        # cannot be joined until every check has finished producing them.
+        if annotations or (root / ANNOTATIONS).exists():
+            # On a thread's or a parking branch the warnings are the join's to count but the two
+            # that can say an exposure on this machine (`EXPOSURES`), and an annotation on what
+            # `rereading: optional` silences on this branch is not looked for -- nor on a join's
+            # read without `--base`, silenced as a thread (`Quiet.branch`): it is read where the
+            # text lands. Below `WARNINGS_AT_THE_JOIN_SINCE`, as before.
+            silenced = ("LC006", "LC001", "PR005") \
+                if at_the_join and quiet is not None and quiet.branch else ()
+            apply_annotations(report, annotations, require_all, annotations_rel,
+                              unread=(tuple(f"EXC00{n}" for n in range(1, 8))
+                                      if exchange != "read" else ()) + silenced,
+                              outside=OUTSIDE_REQUIRE_ALL,
+                              only=EXPOSURES if at_the_join and on_branch else None,
+                              misplaced=annotation_misplaced(root, arts))
+    finally:
+        if repo is not None:
+            repo.close()
     if args.delivery is not None:
         report.findings[:] = delivery_findings(report.findings, args.delivery, *exchange_declared)
 
@@ -7378,8 +8169,9 @@ def main() -> int:
             "placement_not_enforced": unenforced,
             "uncommitted_living": uncommitted,
             # Whether the history behind each attestation was read. `none` is a directory
-            # outside any repository: `LC007` compared with the clock and `LC006` did not
-            # run. A shallow or unreadable history never reaches this line: it exits 2.
+            # outside any repository: `LC007` compared with the clock, `LC006` did not run and,
+            # from `SHORT_REGISTERS_SINCE` pinned, `REG020` dated no line of a parking lot. A
+            # shallow or unreadable history never reaches this line: it exits 2.
             "history": "read" if repo is not None else "none",
             # `not-declared`, `absent` (declared, and not on this machine) or `read`.
             "exchange": exchange,
@@ -7411,9 +8203,13 @@ def main() -> int:
                   "against what is committed, so where one applies the real gap can be larger "
                   "than the one stated.")
         if repo is None:
+            # REG020 dates the lines of a parking lot by the history, and says once that it did
+            # not, rather than once per register (`SHORT_REGISTERS_SINCE`).
+            dated = rules_hold(project, SHORT_REGISTERS_SINCE)
             print("History: none. This directory is not inside a git repository, so LC006 and "
-                  "the history half of LC008 did not run, and LC007 compared every "
-                  "attestation with the current time.")
+                  "the history half of LC008 did not run, "
+                  + ("REG020 dated no line of a parking lot, " if dated else "")
+                  + "and LC007 compared every attestation with the current time.")
         if exchange == "absent":
             print(f"Exchange: {exchange_declared[0]} is not on this machine, so EXC001-EXC007 "
                   "did not run. Expected where the repository is a clone and no session works "

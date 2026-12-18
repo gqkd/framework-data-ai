@@ -301,6 +301,7 @@ _scambio/
     verifica.md           the verification, for the change's §Verification
     mr.md  mr-link.txt    the text and the link of the merge request
     evidenze/             evidence: logs, outputs, screenshots
+      scelte-di-codice.md the choices the code session took in the documentation's name, if any
     contribution-policy.json
     documentazione.md     what the documentation should say, which the code session proposes
     domande.md            the code session's questions to its person, one entry each, dated
@@ -376,6 +377,22 @@ it and the options:
 ```markdown
 ## 2026-11-09
 <the question; what the brief and the change say of it; the options, the one proposed first>
+```
+
+`evidenze/scelte-di-codice.md`, from the plugin's 4.22.0, the choices the code session took in
+the documentation's name: what the brief and the change left open and the code could not, one
+entry each, with why and what it costs if it is wrong. With no such choice, no file; nothing
+checks it. Not `scelte.md`: every file of `_filoni/` with that name is read as a thread's table of
+the choices of form, and a hotfix's delivery comes onto its branch under `_filoni/`. The
+documentation session reads it when it brings the delivery in and puts each choice to the person
+before it writes anything the delivery brings -- a thread's effects, or the documents outside the
+additive mode --: one the person keeps is written with the rest, one they do not is a change
+asked after, a new launch on the same branch.
+
+```markdown
+## <the choice, in a line>
+- Why: <what the brief and the change left open, and why this>
+- If it is wrong: <what it costs to undo -- the code, the data, a contract -- and who would notice>
 ```
 
 `risorse.md`, one row per resource the moment it exists, is the table of *What a mandate creates

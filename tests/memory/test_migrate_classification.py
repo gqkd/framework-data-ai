@@ -118,5 +118,45 @@ class PointersOfAgents(unittest.TestCase):
                                            {("AN003", "AGENTS.md"): about}), "new")
 
 
+class ShortRegistersAndCells(unittest.TestCase):
+    """From 4.22.0: a line of a parking lot over its length (`REG019`) or its days (`REG020`), and
+    a cell of a table over its length (`TBL001`), are a size or an age the project brings down
+    when a session touches what they name -- filed apart, with `AG001`, so that `--adopt` does not
+    wait for whole files rewritten. An entry decided whose body is still in §1 (`REG021`) is the
+    repair of an older rule: NEW, as `REG018` is."""
+
+    def test_sizes_and_ages_are_filed_apart(self):
+        for code, path in (("REG019", "OPEN.md"), ("REG020", "products/alpha/OPEN.md"),
+                           ("TBL001", "RSK.md")):
+            f = finding(code, "over")
+            f["path"] = path
+            k = (code, path)
+            self.assertIn(code, migrate.OVER_CAP)
+            self.assertEqual(migrate.bucket_of(f, k, {}, {k: f}), "over_cap")
+            self.assertFalse(migrate.adopt_clears(f))
+            about = finding("AN003", f"[{code}] carries no annotation")
+            self.assertEqual(migrate.bucket_of(about, ("AN003", path), {},
+                                               {("AN003", path): about}), "over_cap")
+
+    def test_known_issues_to_close_are_filed_apart(self):
+        """From 4.22.0: a known issue whose closing has happened (`REG022`), or one of whose keys
+        does not read (`REG023`), is an entry to close or correct, which may want a reading
+        against the code -- apart, one per entry, and `--adopt` does not wait for it."""
+        for code in ("REG022", "REG023"):
+            f = finding(code, "KI-001 is `open`")
+            f["path"] = "products/alpha/OPEN.md"
+            k = (code, "products/alpha/OPEN.md", 1)
+            self.assertIn(code, migrate.OVER_CAP)
+            self.assertEqual(migrate.bucket_of(f, k, {}, {k: f}), "over_cap")
+            self.assertFalse(migrate.adopt_clears(f))
+
+    def test_a_body_kept_whole_is_migration_work(self):
+        f = finding("REG021", "OD-001 is `decided` and still written whole")
+        f["path"] = "OPEN.md"
+        k = ("REG021", "OPEN.md")
+        self.assertNotIn("REG021", migrate.OVER_CAP)
+        self.assertEqual(migrate.bucket_of(f, k, {}, {k: f}), "new")
+
+
 if __name__ == "__main__":
     unittest.main()

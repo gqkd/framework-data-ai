@@ -68,6 +68,29 @@ than a requirement, and it belongs in the parking lot or nowhere. Which parking 
 about that product alone, and the root's when it is about several products or none; below
 that pin, always the root's (`references/routing-table.md`, *Which open register*).
 
+The parking lot is merged by concept. Read it before adding a line: an idea already there is
+not a second line, but where it came from written on the line that holds it, as a reference --
+on a thread's or a parking branch an indented line right under it that names the idea in a few
+words, `- again, <idea>: <where from>`, which is an addition, where changing the line would be a
+`BR005`, and which still says its idea if a merge puts another line between them. A line stays one list item of at most 600 characters; one
+that needs more has become an entry, in §1 or §2. From 4.22.0 pinned, or no version that reads,
+`REG019` says a line over its length and `REG020` one nobody touched for more than 60 days,
+which the person deletes or makes an entry.
+
+An entry you write -- an `OD`, a `KI`, a commitment, a term -- is a card, as the template of its
+register writes it: one fact a line with its label, the reasoning in at most three sentences.
+An entry you change passes to the card as you rewrite it -- in the additive mode a pending
+effect on the entry, `sostituisce` with the card as its `Testo`, as every rewrite of a living
+document is --, and nobody rewrites a register for its own sake.
+
+A `KI` you record, from 4.22.0 pinned, or no version that reads, carries what closes it where a
+check can read it: `closes_when`, when the closing is a known act -- `dopo il merge di CHG-NNN`,
+`dopo l'atto su DEC-NNN` or `ICG-NNN` --, which `REG022` reads once it holds; `measured_at`, the
+commit of the code, `"<code repository>@<commit>"` quoted, when its premise is about the code,
+which no document can verify; and `checked_on`, today, when you checked it against reality. A
+closing no act settles stays in the prose, and the *Reopening trigger* stays what makes fixing
+necessary (`templates/OPEN.md`, §2).
+
 ## Discrepancies
 
 Finding a contradiction is the most valuable thing this skill does, and it is worth more
@@ -110,8 +133,13 @@ its `affects` -- from 4.12.0 pinned, or no version that reads, written always, f
 and never left empty --; when it does not, on a parking branch the person opens. A new key in
 another register that is a map -- a commitment, a risk, a term, a tool of `STACK`, an increment
 -- is an effect, as is a change to a living document -- a capability in `PBR`, a guarantee in a
-`DC`, a term in `GLOSSARY` -- and every step of the cascade it obliges are pending effects, one
-per target, proposed in the same table and written in `_filoni/<slug>/effetti.md`. Where the
+`DC`, a term in `GLOSSARY` -- and every step of the cascade it obliges are pending effects,
+proposed in the same table and written in `_filoni/<slug>/effetti.md`: from 4.22.0 pinned, or no
+version that reads, each with its text, word for word, in the format `references/additive.md`
+gives (*The effects*): a section or an entry written whole on its anchor, anything else -- a
+line, a row, a new key of a register that is a map -- as a passage whose `Prima` is copied from
+the branch as it is; what follows from a decision the branch writes carries no `Quando`, its `Da`
+naming the `DEC`. Where the
 project pins 4.12.0 or later, or no version
 that reads, the table holds only the rows of substance (`references/preamble.md`, *How to
 propose a write*): the destination, the anchor and a cascade that carries what a source says

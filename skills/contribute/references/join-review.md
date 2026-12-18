@@ -2,16 +2,17 @@
 
 4. **The review** the preamble asks for, before anybody decides -- from 4.12.0 pinned, or no
    version that reads, whole, on the diff of the join's branch against `origin/main`:
-   everything the threads bring and what the join writes, the living documents rewritten
-   included, and a join that brings only states reviewed too; from 4.16.0 pinned on the join's
-   branch, or no version that reads, the join's texts left out of it, below --, with the outcome
-   of the rehearsal, the folder of the meeting cards, the hotfixes `join` listed to review in full,
-   which are not in the diff -- the path of each `CHG`, read whole --, the log of each thread and
+   everything the threads bring and what the join writes, the living documents written from the
+   effects included, and a join that brings only states reviewed too; from 4.16.0 pinned on the
+   join's branch, or no version that reads, the join's texts left out of it, below --, with the
+   outcome of the rehearsal, the folder of the meeting cards, the hotfixes `join` listed to review
+   in full, which are not in the diff -- the path of each `CHG`, read whole --, the log of each
+   thread and
    parking branch merged, `_filoni/<slug>/revisione.md` in the join's worktree, whose substance
    left open is reviewed again against that diff, and
    each delivery a thread or a parking branch drew effects from without asking,
    `_filoni/<slug>/consegne/<CHG>/documentazione.md`, beside which those effects, the new
-   entries a parking branch wrote with them and what the join rewrote from them are read; and,
+   entries a parking branch wrote with them and what the join wrote from them are read; and,
    from 4.13.0 pinned, or no version that reads, each diff `join` wrote in `--out` at step 1, the
    commits a merge request brought after its delivery, read with the documentation of its thread
    or parking branch: where that does not cover them, the objection is of substance -- on an
@@ -42,9 +43,10 @@
    saying so:
    - **what the join writes**: `git log -p --remerge-diff --first-parent --reverse
      origin/main..HEAD -- .`, with the exclusions of the join's texts where they are on its
-     branch (below): its own commits -- the cascades, the texts rewritten from the effects, the
-     corrections, the views -- and, of each merge, only what differs from the merge git would have
-     made: a conflict resolved, a side kept -- but a merge whose second parent is neither on the
+     branch (below): its own commits -- the cascades, the effects written, from 4.22.0 pinned,
+     or no version that reads, by `join --effects`, the corrections, the views -- and, of each
+     merge, only what differs from the merge git would have made: a conflict resolved, a side
+     kept -- but a merge whose second parent is neither on the
      main line nor the head a `joined:` line names, read whole against its first parent, as below;
    - **each thread and parking branch merged**, after its last pass: with `<head>` the second
      parent of the merge whose `joined:` line names it, and `<read>` the commit of the last

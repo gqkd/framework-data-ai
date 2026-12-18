@@ -27,7 +27,11 @@ anchors them at a join -- from 4.11.0 pinned every entry with no `affects`, an e
 clears --; the effects waiting, per document; what a join brought and nobody has read; the
 branches without claims, abandoned; from 4.12.0 the hotfixes approved, which are no thread to take
 -- from 4.13.0 each with the name of its parking branch and whether it is open: whoever launches
-its code opens it, and it is the claim (*The hotfix*).
+its code opens it, and it is the claim (*The hotfix*); from 4.22.0 pinned, or no version that
+reads, the known issues to read again, never checked or not for 90 days, a proposal and no
+work: a reading that finds one still true writes today's `checked_on`, and `measured_at` where
+it read the code, on a thread's or a parking branch as a state, not an effect -- a repaired one
+is closed, as `REG022` says.
 From 4.16.0 pinned on the main line, or no version that reads, the to-do also shows the joins
 open side by side (*The join*, *Joins side by side*), under *Joins open*: each with its branch,
 who opened it, since when, its areas -- `every area` for the single lock -- and the threads it

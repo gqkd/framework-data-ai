@@ -47,7 +47,7 @@ writes the line of its merge request instead (*What a code session delivers*). W
 |---|---|
 | new files: a `DEC`, `CHG`, `ICG`, `EVR`, `REL`, `RLM`, and any other new artifact -- a `PRB`, `HYP`, `EVD`, `CMP`, `DFB`, `SD`, a new `DC` --, but from 4.16.0 pinned, or no version that reads, a product's `COMMITMENTS.md` or `STACK.md` (right) | every other change to a living document: `ARC`, `PBR`, `WF`, `GLOSSARY`, `DC`, `RSK`, `RMP`, `EVP`, `RB`, `IMP`, `COMMITMENTS`, `STACK`, `PLATFORM`, `AGENTS.md`, `product.yaml`, and the **body** of an `OPEN` register: an entry moved from §1 to §4, an entry rewritten |
 | new entries in the open registers -- in `entries:` and their section --, lines in `LOG` and `ING`, which are append-only, lines in the parking lot | a new key in another register that is a map: `commitments`, `risks`, `terms` of `GLOSSARY`, `stack`, `increments` and, below 4.12.0 pinned, `delivery_stages` of `RMP` -- from 4.12.0 pinned, or no version that reads, a thread or a parking line does not touch the `delivery_stages`: the join asks whoever runs it. From 4.16.0 pinned, or no version that reads, the rows of `products/<p>/COMMITMENTS.md` and `products/<p>/STACK.md` are effects as the root's are, on a file the main line holds: a product without its own writes them on the root's map, and the file is created by a join or by `migrate.py --split --apply` -- a thread that creates or changes one is a `BR005` |
-| changes of state: `status` and `closed_by` of an entry, `status` of an immutable -- but a `CHG` withdrawn is a join's, below, and from 4.11.0 so is a mandate no thread holds written `implemented`, above, and from 4.13.0 the thread's own mandate written `implemented` and a `KI` it repairs closed, but for a change with no code to merge --, the verification section of a `CHG`, from 4.13.0 with the line of its merge request | |
+| changes of state: `status` and `closed_by` of an entry -- from 4.22.0 pinned, or no version that reads, its `checked_on` and `measured_at` too, which a reading of the entry against reality writes --, `status` of an immutable -- but a `CHG` withdrawn is a join's, below, and from 4.11.0 so is a mandate no thread holds written `implemented`, above, and from 4.13.0 the thread's own mandate written `implemented` and a `KI` it repairs closed, but for a change with no code to merge --, the verification section of a `CHG`, from 4.13.0 with the line of its merge request | |
 | `last_review` and `review_scope`, when a person attests a reading with `attest.py` | |
 
 `BR005` reports, on the branch of a thread or of parking, a living document changed in a way
@@ -171,31 +171,200 @@ hold on a thread as effects: a change is done on a thread once its effects are w
 `verified` is written by whoever runs a join, there.
 
 One file per thread, `_filoni/<slug>/effetti.md` on its branch, where `<slug>` is the branch's
-name after the prefix. One heading per target, and three lines under it, each once:
+name after the prefix: one heading per target, and its effect under it, each line once. From
+4.22.0 pinned, or no version that reads, an effect carries its text, word for word what the
+document will say, in the document's language, and the join writes it byte for byte
+(*The join writes them*, below): nobody writes a living document from what an effect describes. On
+its anchor:
 
-```markdown
-## products/beta/ARC.md#current
+````markdown
+## products/beta/ARC.md#current-catalog
 - Da: DEC-110, CHG-031
-- Diventa vero: il catalogo si legge dal servizio X, non più dal file Y.
+- Tipo: sostituisce
+- Quando: dopo il merge di CHG-031
+- Testo:
+  ```markdown
+  Il catalogo si legge dal servizio X, ogni ora (DEC-110).
+  ```
 - Perché: DEC-110 §2; atlas-svc@abc1234 src/catalog/
-```
+````
+
+or on a passage, the lines it changes quoted as they are:
+
+````markdown
+## products/beta/PBR.md
+- Da: DEC-110
+- Tipo: sostituisce
+- Prima:
+  ```markdown
+  - Il catalogo si aggiorna una volta al giorno.
+  ```
+- Testo:
+  ```markdown
+  - Il catalogo si aggiorna ogni ora (DEC-110).
+  ```
+- Perché: DEC-110 §2
+````
 
 The target is the document's path from the root of the documentation and, after `#`, the anchor:
 the key of an entry in a register that is a map (`entries` of an `OPEN`, `commitments`, `terms`
 of `GLOSSARY`, `risks`, `stack`, `increments` and `delivery_stages` of `RMP`), or the id of a
 `<!-- section: ... -->` marker that labels a heading; no anchor where the effect is on the whole
 document. An effect stands within its thread's forecast when its anchor is forecast or is inside
-one forecast by name; one on a section is within a forecast on its whole document, and not the
-reverse. The join names the other threads whose forecast meets it, either way; from 4.12.0
-`work.py meetings` writes, outside the repository -- from 4.16.0 pinned on the join's branch, or
-no version that reads, with no `--out`, in the join's folder,
+one forecast by name -- a passage, where its lines are: the finest entry or marked section that
+holds them, else its document --; one on a section is within a forecast on its whole document,
+and not the reverse. The join names the other threads whose forecast meets it, either way; from
+4.12.0 `work.py meetings` writes, outside the repository -- from 4.16.0 pinned on the join's
+branch, or no version that reads, with no `--out`, in the join's folder,
 `_filoni/ricongiungimento-<n>/incontri/` --, one card for each place two threads meet,
 within their forecasts or not, for the session of the join to put two texts that differ to
 whoever runs it, and for its review (`contribute`, the join). `Da` names
-the identifiers it comes from, `Diventa vero` what the document should say, `Perché` where that
-is written. The labels are Italian, as the fixed names of the exchange are, and `EFF001` reports
-a file that does not read. The file is edited freely while the thread is open; `_filoni/` is not
-scanned as documentation, and `join --finish` removes it, leaving it in the history.
+the identifiers it comes from, `Perché` where what it says is written -- a decision and its
+paragraph, a commit of the code and its path. The labels are Italian, as the fixed names of the
+exchange are, and `EFF001` reports a file that does not read. The file is edited freely while
+the thread is open; `_filoni/` is not scanned as documentation, and `join --finish` removes it,
+leaving it in the history.
+
+**The lines of an effect.** `Tipo` is `aggiunge`, `sostituisce` or `toglie`. `Testo`, `Prima`
+and `Campi` are fenced blocks on the lines under their label, nothing after its colon, indented,
+every line of the block as far in -- a block that holds a fence of its own opens with a longer
+one --: `Testo` what the document will say; `Prima` whole lines of the document, word for word
+as they are, the blank ones included; `Campi`, a `yaml` block, the fields of an entry's row in
+its map as they will be, under its key and without it. `Quando` is optional (*When an effect is
+written*, below). Two forms, chosen by what changes:
+
+- **On its anchor**, with no `Prima`, for a section or an entry written whole; the script puts
+  one blank line between `Testo` and the text around it:
+  - on a section, `aggiunge` writes `Testo` at the end of the section's own lines, before the
+    first section inside it -- a `Testo` opening with `|` right under a table that ends the
+    section, with no blank line, so that the table goes on --; `sostituisce` writes it in place of
+    every line under the heading, the sections inside it among them, the heading kept; `toglie`
+    takes the section off with its marker, and carries no `Testo`;
+  - on an entry of a register whose entry is a section of its body -- `OPEN`, `COMMITMENTS`, a
+    roadmap, the glossary: `### <key> ...` --, only `sostituisce`: `Testo` its section from its
+    heading, at the level the heading has there, to the next heading of that level or higher, or
+    a rule (`---`), so that the paragraph opening the next group stays out; `Campi` its row,
+    every other line of the front matter kept, its comments too; one or both. Where a closed
+    entry keeps its body under a `####` of its key, its section is that of its highest heading;
+  - with no anchor, only `aggiunge`, at the end of the document: a living document is taken off
+    by an act, not by an effect.
+- **A passage**, `Prima`, for everything else: a line or a paragraph inside a section, a row of a
+  table, a row of a map in a front matter, lines of a `.yaml`, a new key of a register that is a
+  map -- its row after the row before it, its section after the section before it --, the body of
+  an entry closed taken off and its line added to §4 of its register, a row of `RSK` or `STACK`.
+  `Prima` is found once in the document, or within what the anchor holds where the heading has
+  one -- a section; an entry or a row, its row in the map, its section and the lines of the body
+  that name its key --: where its lines repeat, a longer `Prima` or a narrower anchor.
+  `sostituisce` writes `Testo` in its place; `toglie` takes it off, with no `Testo`; `aggiunge`
+  writes `Testo` right after it, with no blank line between -- a row of a table after the row it
+  follows, an entry after the one before it. Nothing around it moves: the blank lines are those
+  `Prima` and `Testo` hold. A front matter, or a `.yaml`, still reads after it. `Prima` never goes
+  with `Campi`: a row changed is a passage, or `Campi` on the entry.
+
+Copy each `Prima` from the document as the thread's worktree holds it, never retyped. The
+effects of one thread on one document are written in the order of its file, each on the text
+those before it leave: two `aggiunge` after the same lines are one `Testo`, since the second
+would go before the first, and a `Prima` that quotes what another effect writes is found only
+where both go in the same commit -- not where that one waits for an act and goes in its cascade.
+`check` reads the format and the anchor, not the passage: whether a `Prima` is there once is known
+at the join. A `sostituisce` or a `toglie` on an anchor is held at the join to the text the thread
+read, at the head the join merges: after a `sync` that changed those lines on the thread, its
+`Testo` is written again on them, or it would take back what the main line wrote.
+
+**When an effect is written.** `Quando`, one condition, or none:
+- `dopo il merge di CHG-<n>`: at the join that merges that change's code -- whose line carries its
+  merge request -- or, once the main line has the change `implemented`, at the next join; so are
+  the effects drawn from a code delivery (*What a code session delivers*, below);
+- `dopo l'atto su <ID>`, a `DEC`, a `CHG` or an `ICG`: at a join, where the main line holds the
+  act already -- the decision or the classification `accepted`, the change `approved` or after
+  --; or where the join brings it and does not take it off, in that act's cascade, `join: the
+  cascade of <ID>`, which `join --drop-act` takes off with the act.
+
+With none, an effect whose `Da` names a `DEC`, a `CHG` or an `ICG` that the join brings and the
+main line has not taken waits for that act as if `Quando` named it: what follows from a decision
+proposed on the thread needs no `Quando`. A `Da` naming two such stops the join until `Quando`
+says which; two conditions are two effects. An effect whose condition does not hold at its join
+waits (*Effects that wait*, below).
+
+**Effects described.** Below 4.22.0 pinned an effect is three lines alone, `Da`, `Diventa vero`
+-- what becomes true, in a sentence -- and `Perché`, and any other line is an `EFF001`. From that
+pin an effect is written or described, never both, and one described -- a thread opened before
+the adoption may carry one -- is an `EFF004`, on which the join stops: a document written from a
+sentence is what the review corrected most. On `RSK` and `STACK`, whose
+entries are rows of a table, an effect may stay described -- with an anchor or none, on `#events`
+too --, and whoever runs the join writes it as a row was written before, a risk with the row of
+its `§events` from the effect's `Perché:`; a row whose text the thread knows is a passage, which
+the join writes as any other.
+
+**The join writes them.** From 4.22.0 pinned on the join's branch, or no version that reads,
+`work.py join --effects`, run by the session in the join's worktree, writes the effects of the
+threads merged and those waiting in `_in-attesa/` of the areas the join holds, byte for byte, in
+commits of their own: `join: the effects of <thread>` for each thread, an effect waiting for an
+act in that act's cascade, those of an earlier join in `join: the effects of in-attesa`, each
+commit naming what it writes in an `effect:` line, so that `join --drop`, `--drop-act` and a
+thread that comes back at a later join take them, or write them, once. Run again, it writes only
+what is left. It neither fetches nor pushes. Where anything stops it, it writes nothing, and says
+each stop, `- <stop>: ...`, with its targets and, where two meet, their texts:
+
+- `meeting`: effects of two sources -- two threads, or a thread and one waiting -- on what meets:
+  one anchor, or one inside the other by name; a document whole and a section of it; a passage
+  and the lines another effect writes, read on the texts before any is written. Whoever runs the
+  join chooses, `--take <target>=<thread>` -- `in-attesa` for the one waiting --, one for each
+  target, and the other is not taken, which the commit says; or the two become one text in one
+  of them, on the person's yes, and that one is taken.
+- `absent`: a document that is not there, an anchor not there now, a `Prima` not found, or found
+  more than once -- lines changed after the thread read them, on the main line, by another
+  thread, by an effect written before it. The effect rewritten on the text there is now, or with
+  a longer `Prima`, or taken off; a text that exists only once the join has done something -- an
+  adoption --, the person writes.
+- `behind`: a `sostituisce` or a `toglie` on an anchor whose lines changed after the thread read
+  them -- for one waiting, since `--finish` wrote its `Visto` --, which writing it would take
+  back. The effect rewritten on the join's text, keeping what changed: rewritten there, it is not
+  held again to what the thread read.
+- `condition`: no `Quando`, and a `Da` naming two acts the join brings. `Quando` written, one, or
+  the effect split in two.
+- `unfit`: a text that cannot go where it is anchored -- `aggiunge` on an entry, a front matter
+  that would not read, a region the validator generates --: rewritten in the form that fits,
+  most often a passage.
+- `described`: an effect with no text, but on `RSK` and `STACK`. The session proposes its text,
+  shown as the difference from the sentence; on the person's yes it takes the sentence's place,
+  with `Tipo` and `Testo`.
+- `take`: a `--take` that names no effect of that source on that target or on what meets it.
+
+A thread's effect is rewritten in its file, `_filoni/<slug>/effetti.md` in the join's worktree,
+always on the person's yes, shown as the difference from what the thread wrote, and
+`join --corrections` commits it -- a correction the thread's, taken off with it -- before
+`join --effects` runs again. What the script wrote, the session does not rewrite: it reads each
+effect written against the main line as it is now and says to the person those overtaken -- a
+reservation the join's facts drop, a state an act changes, a fact changed on the main line after
+the thread, what a code delivery could not know --, and each text written word for word that
+does not follow the notation its document uses for the same kind of line -- a note on a decision
+in a register without the marker the register's own section gives that kind of reading --; the
+person corrects them, in the join's worktree and committed by `join --corrections`, or confirms
+them. Once `join --effects` has written an effect, a correction goes in the document, never in the
+effect: a `Testo` changed there would not reach the document, and a `Prima` or a `Tipo` changed
+would write it again -- the join knows what it wrote by the target, and a passage by its `Tipo`
+and its `Prima` too. What is described on `RSK` and `STACK` the session writes, as before.
+
+**Effects that wait.** An effect whose condition does not hold at its join is kept by
+`join --finish`, word for word -- with the `Quando` its `Da` implied written --, in
+`_in-attesa/<area>/effetti.md` at the root: one file for each area, the area of the effect's
+document as its lock names it -- `_in-attesa/prodotto/<folder>/`, `_in-attesa/piattaforma/`,
+`_in-attesa/radice/` --, outside `_filoni/`, so that `--finish` does not take it off with the
+threads' files. Only a join that holds the area writes the file, `--finish` alone, from what the
+main line holds and what the join's threads leave waiting, and the next join on that area writes
+those whose condition holds; a second `--finish` keeps the same. `--finish` signs nothing while
+an effect does not read, while one whose condition holds was neither written nor settled by
+`join --effects` -- which writes it --, while one's `Da` names two acts with no `Quando`, or while
+one would wait in an area the join does not hold -- `join --widen <area>`. One waiting whose
+condition can no longer hold -- its change withdrawn or rolled back, its decision or its
+classification superseded -- is an `EFF005`, which `join --effects` and the to-do say too: put it
+to the person, whose it is to take off or to rewrite for what holds now. A waiting effect is
+rewritten, or taken off, in its file in the join's worktree, on the person's yes, and committed
+by `join --corrections`: the join reads `_in-attesa/` from its own line, before `--finish` and
+after it. Beside a `sostituisce` or a `toglie` on an anchor it keeps, `--finish` writes `Visto`,
+what the anchor held as its thread read it, and the join that writes it stops `behind` where that
+changed since; one kept before 4.22.0 has none, and is held to nothing.
 
 Where the project pins 4.14.0 or later, or no version that reads, a mandate's thread whose code
 rests on a decision another thread holds -- an open decision its brief's review asked, decided
@@ -211,7 +380,8 @@ others; `EFF003` reports a file that does not read, a decision named twice, or a
 the thread whose file it is; `join --finish` removes it with `_filoni/`.
 
 Between two joins the living documents are behind. Before reading one as current, look at the
-effects waiting on it: the to-do lists them per document (`skills/audit/scripts/todo.py`).
+effects waiting on it: the to-do lists them per document (`skills/audit/scripts/todo.py`), those
+of the threads and those in `_in-attesa/`.
 
 ## The choices of form
 
@@ -256,11 +426,14 @@ line by line, confirmed once; from 4.12.0 pinned, or no version that reads, writ
 asking and said in the session's last answer, target by target, after the push, for whoever
 followed the code to correct by a commit on the branch, pushed with the checks and the review
 of any push (`contribute`), before the join, a row of substance still a question --, touching
-no living document. The check that holds is the join's, whose review
-reads them beside the delivery. A `contribution-policy.json`
-delivered goes to the same folder, not into the policy: whoever runs a join carries it there --
-below 4.16.0 pinned on the join's branch into `.framework/`; from 4.16.0 pinned there, or no
-version that reads, its block for a change of `products/<p>/changes/` into
+no living document. From 4.22.0 pinned, or no version that reads, each is written with the text
+that holds once the code is merged and `Quando: dopo il merge di <CHG>` (*The effects*), which the
+join that merges that code writes; what the delivery could not know -- a fact changed after it --
+the join's session says to the person as an effect overtaken. The check that holds is the
+join's, whose review reads them beside the delivery. A `contribution-policy.json` delivered goes
+to the same folder, not into the policy: whoever runs a join carries it there -- below 4.16.0
+pinned on the join's branch into `.framework/`; from 4.16.0 pinned there, or no version that
+reads, its block for a change of `products/<p>/changes/` into
 `products/<p>/contribution-policy.json`, unless that key is at the root already, where it is
 updated, and what it adds to the keys of the repositories, an address or a test, into
 `.framework/contribution-policy.json` (`references/contributions.md`) --.

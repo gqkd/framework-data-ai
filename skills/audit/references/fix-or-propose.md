@@ -68,10 +68,53 @@ Propose a diff and wait for everything else. In particular:
 - **`REG018`**, from 4.20.0 pinned: a register that is not the root's carries the markers of
   the generated union. Delete the section with its markers, and move above it whatever a
   person wrote between them, which no check was reading.
+- **`REG019`** and **`REG020`**, from 4.22.0 pinned: a line of the parking lot over 600
+  characters, or one nobody touched for more than 60 days. Whether an idea is dropped, merged
+  with the line it repeats or made an entry is the person's: propose each, never delete one.
+- **`REG021`**, from 4.22.0 pinned: an entry decided whose body is still in §1 or §2. A repair
+  when the `DEC` that closed it is accepted: the body leaves for one line in §4 -- the date, the
+  identifier, the `DEC` and one line on what was decided --, and the row of `entries:` stays.
+  Reasoning in the body the `DEC` does not hold is shown to the person before it goes.
+- **`REG022`**, from 4.22.0 pinned: a known issue still open or parked whose closing has
+  happened -- its `closes_when` holds, or every change deriving from it is `implemented`, or it
+  names a `closed_by`. Whether the repair was whole is a reading of the code the documents do
+  not hold: show the entry beside what closed it and propose, never close it on your own. Whole:
+  `status: decided`, `closed_by` one identifier -- of several changes the one the message names,
+  the others cited in the body --, the body to one line in §4. Partial: close it and open what is
+  left as a new `KI`, or write what is left in it with a `closes_when`. Still true and not
+  repaired: today's `checked_on`, and `measured_at` where the code was read.
+- **`REG023`**, from 4.22.0 pinned: a key of a known issue that does not read. A `closes_when`
+  on the act of a change is a repair, `dopo il merge di CHG-NNN`; a malformed day or commit is
+  one where the right value is in the repository or the person says it; one that can no longer
+  hold -- its change withdrawn, its decision superseded -- is the person's: a new trigger, or
+  the entry closed.
+- The known issues to read again (`todo.py --reread`, in the additive mode in the to-do): read
+  each with the person against the documents, or say it wants the code, with its `measured_at`.
+  A reading that finds it still true writes today's `checked_on`, the honest write that takes
+  it off the list -- never a day for a reading that did not happen, as with `last_review`.
+- **`TBL001`**, from 4.22.0 pinned: a cell of a table over 200 characters in a living document.
+  Which part is the fact and where the reasoning goes is the person's: propose it, when a
+  session touches the row, and no rewrite of the file for the finding alone.
+- **`EFF004`**, from 4.22.0 pinned: a pending effect described, `Diventa vero`, with no text for
+  `join --effects` to write. The text is the document's words, which the sentence does not hold:
+  propose it, shown as the difference from the sentence -- on its anchor for a section or an
+  entry written whole, a passage for the rest (`references/additive.md`, *The effects*) --, and
+  write it in the sentence's place on the person's yes: on the thread's branch, or at the join in
+  the thread's file, committed by `join --corrections`. On `RSK` and `STACK` a described effect is
+  no finding: whoever runs the join writes it.
+- **`EFF005`**, from 4.22.0 pinned: an effect waiting in `_in-attesa/<area>/effetti.md` whose
+  condition can no longer hold -- its change withdrawn or rolled back, its decision or its
+  classification superseded. Whether what it says goes, or is written again under what holds now,
+  is the person's: show it beside the state that ends it and propose, never take it off on your
+  own.
 - **`AG002`**, from 4.20.0 pinned: `AGENTS.md` names a path of the repository that is not there,
   or a file of `regole/` is named nowhere in it. A path renamed is a repair: write where the file
   is. A pointer to a file gone on purpose, and a file nothing points to, are the person's: which
   rule a session needs, and when, is not yours to decide, so propose the line or the removal.
+- **`AG003`**, from 4.22.0 pinned: a `CLAUDE.md` or `.claude/CLAUDE.md` that does not import
+  `AGENTS.md`, so Claude Code reads it in its place and no session loads the
+  rules. Adding the line `@AGENTS.md` -- `@../AGENTS.md` from `.claude/` -- changes nothing the
+  file says, and is a repair; removing a file that holds instructions of its own is the person's.
 - **`FM004`**, a field still holding the template's placeholder. Almost always a scaffold
   that was never finished, and almost never something you can fill by reading: `owners`
   is the one field in the front matter that commits a person other than you, and the

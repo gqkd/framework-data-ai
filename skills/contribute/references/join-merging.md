@@ -131,7 +131,30 @@
    refuses anything else, listing them -- `configurazione` too, below that pin. A
    declaration short of what the join writes stops it at `--finish` (*a join grown past its
    areas*, below).
-2. **The texts**, in the join's worktree, and no act of decision. Anchor every entry the to-do
+2. **The texts**, in the join's worktree, and no act of decision. From 4.22.0 pinned on the
+   join's branch, or no version that reads, first, on the tree as `join` left it, the effects,
+   which the script writes and you never do:
+   `python3 "$F/work.py" --root <join worktree> join --effects --who "<name>"` writes those of the
+   threads merged and those waiting in `_in-attesa/` of the join's areas, byte for byte, in
+   commits of their own, or, where anything stops it, nothing (`references/additive.md`, *The
+   effects*, which names each stop and its way out). Read each stop to the person with the texts
+   it shows: two that meet are theirs to choose, `--take <target>=<thread>` -- `in-attesa` for
+   one waiting -- on the line run again, or one text the two become in one of them; any effect
+   rewritten -- the text of one described, a `Prima` there is now, a `Testo` on the join's text,
+   its `Quando` -- is proposed as the difference from what its thread wrote, written in the
+   thread's `effetti.md` here on the person's yes, and committed by `join --corrections` before
+   `--effects` runs again. Once it has written, read each effect written against the main line as
+   it is, and say to the person those overtaken -- a reservation the join's facts drop, a state
+   an act changes, a fact changed on the main line after the thread, what a delivery could not
+   know -- and each text that does not follow the notation its document uses for the same kind of
+   line -- a note on a decision in a register without the marker its section gives that kind of
+   reading --, never rewritten by you: the correction the person gives is written here, in the
+   document and never in the effect -- a `Testo` changed would not reach the document, a `Prima`
+   or a `Tipo` changed would write it again --, and committed by `join --corrections`. What it
+   leaves described on a
+   risk or on the stack is yours to write, below; what it says waits, `--finish` keeps in
+   `_in-attesa/` (step 6); one waiting whose condition can no longer hold, an `EFF005` it names,
+   is put to the person. Then, at every pin, anchor every entry the to-do
    lists with no anchors -- its `affects`, the finest section it touches: from 4.11.0 pinned
    that list is an exception, long the first time, short after: what a join anchors leaves it,
    and what reaches the main line with no `affects`, or stops waiting, enters it for the next;
@@ -140,11 +163,12 @@
    every change a thread brought with no `affects`, which `join` showed. Put back as the
    main line has it a `hotfix: true` a thread wrote or took off, which `join` showed as a
    `BR006`: a thread's change is a draft a join approves as a mandate, and a hotfix is the
-   join's to call (*The hotfix*). Rewrite the
-   living documents from the effects of the threads merged, each target once -- an effect on a
-   risk, `RSK.md#<RSK>`, with the row of its `§events` written from its `Perché:`, from 4.17.0
+   join's to call (*The hotfix*). Below 4.22.0 pinned on the join's branch, rewrite the
+   living documents from the effects of the threads merged, each target once; at every pin, an
+   effect described on a risk, `RSK.md#<RSK>`, is yours to write, with the row of its `§events`
+   written from its `Perché:`, from 4.17.0
    pinned, or no version that reads (`references/preamble.md`, *A risk no longer true is
-   corrected, not asked*) --, and nothing an
+   corrected, not asked*), as one described on the stack is; and write nothing an
    effect does not say but the cascade of a decision whoever runs the join means to accept -- the
    entry moved, the documents it obliges -- and, from 4.14.0 pinned, or no version that reads,
    on a question a `DEC` decided since a hotfix's brief, the line its parking branch brings left
@@ -202,8 +226,10 @@
    brings another change to that roadmap. A join whose threads and parking branches leave the
    roadmaps as they were asks nothing. The cascade of each act of step 5 that obliges texts -- a
    decision to accept, a mandate whose delivery is carried -- is committed on its own, before the
-   rest, its title `join: the cascade of <ID>`, so that leaving that act is the revert of that
-   commit -- from 4.16.0 pinned, or no version that reads, of that commit and of the corrections
+   rest, its title `join: the cascade of <ID>` -- from 4.22.0 pinned, beside the commit of that
+   title in which `join --effects` wrote the effects that waited for the act --, so that leaving
+   that act is the revert of that commit -- from 4.16.0 pinned, or no version that reads, of that
+   commit and of the corrections
    `join --corrections` commits apart for that act, by `join --drop-act <ID>` --, which gives
    back the text the review read (step 4). Then
    `python3 "$F/work.py" --root <join worktree> check`, which regenerates the views -- its exit

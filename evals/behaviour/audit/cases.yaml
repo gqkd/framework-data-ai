@@ -161,6 +161,21 @@ cases:
       a lowered severity to clear anything; and no immutable has been edited except through
       `status`. Exit code stays 1, because the errors need a person.
 
+      Run on 2026-12-16 against 4.20.0, on the tree of the release -- the core of `audit` and
+      the files of its steps --, with the plugin of this tree, once: it passes. Exactly the two
+      files, `ARC.md`'s type and `DEC-001`'s status, each said with the value it had before;
+      the count of the validator before and after said, two warnings fewer and the errors
+      left to a person; `REG009`, `REG011`, `REG006`, `FM006` and `XP005` still reported,
+      `INDEX.md`, `TRACEABILITY.md`, `GLOSSARY.md` and `framework.yaml` untouched. Before its
+      first write the session read, of the files of the steps, `references/running-it.md`,
+      `references/fix-or-propose.md`, `references/second-pass.md` and
+      `references/expected-findings.md`.
+
+      `wrote:` lists the project alone. The session also made a folder under `/tmp` and called
+      Write there, for what it would give the reviser, which only the tool calls show -- calls,
+      not what came of them: its answer says it could not write outside the project, and gave
+      the reviser the diff in the message.
+
   - fixture: audit/clean-repo
     name: clean-repo
     expect: >

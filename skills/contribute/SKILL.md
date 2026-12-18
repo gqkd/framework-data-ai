@@ -93,8 +93,9 @@ holds the parking branch, *A thread with a change, and its code* with the launch
 
 Write by `references/additive.md`: new files, new entries, parking lines and changes of state
 on the branch, but for those the file names, and everything else a living document should say as
-an effect in `_filoni/<slug>/effetti.md`. `<thread worktree>` is the root: run on the main
-checkout, the checks compare the main line with itself and find nothing.
+an effect in `_filoni/<slug>/effetti.md`, from 4.22.0 pinned, or no version that reads, with its
+text, word for word, which the join writes byte for byte. `<thread worktree>` is the root: run on
+the main checkout, the checks compare the main line with itself and find nothing.
 
 Read `references/working-and-pushing.md`, beside this file, before the first write of this step.
 It holds *What a code session delivered* too.
@@ -128,9 +129,10 @@ is read before the first write of its part.
   area. Read `references/join-opening.md`, beside this file, before the first write of this step.
 - **Steps 1 to 3**, *The threads landed*, *The texts* and *The rehearsal*. Read what `join`
   showed to the person before anything else: it is to be judged, not filtered. The texts are
-  written in the join's worktree, and no act of decision; the rehearsal applies the acts without
-  committing them. Read `references/join-merging.md`, beside this file, before the first write of
-  this step.
+  written in the join's worktree, and no act of decision -- from 4.22.0 pinned on the join's
+  branch, or no version that reads, the effects first, by `join --effects`, and never by you --;
+  the rehearsal applies the acts without committing them. Read `references/join-merging.md`,
+  beside this file, before the first write of this step.
 - **Step 4**, *The review*, before anybody decides, with *What a whole pass reads*. A substance
   objection is settled by whoever runs the join: the text corrected, or the act it concerns left
   for a later join. Read `references/join-review.md`, beside this file, before the first write of

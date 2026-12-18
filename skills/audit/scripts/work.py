@@ -231,7 +231,7 @@ import sys
 import tempfile
 import time
 import types
-from collections import OrderedDict
+from collections import Counter, OrderedDict
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from pathlib import Path, PurePosixPath
@@ -1602,11 +1602,7 @@ def _findings_at(p: Project, ref: str) -> list[dict] | None:
             where = B.prefix(p.root)
             base_root = tree / where if where else tree
             _lend_exchange(p.root, base_root, Path(tmp))
-            r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root",
-                                str(base_root), "--json"],
-                               capture_output=True, text=True,
-                               env={k: x for k, x in os.environ.items()
-                                    if k != "GITHUB_HEAD_REF"})
+            r = _validator("--root", str(base_root), "--json", env={"GITHUB_HEAD_REF": None})
             try:
                 return json.loads(r.stdout).get("findings", [])
             except ValueError:
@@ -1634,10 +1630,8 @@ def cmd_check(p: Project, args) -> int:
     has_base = not git(p.root, "rev-parse", "--verify", "-q", p.base, check=False).returncode
     branch = git(p.root, "symbolic-ref", "--short", "-q", "HEAD", check=False).stdout.strip()
     working = branch.startswith(p.prefix)
-    r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root", str(p.root),
-                        "--emit-index", "--json"] + ([] if working else ["--check"])
-                       + (["--base", p.base] if has_base else []),
-                       capture_output=True, text=True)
+    r = _validator("--root", str(p.root), "--emit-index", "--json",
+                   *([] if working else ["--check"]), *(["--base", p.base] if has_base else []))
     try:
         report = json.loads(r.stdout)
     except ValueError:
@@ -2285,13 +2279,15 @@ def areas_locked(p: Project) -> bool:
     return v.rules_hold(B.project_at(p.root, p.base), v.AREA_LOCKS_SINCE)
 
 
-def config_area(p: Project) -> bool:
-    """Whether what a join writes under `.framework/` and `.github/`, but `work.yaml`, the root's
-    annotations and the root's policy, is the configuration, `configurazione`, and not everything
-    (`v.CONFIG_AREA_SINCE`, pinned on the main line): read by every step on the main line it reads,
-    the forecast at the opening and the true diff at `--finish` and `--merge` alike. The main line
-    does not move its pin while a join by area is open: an adoption holds every area."""
-    return v.rules_hold(B.project_at(p.root, p.base), v.CONFIG_AREA_SINCE)
+def config_area(p: Project) -> int:
+    """The table of the areas the main line pins (`v.area_table`), true from `v.CONFIG_AREA_SINCE`:
+    whether what a join writes under `.framework/` and `.github/`, but `work.yaml`, the root's
+    annotations and the root's policy, is the configuration, `configurazione`, and not everything;
+    from `v.EFFECT_TEXT_SINCE`, also `_in-attesa/<area>/` the area it names. Read by every step on
+    the main line it reads, the forecast at the opening and the true diff at `--finish` and
+    `--merge` alike. The main line does not move its pin while a join by area is open: an adoption
+    holds every area."""
+    return v.area_table(B.project_at(p.root, p.base))
 
 
 # A join open (`B.Join`), as `B.open_joins` reads the locks: `list`, the to-do and the digest read it
@@ -2568,12 +2564,20 @@ def _join_tree(p: Project, branch: str) -> Path:
     return path
 
 
+def _validator(*argv: str, env: dict[str, str | None] | None = None) -> subprocess.CompletedProcess:
+    """The validator on `argv`, as a process gave it -- exit code, stdout, stderr --, run in this
+    one (`v.run`, 4.22.0): eight places here ran it as a process, two for each thread a join
+    merges, and a process for each was most of a join's time. `env`, the variables the process
+    was given, None for one taken off."""
+    err = io.StringIO()
+    code, out = v.run(list(argv), env=env, stderr=err)
+    return subprocess.CompletedProcess(["validate.py", *argv], code, out, err.getvalue())
+
+
 def _regenerate(root: Path, then: str = "") -> list[str]:
     """The views regenerated from the tree at `root`, staged: what each of them derives from.
     `then`: what the refusal adds where the caller has left something to pick up again."""
-    r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root", str(root),
-                        "--emit-index", "--json", "--stale-days", "36500"],
-                       capture_output=True, text=True)
+    r = _validator("--root", str(root), "--emit-index", "--json", "--stale-days", "36500")
     try:
         written = json.loads(r.stdout).get("generated", []) if r.returncode in (0, 1) else None
     except json.JSONDecodeError:
@@ -2598,10 +2602,8 @@ def _branch_findings(p: Project, name: str, ref: str) -> list[str]:
             return ["its branch could not be checked out to run the validator on it"]
         try:
             where = B.prefix(p.root)
-            r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root",
-                                str(tree / where if where else tree), "--base", p.base, "--json",
-                                "--stale-days", "36500"], capture_output=True, text=True,
-                               env={**os.environ, "GITHUB_HEAD_REF": name})
+            r = _validator("--root", str(tree / where if where else tree), "--base", p.base,
+                           "--json", "--stale-days", "36500", env={"GITHUB_HEAD_REF": name})
             try:
                 found = json.loads(r.stdout).get("findings", [])
             except ValueError:
@@ -2787,14 +2789,24 @@ def _before_merging(p: Project, r: dict, names: list[str], every: list[str],
             untied += [f"{path}: {dec} said held by {own}, this thread -- not read as a tie"
                        for dec, there in found if there == own]
         outside = []
+        shown: dict[str, str | None] = {}
+
+        def text_on(rel: str) -> str | None:
+            if rel not in shown:
+                got = git(p.root, "show", f"{ref}:{where}{rel}", check=False)
+                shown[rel] = got.stdout if got.returncode == 0 else None
+            return shown[rel]
         for path in (x for x in listed if x.endswith(f"/{E.EFFECTS}")):
             for eff in E.read(git(p.root, "show", f"{ref}:{path}").stdout)[0]:
-                within, other = T.placed(eff.target, declared[name],
+                # A passage, by the anchor that holds its lines on the thread (4.22.0, after the
+                # gate G-E1): with no anchor of its own it would be on the whole document.
+                target = E.located(text_on(eff.path), eff) if eff.before is not None else eff.target
+                within, other = T.placed(target, declared[name],
                                          {n: declared[n] for n in every if n != name},
                                          flat=tree.keys if tree else frozenset())
                 if within:
                     continue
-                outside.append((not other, f"effect on {eff.target}, outside the forecast"
+                outside.append((not other, f"effect on {target}, outside the forecast"
                                 + (f" -- {', '.join(other)} forecast it" if other else "")))
         said = (taken + untied + [line for _, line in sorted(outside)] + said + unanchored + chosen
                 + _branch_findings(p, name, ref))
@@ -4118,6 +4130,7 @@ def _what_is_left(branch: str, tree: Path, project: dict, flag: str = "") -> str
     """What `join` says is left once the threads are merged, in the order the project's pin
     reads: from `REVIEW_BEFORE_DECIDING_SINCE` the review before anybody decides and the acts
     of decision after it; before, the approvals among the texts and the review after them. From
+    `v.EFFECT_TEXT_SINCE`, the effects written by `join --effects`, not rewritten by the agent. From
     `v.PARTIAL_LANDING_SINCE` the review's corrections are committed by `join --corrections` and
     an act is left by `join --drop-act` and a thread by `join --drop`, the acts of decision are
     committed as `ACTS_COMMIT`, and the meeting cards and the rehearsal's outcome are texts of the
@@ -4133,11 +4146,24 @@ def _what_is_left(branch: str, tree: Path, project: dict, flag: str = "") -> str
                 "changes to approve, accept or leave the decisions proposed, regenerate the views "
                 "(`work.py check`), commit, have the reviser read the diff, commit its "
                 f"corrections with its log, and `join{flag} --finish`.")
+    written = v.rules_hold(project, v.EFFECT_TEXT_SINCE)
     return (f"\nJoin: {branch}, in {tree}. What is left, in this order (`contribute`, the join). "
-            f"The texts: rewrite the living documents from the effects in "
-            f"`{E_THREADS}/*/effetti.md`, with the cascade of each act to take in a commit of "
-            "its own, `join: the cascade of <ID>`, confirm or "
-            f"change the choices in `{E_THREADS}/*/{E.CHOICES}`, anchor what is listed to "
+            + (f"The texts: `join{flag} --effects`, which writes the effects of the threads and "
+               f"those waiting in `{E.PENDING}/`, each with its text, byte for byte, a commit for "
+               "each thread, and stops on two that meet -- `--take <target>=<thread>` --, on an "
+               "anchor or a passage (`Prima`) not there, on one whose anchor changed after its "
+               "thread read it, on one whose `Da` names two acts with no `Quando` and on an effect "
+               "described, whose text, on the person's yes, takes its place in the thread's file, "
+               "committed by `join --corrections`; what is described on a risk or on the stack it "
+               "leaves you, written as before; each effect written "
+               "read again against the main line, and those overtaken said to the person, never "
+               "rewritten; the cascade of each act to take in a commit of its own, `join: the "
+               "cascade of <ID>`, confirm or "
+               if written else
+               f"The texts: rewrite the living documents from the effects in "
+               f"`{E_THREADS}/*/effetti.md`, with the cascade of each act to take in a commit of "
+               "its own, `join: the cascade of <ID>`, confirm or ")
+            + f"change the choices in `{E_THREADS}/*/{E.CHOICES}`, anchor what is listed to "
             "anchor, ask whoever runs the join about the stages of a roadmap a branch brings a new "
             "increment or an effect to, `work.py check`, and commit"
             + (f"; the meetings' cards are written by `work.py meetings`, with no `--out`, in "
@@ -4208,6 +4234,10 @@ def _join_finish(p: Project, who: str, review: str | None = None,
                  + " for that decision -- taken again, and different, it wants "
                  "a new launch on a brief that cites it. Nothing was signed.")
     _policy_in_place(p, branch, branch)
+    # From `v.EFFECT_TEXT_SINCE` pinned on the join's branch: what waits, kept in `_in-attesa/`,
+    # read before anything is signed (`_effects_kept`).
+    kept = _effects_kept(p, join, branch, tree) \
+        if v.rules_hold(B.project_at(p.root, branch), v.EFFECT_TEXT_SINCE) else None
     # From `v.PRODUCT_ROLES_SINCE`: `join` on the join's true diff, as this clone holds it,
     # before anything is signed.
     roles = main_roles(p)
@@ -4243,9 +4273,25 @@ def _join_finish(p: Project, who: str, review: str | None = None,
                 rewritten.append(f"- {eff.target} (from {path.parent.name})")
         if folder.exists():
             git(tree, "rm", "-r", "-q", "--", str(folder.relative_to(tree)))
+        for rel, text in sorted((kept[0] if kept else {}).items()):
+            path = tree / where / rel if where else tree / rel
+            if text is None:
+                if git(tree, "ls-files", "--error-unmatch", "--", f"{where}{rel}",
+                       check=False).returncode == 0:
+                    git(tree, "rm", "-q", "--", f"{where}{rel}")
+                continue
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+            git(tree, "add", "--", f"{where}{rel}")
+        if kept is not None:
+            # Below the pin a signature lists every effect as rewritten; from it, what the
+            # commits of `join --effects` wrote is in their messages, and what waits is said.
+            rewritten = [f"- {e.target} (from {s}), when `{e.when}`" for s, e in kept[1]]
         joined = _joined(p, branch)
         body = (f"Join {branch} finished: {', '.join(n for n, _ in joined) or 'no thread'}\n\n"
-                + ("Rewritten from the effects:\n" + "\n".join(rewritten) + "\n\n" if rewritten else "")
+                + (("Waiting for their condition, in `_in-attesa/`:\n" if kept is not None else
+                    "Rewritten from the effects:\n") + "\n".join(rewritten) + "\n\n"
+                   if rewritten else "")
                 + "".join(f"{B.JOINED}{n} {sha}\n" for n, sha in joined)
                 + "".join(f"{B.MERGE_REQUEST}{' '.join(c)}\n" for c in _merge_requests(p, branch))
                 + "\n"
@@ -4254,9 +4300,8 @@ def _join_finish(p: Project, who: str, review: str | None = None,
     # What the branches' checks say of the join's own branch -- who approved, what was withdrawn
     # and when, a forecast moved --: warnings nothing else shows before it lands.
     where = B.prefix(p.root)
-    check = subprocess.run([sys.executable, str(Path(v.__file__)), "--root",
-                            str(tree / where if where else tree), "--base", p.base, "--json",
-                            "--stale-days", "36500"], capture_output=True, text=True)
+    check = _validator("--root", str(tree / where if where else tree), "--base", p.base,
+                       "--json", "--stale-days", "36500")
     try:
         own = [f for f in json.loads(check.stdout).get("findings", [])
                if str(f.get("code", "")).startswith("BR")]
@@ -4304,6 +4349,10 @@ def _join_finish(p: Project, who: str, review: str | None = None,
             + f", which its true diff does not write: {', '.join(spare)}, deleted in the push "
             f"that signs. Written again, `--merge` refuses it until `join{J} --widen <area>` "
             "takes it back.")
+    if kept and kept[1]:
+        say(f"Waiting for their condition, kept in `{E.PENDING}/` for the join at which it holds: "
+            + "; ".join(f"{e.target} ({s}, `{e.when}`)" for s, e in kept[1][:10])
+            + (f" and {len(kept[1]) - 10} more" if len(kept[1]) > 10 else "") + ".")
     say(f"{branch} finished and pushed, `{REVIEW_TRAILER}: {_review_of(p, branch)}`. "
         f"`join{J} --merge --who {who}` lands it on "
         f"{p.main}.")
@@ -4398,9 +4447,8 @@ def _join_merge(p: Project, who: str, which: int | None = None) -> int:
                  f"branch of their own, or move them away, and `join{J} --merge` again. Nothing was "
                  "merged, on the forge or here.")
     where = B.prefix(p.root)
-    check = subprocess.run([sys.executable, str(Path(v.__file__)), "--root",
-                            str(tree / where if where else tree), "--base", p.base, "--json",
-                            "--stale-days", "36500"], capture_output=True, text=True)
+    check = _validator("--root", str(tree / where if where else tree), "--base", p.base,
+                       "--json", "--stale-days", "36500")
     try:
         errors = [f for f in json.loads(check.stdout).get("findings", []) if f["level"] == "error"]
     except (ValueError, KeyError):
@@ -5041,35 +5089,47 @@ def cmd_meetings(p: Project, args) -> int:
     head = p.view(None)
     flat = T.Tree(list(head.arts), p.registry).keys
 
-    # The texts, each as (who writes it, the target, the lines of its card). An effect runs
-    # from its heading to the next one, and its commit is the last that wrote any of its lines.
-    texts: list[tuple[str, str, list[str]]] = []
+    # The texts, each as (who writes it, the target, the lines of its card, the effect or None).
+    # An effect runs from its heading to the next one, and its commit is the last that wrote any
+    # of its lines.
+    texts: list[tuple[str, str, list[str], "E.Effect | None"]] = []
     for name, sha in merged:
         rel = f"{E_THREADS}/{name[len(p.prefix):]}/{E.EFFECTS}"
         shown = git(p.root, "show", f"{sha}:{where}{rel}", check=False)
         if shown.returncode:
             continue
-        rows = shown.stdout.splitlines()
-        heads = [n for n, row in enumerate(rows, 1) if E.HEADING.match(row)]
         for eff in E.read(shown.stdout)[0]:
-            end = next((h - 1 for h in heads if h > eff.line), len(rows))
-            while end > eff.line and not rows[end - 1].strip():
-                end -= 1
-            commit, day = _line_commit(p, sha, rel, eff.line, end)
+            # Its lines, from its heading to its last line (`Effect.end`): a fenced `Testo` may
+            # hold anything.
+            commit, day = _line_commit(p, sha, rel, eff.line, max(eff.end, eff.line))
+            # From 4.22.0 an effect written shows what it writes, `Tipo` and `Testo`.
+            said = ([f"Tipo: {eff.kind}" + (f" -- quando: {eff.when}" if eff.when else "")]
+                    + (["Prima:", "", *(f"> {x}" for x in eff.before.rstrip("\n").split("\n")), ""]
+                       if eff.before is not None else [])
+                    + ["Testo:", "", *(f"> {x}" for x in (eff.text or "-").rstrip("\n").split("\n"))]
+                    + (["", "Campi:", "", *(f"> {x}" for x in eff.fields.rstrip("\n").split("\n"))]
+                       if eff.fields is not None else [])
+                    if eff.written else
+                    ["Diventa vero:", "", *(f"> {x}" for x in (eff.becomes or "-").splitlines())])
             texts.append((name, eff.target, [
                 f"## {name} -- held by {holders.get(name) or 'nobody now'}, {commit}, {day}", "",
                 f"Effect on `{eff.target}`, {rel} line {eff.line}.",
                 f"Da: {', '.join(eff.sources) or '-'}", f"Perché: {eff.why or '-'}",
-                "Diventa vero:", "", *(f"> {x}" for x in (eff.becomes or "-").splitlines()),
-                ""]))
-    log = git(p.root, "log", "--no-merges", "--format=%H%x00%s%x00%as", f"{p.base}..HEAD",
-              check=False).stdout
+                *said, ""], eff))
+    log = git(p.root, "log", "--no-merges", "--format=%H%x00%s%x00%as%x00%b%x1e",
+              f"{p.base}..HEAD", check=False).stdout
     # The cascade of an act taken off by `join --drop-act` stays on the line, reverted: not counted.
-    removed = _removed_acts(B.join_line(p.root, "HEAD", p.base))
-    for record in log.splitlines():
+    joined_line = B.join_line(p.root, "HEAD", p.base)
+    removed = _removed_acts(joined_line)
+    for record in (r.strip("\n") for r in log.split("\x1e") if r.strip()):
         sha, _, rest = record.partition("\x00")
-        subject, _, day = rest.partition("\x00")
+        subject, _, rest = rest.partition("\x00")
+        day, _, body = rest.partition("\x00")
         if not subject.startswith(CASCADE):
+            continue
+        # A cascade `join --effects` wrote holds effects of the threads, each a text of its thread
+        # already: not set against itself (4.22.0).
+        if _effect_rows(body, EFFECT_LINE) or _effect_rows(body, EFFECT_LEFT):
             continue
         ident = subject[len(CASCADE):].strip()
         if ident in removed:
@@ -5078,7 +5138,7 @@ def cmd_meetings(p: Project, args) -> int:
             path = anchor.split("#", 1)[0]
             texts.append((f"the cascade of {ident}", anchor, [
                 f"## The cascade of {ident}, written at this join -- {sha[:12]}, {day}", "",
-                f"Changes `{anchor}`: `git show {sha[:12]} -- {path}`.", ""]))
+                f"Changes `{anchor}`: `git show {sha[:12]} -- {path}`.", ""], None))
 
     # One card per set of texts that meet, from two writers or more.
     parent = list(range(len(texts)))
@@ -5089,10 +5149,32 @@ def cmd_meetings(p: Project, args) -> int:
             i = parent[i]
         return i
 
-    for i, (wi, ti, _) in enumerate(texts):
+    # A passage (4.22.0, after the gate G-E1) meets another effect by the lines each holds, as
+    # `join --effects` reads them, on the texts of the join once its threads are merged -- what
+    # each thread wrote there itself in, no effect yet --: two passages of one long document meet
+    # only on one paragraph, and one not found there meets nothing, as at `--effects`, where it
+    # stops. Against a cascade, by name, as every other text.
+    merged_at = joined_line.joins[0] if joined_line.joins else p.base
+    at_merge: dict[str, str | None] = {}
+
+    def merged_text(path: str) -> str | None:
+        if path not in at_merge:
+            shown = git(p.root, "show", f"{merged_at}:{where}{path}", check=False)
+            at_merge[path] = shown.stdout if shown.returncode == 0 else None
+        return at_merge[path]
+
+    def texts_meet(a: tuple, b: tuple) -> bool:
+        ea, eb = a[3], b[3]
+        if ea is not None and eb is not None and (ea.before is not None or eb.before is not None):
+            if ea.path != eb.path:
+                return False
+            x, y = E.spans(merged_text(ea.path), ea), E.spans(merged_text(eb.path), eb)
+            return bool(x and y and any(p_ <= t and s_ <= q for p_, q in x for s_, t in y))
+        return bool(T.meet({a[1]}, {b[1]}, flat=flat))
+
+    for i, (wi, _, _, _) in enumerate(texts):
         for j in range(i + 1, len(texts)):
-            wj, tj, _ = texts[j]
-            if wi != wj and T.meet({ti}, {tj}, flat=flat):
+            if wi != texts[j][0] and texts_meet(texts[i], texts[j]):
                 parent[find(i)] = find(j)
     groups: dict[int, list[int]] = {}
     for i in range(len(texts)):
@@ -5262,6 +5344,7 @@ def _join_owners(p: Project, line, branch: str) -> tuple[dict[str, set], set[str
     removed: set[str] = set()
     reverted: set[str] = set()
     on_line: set[str] = set()
+    cascades: dict[str, str] = {}
     for c in line.commits:
         parents, _, body = line.graph[c]
         if len(parents) != 1:
@@ -5273,14 +5356,21 @@ def _join_owners(p: Project, line, branch: str) -> tuple[dict[str, set], set[str
             reverted |= {x[len(REVERTS):].strip() for x in rest.splitlines()
                          if x.startswith(REVERTS)}
         elif subject.startswith(CASCADE):
-            owners[c] = {subject[len(CASCADE):].strip()}
+            # From `v.EFFECT_TEXT_SINCE`, a cascade `join --effects` made is the threads' whose
+            # effects it applied too: left out with any of them (`_effect_owners`).
+            owners[c] = {subject[len(CASCADE):].strip()} | _effect_owners(p, subject, rest)
+            cascades[c] = subject[len(CASCADE):].strip()
+        elif subject.startswith(EFFECTS_COMMIT):
+            if _effect_owners(p, subject, rest):
+                owners[c] = _effect_owners(p, subject, rest)
         elif subject.startswith(CORRECTIONS):
             named = {x[len(CORRECTS):].strip() for x in rest.splitlines() if x.startswith(CORRECTS)}
             if named:
                 owners[c] = named
     for c in list(owners):
         owners[c] -= removed
-        if c in reverted or not owners[c]:
+        # The cascade of an act taken off is nobody's, the threads whose effects it held too.
+        if c in reverted or not owners[c] or cascades.get(c) in removed:
             del owners[c]
     every = set(line.commits)
     root = _join_root(p, branch)
@@ -5808,7 +5898,12 @@ def _join_drop(p: Project, who: str, ids: list[str], which: int | None = None) -
     for c in commits:
         say(f"  - {c[:12]} {subject(c)}")
     if threads:
-        say(f"Among them a correction of {', '.join(threads)} too: the whole pass reads its text "
+        # A commit `join --effects` wrote is the thread's effects (4.22.0); a correction else.
+        bodies = [line.graph[c][2] for c in commits]
+        kind = ("an effect" if any(_effect_owners(p, b.partition("\n")[0], b) & set(threads)
+                                   for b in bodies) else "a correction")
+        say(f"Among them {kind} of {', '.join(threads)} too: the whole pass "
+            "reads its text "
             "again.")
     say(_parked_said(written, missed, rows))
     say(f"Nothing pushed, `join{_jflag(p, branch)} --finish` pushes. Now a whole pass of the "
@@ -5816,6 +5911,626 @@ def _join_drop(p: Project, who: str, ids: list[str], which: int | None = None) -
         "whole join, with the inputs of the first pass, the rehearsal and the meetings' cards "
         "made again (`meetings`), which no longer count it.")
     return 0
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# the effects written by the script (`v.EFFECT_TEXT_SINCE`)
+#
+# FROM 4.22.0 PINNED ON THE JOIN'S BRANCH, `join --effects` WRITES THE EFFECTS, and the agent no
+# longer rewrites a document from them: each effect with its text, byte for byte
+# (`effects.outcome`), on the texts of the join's copy, in one commit for each thread,
+# `join: the effects of <thread>`, whose `effect:` lines name each effect it applied, so that
+# `_join_owners` gives it to the thread -- `join --drop` and `--from --without` leave it out with
+# the thread, `join --corrections` gives the corrections of its lines to the thread, and a
+# thread that comes back at a later join applies its effects once --; an effect waiting on an act
+# of decision this join means to take -- its `DEC` proposed on the join's branch, and not taken
+# off -- in a commit of the cascade of that act, `join: the cascade of <DEC>`, which `--drop-act`
+# takes off with it; the effects waiting from an earlier join, in `_in-attesa/`, of the areas
+# this join holds, in a commit `join: the effects of in-attesa`. An effect whose condition holds
+# only because a thread of this join brings the merge request of its change belongs to that
+# thread too, a `with:` line, so that the join left without it leaves the effect out. What it
+# settles without writing is said too, `effect-left:`: a row of a table described, written by
+# whoever runs the join, and an effect not taken, in the commit of the one taken in its place.
+# `--finish` reads these lines, and keeps waiting, in `_in-attesa/<area>/effetti.md`, every
+# effect of the join neither applied nor settled: its condition does not hold, or the act it
+# waited on was taken off.
+EFFECTS_COMMIT = "join: the effects of "
+EFFECT_LINE, EFFECT_LEFT, EFFECT_WITH = "effect: ", "effect-left: ", "with: "
+
+
+def _effect_rows(body: str, mark: str) -> list[tuple[str, str]]:
+    """The `effect:` or `effect-left:` lines of a message, each `(source, target)`: the target is
+    the rest of the line, since an anchor may hold a space, as a term of a glossary does."""
+    out = []
+    for row in body.splitlines():
+        if row.startswith(mark):
+            source, _, target = row[len(mark):].strip().partition(" ")
+            if source and target.strip():
+                out.append((source, target.strip()))
+    return out
+
+
+def _effect_owners(p: Project, subject: str, body: str) -> set[str]:
+    """The threads a commit `join --effects` made belongs to: the one its subject names, those
+    whose effects it applied, and those its `with:` lines name. An act's cascade is its act's
+    too (`_join_owners`)."""
+    out = {s for s, _ in _effect_rows(body, EFFECT_LINE) if s.startswith(p.prefix)}
+    out |= {row[len(EFFECT_WITH):].strip() for row in body.splitlines()
+            if row.startswith(EFFECT_WITH) and row[len(EFFECT_WITH):].strip()}
+    if subject.startswith(EFFECTS_COMMIT):
+        named = subject[len(EFFECTS_COMMIT):].strip()
+        if named.startswith(p.prefix):
+            out.add(named)
+    return out
+
+
+def _effects_settled(p: Project, line, since: str | None = None) -> Counter:
+    """What the commits of the join's line say they settled, each `(source, target)` counted as
+    many times as it is said: applied, `effect:`, or settled otherwise, `effect-left:`. A commit a
+    removal reverted -- `join --drop-act` -- says nothing, nor the cascade of an act taken off,
+    read by its name as `_join_owners` reads it, so that a join resumed, whose commits are picked
+    again with new names, reads the same. With `since`, a signature of `--finish` that wrote
+    `_in-attesa/` (4.22.0, after the gate G-E1), only the commits after it: it wrote there what
+    was not settled, and what was settled before it -- `in-attesa` once, the same key as one of
+    a thread it moved there -- settles nothing since."""
+    reverted: set[str] = set()
+    for c in line.commits:
+        parents, _, body = line.graph[c]
+        if len(parents) == 1 and body.partition("\n")[0].startswith(REMOVAL):
+            reverted |= {x[len(REVERTS):].strip() for x in body.splitlines()
+                         if x.startswith(REVERTS)}
+    removed = _removed_acts(line)
+    out: Counter = Counter()
+    after = set(line.commits[:line.commits.index(since)]) if since else None
+    for c in line.commits:
+        parents, _, body = line.graph[c]
+        subject = body.partition("\n")[0]
+        if (after is not None and c not in after) or len(parents) != 1 or c in reverted or not (
+                subject.startswith(EFFECTS_COMMIT) or subject.startswith(CASCADE)):
+            continue
+        if subject.startswith(CASCADE) and subject[len(CASCADE):].strip() in removed:
+            continue
+        out.update(_effect_rows(body, EFFECT_LINE))
+        out.update(_effect_rows(body, EFFECT_LEFT))
+    return out
+
+
+def _unsettled(effects: list[tuple[str, "E.Effect"]], settled: Counter) -> list:
+    """`effects`, each `(source, effect)`, without those `settled` counts, the first ones first: by
+    `Effect.key`, its target and, for a passage, its `Prima`, so that of the passages one thread
+    writes on one document, the one written and the one waiting are told apart."""
+    left = Counter(settled)
+    out = []
+    for source, e in effects:
+        if left[(source, e.key)] > 0:
+            left[(source, e.key)] -= 1
+            continue
+        out.append((source, e))
+    return out
+
+
+def _last_text(tree: Path, rel: str) -> str | None:
+    """A file of the join's line as the line last held it: at HEAD, or, taken off since -- the
+    threads' folders by `--finish` --, just before the commit that took it off."""
+    shown = git(tree, "show", f"HEAD:{rel}", check=False)
+    if shown.returncode == 0:
+        return shown.stdout
+    last = git(tree, "log", "-1", "--format=%H", "HEAD", "--", rel, check=False).stdout.strip()
+    if not last:
+        return None
+    shown = git(tree, "show", f"{last}^:{rel}", check=False)
+    return shown.stdout if shown.returncode == 0 else None
+
+
+def _pending_moved(tree: Path, line: "B.JoinLine", base: str, folder: str) -> str | None:
+    """The last signature of `--finish` on the join's line that wrote `_in-attesa/` -- with what
+    the threads it merged left waiting and was not settled; a join finished merges no more --, or
+    None (4.22.0, after the gate G-E1)."""
+    signed = set(line.signed)
+    touched = git(tree, "log", "--first-parent", "--format=%H", f"{base}..HEAD", "--", folder,
+                  check=False).stdout.split()
+    sigs = [c for c in touched if c in signed]
+    return sigs[0] if sigs else None
+
+
+class _Effects:
+    """The effects of the open join, read once for `--effects` and `--finish`: those of each
+    thread it merged, from the thread's file as the join's line holds it -- rewritten there by a
+    correction, it is the correction that counts --, in the order of the merges, and those
+    waiting in `_in-attesa/` of the areas the join holds, first, from the join's line too -- once
+    a `--finish` wrote there what the threads it had merged left waiting, read there and not again
+    from their files (`_pending_moved`) --; what the line settled already; and whether each
+    condition holds, and how."""
+
+    def __init__(self, p: Project, join, branch: str, tree: Path):
+        self.p, self.branch, self.tree = p, branch, tree
+        self.where = B.prefix(p.root)
+        self.line = B.join_line(p.root, branch, p.base)
+        self.removed = _removed_acts(self.line)
+        self.problems: list[str] = []
+        self.table = config_area(p)
+        main_arts = p.view(p.base).arts
+        join_arts = p.view(branch).arts
+        self.side = B.side_at(p.root, branch, join_arts)
+        self.living = {a.rel.replace("\\", "/") for a in join_arts
+                       if a.meta.get("lifecycle") == "living"}
+        acts = lambda arts: {str(a.id): a for a in arts
+                             if a.type in E.ACT_TYPES and isinstance(a.id, str)}
+        mains, joins = acts(main_arts), acts(join_arts)
+        self.on_main = {i: str(a.meta.get("status")) for i, a in mains.items()}
+        self.on_join = {i: str(a.meta.get("status")) for i, a in joins.items()}
+        # The acts the join brings (4.22.0, after the gate G-E1): a `DEC`, a `CHG`, an `ICG` its
+        # line has and the main line has not, or has otherwise -- proposed by one of its threads,
+        # accepted or approved at the join. An effect with no `Quando` whose `Da` names one waits
+        # for it (`implied`), and one waiting for an act holds where the join brings it.
+        self.brought = {i for i, a in joins.items()
+                        if i not in mains or mains[i].meta != a.meta or mains[i].body != a.body}
+        self.tips = dict(self.line.joined())
+        self.requests = {T.bare(r[1]): r[0] for r in self.line.merge_requests()}
+        self.holds_area = join.holds
+        # Waiting from earlier joins, of the areas this join holds -- no other join writes them
+        # while it holds the lock --, as the join's line holds them: from 4.22.0, after the gate
+        # G-E1, one corrected at the join by `--corrections`, or taken off, counts, as a thread's
+        # does, and one that stops is settled there, before `--finish` and after it. Before, read
+        # from the main line.
+        self.waiting: list[tuple[str, E.Effect]] = []
+        self.files: dict[str, list[str]] = {}        # a file of `_in-attesa/` -> its lines
+        moved = _pending_moved(tree, self.line, p.base, f"{self.where}{E.PENDING}")
+        self.settled = _effects_settled(p, self.line, moved)
+        listed = git(tree, "ls-tree", "-r", "--name-only", "--full-tree", "HEAD", "--",
+                     f"{self.where}{E.PENDING}", check=False).stdout.split("\n")
+        for path in sorted(x for x in listed if x.endswith(f"/{E.EFFECTS}")):
+            rel = path[len(self.where):]
+            if not join.holds(B.pending_area(rel)):
+                continue
+            text = git(tree, "show", f"HEAD:{path}").stdout
+            found, unread = E.read(text)
+            self.problems += [f"{rel} line {n}: {why}" for n, why in unread]
+            self.files[rel] = text.splitlines()
+            self.waiting += [(E.WAITING, e) for e in found]
+            # Rewritten at this join -- not as the main line kept it, or as the last `--finish`
+            # wrote it --: read against the join's copy, not held to its `Visto` (`fresh`).
+            kept = git(tree, "show", f"{moved or p.base}:{path}", check=False)
+            mine = {_writes(x) for x in E.read(kept.stdout)[0]} if kept.returncode == 0 else set()
+            for e in found:
+                e.home = rel
+                e.fresh = _writes(e) not in mine
+        self.threads: list[tuple[str, E.Effect]] = []
+        self.texts: dict[str, list[str]] = {}         # a thread's file -> its lines
+        # Once a `--finish` wrote `_in-attesa/`, what the threads did not settle waits there --
+        # that `--finish` refused the rest, and a join finished merges no more threads --, and is
+        # read there: a second `--finish` keeps it once, and a correction of it since counts.
+        for name, _ in ([] if moved else reversed(self.line.joined())):
+            rel = f"{E_THREADS}/{name[len(p.prefix):]}/{E.EFFECTS}"
+            text = _last_text(tree, f"{self.where}{rel}")
+            if text is None:
+                continue
+            found, unread = E.read(text)
+            self.problems += [f"{rel} line {n}: {why}" for n, why in unread]
+            self.texts[rel] = text.splitlines()
+            # An effect whose text was written or rewritten at the join, by a correction, is not
+            # its thread's as the join merged it: read against the join's copy, not held to what
+            # the thread read (`Effect.fresh`). By what it writes -- where, how, `Prima`,
+            # `Testo`, `Campi` --: a `Quando` or a `Perché` added at the join leaves it its
+            # thread's, held as before.
+            own = git(p.root, "show", f"{self.tips.get(name, name)}:{self.where}{rel}", check=False)
+            mine = {_writes(x) for x in E.read(own.stdout)[0]} if own.returncode == 0 else set()
+            for e in found:
+                e.home = rel
+                e.fresh = _writes(e) not in mine
+            self.threads += [(name, e) for e in found]
+
+    def implied(self, e: "E.Effect") -> list[str]:
+        """The acts an effect with no `Quando` waits for: those its `Da` names that the join brings
+        and the main line has not taken -- one taken off by `--drop-act` among them, so that its
+        effects wait with it rather than stay written. One is its condition; two stop it
+        (`effects.CONDITION`), and `--finish` asks which."""
+        if e.condition is not None:
+            return []
+        return [a for a in E.acts_named(e)
+                if a in self.brought
+                and E.standing(("act", a), self.on_main.get(a)) != E.HOLDS]
+
+    def how(self, e: "E.Effect") -> tuple[str, str | None] | None:
+        """How an effect's condition holds: `("always", None)` with none; `("main", None)`, on the
+        main line already -- the change `implemented` or `verified` for its merge; for an act, the
+        decision or the classification `accepted`, the change `approved` or after --;
+        `("request", <thread>)`, the merge request of its change brought by that thread of this
+        join; `("act", <ID>)`, an act the join brings, in a state its record may take there -- a
+        `DEC` or an `ICG` proposed or accepted, a `CHG` in draft, approved or after --, and not
+        taken off, so meant at this join; None, it does not hold. With no `Quando`, the act its
+        `Da` implies (`implied`); two, None."""
+        cond = e.condition
+        if cond is None:
+            acts = self.implied(e)
+            if not acts:
+                return ("always", None)
+            if len(acts) > 1:
+                return None
+            cond = ("act", acts[0])
+        ident = T.bare(cond[1])
+        if cond[0] == "merge" and ident in self.requests:
+            return ("request", self.requests[ident])
+        if E.standing(cond, self.on_main.get(ident)) == E.HOLDS:
+            return ("main", None)
+        if cond[0] == "merge":
+            return None
+        if ident not in self.removed and ident in self.brought \
+                and self.on_join.get(ident) in E.MEANT.get(E.family(ident), ()):
+            return ("act", ident)
+        return None
+
+    def dead(self, e: "E.Effect") -> str | None:
+        """Why an effect's condition can no longer hold, or None: its change withdrawn or rolled
+        back, its decision or its classification superseded, on the main line (`EFF005`)."""
+        cond = e.condition
+        if cond is None:
+            return None
+        ident = T.bare(cond[1])
+        state = self.on_main.get(ident)
+        return f"{ident} is `{state}`" if E.standing(cond, state) == E.DEAD else None
+
+    def seen(self, effects: list[tuple[str, "E.Effect"]]) -> dict[str, dict[str, str]]:
+        """What each thread read of the documents its `sostituisce` and `toglie` on an anchor write
+        over (`effects.behind`): each at the thread's head as the join merged it -- the main line
+        where the thread last left it, with what the thread wrote there itself, a new entry, a
+        state, a parking line, which `sync` would not take away. An effect waiting from an
+        earlier join has none -- what its thread read is not kept --, nor one rewritten at the
+        join (`Effect.fresh`)."""
+        out: dict[str, dict[str, str]] = {}
+        for source, e in effects:
+            if source == E.WAITING or source not in self.tips or e.fresh or e.before is not None \
+                    or e.kind not in (E.REPLACE, E.REMOVE) or not e.anchor:
+                continue
+            docs = out.setdefault(source, {})
+            if e.path not in docs:
+                shown = git(self.p.root, "show", f"{self.tips[source]}:{self.where}{e.path}",
+                            check=False)
+                if shown.returncode == 0:
+                    docs[e.path] = shown.stdout
+        return out
+
+    def file_of(self, e: "E.Effect") -> str | None:
+        """The file of `_in-attesa/` an effect of the join waits in: of the area of its document's
+        own folder -- a product's, the platform's --, else the root's, else its first area, as the
+        main line's table reads it (`B.pending_folder`)."""
+        areas = B.path_areas(e.path, self.side, config=self.table)
+        parts = e.path.split("/")
+        own = (B.AREA_PRODUCT + parts[1] if len(parts) >= 3 and parts[0] == "products" else
+               B.AREA_PLATFORM if parts[0] == "platform" else B.AREA_ROOT)
+        area = own if own in areas else (B.AREA_ROOT if B.AREA_ROOT in areas else
+                                         sorted(a for a in areas if a != B.AREA_ALL)[0]
+                                         if areas - {B.AREA_ALL} else B.AREA_ALL)
+        folder = B.pending_folder(area)
+        return f"{folder}/{E.EFFECTS}" if folder else None
+
+    def seen_as(self, source: str, e: "E.Effect") -> str | None:
+        """What `--finish` writes as `Visto` beside a `sostituisce` or a `toglie` on an anchor it
+        keeps waiting (4.22.0, after the gate G-E1): the fingerprint of what the anchor held as it
+        was read -- at the thread's head as the join merged it, on the join's copy where it was
+        rewritten here --; None for another effect, and for one waiting from before and not
+        rewritten here, which keeps its own, or none."""
+        if e.before is not None or e.kind not in (E.REPLACE, E.REMOVE) or not e.anchor \
+                or (source == E.WAITING and not e.fresh):
+            return None
+        rev = "HEAD" if e.fresh else self.tips.get(source, source)
+        shown = git(self.tree, "show", f"{rev}:{self.where}{e.path}", check=False)
+        return E.fingerprint(shown.stdout, e) if shown.returncode == 0 else None
+
+    def raw(self, e: "E.Effect") -> list[str]:
+        """The lines an effect is written in, in the file it was read from, word for word."""
+        lines = (self.files.get(e.home) or self.texts.get(e.home) or [])
+        return lines[e.line - 1:e.end]
+
+
+def _writes(e: "E.Effect") -> tuple:
+    """What an effect writes, for whether it was rewritten at the join (`Effect.fresh`)."""
+    return (e.target, e.kind, e.before, e.text, e.fields)
+
+
+def _implied_when(found: "_Effects", e: "E.Effect") -> str:
+    """The `Quando` the act an effect's `Da` implies would be (`_Effects.implied`)."""
+    acts = found.implied(e)
+    return f"dopo l'atto su {acts[0]}" if acts else ""
+
+
+def _with_when(raw: list[str], when: str) -> list[str]:
+    """The lines of an effect with `- Quando: <when>`, after its `Tipo`, else under its heading: a
+    line of its own, at the top level, which no fenced block holds and no line continues -- `Da`
+    and `Tipo` are one line each; a line indented under `Diventa vero` or `Perché` continues it."""
+    at = next((n + 1 for n, x in enumerate(raw) if x.startswith("- Tipo:")), 1)
+    return raw[:at] + [f"- Quando: {when}"] + raw[at:]
+
+
+def _with_seen(raw: list[str], seen_as: str) -> list[str]:
+    """The lines of an effect with `- Visto: <seen_as>` (`effects.fingerprint`) in place of the
+    one it has, else after its `Tipo`, as `_with_when` places its `Quando`."""
+    rows = [x for x in raw if not x.startswith("- Visto:")]
+    at = next((n + 1 for n, x in enumerate(rows) if x.startswith("- Tipo:")), 1)
+    return rows[:at] + [f"- Visto: {seen_as}"] + rows[at:]
+
+
+def _said_effect(source: str, e: "E.Effect") -> list[str]:
+    """An effect as `--effects` shows it at a stop: its source, what it does, and its text."""
+    rows = [f"  {source}: `{e.target}`, {e.home}:{e.line}"
+            + (f", {e.kind}" if e.kind else ", described")
+            + (f", when `{e.when}`" if e.when else "")]
+    if e.before is not None:
+        rows += [f"    | (Prima) {x}" for x in e.before.rstrip("\n").split("\n")]
+    if e.text is not None:
+        rows += [f"    | {x}" for x in e.text.rstrip("\n").split("\n")]
+    if e.fields is not None:
+        rows += [f"    | (Campi) {x}" for x in e.fields.rstrip("\n").split("\n")]
+    if e.becomes:
+        rows.append(f"    Diventa vero: {e.becomes}")
+    return rows
+
+
+def _join_effects(p: Project, who: str, which: int | None, takes: list[str]) -> int:
+    """`join --effects [--take <target>=<source>]`, from `v.EFFECT_TEXT_SINCE` pinned on the join's
+    branch: the effects of the open join written in its copy, by the script, in the commits above
+    (`_Effects`, `effects.outcome`). Nothing is written where something stops it: two sources on
+    what meets -- anchors by name, the whole document and a section of it among them, a passage
+    by its lines --; an anchor, or a passage, not there; a `sostituisce` or a `toglie` on an anchor
+    changed after its thread read it (`_Effects.seen`); two acts a `Da` names with no `Quando`; an
+    effect described, but on `RSK` and `STACK`; a text that cannot go where it is anchored; an
+    effect that does not read. An effect whose condition does not hold waits, and `--finish` keeps
+    it. Applied in the order of the commits they go in. Run again, it writes what is left: what
+    the line settled is not written twice. Local: no fetch, no push."""
+    join = _the_join(p, which, "--effects", who)
+    branch, tree = _join_local(p, "--effects", which, who)
+    J = _jflag(p, branch)
+    if not v.rules_hold(B.project_at(p.root, branch), v.EFFECT_TEXT_SINCE):
+        v.refuse(f"`join --effects` is of {v.EFFECT_TEXT_SINCE} pinned on the join's branch, which "
+                 f"pins {B.project_at(p.root, branch).get('framework_version')}: adopt it first, at "
+                 "a join. Below it the living documents are rewritten from the effects by whoever "
+                 "runs the join (`contribute`, the join).")
+    if git(tree, "status", "--porcelain", "--untracked-files=no").stdout.strip():
+        v.refuse(f"{tree} has changes not committed: `join{J} --corrections --who \"{who}\"` "
+                 "commits them first -- an effect rewritten in its thread's file goes to that "
+                 "thread --, then `join --effects` again. Nothing was written.")
+    take: dict[str, str] = {}
+    for given in takes or []:
+        target, sep, source = given.rpartition("=")
+        source = source.strip()
+        if not sep or not target.strip() or not source:
+            v.refuse(f"`--take {given}`: `--take <target>=<source>`, the target as an effect names "
+                     f"it, `<path>#<anchor>` or `<path>`, and the thread taken there, or "
+                     f"`{E.WAITING}`. Nothing was written.")
+        if source != E.WAITING and not source.startswith(p.prefix):
+            source = p.prefix + source
+        take[target.strip()] = source
+    found = _Effects(p, join, branch, tree)
+    if found.problems:
+        say(f"Not written: effects that do not read (`EFF001`) -- in a thread's file, a correction "
+            f"of that thread (`join{J} --corrections`); in `{E.PENDING}/`, a text of the join:")
+        for x in found.problems[:20]:
+            say(f"  - {x}")
+        return 1
+    every = _unsettled(found.waiting + found.threads, found.settled)
+    if not every and not take:
+        say(f"Nothing to write on {branch}: every effect of the join is written or settled "
+            "already.")
+        return 0
+    # The waiting ones whose document is outside the areas this join holds wait for a join that
+    # holds them; and whose condition can no longer hold, are said and wait.
+    outside, dead, ours = [], [], []
+    for source, e in every:
+        areas = B.path_areas(e.path, found.side, config=found.table)
+        if source == E.WAITING and not all(join.holds(a) for a in areas):
+            outside.append((e, areas))
+        elif source == E.WAITING and found.dead(e):
+            dead.append((e, found.dead(e)))
+        else:
+            ours.append((source, e))
+    texts = {}
+    for path in sorted({e.path for _, e in ours}):
+        if path in found.living:
+            data = (tree / found.where / path).read_bytes() if found.where else \
+                (tree / path).read_bytes()
+            texts[path] = data.decode("utf-8")
+
+    def commit_of(source: str, e: "E.Effect") -> tuple:
+        # The commit an effect goes in: its act's cascade, else its thread's, with the threads
+        # of the merge requests it waited on.
+        how = found.how(e)
+        if how and how[0] == "act":
+            return ("act", how[1], frozenset())
+        withs = frozenset({how[1]}) if how and how[0] == "request" and how[1] != source \
+            else frozenset()
+        return ("effects", source, withs)
+    # Applied in the order the commits write them, each commit's in the order they came: the
+    # passages of one thread on one document that go in two commits -- one in an act's cascade
+    # -- are written together as they are commit by commit, and one that rests on a passage
+    # written after it stops (`ABSENT`) rather than at the commits.
+    first: dict[tuple, int] = {}
+    for n, (source, e) in enumerate(ours):
+        first.setdefault(commit_of(source, e), n)
+    ours = sorted(ours, key=lambda x: first[commit_of(*x)])
+    done = E.outcome(texts, ours, holds=lambda e: found.how(e) is not None, take=take,
+                     seen=found.seen(ours), implied=found.implied)
+    if done.stops:
+        say(f"Not written on {branch}: {len(done.stops)} stop{'s' if len(done.stops) > 1 else ''}, "
+            "and nothing is written until every one is settled.")
+        by_target = {}
+        for source, e in ours:
+            by_target.setdefault(e.target, []).append((source, e))
+        for s in done.stops:
+            say(f"- {s.kind}: {s.why}")
+            if s.kind == E.MEETING:
+                for t in s.targets:
+                    for source, e in by_target.get(t, []):
+                        for row in _said_effect(source, e):
+                            say(row)
+        say(f"Then `join{J} --effects --who \"{who}\"` again, with each `--take` it needs.")
+        return 1
+    # One commit for each thread, act or set of owners, in the order their first effect came.
+    groups: dict[tuple, dict] = {}
+
+    def group(key: tuple) -> dict:
+        return groups.setdefault(key, {"apply": [], "applied": [], "left": []})
+    for source, e in done.applied:
+        g = group(commit_of(source, e))
+        g["apply"].append((source, e))
+        g["applied"].append(f"{EFFECT_LINE}{source} {e.key}")
+    for source, e, why, chosen in done.left:
+        # One not taken goes in the commit of the effect taken in its place (4.22.0, after the
+        # gate G-E1): the cascade of an act taken off takes the choice off too, and the two meet
+        # again at the next `--effects`. Else, its source's or the source chosen's.
+        taker = done.taken_by.get(id(e))
+        if taker is not None and any(x is taker[1] for _, x in done.applied):
+            g = group(commit_of(*taker))
+        else:
+            g = group(("effects", chosen or source, frozenset()))
+        g["left"].append(f"{EFFECT_LEFT}{source} {e.key}")
+    start = git(tree, "rev-parse", "HEAD").stdout.strip()
+    current = dict(texts)
+    views: set[str] = set()      # living documents a regeneration rewrote: the root's `OPEN.md`
+    made: list[tuple[str, str, int, int]] = []
+    try:
+        for (kind, name, withs), g in groups.items():
+            if g["apply"]:
+                step = E.outcome(current, g["apply"])
+                if step.stops:
+                    raise RuntimeError("; ".join(s.why for s in step.stops))
+                metadata = False
+                for path, text in step.texts.items():
+                    if text != current.get(path):
+                        target = (tree / found.where / path) if found.where else tree / path
+                        target.write_bytes(text.encode("utf-8"))
+                        git(tree, "--literal-pathspecs", "add", "--", f"{found.where}{path}")
+                        # A `.yaml` is all front matter (`effects.front_matter`).
+                        metadata = metadata or \
+                            E.front_matter(text) != E.front_matter(current.get(path) or "")
+                current = dict(step.texts)
+                # The views in the same commit, as a merge of the join has them: taken off with
+                # the effects of a thread left out, they come back as they were. Run as for a
+                # merge, by the validator on the join's copy, its branch checked out. Only where
+                # an effect changed a front matter or a `.yaml` -- `Campi`, a passage there --:
+                # the views read the metadata of a living document and never its body.
+                if metadata:
+                    at = tree / found.where if found.where else tree
+                    # What it rewrote of a living document -- the union at the root's `OPEN.md`
+                    # -- is what a later commit of this run writes on, not the text before it.
+                    for rel in _regenerate(at):
+                        if rel in current:
+                            current[rel] = (at / rel).read_bytes().decode("utf-8")
+                            views.add(rel)
+            subject = f"{CASCADE}{name}" if kind == "act" else f"{EFFECTS_COMMIT}{name}"
+            body = "\n".join(g["applied"] + g["left"] + [f"{EFFECT_WITH}{w}" for w in sorted(withs)])
+            git(tree, "commit", "-q", "--allow-empty", "-m", f"{subject}\n\n{body}\n")
+            made.append((git(tree, "rev-parse", "HEAD").stdout.strip(), subject,
+                         len(g["applied"]), len(g["left"])))
+        if any(current.get(k) != done.texts.get(k) for k in set(current) | set(done.texts)
+               if k not in views):
+            raise RuntimeError("the effects written commit by commit are not what they are "
+                               "written together: one depends on the order of another")
+    except (SystemExit, Exception) as e:
+        git(tree, "reset", "-q", "--hard", start, check=False)
+        why = "" if isinstance(e, SystemExit) else f" ({str(e)[-300:]})"
+        v.refuse(f"the effects could not be committed{why}: {branch} is back at {start[:12]}, "
+                 "nothing written. Say it to whoever keeps the framework.")
+    say(f"Written on {branch}, in {tree} -- nothing pushed, `join{J} --finish` pushes:"
+        if made else f"Nothing written on {branch}: no effect of the join holds now.")
+    for sha, subject, applied, left in made:
+        say(f"  {sha[:12]} {subject}: {applied} written"
+            + (f", {left} settled without writing" if left else ""))
+    rows = E.rows_left(texts, done.left)
+    if rows:
+        say("Described on `RSK` or `STACK`, for you to write now as before -- a risk with the row "
+            "of its `§events` from its `Perché:` (`contribute`, the join):")
+        for source, e, chosen in rows:
+            say(f"  - {e.target} ({source}): {e.becomes}"
+                + (f" -- not taken, `--take` chose {chosen} there: to write with it, or to leave"
+                   if chosen else ""))
+    if done.waiting:
+        say("Waiting for their condition, kept by `--finish` in `_in-attesa/`:")
+        for source, e in done.waiting:
+            say(f"  - {e.target} ({source}): `{e.when or _implied_when(found, e)}`")
+    if outside:
+        say("Waiting from an earlier join, on a document outside the areas this join holds: they "
+            "wait for a join that holds them -- " + "; ".join(
+                f"{e.target} ({', '.join(sorted(a))})" for e, a in outside) + ".")
+    if dead:
+        say(f"Waiting in `{E.PENDING}/`, and their condition can no longer hold (`EFF005`): take "
+            "each off, or rewrite it, in its file, on the person's yes, committed by "
+            f"`join{J} --corrections` -- " + "; ".join(
+                f"{e.target}, {why}" for e, why in dead) + ".")
+    say("Now read each effect written against the main line as it is, and say to the person "
+        "those overtaken -- a reservation fallen, a fact changed after the thread --: corrected "
+        "or confirmed, never rewritten by you.")
+    return 0
+
+
+def _effects_kept(p: Project, join, branch: str, tree: Path) -> tuple[dict[str, str | None], list]:
+    """What `--finish` keeps waiting, from `v.EFFECT_TEXT_SINCE` pinned on the join's branch: each
+    file of `_in-attesa/` of the areas the join holds, written whole -- None, taken off: nothing
+    waits there --, the effects waiting from the main line the join did not settle and those of its
+    threads it did not, in their files (`_Effects.file_of`), each word for word as it was written
+    -- one waiting for the act its `Da` implies with that `Quando` written --; and what waits,
+    `(source, effect)`. Read from the commit messages of the join's line, its `_in-attesa/` and the
+    threads' files as the line last held them (`_Effects`, `_last_text`), so that a second
+    `--finish` keeps the same, and what was corrected in `_in-attesa/` after the first. Refused
+    before anything is signed: an effect that does not read; an effect of a thread whose condition holds and that
+    `join --effects` did not write or settle -- it never ran, or ran before a correction --, which
+    would come back at the next join and be written twice, and from 4.22.0 one waiting from an
+    earlier join whose condition holds now, on a document whose areas the join holds -- its act
+    taken after `--effects` ran --, which would land a join after its act; one whose `Da` implies
+    two acts; and one to keep in an area the join does not hold."""
+    found = _Effects(p, join, branch, tree)
+    J = _jflag(p, branch)
+    if found.problems:
+        v.refuse("effects that do not read (`EFF001`), which no join could write or keep: "
+                 + "; ".join(found.problems[:10]) + f". Correct them, `join{J} --corrections`, "
+                 "and `--finish` again. Nothing was signed.")
+    left = _unsettled(found.waiting + found.threads, found.settled)
+    # A thread's whose condition holds; and, from 4.22.0, after the gate G-E1, one waiting from an
+    # earlier join whose condition holds now -- its act taken at this join after `--effects` ran
+    # -- on a document whose areas the join holds: kept, it would land a join after its act. One
+    # `--effects` stops on is settled at the join, its file corrected (`_Effects`).
+    unwritten = [(s, e) for s, e in left if found.how(e) is not None and (
+        s != E.WAITING or all(join.holds(a) for a in B.path_areas(e.path, found.side,
+                                                                  config=found.table)))]
+    if unwritten:
+        v.refuse(f"effects whose condition holds, neither written nor settled by `join{J} "
+                 "--effects`: " + "; ".join(f"{e.target} ({s})" for s, e in unwritten[:10])
+                 + (f" and {len(unwritten) - 10} more" if len(unwritten) > 10 else "")
+                 + f". `join{J} --effects --who \"<name>\"` writes them -- kept waiting, the next "
+                 "join would write them again over what was written by hand, or a join after their "
+                 "act --; one it stops on is settled as the stop says, its text corrected or taken "
+                 f"off in its file, in `{E_THREADS}/` or in `{E.PENDING}/`, by `join{J} "
+                 "--corrections`. Nothing was signed.")
+    files: dict[str, list[list[str]]] = {rel: [] for rel in found.files}
+    for s, e in left:
+        raw = found.raw(e)
+        # An effect that waits for the act its `Da` implies is kept with that `Quando` written,
+        # so that at the next join, where the act may not be brought again, it still waits.
+        acts = found.implied(e)
+        if len(acts) > 1:
+            v.refuse(f"{e.target} ({s}) has no `Quando`, and its `Da` names {', '.join(acts)}, acts "
+                     "this join brings: which one it waits for is not known. Its `Quando`, one, "
+                     f"written by a correction (`join{J} --corrections`), and `--finish` again. "
+                     "Nothing was signed.")
+        if acts:
+            e.when = _implied_when(found, e)
+            raw = _with_when(raw, e.when)
+        # And a `sostituisce` or a `toglie` on an anchor with what its anchor held as it was read
+        # (`Visto`), which the join that writes it holds it to, as a thread's is held to its view.
+        seen_as = found.seen_as(s, e)
+        if seen_as:
+            raw = _with_seen(raw, seen_as)
+        rel = e.home if s == E.WAITING else found.file_of(e)
+        area = B.pending_area(rel) if rel else None
+        if rel is None or not join.holds(area):
+            v.refuse(f"{e.target} ({s}) waits for `{e.when}`, and is kept in "
+                     f"`{rel or E.PENDING}`, of {area or 'no area'}, which {branch} does not hold: "
+                     f"`join{J} --widen {area}` takes it. Nothing was signed.")
+        files.setdefault(rel, []).append(raw)
+    out: dict[str, str | None] = {}
+    for rel, blocks in sorted(files.items()):
+        out[rel] = ("# Effetti in attesa\n\n" + "\n\n".join(
+            "\n".join(b).rstrip("\n") for b in blocks) + "\n") if blocks else None
+    return out, left
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -6571,7 +7286,8 @@ def _left_with(p: Project, old: str, graph: dict, line: list[str], joins: dict,
     """What a resume leaves out with the threads `leave` (4.16.0, Q6), each commit of the line
     with why: the merge whose `joined:` line names one; the cascade of one of its acts; a commit
     of corrections whose `corrects:` lines name one or an act of one -- shared, whole, the other
-    owners said --; a removal whose `reverts:` lines all name commits left. Refused, a thread the
+    owners said --; from `v.EFFECT_TEXT_SINCE`, a commit of `join --effects` that is one's
+    (`_effect_owners`); a removal whose `reverts:` lines all name commits left. Refused, a thread the
     join did not merge. What the threads that stay rest on or name of theirs is read at the heads
     the resume merges them at (`_left_ties`)."""
     if not leave:
@@ -6593,6 +7309,14 @@ def _left_with(p: Project, old: str, graph: dict, line: list[str], joins: dict,
                 and subject[len(CASCADE):].strip() in acts:
             gone[c] = (f"the cascade of an act of {acts[subject[len(CASCADE):].strip()]}, left "
                        "out with it")
+        elif len(parents) == 1 and (subject.startswith(EFFECTS_COMMIT)
+                                    or subject.startswith(CASCADE)) \
+                and _effect_owners(p, subject, rest) & leave:
+            # From `v.EFFECT_TEXT_SINCE`: the effects `join --effects` wrote of a thread left out,
+            # or that hold by the merge request it brings, go with it; written again by `join
+            # --effects` on the join resumed, where they still hold.
+            gone[c] = (f"the effects of {', '.join(sorted(_effect_owners(p, subject, rest) & leave))}"
+                       ", left out with it")
         elif len(parents) == 1 and subject.startswith(CORRECTIONS):
             named = {x[len(CORRECTS):].strip() for x in rest.splitlines() if x.startswith(CORRECTS)}
             theirs = {x for x in named if x in leave or x in acts}
@@ -6940,8 +7664,7 @@ def _resume_stopped(p: Project, who: str, n: int, old: str, root: str, tip: str,
 def _owed(root: Path, merge: str) -> None:
     """What the merge `merge` produced that nobody has read, as `LC006` sees it, said as `sync`
     says it: the regenerated union is not among them."""
-    r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root", str(root), "--json",
-                        "--stale-days", "36500"], capture_output=True, text=True)
+    r = _validator("--root", str(root), "--json", "--stale-days", "36500")
     try:
         found = json.loads(r.stdout).get("findings", []) if r.stdout.strip() else None
     except json.JSONDecodeError:
@@ -6980,11 +7703,12 @@ def cmd_join(p: Project, args) -> int:
     if getattr(args, "widen", None) and (
             args.finish or args.merge or args.close or args.abandon
             or getattr(args, "corrections", False) or getattr(args, "drop_act", None)
+            or getattr(args, "effects", False)
             or getattr(args, "drop", None) or getattr(args, "resume", None) is not None):
         v.refuse("`--widen` says the areas of a join when it opens, beside its threads or "
                  "`--no-threads`, or takes them for the open join, alone: not with `--finish`, "
-                 "`--merge`, `--close`, `--abandon`, `--corrections`, `--drop-act`, `--drop` or "
-                 "`--from`.")
+                 "`--merge`, `--close`, `--abandon`, `--effects`, `--corrections`, `--drop-act`, "
+                 "`--drop` or `--from`.")
     # A join abandoned resumed (`v.PARTIAL_LANDING_SINCE`): it fetches and pushes, `--drop-act`
     # with it included, so that the saved tips and the reservations are the remote's.
     if getattr(args, "without", None) and getattr(args, "resume", None) is None:
@@ -6996,7 +7720,7 @@ def cmd_join(p: Project, args) -> int:
                      "abandoned: with `--from`, `--without <thread>` leaves it out.")
         if args.threads or args.no_threads or args.finish or args.merge or args.close \
                 or args.abandon or getattr(args, "corrections", False) \
-                or getattr(args, "review", None):
+                or getattr(args, "effects", False) or getattr(args, "review", None):
             v.refuse("`--from` resumes a join abandoned with the threads it merged: no thread is "
                      "named with it, nor `--no-threads`, `--finish`, `--merge`, `--close`, "
                      "`--abandon`, `--corrections` or `--review`, which are of the other steps. "
@@ -7020,7 +7744,7 @@ def cmd_join(p: Project, args) -> int:
     if getattr(args, "drop", None):
         if args.threads or args.no_threads or args.finish or args.merge or args.close \
                 or args.abandon or getattr(args, "corrections", False) \
-                or getattr(args, "review", None):
+                or getattr(args, "effects", False) or getattr(args, "review", None):
             v.refuse("`--drop` leaves a thread the open join merged out of it: no thread is named "
                      "with it, nor `--no-threads`, `--finish`, `--merge`, `--close`, `--abandon`, "
                      "`--corrections` or `--review`, which are of the other steps. `--drop-act`, "
@@ -7043,18 +7767,23 @@ def cmd_join(p: Project, args) -> int:
         return done
     # The two steps of the review that work on the join's copy alone: no fetch, no push, so that
     # under the sandbox they are the session's (`v.PARTIAL_LANDING_SINCE`).
-    local = getattr(args, "corrections", False) or getattr(args, "drop_act", None)
+    if getattr(args, "take", None) and not getattr(args, "effects", False):
+        v.refuse("`--take` goes with `--effects`: it says which effect is written where two meet.")
+    local = getattr(args, "corrections", False) or getattr(args, "drop_act", None) \
+        or getattr(args, "effects", False)
     if local and (args.threads or args.no_threads or getattr(args, "review", None)
                   or getattr(args, "merged", None) or getattr(args, "merged_elsewhere", None)
                   or getattr(args, "out", None)):
-        v.refuse("`--corrections` and `--drop-act` work on the join that is open; its threads were "
-                 "named when it was opened, and are not named here, nor `--review`, `--merged`, "
-                 "`--merged-elsewhere` or `--out`, which are of the other steps.")
+        v.refuse("`--effects`, `--corrections` and `--drop-act` work on the join that is open; its "
+                 "threads were named when it was opened, and are not named here, nor `--review`, "
+                 "`--merged`, `--merged-elsewhere` or `--out`, which are of the other steps.")
     if getattr(args, "out", None):
         args.out = _outside(p, args.out, "the diffs of the commits after a delivery are")
     roles, who = _joiner(p, args, fetch=not local)
     _pinned_options(p, args)
     which = getattr(args, "which", None)
+    if getattr(args, "effects", False):
+        return _join_effects(p, who, which, getattr(args, "take", None) or [])
     if getattr(args, "corrections", False):
         return _join_corrections(p, who, which)
     if getattr(args, "drop_act", None):
@@ -7773,8 +8502,7 @@ def cmd_sync(p: Project, args) -> int:
 
     # What the merge produced that nobody has read, as `LC006` sees it: the regenerated union
     # is not among them, because no reading vouches for it.
-    r = subprocess.run([sys.executable, str(Path(v.__file__)), "--root", str(p.root), "--json",
-                        "--stale-days", "36500"], capture_output=True, text=True)
+    r = _validator("--root", str(p.root), "--json", "--stale-days", "36500")
     try:
         found = json.loads(r.stdout).get("findings", []) if r.stdout.strip() else None
     except json.JSONDecodeError:
@@ -8458,12 +9186,13 @@ Then: `revoke` takes it back.""",
     "join": """\
 In the additive mode: opens a join on the threads ready -- those named, or all whose areas are
 free --, asks the forge about the code of those with a change, and merges them one by one into
-the join's branch. --finish, --merge, --close, --abandon, --corrections, --drop-act, --drop and
---from are its later steps.
+the join's branch. --effects, --finish, --merge, --close, --abandon, --corrections, --drop-act,
+--drop and --from are its later steps.
 Writes: the join's branch, its number and its locks, pushed; its worktree; the main line only
 with --merge.
-Then: `meetings`, the rehearsal (`check` in the join's worktree), the review, `--corrections`,
-`--finish`, and `--merge` on the yes of whoever holds `join`.""",
+Then: from 4.22.0 pinned `--effects`, which writes the effects; `meetings`, the rehearsal
+(`check` in the join's worktree), the review, `--corrections`, `--finish`, and `--merge` on the
+yes of whoever holds `join`.""",
     "revoke": """\
 Takes a delegation back, by whoever holds `administer`, or gives one's own up.
 Writes: the tag delega/<name>, deleted on the remote.
@@ -8812,6 +9541,16 @@ def main() -> int:
     step.add_argument("--abandon", action="store_true",
                       help="drop a join that did not land; from 4.16.0 pinned on its tip, kept in "
                            "salvataggio/ricongiungimento-<n> on the remote, for --from")
+    step.add_argument("--effects", action="store_true",
+                      help="from 4.22.0 pinned on the join's branch, local, no push: write the "
+                           "effects of the threads merged, and those waiting of the join's areas, "
+                           "with their text, byte for byte, one commit for each thread, those "
+                           "waiting on an act in its cascade; nothing written on two that meet, an "
+                           "anchor not there or an effect described; run again, what is left")
+    j.add_argument("--take", action="append", metavar="TARGET=THREAD",
+                   help="with --effects: where effects of two sources meet, the one written -- "
+                        "`<path>#<anchor>=<thread>`, or `=in-attesa` for the one waiting from an "
+                        "earlier join; repeated, one for each target")
     step.add_argument("--corrections", action="store_true",
                       help="from 4.16.0 pinned on the join's branch, local, no push: commit the "
                            "review's corrections in the join's copy, one commit for each act, "

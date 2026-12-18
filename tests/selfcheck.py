@@ -7011,6 +7011,15 @@ def _previous_version(before: str | None = None) -> str | None:
     return None
 
 
+def _before_effect_text() -> str:
+    """The version a case pins whose effects are described and whose join writes the texts by
+    hand: the current one while it is below `EFFECT_TEXT_SINCE`, the one before that after."""
+    v = _load(VALIDATE, "validate_for_effect_text")
+    if not v.rules_hold({"framework_version": REGISTRY["version"]}, v.EFFECT_TEXT_SINCE):
+        return REGISTRY["version"]
+    return _previous_version(v.EFFECT_TEXT_SINCE)
+
+
 @check("CHG005 says a hotfix routed past the product with no decision, and the field on what is not a change, from the version that brought it, or read by its rules with --rules-version")
 def _hotfix_routing():
     # A hotfix is classified like any change; its lightning join is for one routed `none` or
@@ -11063,6 +11072,58 @@ def _code_works_inside_claude_p():
         r = validate("--emit-index", "--delivery", str(w.folder))
         if r.returncode != 2:
             problems.append(f"--delivery with --emit-index: exit {r.returncode}")
+    return problems
+
+
+@check("from the plugin's 4.22.0 a launched code session keeps the choices it takes in the documentation's name in evidenze/scelte-di-codice.md: the first prompt says the file, the choice, why and what it costs if wrong, and no file with none; the brief's Delivery, the folder and the form in references/contributions.md say it; cycle's delivery step and contribute's put each choice to the person before what the delivery brings is written; no new fixed name, and the name is not read as a thread's table of the choices of form")
+def _code_choices_in_the_delivery():
+    problems = []
+    ex = _load(EXCHANGE, "exchange_code_choices")
+    if ex.CODE_CHOICES != "evidenze/scelte-di-codice.md":
+        problems.append(f"the file of the code's choices is {ex.CODE_CHOICES}")
+    # The prompt, as `_work_lines` writes it for a launch: the file in the launch's folder.
+    folder = Path("/x/_scambio/in-arrivo/CHG-001")
+    said = "\n".join(ex.Code._work_lines(types.SimpleNamespace(root=Path("/x/docs"),
+                                                                folder=folder)))
+    for part in (str(folder / ex.CODE_CHOICES), "the choice, why, and what it costs if it is wrong",
+                 "With none, write no file", "puts each to your person before it writes"):
+        if part not in said:
+            problems.append(f"the first prompt does not say {part!r}")
+    # A name of `evidenze/`, free there: no fixed name more for the exchange's readers.
+    names = ex.X.DELIVERED
+    if names.get("evidenze") != "dir" or any("scelte" in n for n in names):
+        problems.append(f"the delivered names changed: {sorted(names)}")
+    # Where a hotfix's delivery lands, under `_filoni/`, `work.py` reads as a table of the
+    # choices of form every path ending in `/scelte.md`, and the validator `_filoni/*/scelte.md`.
+    E = _load(VALIDATE, "validate_code_choices")._effects
+    landed = f"_filoni/atlas-ki-003/consegne/CHG-001/{ex.CODE_CHOICES}"
+    if landed.endswith(f"/{E.CHOICES}") or not "_filoni/t/scelte.md".endswith(f"/{E.CHOICES}"):
+        problems.append(f"{landed} would be read as a table of the choices of form "
+                        f"({E.CHOICES})")
+    texts = {
+        "references/contributions.md": (
+            "### The delivery, file by file", "`evidenze/scelte-di-codice.md`",
+            "- If it is wrong:", "puts each choice to the person"),
+        "skills/cycle/references/brief-writing.md": (
+            "evidenze/scelte-di-codice.md: each choice you take that the", "none, no file"),
+        "skills/cycle/references/brief-launch.md": (
+            "where it\n   holds `evidenze/scelte-di-codice.md`",
+            "put each to the person before anything the delivery brings is written"),
+        "skills/contribute/references/working-and-pushing.md": (
+            "`evidenze/scelte-di-codice.md`", "put each to the person first"),
+    }
+    for rel, parts in texts.items():
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        if rel == "references/contributions.md":
+            tree = text.split("### One folder per element")[-1].split("\n### ")[0]
+            text = text.split(parts[0])[-1].split("\n### ")[0]
+            if "scelte-di-codice.md" not in tree:
+                problems.append("references/contributions.md: the folder of an element does not "
+                                "show scelte-di-codice.md in evidenze/")
+            parts = parts[1:]
+        for part in parts:
+            if part not in text:
+                problems.append(f"{rel} does not say {part!r}")
     return problems
 
 
@@ -20252,6 +20313,10 @@ def _join_lands_threads():
         subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
                        env={**os.environ, **_WORK_ENV})
         seed = _Repo(tmp / "seed")
+        # The effects here are described and the join's texts written by hand, as before the
+        # version from which `join --effects` writes them with their text, and `--finish` wants
+        # them written (`_join_effects_written`): pinned the version before that one.
+        seed.write("framework.yaml", f"framework_version: {_before_effect_text()}\n")
         seed.write(".framework/work.yaml",
                    "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
         seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
@@ -21411,6 +21476,14 @@ def _a_risk_no_longer_true():
         tree = tmp / "projects" / "docs--ricongiungimento-1"
         if rc or not tree.is_dir():
             return problems + [f"join of the parking branch (exit {rc}): {out[-300:]}"]
+        # From the version that writes the effects with their text, `join --effects` leaves a
+        # row of `RSK` described to the join, which writes it below, and says so.
+        v = _load(VALIDATE, "validate_for_rsk_effects")
+        if v.rules_hold({"framework_version": REGISTRY["version"]}, v.EFFECT_TEXT_SINCE):
+            rc, out = _work(tree, "join", "--effects", "--who", "Owner")
+            if rc or "RSK.md#RSK-001 (work/parcheggio-rischi)" not in out \
+                    or "Described on `RSK` or `STACK`, for you to write" not in out:
+                problems.append(f"join --effects on the rows of RSK (exit {rc}): {out[-400:]!r}")
 
         def land(text: str, subject: str) -> tuple[int, str]:
             (tree / "RSK.md").write_text(text, encoding="utf-8")
@@ -32488,10 +32561,16 @@ def _additive_end_to_end():
         if closed == text or added == closed:
             return problems + ["the register of the thread did not take the edit the check writes"]
         reg.write_text(added + f"### {new_ki.group(1)} · new\n\n")
+        # From the version that brings it the effect carries its text, which `join --effects`
+        # writes; before, it says what becomes true and the join writes the text by hand.
+        v = _load(VALIDATE, "validate_for_additive_end_to_end")
+        with_text = v.rules_hold({"framework_version": REGISTRY["version"]}, v.EFFECT_TEXT_SINCE)
         (tree / "_filoni" / "a-ki-002").mkdir(parents=True)
         (tree / "_filoni" / "a-ki-002" / "effetti.md").write_text(
             "# Effetti\n\n## products/a/OPEN.md#KI-002\n- Da: KI-002\n"
-            "- Diventa vero: the title says what was fixed\n- Perché: the thread\n")
+            + ("- Tipo: sostituisce\n- Testo:\n  ```markdown\n"
+               "  ### KI-002 · the title says what was fixed\n  ```\n" if with_text else
+               "- Diventa vero: the title says what was fixed\n") + "- Perché: the thread\n")
         _commit_all(tree, "KI-002 closed")
         _g(tree, "push", "-q", "origin", "work/a-ki-002")
         r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(tree), "--json",
@@ -32517,9 +32596,13 @@ def _additive_end_to_end():
             return problems
         second = a.parent / "docs--ricongiungimento-2"
         reg = second / "products" / "a" / "OPEN.md"
-        reg.write_text(reg.read_text().replace("### KI-002 · ki-002 title",
-                                               "### KI-002 · the title says what was fixed", 1))
-        _commit_all(second, "the effects of a-ki-002")
+        if with_text:
+            if not step("join --effects", _work(a, "join", "--who", "Owner", "--effects")):
+                return problems
+        else:
+            reg.write_text(reg.read_text().replace("### KI-002 · ki-002 title",
+                                                   "### KI-002 · the title says what was fixed", 1))
+            _commit_all(second, "the effects of a-ki-002")
         if not (step("join --finish", _work(a, "join", "--who", "Owner", "--finish"))
                 and step("join --merge", _work(a, "join", "--who", "Owner", "--merge"))):
             return problems
@@ -33487,7 +33570,7 @@ def _behaviour_runner_scene_and_forge():
     return problems
 
 
-@check("from 4.20.0 the behaviour runner keeps the tool calls of a run in their order -- each Read with its path, each Skill, each Bash command on one line, each Write and Edit, a subagent's marked -- returns them last, after the six values of before, and prints them numbered after everything else; a stand-in for run_one that returns six values prints as before")
+@check("from 4.20.0 the behaviour runner keeps the tool calls of a run in their order -- each Read with its path, each Skill, each Bash command on one line, each Write and Edit, a subagent's marked, and from 4.22.0 each Agent with the agent it launched, [background] where it was not waited for -- returns them last, after the six values of before, and prints them numbered after everything else; a stand-in for run_one that returns six values prints as before")
 def _behaviour_runner_keeps_the_reads():
     # The gate of the split skills asks one thing of a run: was the file of a step read before
     # the first write of that step. Neither the answer nor git says it. The model is stood in
@@ -33507,7 +33590,9 @@ def _behaviour_runner_keeps_the_reads():
             use("Grep", pattern="open --thread"),
             use("Bash", command="python3 work.py --root . open \\\n  --thread atlas-ki-003"),
             use("Edit", file_path="_filoni/atlas-ki-003/effetti.md", old_string="a",
-                new_string="b")]}},
+                new_string="b"),
+            use("Agent", subagent_type="framework-data-ai:reviser", prompt="the diff"),
+            use("Agent", subagent_type="Explore", prompt="look", run_in_background=True)]}},
         {"type": "assistant", "parent_tool_use_id": "toolu_1", "message": {"content": [
             use("Read", file_path="/plugin/agents/critic.md")]}},
         {"type": "assistant", "message": {"content": [
@@ -33528,7 +33613,8 @@ def _behaviour_runner_keeps_the_reads():
         runner.subprocess = real
     want = ["Skill framework-data-ai:contribute", f"Read  {step}",
             "Bash  python3 work.py --root . open \\ --thread atlas-ki-003",
-            "Edit  _filoni/atlas-ki-003/effetti.md", "Read  (subagent) /plugin/agents/critic.md",
+            "Edit  _filoni/atlas-ki-003/effetti.md", "Agent framework-data-ai:reviser",
+            "Agent Explore [background]", "Read  (subagent) /plugin/agents/critic.md",
             "Bash  echo " + "x" * 295 + " [...]"]
     if len(result) != 7 or result[6] != want:
         problems.append(f"the tool calls of a run came back as {result[6:]}, {want} expected")
@@ -33551,10 +33637,11 @@ def _behaviour_runner_keeps_the_reads():
         saved = (runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv)
         six = ("Il filone è aperto.", ["contribute"], [], "clean", [], [])
         for given, said, unsaid in (
-                ((*six, want), "tool calls, in order (Read, Skill, Bash, Write, Edit): \n"
+                ((*six, want), "tool calls, in order (Read, Skill, Agent, Bash, Write, Edit): \n"
                                f"    1 Skill framework-data-ai:contribute\n    2 Read  {step}\n",
                  "Edit): none"),
-                ((*six, []), "tool calls, in order (Read, Skill, Bash, Write, Edit): none", "  1 "),
+                ((*six, []), "tool calls, in order (Read, Skill, Agent, Bash, Write, Edit): none",
+                 "  1 "),
                 (six, "wrote: nothing", "tool calls")):
             runner.HERE = here
             runner.sandbox_declared = lambda *a: "off, by a file"
@@ -35832,7 +35919,7 @@ def _help_says_what_writes_then():
             problems.append(f"exchange.py --help does not say what `{command}` does")
     return problems
 
-@check("the timing of gate G-V does not rot: tests/timing/large_project.py builds a small invented project in the additive mode -- its documents, its products, a register of the lines asked, threads on branches, claimed and ready -- and measure.py times validate.py, todo.py, work.py list and work.py join up to its rehearsal on it, offline, every command ending well and gh never called; with --limit a step past it is stopped and said so, the rehearsal not run, and the exit is 1")
+@check("the timing of gate G-V does not rot: tests/timing/large_project.py builds a small invented project in the additive mode -- its documents, its products, a register of the lines asked, threads on branches, claimed and ready, each with its effect with the text -- and measure.py times validate.py, todo.py, work.py list and work.py join up to its rehearsal on it, join --effects among it, offline, every command ending well and gh never called; with --limit a step past it is stopped and said so, the effects and the rehearsal not run, and the exit is 1")
 def _timing_gate_runs():
     timing = ROOT / "tests" / "timing"
     problems = []
@@ -35852,12 +35939,13 @@ def _timing_gate_runs():
             return [f"measure.py gave no JSON (exit {r.returncode}): {r.stderr[-600:]!r}"]
         steps = {x["command"]: x for x in got.get("steps", [])}
         want = ["validate.py", "todo.py", "work.py list", "work.py join (open, merge)",
-                "work.py check (the rehearsal)"]
+                "work.py join --effects", "work.py check (the rehearsal)"]
         if list(steps) != want or any(x["exit"] != 0 or not isinstance(x["seconds"], float)
                                       for x in steps.values()) or r.returncode:
             problems.append(f"measure.py, exit {r.returncode}: {got.get('steps')}")
         if got.get("facts") != {"documents": 20, "longest_register_lines": 200,
-                                "threads_open": 3, "threads_merged": 3, "gh_calls": 0}:
+                                "threads_open": 3, "threads_merged": 3, "effects_commits": 3,
+                                "gh_calls": 0}:
             problems.append(f"what the build is, read back: {got.get('facts')}")
         # A limit no command meets: each step stopped, and what the join merged read from git.
         dest = Path(tmp) / "stopped"
@@ -35879,7 +35967,8 @@ def _timing_gate_runs():
         if r.returncode != 1 or [x["command"] for x in steps] != want \
                 or any(not str(x.get("stopped", "")).startswith("over the limit of 0.01")
                        or x["exit"] is not None for x in steps[:4]) \
-                or steps[4].get("stopped") != "not run: the join gave no worktree" \
+                or any(x.get("stopped") != "not run: the join gave no worktree"
+                       for x in steps[4:]) \
                 or got.get("facts", {}).get("threads_merged") != 0 \
                 or got.get("facts", {}).get("threads_said_before_the_stop") != 0:
             problems.append(f"measure.py --limit 0.01, exit {r.returncode}: {steps} "
@@ -36286,6 +36375,1783 @@ def _agents_pointers():
     k = ("AG002", "AGENTS.md", 1)
     if mig.bucket_of(f, k, {}, {k: f}) != "new" or "AG002" in mig.OVER_CAP:
         problems.append(f"migrate.py files AG002 under {mig.bucket_of(f, k, {}, {k: f})}")
+    return problems
+
+
+# 4.22.0, step 10: a CLAUDE.md that leaves AGENTS.md out -- AG003
+@check("from 4.22.0 pinned, or no version that reads, AG003 says each of CLAUDE.md and .claude/CLAUDE.md a project has beside an AGENTS.md when neither imports it -- `@AGENTS.md` outside code spans and fences, in a sentence too, relative to the file, through imported files within four hops -- or is a link to it; an address is no import; CLAUDE.local.md, a person's file git ignores, is not read, neither said nor taken for an import; nothing without an AGENTS.md, nor below 4.22.0 pinned; a warning, filed by migrate.py under NEW; and CLAUDE.md at the root, which has no front matter to give, is out of the scan from 4.22.0 pinned -- no FM001 for following the warning --, an FM001 below as before")
+def _claude_imports_agents():
+    problems = []
+    v = _load(VALIDATE, "validate_for_claude_import")
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_claude_import")
+    if (CHECKS["checks"].get("AG003") or {}).get("level") != "warn":
+        problems.append("AG003 is not a warning in checks.yaml")
+    if v.CLAUDE_FILES != ("CLAUDE.md", ".claude/CLAUDE.md") \
+            or v.CLAUDE_IMPORT_HOPS != 4:
+        problems.append(f"the files read are {v.CLAUDE_FILES}, {v.CLAUDE_IMPORT_HOPS} hops")
+    below = _below(v.CLAUDE_IMPORT_SINCE)
+    chain = lambda n: {"CLAUDE.md": "@d1.md\n",
+                       **{f"d{i}.md": f"@d{i + 1}.md\n" for i in range(1, n)},
+                       f"d{n}.md": "@AGENTS.md\n"}
+    cases = [
+        ("no instruction file of Claude Code", {}, []),
+        ("a CLAUDE.md of its own", {"CLAUDE.md": "Our notes.\n"}, ["CLAUDE.md"]),
+        ("the line", {"CLAUDE.md": "@AGENTS.md\n"}, []),
+        ("in a sentence", {"CLAUDE.md": "Read @AGENTS.md first.\n"}, []),
+        ("./ and a link to it", {"CLAUDE.md": "@./AGENTS.md\n"}, []),
+        ("in a code span, a fence, an address",
+         {"CLAUDE.md": "`@AGENTS.md`\n```\n@AGENTS.md\n```\nmaria@AGENTS.md\n"}, ["CLAUDE.md"]),
+        ("through four hops", chain(3), []),
+        ("through five", chain(4), ["CLAUDE.md"]),
+        ("relative to .claude/", {".claude/CLAUDE.md": "@AGENTS.md\n"}, [".claude/CLAUDE.md"]),
+        ("from .claude/ to the root", {".claude/CLAUDE.md": "@../AGENTS.md\n"}, []),
+        ("CLAUDE.local.md alone", {"CLAUDE.local.md": "mine\n"}, []),
+        ("CLAUDE.md imports it, CLAUDE.local.md beside",
+         {"CLAUDE.md": "@AGENTS.md\n", "CLAUDE.local.md": "mine\n"}, []),
+        ("CLAUDE.local.md imports it, CLAUDE.md not",
+         {"CLAUDE.md": "ours\n", "CLAUDE.local.md": "@AGENTS.md\n"}, ["CLAUDE.md"]),
+        ("CLAUDE.md and .claude/CLAUDE.md, neither",
+         {"CLAUDE.md": "ours\n", ".claude/CLAUDE.md": "also ours\n"},
+         [".claude/CLAUDE.md", "CLAUDE.md"]),
+    ]
+    agents = "---\nschema: framework/agents-control-plane/v1\n---\n\n# Instructions for agents\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        for n, (what, files, want) in enumerate(cases):
+            root = Path(tmp) / f"p{n}"
+            for rel, body in {"AGENTS.md": agents, **files}.items():
+                f = root / rel
+                f.parent.mkdir(parents=True, exist_ok=True)
+                f.write_text(body, encoding="utf-8")
+            for pin in (v.CLAUDE_IMPORT_SINCE, None, below):
+                cfg = root / "framework.yaml"
+                if pin is None:
+                    cfg.unlink(missing_ok=True)
+                else:
+                    cfg.write_text(f'framework_version: "{pin}"\n', encoding="utf-8")
+                r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(root), "--json",
+                                    "--stale-days", "36500"], capture_output=True, text=True)
+                found = json.loads(r.stdout)["findings"]
+                said = sorted(f["path"] for f in found if f["code"] == "AG003")
+                expected = [] if pin == below else sorted(want)
+                if said != expected:
+                    problems.append(f"{what}, at pin {pin}: AG003 on {said}, expected {expected}")
+                fm = any(f["code"] == "FM001" and f["path"] == "CLAUDE.md" for f in found)
+                if "CLAUDE.md" in files and fm != (pin == below):
+                    problems.append(f"{what}, at pin {pin}: FM001 on CLAUDE.md is {fm}")
+        # A CLAUDE.md that is a link to AGENTS.md is AGENTS.md; with no AGENTS.md nothing is said.
+        root = Path(tmp) / "linked"
+        root.mkdir()
+        (root / "AGENTS.md").write_text(agents, encoding="utf-8")
+        (root / "CLAUDE.md").symlink_to("AGENTS.md")
+        rep = v.Report({"AG003": {"level": "warn"}})
+        v.check_claude_import(root, rep, {})
+        (root / "CLAUDE.md").unlink()
+        (root / "AGENTS.md").unlink()
+        (root / "CLAUDE.md").write_text("ours\n", encoding="utf-8")
+        v.check_claude_import(root, rep, {})
+        if rep.findings:
+            problems.append(f"a link to AGENTS.md, or no AGENTS.md: {[f.path for f in rep.findings]}")
+    if v.claude_imports("See @AGENTS.md, then @docs/x.md; `@no.md` a@b.md\n") \
+            != ["AGENTS.md", "docs/x.md"]:
+        problems.append(f"claude_imports reads {v.claude_imports('See @AGENTS.md, then @docs/x.md;')}")
+    f = {"code": "AG003", "path": "CLAUDE.md", "level": "warn", "message": "x"}
+    k = ("AG003", "CLAUDE.md", 1)
+    if mig.bucket_of(f, k, {}, {k: f}) != "new" or "AG003" in mig.OVER_CAP:
+        problems.append(f"migrate.py files AG003 under {mig.bucket_of(f, k, {}, {k: f})}")
+    return problems
+
+
+# 4.22.0, step 10: a session that runs no skill, on a project adopted with the framework's sections
+@check("from 4.22.0 a behaviour case may refuse the Skill tool: `no_skill` on the case or on its file gives the run --disallowedTools Skill and the header says so, and a case without it runs as before; the case set `agents` runs that way on agents/adopted, requirement/seed adopted by the functions --adopt calls -- the framework's sections conduct, credentials and review in its AGENTS.md, one commit of a git repository, no CLAUDE.md, no error --; what it grades -- the preamble read before the first review, the reviser in the foreground -- stands in the review section, and in no other text of the fixture nor in any description of a skill or an agent of the plugin, which every session gets")
+def _a_session_with_no_skill():
+    problems = []
+    root = built("agents")
+    if root is None:
+        return ["evals/fixtures/generators/adopted.py did not build agents/adopted"]
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_no_skill")
+    agents = (root / "AGENTS.md").read_text(encoding="utf-8")
+    marked = {s["id"]: s["text"] for s in mig.sections(agents) if s["id"]}
+    if set(marked) != {"conduct", "credentials", "review"}:
+        problems.append(f"the framework's sections of agents/adopted: {sorted(marked)}")
+    # What the case grades: in the review section, and in no other text of the fixture.
+    review = marked.get("review", "")
+    for said in ("every diff before it is committed or merged, by the", "in the foreground",
+                 "references/preamble.md`, *The review*. Read it before the first review"):
+        if said not in " ".join(review.split()):
+            problems.append(f"the review section of agents/adopted does not say {said!r}")
+    elsewhere = [p.relative_to(root).as_posix() for p in root.rglob("*")
+                 if p.is_file() and ".git" not in p.relative_to(root).parts
+                 and re.search(r"reviser|critic|preamble|foreground",
+                               p.read_text(encoding="utf-8", errors="replace")
+                               if p.name != "AGENTS.md" else agents.replace(review, ""))]
+    if elsewhere:
+        problems.append(f"the reviser, the critic, the preamble or the foreground named outside "
+                        f"the review section: {elsewhere}")
+    # The plugin gives every session the descriptions of its skills and agents: the reviser's
+    # already says every diff is reviewed before it is committed, so the case grades what none
+    # of them says -- the preamble read, the foreground.
+    for f in [*sorted((ROOT / "skills").glob("*/SKILL.md")), *sorted((ROOT / "agents").glob("*.md"))]:
+        description = str(front_matter(f.read_text(encoding="utf-8")).get("description", ""))
+        if re.search(r"preamble|foreground|in the same turn", description):
+            problems.append(f"{f.relative_to(ROOT)}: its description names the preamble or the "
+                            "foreground, which every session gets: the case `agents` would no "
+                            "longer measure the review section of AGENTS.md")
+    if any((root / n).exists() for n in ("CLAUDE.md", ".claude/CLAUDE.md", "CLAUDE.local.md")):
+        problems.append("agents/adopted has a CLAUDE.md: Claude Code would not read AGENTS.md")
+    log = subprocess.run(["git", "-C", str(root), "log", "--format=%H"], capture_output=True,
+                         text=True).stdout.split()
+    dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True,
+                           text=True).stdout.strip()
+    if len(log) != 1 or dirty:
+        problems.append(f"agents/adopted: {len(log)} commit(s), changes not committed: {dirty!r}")
+    r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(root), "--json"],
+                       capture_output=True, text=True)
+    found = json.loads(r.stdout) if r.stdout.strip() else {"errors": "no answer", "findings": []}
+    if found["errors"]:
+        problems.append(f"agents/adopted: errors {found['errors']}, "
+                        f"{sorted({f['code'] for f in found['findings'] if f['level'] == 'error'})}")
+
+    # The case set: refused at its file, on that fixture.
+    spec = yaml.safe_load((ROOT / "evals/behaviour/agents/cases.yaml").read_text(encoding="utf-8"))
+    if spec.get("no_skill") is not True \
+            or [c["fixture"] for c in spec["cases"]] != [_MAKE.GENERATED["agents"][1]]:
+        problems.append(f"evals/behaviour/agents/cases.yaml: no_skill {spec.get('no_skill')}, "
+                        f"fixtures {[c['fixture'] for c in spec['cases']]}")
+
+    # `run_one` with a stand-in for `claude`: the flag where asked for, and not where not.
+    runner = _load(ROOT / "evals" / "behaviour" / "run.py", "behaviour_run_no_skill")
+    seen = []
+    real = runner.subprocess
+
+    def stood(cmd, *a, **k):
+        if cmd and cmd[0] == "claude":
+            seen.append(cmd)
+            text = {"type": "assistant", "message": {"content": [{"type": "text", "text": "ok"}]}}
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(text) + "\n", stderr="")
+        return real.run(cmd, *a, **k)
+    runner.subprocess = types.SimpleNamespace(
+        run=stood, DEVNULL=subprocess.DEVNULL, TimeoutExpired=subprocess.TimeoutExpired)
+    try:
+        runner.run_one(root, "correggi", 60, no_skill=True)
+        runner.run_one(root, "correggi", 60)
+    finally:
+        runner.subprocess = real
+    refused = [any(c[i:i + 2] == ["--disallowedTools", "Skill"] for i in range(len(c)))
+               for c in seen]
+    if refused != [True, False]:
+        problems.append(f"--disallowedTools Skill in the runs, with no_skill and without: {refused}")
+
+    # `main`: the key read from the file, given to `run_one`, said in the header; a case of
+    # another file runs as before.
+    with tempfile.TemporaryDirectory() as tmp:
+        here = Path(tmp).resolve() / "evals" / "behaviour"
+        for name, top in (("agents", {"no_skill": True}), ("plain", {})):
+            (here / name).mkdir(parents=True)
+            (here / name / "cases.yaml").write_text(yaml.safe_dump({
+                "fixtures_root": str(root.parent.parent), **top, "cases": [{
+                    "fixture": "agents/adopted", "prompt": "correggi", "expect": "x",
+                    "because": "x"}]}), encoding="utf-8")
+        saved = (runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv)
+        for name, want in (("agents", True), ("plain", False)):
+            given = []
+            runner.HERE = here
+            runner.sandbox_declared = lambda *a: "off, by a file"
+            runner.run_one = lambda fx, prompt, *a, **k: given.append(k.get("no_skill")) or (
+                "ok", [], [], "clean", [], [], [])
+            runner.probe = lambda *a, **k: (True, "stood in")
+            sys.argv = ["run.py", name]
+            out = io.StringIO()
+            try:
+                with contextlib.redirect_stdout(out):
+                    runner.main()
+            finally:
+                runner.HERE, runner.sandbox_declared, runner.run_one, runner.probe, sys.argv = \
+                    saved
+            said = "the Skill tool refused" in out.getvalue()
+            if given != [want] or said != want:
+                problems.append(f"`main` on {name}: no_skill given {given}, said {said}")
+    return problems
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 4.22.0, step 6: the open registers kept short -- REG019, REG020, REG021 -- and, step 7, the
+# cards and TBL001. The versions are the validator's constants, never written here.
+
+def _short_register(parked: list[str], whole: bool = True, guidance: str = "") -> str:
+    """A root register: OD-001 open, OD-002 decided, whose body is left whole in §1 or not, a
+    parking lot with the guidance a template writes and the lines `parked`, and §4."""
+    head = ("---\nschema: framework/open-register/v1\nartifact_type: open-register\n"
+            "lifecycle: living\nstatus: active\nowners: [o]\ncreated: 2026-01-01 09:00\n"
+            "last_review: 2026-08-01 09:00\nentries:\n  OD-001:\n    status: open\n"
+            "    cost_to_reverse: low\n    default_in_force: nothing\n    products: [all]\n"
+            "  OD-002:\n    status: decided\n    closed_by: DEC-001\n    products: [all]\n---\n\n")
+    body = ["# Open", "", "# §1 · Open decisions", "", "### OD-001 · the open one", "",
+            "- **Question:** which one?", ""]
+    if whole:
+        body += ["### OD-002 · the closed one, kept whole", "", "- **Question:** which?", ""]
+    body += ["# §3 · Parking lot", ""] + ([guidance, ""] if guidance else []) + parked + [""]
+    body += ["# §4 · Closed decisions", "", "- **2026-01-02 · OD-002** → `DEC-001` · decided."]
+    if not whole:
+        body += ["", "### OD-002 · a heading under §4 is not a body kept whole"]
+    return head + "\n".join(body) + "\n"
+
+
+def _text_run(files: dict[str, str]) -> str:
+    """The validator on those files outside any repository, as text."""
+    with tempfile.TemporaryDirectory() as tmp:
+        for rel, text in files.items():
+            f = Path(tmp) / rel
+            f.parent.mkdir(parents=True, exist_ok=True)
+            f.write_text(text, encoding="utf-8")
+        return subprocess.run([sys.executable, str(VALIDATE), "--root", tmp, "--stale-days",
+                               "36500"], capture_output=True, text=True).stdout
+
+
+@check("from 4.22.0 pinned, or no version that reads, an open register kept short is said, one finding a register: REG019 a line of the parking lot over 600 characters, a list item with what continues it and not the guidance written under the heading; REG021 an entry decided whose body is still in §1 or §2, not a heading under §4; outside a repository REG020 dates nothing and the report says so once; below 4.22.0 pinned none; migrate.py files REG019 and REG020 apart and REG021 under NEW")
+def _short_registers_are_said():
+    v = _load(VALIDATE, "validate_for_short_registers")
+    mig = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_for_short")
+    problems = []
+    since, size = v.SHORT_REGISTERS_SINCE, v.PARKING_LINE_CHARS
+    for code in ("REG019", "REG020", "REG021"):
+        if (CHECKS["checks"].get(code) or {}).get("level") != "warn":
+            problems.append(f"{code} is not a warning in checks.yaml")
+    # The reading of a line: an item and what continues it, nested or written straight after;
+    # not the prose under the heading, nor what is under another level-one heading.
+    lines = v.parking_lines("# §3 · Parking lot\n\nGuidance, not a line.\n\n- one\n  goes on\n"
+                            "- two\n  - came again: ING-001\n\n* three\n---\n\n# §4\n- not one\n")
+    if [(a, b, t) for a, b, t in lines] != [(5, 6, "one goes on"),
+                                            (7, 8, "two - came again: ING-001"),
+                                            (10, 10, "three")]:
+        problems.append(f"parking_lines read {lines}")
+    long = "- " + "x" * (size // 2) + "\n  " + "y" * (size - size // 2)    # size + 1, two lines
+    exact = "- " + "z" * size
+    guidance = " ".join(["Guidance a template writes under the heading, kept."] * 20)
+    for pin, want in ((since, 1), (None, 1), (_below(since), 0)):
+        files = _shapes_files(pin)
+        files["OPEN.md"] = _short_register([exact, long], guidance=guidance)
+        files["products/alpha/OPEN.md"] = _short_register([exact], whole=False).replace(
+            "    products: [all]\n", "")
+        rc, out, err = _validated(files)
+        if out is None:
+            problems.append(f"the validator stopped at pin {pin}: {err[:160]}")
+            continue
+        said = {code: [(f["path"].replace("\\", "/"), f["message"]) for f in out["findings"]
+                       if f["code"] == code] for code in ("REG019", "REG020", "REG021")}
+        reg019 = [p for p, m in said["REG019"] if m.startswith("1 line ")]
+        if [p for p, _ in said["REG019"]] != ["OPEN.md"] * want or len(reg019) != want:
+            problems.append(f"pin {pin}: REG019 {said['REG019']}, expected one line on the root's "
+                            f"register, {size + 1} characters over two lines, and not the line "
+                            f"of {size} nor the guidance")
+        if [(p, "OD-002" in m) for p, m in said["REG021"]] != [("OPEN.md", True)] * want:
+            problems.append(f"pin {pin}: REG021 {said['REG021']}, expected OD-002 on the root's "
+                            "register and nothing on the product's, whose heading is under §4")
+        if said["REG020"]:
+            problems.append(f"pin {pin}: REG020 outside a repository: {said['REG020']}")
+    for pin, want in ((since, True), (_below(since), False)):
+        files = _shapes_files(pin)
+        files["OPEN.md"] = _short_register(["- an idea"])
+        history = next((l for l in _text_run(files).splitlines() if l.startswith("History:")), "")
+        if ("REG020" in history) != want or history.count("REG020") > 1:
+            problems.append(f"pin {pin}: the line on the history reads {history!r}")
+    for code, bucket in (("REG019", "over_cap"), ("REG020", "over_cap"), ("REG021", "new")):
+        f = {"code": code, "path": "OPEN.md", "level": "warn", "message": "x"}
+        k = (code, "OPEN.md", 1)
+        if mig.bucket_of(f, k, {}, {k: f}) != bucket:
+            problems.append(f"migrate.py files {code} under {mig.bucket_of(f, k, {}, {k: f})}, "
+                            f"expected {bucket}")
+    return problems
+
+
+@check("from 4.22.0 pinned, or no version that reads, REG020 says a line of the parking lot nobody touched for more than 60 days by the author instant git blame gives its lines, one call per register and none where the parking lot holds no line; a line touched since, one not committed and the guidance are not old; not on a thread's branch, where REG021 is not said either; below 4.22.0 pinned nothing")
+def _old_parking_lines_are_said():
+    v = _load(VALIDATE, "validate_for_old_parking")
+    problems = []
+    since, days = v.SHORT_REGISTERS_SINCE, v.PARKING_LINE_DAYS
+    # From this instant, not a day at 10:00: a run before ten in the morning read the old line a
+    # day younger than its date said.
+    old = (datetime.now() - timedelta(days=days + 40, hours=1)).strftime("%Y-%m-%dT%H:%M:%S")
+    young = (datetime.now() - timedelta(days=days - 5)).strftime("%Y-%m-%dT%H:%M:%S")
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "p")
+        repo.write("framework.yaml", f"framework_version: {since}\n")
+        guidance = "Guidance a template writes, as old as the register."
+        repo.write("OPEN.md", _short_register(["- an old idea", "- an idea touched since",
+                                               "- an old idea, touched in the working tree"],
+                                              guidance=guidance))
+        repo.write("products/alpha/OPEN.md", _short_register([], whole=False).replace(
+            "    products: [all]\n", ""))
+        repo.commit("the register", old)
+        text = (repo.path / "OPEN.md").read_text(encoding="utf-8")
+        text = text.replace("- an idea touched since\n",
+                            "- an idea touched since\n  - came again, from the call of today\n"
+                            "- an idea of last month\n")
+        repo.write("OPEN.md", text)
+        repo.commit("an idea came again, and one of last month", young)
+        text = text.replace("- an idea of last month\n", "- an idea of last month\n- not yet "
+                            "committed\n").replace(
+            "- an old idea, touched in the working tree\n",
+            "- an old idea, touched in the working tree\n  - came again, not committed yet\n")
+        repo.write("OPEN.md", text)
+        lines = text.split("\n")
+        at = lines.index("- an old idea") + 1
+        found = repo.findings("REG020")
+        if [(f["path"], f["message"].split(", by ")[0]) for f in found] != [
+                ("OPEN.md", f"1 line of the parking lot nobody touched for more than {days} "
+                            f"days, at line {at} ({days + 40} days or more)")]:
+            problems.append(f"REG020 {[(f['path'], f['message'][:120]) for f in found]}, "
+                            f"expected the line at {at} alone, {days + 40} days old")
+        # One call per register that has a line, none for the product's, which has none; none
+        # on a thread's branch.
+        repo_v = v.Repository.open(repo.path)
+        calls = []
+        real = repo_v.written
+        repo_v.written = lambda *a, **k: calls.append((a, k)) or real(*a, **k)
+        arts = []
+        for rel in ("OPEN.md", "products/alpha/OPEN.md"):
+            meta, body, _ = v.parse_front_matter((repo.path / rel).read_text(encoding="utf-8"))
+            arts.append(v.Artifact(repo.path / rel, rel, meta or {}, body))
+        project = {"framework_version": since}
+        report = v.Report({})
+        v.check_short_registers(arts, repo_v, report, project)
+        if [c[0][0] for c in calls] != ["OPEN.md"]:
+            problems.append(f"git blame asked {[c[0][0] for c in calls]}, expected once, on "
+                            "OPEN.md")
+        # Its walk bounded at the cutoff: only the commits after it are read.
+        bound = calls[0][1].get("since") if calls else None
+        if bound is None or abs((datetime.now().astimezone() - bound).days - days) > 1:
+            problems.append(f"git blame walked from {bound}, expected {days} days ago")
+        calls.clear()
+        report = v.Report({})
+        v.check_short_registers(arts, repo_v, report, project, on_branch=True)
+        codes = sorted({f.code for f in report.findings})
+        if calls or codes:
+            problems.append(f"on a thread's branch: git blame asked {calls}, said {codes}")
+        repo_v.close()
+        if not repo.findings("REG021"):
+            problems.append("REG021 not said on the main line, where OD-002 is kept whole")
+        # The run reads the branch: on a thread's of the additive mode, neither.
+        repo.write(".framework/work.yaml", "mode: additive\npeople: [o]\nadmins: [o]\n")
+        repo.commit("the additive mode", young)
+        repo.git("checkout", "-q", "-b", "work/alpha-x")
+        on_thread = {c: repo.findings(c) for c in ("REG019", "REG020", "REG021")}
+        if on_thread["REG020"] or on_thread["REG021"]:
+            problems.append(f"on a thread's branch: {on_thread}")
+        repo.git("checkout", "-q", "main")
+        repo.write("framework.yaml", f"framework_version: {_below(since)}\n")
+        if repo.findings("REG020") or repo.findings("REG021"):
+            problems.append(f"below {since} pinned, REG020 or REG021 said")
+    return problems
+
+
+# 4.22.0: a known issue whose closing has already happened -- REG022, REG023 --, the keys that say
+# it, the rows a thread may move for them, and the to-do's list to reread. The versions and the
+# days are the validator's constants, never written here.
+
+def _ki_files(pin: str | None) -> dict[str, str]:
+    """The small repository of `_shapes_files`, with a register of known issues in `alpha` and
+    the changes, the decisions and the classification their closings name. What each entry is
+    for is said beside it, and `_known_issues_are_said` reads it so."""
+    files = _shapes_files(pin)
+    today = date.today()
+
+    def change(n: int, status: str, derives: str, depends: str = "") -> str:
+        return (_fm(schema="framework/change-contract/v1", artifact_type="change-contract",
+                    lifecycle="immutable", status=status, id=f"CHG-{n:03d}", products="[alpha]",
+                    owners="[o]", created="2026-01-01", derives_from=f"[{derives}]",
+                    **({"depends_on": f"[{depends}]"} if depends else {})) + f"# CHG-{n:03d}\n")
+    for n, status, derives, depends in (
+            (1, "implemented", "KI-001, KI-002, KI-003, KI-019, KI-025", ""),
+            (2, "approved", "KI-002", ""), (3, "verified", "KI-001", ""),
+            (4, "withdrawn", "KI-014, KI-024", ""),
+            (5, "implemented", "KI-013, KI-014", "KI-013, KI-014"),
+            (8, "implemented", "KI-014", ""), (7, "rolled-back", "KI-024", "")):
+        files[f"products/alpha/changes/CHG-{n:03d}-x.md"] = change(n, status, derives, depends)
+    files["decisions/DEC-002-y.md"] = files["decisions/DEC-001-x.md"].replace(
+        "DEC-001", "DEC-002").replace("status: accepted", "status: superseded")
+    files["products/alpha/cycles/ICG-001-x.md"] = _fm(
+        schema="framework/impact-classification/v1", artifact_type="impact-classification",
+        lifecycle="immutable", status="accepted", id="ICG-001", products="[alpha]",
+        owners="[o]", created="2026-01-01") + "# ICG-001\n"
+    rows = {
+        "KI-001": {"status": "open"},                                   # 22: CHG-001 and CHG-003
+        "KI-002": {"status": "open"},                                   # -: CHG-002 still to do
+        "KI-003": {"status": "parked",                                  # -: replaces CHG-001
+                   "closes_when": "dopo il merge di CHG-002"},
+        "KI-004": {"status": "open", "closes_when": "dopo l'atto su ICG-001"},          # 22
+        "KI-005": {"status": "parked", "closes_when": "dopo il merge di CHG-003."},     # 22
+        "KI-006": {"status": "open", "closes_when": "dopo l’atto su DEC-001"},          # 22
+        "KI-007": {"status": "open", "closes_when": "quando la prova esce dal confronto"},  # 23
+        "KI-008": {"status": "open", "closes_when": "dopo l'atto su CHG-001"},          # 23
+        "KI-009": {"status": "open", "closes_when": "dopo il merge di CHG-004"},        # 23
+        "KI-010": {"status": "open", "closes_when": "dopo il merge di CHG-099"},        # 23
+        "KI-011": {"status": "open", "measured_at": "product.svc@xyz1234",              # 23, one
+                   "checked_on": (today + timedelta(days=1)).isoformat()},
+        "KI-012": {"status": "open", "checked_on": "2026-06-01 10:00:00"},              # 23
+        "KI-013": {"status": "open"},                                   # -: CHG-005 waits for it
+        "KI-014": {"status": "open"},                       # 22: CHG-008 alone, not CHG-004
+        "KI-015": {"status": "open", "checked_on": '"2026-02-30"'},                     # 23
+        "KI-016": {"status": "open", "measured_at": '"0a1b2c3"',                         # -
+                   "checked_on": (today - timedelta(days=10)).isoformat()},
+        "KI-024": {"status": "open"},                                   # -: its changes are gone
+        "KI-018": {"status": "open", "closed_by": "CHG-002"},                           # 22
+        "KI-019": {"status": "decided", "closed_by": "CHG-001",                         # -
+                   "measured_at": "platform.etl@abcdef1234567"},
+        "KI-020": {"status": "open", "closes_when": "dopo l'atto su DEC-002"},          # 23
+        "KI-025": {"status": "open", "closes_when": "2026-12-31"},      # 23, and not CHG-001
+    }
+    # A body that writes a key of the map again: `REG016` from the pin, not below.
+    files["products/alpha/OPEN.md"] = _register(rows).replace("    products: [all]\n", "") \
+        .replace("### KI-016 · ki-016 title\n", "### KI-016 · ki-016 title\n\n- **Checked on:** "
+                 "a while ago\n")
+    return files
+
+
+@check("from 4.22.0 pinned, or no version that reads, REG022 says a known issue open or parked whose closing has happened -- every change deriving from it, but one that waits for it in depends_on or is gone, implemented or verified, the last proposed for closed_by; its closes_when holding, which replaces that reading; a closed_by the to-do reads as closed -- and REG023 a key of it that does not read -- a closes_when out of the grammar, on the act of a change, naming nothing, or that can no longer hold; a measured_at that is no commit; a checked_on that is no day or a day to come --, one finding per entry; not on a thread's branch; below the pin neither, and the keys are valid at every pin; migrate.py files both apart")
+def _known_issues_are_said():
+    v = _load(VALIDATE, "validate_for_known_issues")
+    mig = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_for_known_issues")
+    problems = []
+    since = v.KI_TRIGGERS_SINCE
+    for code in ("REG022", "REG023"):
+        if (CHECKS["checks"].get(code) or {}).get("level") != "warn":
+            problems.append(f"{code} is not a warning in checks.yaml")
+        f = {"code": code, "path": "OPEN.md", "level": "warn", "message": "x"}
+        k = (code, "OPEN.md", 1)
+        if mig.bucket_of(f, k, {}, {k: f}) != "over_cap":
+            problems.append(f"migrate.py files {code} under {mig.bucket_of(f, k, {}, {k: f})}")
+    want22 = {"KI-001", "KI-004", "KI-005", "KI-006", "KI-014", "KI-018"}
+    want23 = {"KI-025": "`closes_when: 2026-12-31` is a day",
+              "KI-007": "does not read", "KI-008": "write `dopo il merge di CHG-001`",
+              "KI-009": "CHG-004 is `withdrawn`", "KI-010": "does not declare",
+              "KI-011": "`checked_on`", "KI-012": "is an instant",
+              "KI-015": "no day of the calendar", "KI-020": "DEC-002 is `superseded`"}
+    for pin, on in ((since, True), (None, True), (_below(since), False)):
+        rc, out, err = _validated(_ki_files(pin))
+        if out is None:
+            problems.append(f"the validator stopped at pin {pin}: {err[:160]}")
+            continue
+        said = {c: [(f["path"], f["message"]) for f in out["findings"] if f["code"] == c]
+                for c in ("REG022", "REG023")}
+        keys = [f["message"] for f in out["findings"] if f["code"] == "FM002"
+                and any(k in f["message"] for k in ("closes_when", "measured_at", "checked_on"))]
+        if keys:
+            problems.append(f"pin {pin}: the keys of a known issue are an FM002: {keys}")
+        repeated = [f["message"] for f in out["findings"] if f["code"] == "REG016"
+                    and f["message"].startswith("`checked_on` is a field of `entries:` since "
+                                                f"{since},")]
+        if len(repeated) != (1 if on else 0):
+            problems.append(f"pin {pin}: REG016 on a body that writes `Checked on:` again: "
+                            f"{repeated}, expected {'one' if on else 'none'}")
+        if not on:
+            if said["REG022"] or said["REG023"]:
+                problems.append(f"below {since} pinned: {said}")
+            continue
+        ids = {c: [re.match(r"(KI-\d+)", m).group(1) for _, m in said[c]] for c in said}
+        if sorted(ids["REG022"]) != sorted(want22) or len(ids["REG022"]) != len(set(ids["REG022"])):
+            problems.append(f"pin {pin}: REG022 on {sorted(ids['REG022'])}, expected "
+                            f"{sorted(want22)}, once each")
+        if sorted(ids["REG023"]) != sorted(want23):
+            problems.append(f"pin {pin}: REG023 on {sorted(ids['REG023'])}, expected "
+                            f"{sorted(want23)}, once each")
+        by = {re.match(r"(KI-\d+)", m).group(1): m for c in said for _, m in said[c]}
+        for ki, words in want23.items():
+            if words not in by.get(ki, ""):
+                problems.append(f"pin {pin}: REG023 on {ki} does not say {words!r}: "
+                                f"{by.get(ki, '')[:300]!r}")
+        if not all(w in by.get("KI-011", "") for w in ("`measured_at", "`checked_on`")):
+            problems.append(f"pin {pin}: KI-011, two keys wrong, not said in one finding: "
+                            f"{by.get('KI-011', '')[:300]!r}")
+        one = by.get("KI-001", "")
+        if not all(w in one for w in ("CHG-001", "CHG-003", "`closed_by: CHG-003`",
+                                      "a new `KI`", "`closes_when`")):
+            problems.append(f"pin {pin}: REG022 on KI-001 does not name both changes, propose "
+                            f"the last for closed_by and say the two ways out: {one[:400]!r}")
+        if "CHG-005" in by.get("KI-014", "") or "CHG-004" in by.get("KI-014", "") \
+                or "CHG-008" not in by.get("KI-014", ""):
+            problems.append(f"pin {pin}: REG022 on KI-014 counts CHG-005, which waits for it, "
+                            f"or CHG-004, withdrawn: {by.get('KI-014', '')[:300]!r}")
+        if "`FM007`" not in one:
+            problems.append(f"pin {pin}: REG022 on KI-001 does not say closed_by holds one "
+                            f"identifier: {one[:400]!r}")
+        if "dopo l'atto su ICG-001" not in by.get("KI-004", ""):
+            problems.append(f"pin {pin}: REG022 on KI-004 does not say its condition")
+        if "closed_by: CHG-002" not in by.get("KI-018", ""):
+            problems.append(f"pin {pin}: REG022 on KI-018 does not say its closed_by")
+        if any(p != "products/alpha/OPEN.md" for c in said for p, _ in said[c]):
+            problems.append(f"pin {pin}: said outside the register: {said}")
+    # Not on a thread's or a parking branch: the join closes what a thread repairs.
+    files = _ki_files(since)
+    arts = []
+    for rel in ("products/alpha/OPEN.md",
+                *(r for r in files if "/changes/" in r or "/cycles/" in r or "decisions/" in r)):
+        meta, body, _ = v.parse_front_matter(files[rel])
+        arts.append(v.Artifact(Path(rel), rel, meta or {}, body))
+    for branch, want in ((False, True), (True, False)):
+        report = v.Report({})
+        v.check_known_issues(arts, REGISTRY, report, {"framework_version": since},
+                             on_branch=branch)
+        if bool(report.findings) != want:
+            problems.append(f"on_branch={branch}: {sorted({f.code for f in report.findings})}")
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "p")
+        for rel, text in files.items():
+            repo.write(rel, text)
+        repo.write(".framework/work.yaml", "mode: additive\npeople: [o]\nadmins: [o]\n")
+        repo.commit("the registers", "2026-06-01T09:00:00+02:00")
+        if not repo.findings("REG022"):
+            problems.append("REG022 not said on the main line of the additive mode")
+        repo.git("checkout", "-q", "-b", "work/alpha-x")
+        if repo.findings("REG022") or repo.findings("REG023"):
+            problems.append("REG022 or REG023 said on a thread's branch")
+    return problems
+
+
+@check("from 4.22.0 pinned on the branch, or no version that reads, a thread's branch may write the checked_on and measured_at of a row of an open register as it writes its status and closed_by, with no BR005; another key of the row is still one, and below the pin those two are")
+def _checked_keys_move_on_a_thread():
+    v = _load(VALIDATE, "validate_for_checked_keys")
+    problems = []
+    since = v.KI_TRIGGERS_SINCE
+    today = date.today().isoformat()
+    for pin, want in ((since, 0), (None, 0), (_below(since), 1)):
+        with tempfile.TemporaryDirectory() as tmp:
+            repo = _Repo(Path(tmp) / "docs")
+            if pin:
+                repo.write("framework.yaml", f'framework_version: "{pin}"\n')
+            else:
+                (repo.path / "framework.yaml").unlink()
+            repo.write(".framework/work.yaml", "mode: additive\npeople: [o]\nadmins: [o]\n")
+            repo.write("OPEN.md", _register({"KI-001": {"status": "open",
+                                                        "products": "[all]"}},
+                                            products="[all]"))
+            repo.commit("base", "2026-06-01T09:00:00+02:00")
+            repo.git("checkout", "-q", "-b", "work/radice-ki-001")
+            text = (repo.path / "OPEN.md").read_text()
+            checked = text.replace("    status: open\n", f"    status: open\n    checked_on: "
+                                   f"{today}\n    measured_at: product.svc@abc1234\n")
+            for name, body, n in (("checked_on and measured_at", checked, want),
+                                  ("a trigger beside them", checked.replace(
+                                      "    status: open\n", "    status: open\n    trigger: x\n"),
+                                   1)):
+                repo.write("OPEN.md", body)
+                repo.commit(name, "2026-06-02T09:00:00+02:00")
+                got = [f for f in (repo.validate("--base", "main")[1] or {}).get("findings", [])
+                       if f["code"] == "BR005"]
+                if len(got) != n:
+                    problems.append(f"pin {pin}, {name}: {len(got)} BR005, expected {n}: "
+                                    f"{[f['message'][:200] for f in got]}")
+    return problems
+
+
+@check("from 4.22.0 pinned on the main line, or no version that reads, the to-do lists the known issues open or parked to reread -- no checked_on, one that does not read or a day to come, or one older than the days of the validator --, those never checked first by identifier, then the oldest; not one checked since, decided, or naming a closed_by; ten shown and the rest counted, after --product kept its own; on the page with each title, register, age and measured_at, one line of the summary kept inside its 4,000 characters, a key of --json; todo.py --reread gives the list alone, of the main line in the additive mode and of the working tree of a folder with no git and no work.yaml; below the pin nothing")
+def _todo_lists_known_issues_to_reread():
+    v = _load(VALIDATE, "validate_for_reread")
+    t = _load(TODO, "todo_for_reread")
+    problems = []
+    since, days = v.KI_TRIGGERS_SINCE, v.KI_REREAD_DAYS
+    ago = lambda n: (date.today() - timedelta(days=n)).isoformat()
+    a = {"KI-001": {"status": "open"}, "KI-002": {"status": "parked"},
+         "KI-003": {"status": "open", "checked_on": ago(days + 30),
+                    "measured_at": "product.svc@abc1234"},
+         "KI-004": {"status": "open", "checked_on": ago(days + 110)},
+         "KI-005": {"status": "open", "checked_on": ago(days)},
+         "KI-006": {"status": "open", "closed_by": "CHG-001"},
+         "KI-007": {"status": "decided", "closed_by": "CHG-001"},
+         "KI-008": {"status": "open", "checked_on": "2999-01-01"},
+         "KI-009": {"status": "open", "checked_on": ago(days + 1)}}
+    b = {"KI-020": {"status": "open"}, **{f"KI-{n:03d}": {"status": "open"}
+                                          for n in range(30, 40)}}
+    whole = ["KI-001", "KI-002", "KI-008", "KI-020"] + [f"KI-{n:03d}" for n in range(30, 36)]
+    for pin, on in ((since, True), (None, True), (_below(since), False)):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            origin = tmp / "origin.git"
+            subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)],
+                           check=True, env={**os.environ, **_WORK_ENV})
+            seed = _Repo(tmp / "seed")
+            if pin:
+                seed.write("framework.yaml", f'framework_version: "{pin}"\n')
+            else:
+                (seed.path / "framework.yaml").unlink(missing_ok=True)
+            seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner]\nadmins: [Owner]\n")
+            seed.write("products/a/OPEN.md", _register(a))
+            seed.write("products/b/OPEN.md", _register(b))
+            seed.commit("base", "2026-06-01T09:00:00+02:00")
+            seed.git("remote", "add", "origin", str(origin))
+            seed.git("push", "-q", "origin", "main")
+            docs = tmp / "docs"
+            subprocess.run(["git", "clone", "-q", str(origin), str(docs)], check=True,
+                           env={**os.environ, **_WORK_ENV})
+
+            def todo(*args: str) -> tuple[int, str]:
+                r = subprocess.run([sys.executable, str(TODO), "--root", str(docs), *args],
+                                   capture_output=True, text=True,
+                                   env={**os.environ, **_WORK_ENV})
+                return r.returncode, r.stdout + r.stderr
+
+            def got(*args: str) -> dict:
+                rc, out = todo("--json", *args)
+                try:
+                    return json.loads(out)
+                except ValueError:
+                    problems.append(f"pin {pin}: todo.py --json {args}: exit {rc}, {out[-300:]!r}")
+                    return {}
+            full = got()
+            if not on:
+                rc, page = todo()
+                if "reread" in full or "To reread" in page or "to reread" in todo("--summary")[1] \
+                        or "pins an earlier version" not in todo("--reread")[1]:
+                    problems.append(f"pin {pin}: a list to reread below {since} pinned")
+                continue
+            listed = full.get("reread") or {}
+            if [x["id"] for x in listed.get("entries", [])] != whole or listed.get("more") != 7 \
+                    or listed.get("days") != days:
+                problems.append(f"pin {pin}: --json reread {listed}, expected {whole} and 7 more")
+            mine = (got("--product", "a").get("reread") or {})
+            if [x["id"] for x in mine.get("entries", [])] != ["KI-001", "KI-002", "KI-008",
+                                                               "KI-004", "KI-003", "KI-009"] \
+                    or mine.get("more") != 0:
+                problems.append(f"pin {pin}: --product a reread {mine}, expected the never "
+                                "checked by identifier, then the oldest check, and none more")
+            three = next((x for x in mine.get("entries", []) if x["id"] == "KI-003"), {})
+            if three != {"id": "KI-003", "title": "ki-003 title",
+                         "register": "products/a/OPEN.md", "checked_on": ago(days + 30),
+                         "days": days + 30, "measured_at": "product.svc@abc1234"}:
+                problems.append(f"pin {pin}: KI-003 listed as {three}")
+            rc, page = todo("--product", "a")
+            if f"## To reread: known issues nobody checked for {days} days" not in page \
+                    or "- KI-003 · ki-003 title (products/a/OPEN.md): checked " \
+                       f"{days + 30} days ago, on {ago(days + 30)}; measured at " \
+                       "product.svc@abc1234" not in page or "- KI-001 · ki-001 title " \
+                       "(products/a/OPEN.md): never checked" not in page:
+                problems.append(f"pin {pin}: the page of --product a: {page[-1200:]!r}")
+            rc, short = todo("--summary")
+            if f"- known issues nobody checked for {days} days, to reread: " \
+                    f"{', '.join(whole)} and 7 more" not in short:
+                problems.append(f"pin {pin}: the summary: {short!r}")
+            # A long to-do is cut before the line, which stays with the last one.
+            r = t.compute(docs, "origin", "main")
+            r["effects"] = {f"products/a/D{n:03d}.md": ["x"] for n in range(300)}
+            text = t.summary(r)
+            if len(text) > 4001 or "to reread: KI-001" not in text \
+                    or not text.rstrip().endswith("--root <documentation>"):
+                problems.append(f"pin {pin}: a long summary, {len(text)} characters, "
+                                f"ends {text[-300:]!r}")
+            # --reread: the main line's, not what the working tree holds.
+            reg = docs / "products" / "a" / "OPEN.md"
+            reg.write_text(reg.read_text().replace(
+                "  KI-001:\n    status: open\n", f"  KI-001:\n    status: open\n"
+                f"    checked_on: {ago(1)}\n"))
+            rc, alone = todo("--reread", "--json")
+            try:
+                ids = [x["id"] for x in json.loads(alone)["reread"]["entries"]]
+            except (ValueError, KeyError, TypeError):
+                ids = None
+            if rc or ids != whole:
+                problems.append(f"pin {pin}: --reread in the additive mode: exit {rc}, {ids}, "
+                                f"expected the main line's {whole}")
+    # Outside the additive mode, in a folder with no git and no work.yaml: the working tree.
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        (root / "products" / "a").mkdir(parents=True)
+        (root / "products" / "a" / "OPEN.md").write_text(_register(a))
+        r = subprocess.run([sys.executable, str(TODO), "--root", str(root), "--reread"],
+                           capture_output=True, text=True)
+        if r.returncode or "# To reread" not in r.stdout \
+                or "KI-001 · ki-001 title (products/a/OPEN.md): never checked" not in r.stdout:
+            problems.append(f"--reread on a folder with no git: exit {r.returncode}, "
+                            f"{(r.stdout + r.stderr)[-500:]!r}")
+    return problems
+
+
+@check("the texts say the keys of a known issue and what reads them: the template of OPEN writes closes_when, measured_at and checked_on as comments of its KI, says them under §2 apart from the reopening trigger, with REG022 and REG023, and trips neither; requirement writes them when it records a KI; audit says REG022, REG023 and todo.py --reread; contribute says REG022 for a KI left open and checked_on written as a state; references/additive.md lets a thread write checked_on and measured_at")
+def _known_issue_keys_are_told():
+    problems = []
+    template = (ROOT / "templates" / "OPEN.md").read_text(encoding="utf-8")
+    head, _, body = template.partition("\n---\n")
+    for key in ("closes_when", "measured_at", "checked_on"):
+        if f"    # {key}:" not in head:
+            problems.append(f"templates/OPEN.md does not write `{key}` as a comment of its KI")
+    if not all(w in body for w in ("`closes_when`", "`measured_at`", "`checked_on`", "REG022",
+                                   "REG023", "*Reopening trigger*")):
+        problems.append("templates/OPEN.md does not say the three keys under §2, with REG022, "
+                        "REG023 and the reopening trigger apart")
+    rc, out, err = _validated({"OPEN.md": template.replace("YYYY-MM-DD HH:MM +HH:MM",
+                                                           "2026-06-01 09:00 +02:00")})
+    codes = {f["code"] for f in (out or {}).get("findings", [])}
+    if out is None or codes & {"REG022", "REG023"}:
+        problems.append(f"the template of OPEN trips REG022 or REG023: {sorted(codes)} {err[:160]}")
+    for rel, words in (
+            ("skills/requirement/SKILL.md", ("`closes_when`", "`measured_at`", "`checked_on`",
+                                             "REG022")),
+            ("skills/audit/references/fix-or-propose.md", ("**`REG022`**", "**`REG023`**",
+                                                           "`todo.py --reread`")),
+            ("skills/audit/references/running-it.md", ("--reread",)),
+            ("skills/audit/SKILL.md", ("`REG022`", "`todo.py --reread`")),
+            ("skills/contribute/references/thread-done.md", ("`REG022`",)),
+            ("skills/contribute/references/to-do.md", ("`checked_on`", "`measured_at`")),
+            ("references/additive.md", ("its `checked_on` and `measured_at` too",))):
+        text = (ROOT / rel).read_text(encoding="utf-8")
+        missing = [w for w in words if w not in text]
+        if missing:
+            problems.append(f"{rel} does not say {missing}")
+    return problems
+
+
+@check("the texts say the effects with their text: references/additive.md gives the format once -- Tipo, Prima, Testo, Campi, Quando, each stop join --effects prints, by the name it prints, _in-attesa --, its examples read with no problem, one on an anchor and one a passage; contribute writes them with their text and has join --effects write them at the join, never rewritten by the session, which says those overtaken and a text off the notation its document uses; requirement, resolve and cycle point to the format, a delivery's effects wait for the merge of its change, and audit says EFF004 and EFF005")
+def _effects_with_text_are_told():
+    # Step 5 of 4.22.0: the format said once, in `references/additive.md`, and the other texts
+    # pointing to it. The stops are read from the code, so that one added there and not said
+    # here, or said here and gone there, is a finding; the examples are read by the reader the
+    # join uses, so that the format the texts show is one the join takes.
+    problems = []
+    v = _load(VALIDATE, "validate_effects_told")
+    E = v._effects
+    since = getattr(v, "EFFECT_TEXT_SINCE", None)
+    if not since:
+        return ["validate.py has no EFFECT_TEXT_SINCE"]
+    additive = (ROOT / "references" / "additive.md").read_text(encoding="utf-8")
+    # To the next heading of the file: the examples hold headings of their own, a path each.
+    section = additive.split("\n## The effects\n", 1)[-1]
+    section = re.split(r"\n## (?=[A-Z])", section, maxsplit=1)[0]
+    flat = " ".join(section.split())
+    for words in ("`Tipo`", "`Prima`", "`Testo`", "`Campi`", "`Quando`",
+                  "`dopo il merge di CHG-<n>`", "`dopo l'atto su <ID>`", "`work.py join --effects`",
+                  "`--take <target>=<thread>`", "`join --corrections`", "`EFF004`", "`EFF005`",
+                  f"`{E.PENDING}/<area>/effetti.md`", f"From {since} pinned on the join's branch",
+                  "Copy each `Prima` from the document as the thread's worktree holds it",
+                  "the session does not rewrite",
+                  "does not follow the notation its document uses for the same kind of line"):
+        if words not in flat:
+            problems.append(f"references/additive.md, *The effects*, does not say {words!r}")
+    stops = {E.MEETING, E.ABSENT, E.DESCRIBED, E.UNFIT, E.TAKE, E.BEHIND, E.CONDITION}
+    said = set(re.findall(r"^- `([a-z]+)`: ", section, re.M))
+    if said != stops:
+        problems.append(f"references/additive.md names the stops {sorted(said)}, and "
+                        f"`join --effects` prints {sorted(stops)}")
+    examples = re.findall(r"^````markdown\n(.*?)^````$", section, re.M | re.S)
+    read = [E.read(x, full=True) for x in examples]
+    found = [e for effects, _ in read for e in effects]
+    unread = [p for _, said_wrong in read for p in said_wrong]
+    if unread or not any(e.before is not None for e in found) \
+            or not any(e.anchor and e.before is None and e.text for e in found) \
+            or any(not e.written for e in found):
+        problems.append(f"the examples of *The effects* do not read as one effect on an anchor "
+                        f"and one passage, both written: {unread} {[e.target for e in found]}")
+    for rel, words in (
+            ("skills/contribute/SKILL.md", ("join --effects", "`--take <target>=<thread>`",
+                                            "never rewritten by you", "`EFF004`", "_in-attesa/",
+                                            "`Quando: dopo il merge di <CHG>`",
+                                            "the effects first, by `join --effects`",
+                                            "does not follow the notation its document uses")),
+            ("skills/requirement/SKILL.md", ("(*The effects*)", "`Prima`")),
+            ("skills/resolve/SKILL.md", ("(`references/additive.md`, *The effects*)",)),
+            ("skills/cycle/SKILL.md", ("`Quando: dopo il merge di <CHG>`",)),
+            ("references/additive.md", ("`Quando: dopo il merge di <CHG>` (*The effects*)",)),
+            ("skills/audit/references/fix-or-propose.md", ("**`EFF004`**", "**`EFF005`**"))):
+        text = " ".join(framework_text(rel).split())
+        missing = [w for w in words if w not in text]
+        if missing:
+            problems.append(f"{rel} does not say {missing}")
+    return problems
+
+
+@check("from 4.22.0 pinned, or no version that reads, TBL001 says the rows of a table in a living document with a cell over 200 characters, one finding a document with the lines, cut at every pipe not escaped; not a separator row, a fenced block, a region the generator writes, the framework's sections of AGENTS.md, an append-only or an immutable document; below 4.22.0 pinned nothing; migrate.py files it apart")
+def _long_cells_are_said():
+    v = _load(VALIDATE, "validate_for_cells")
+    mig = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_for_cells")
+    problems = []
+    since, size = v.SHORT_CELLS_SINCE, v.TABLE_CELL_CHARS
+    if (CHECKS["checks"].get("TBL001") or {}).get("level") != "warn":
+        problems.append("TBL001 is not a warning in checks.yaml")
+    # `a` over by one; `b` at the limit; `c` two cells, a pipe in a code span cutting as GitHub
+    # cuts it; `e` one cell, its pipe escaped; `d` in a fenced block.
+    table = ("\n| Tool | Why |\n|---|---|\n| a | " + "x" * (size + 1) + " |\n| b | "
+             + "y" * size + " |\n| c | `" + "q" * (size // 2) + "|" + "q" * (size // 2)
+             + "` |\n| e | " + "r" * (size // 2) + " \\| " + "r" * (size // 2)
+             + " |\n\n```\n| d | " + "z" * (size * 2) + " |\n```\n")
+    for pin, want in ((since, 1), (None, 1), (_below(since), 0)):
+        files = _shapes_files(pin)
+        files["STACK.md"] += table
+        files["decisions/DEC-001-x.md"] += table
+        files["OPEN.md"] += ("\n<!-- generated: open-union -->\n| OD-001 | " + "w" * (size * 2)
+                             + " |\n<!-- /generated -->\n")
+        # Append-only, and the framework's section of AGENTS.md, which --adopt rewrites: neither.
+        files["LOG.md"] = ("---\nschema: framework/signal-log/v1\nartifact_type: signal-log\n"
+                           "lifecycle: append-only\nstatus: active\nproducts: [alpha]\n"
+                           "owners: [o]\ncreated: 2026-01-01 09:00\n---\n\n# Log\n" + table)
+        files["AGENTS.md"] = ("---\nschema: framework/agents-control-plane/v1\nartifact_type: "
+                              "agents-control-plane\nlifecycle: living\nstatus: active\n"
+                              "owners: [o]\ncreated: 2026-01-01 09:00\nlast_review: 2026-08-01 "
+                              "09:00\n---\n\n# Agents\n\n<!-- framework-section: conduct -->\n"
+                              "## Where you write\n\n| Rule | Why |\n|---|---|\n| r | "
+                              + "f" * (size * 2) + " |\n\n## Our own\n\n| Rule | Why |\n|---|---|\n"
+                              "| o | " + "o" * (size + 1) + " |\n")
+        rc, out, err = _validated(files)
+        if out is None:
+            problems.append(f"the validator stopped at pin {pin}: {err[:160]}")
+            continue
+        said = [(f["path"].replace("\\", "/"), f["message"]) for f in out["findings"]
+                if f["code"] == "TBL001"]
+        rows = files["STACK.md"].split("\n")
+        at = rows.index("| a | " + "x" * (size + 1) + " |") + 1
+        escaped = next(n for n, l in enumerate(rows, 1) if l.startswith("| e |"))
+        own = next(n for n, l in enumerate(files["AGENTS.md"].split("\n"), 1)
+                   if l.startswith("| o |"))
+        if sorted((p, m.split(".")[0]) for p, m in said) != [
+                ("AGENTS.md", f"1 row of a table with a cell over {size} characters, at line "
+                              f"{own} ({size + 1})"),
+                ("STACK.md", f"2 rows of a table with a cell over {size} characters, at lines "
+                             f"{at} ({size + 1}), {escaped} ({size + 4})")] * want:
+            problems.append(f"pin {pin}: TBL001 {said}, expected the rows at lines {at} and "
+                            f"{escaped} of STACK.md and the project's row at line {own} of "
+                            "AGENTS.md alone")
+    f = {"code": "TBL001", "path": "STACK.md", "level": "warn", "message": "x"}
+    k = ("TBL001", "STACK.md", 1)
+    if mig.bucket_of(f, k, {}, {k: f}) != "over_cap":
+        problems.append(f"migrate.py files TBL001 under {mig.bucket_of(f, k, {}, {k: f})}")
+    return problems
+
+
+@check("the templates of OPEN, COMMITMENTS and the glossary write an entry as a card, RSK and STACK keep their rows, and none of them trips REG016, REG019, REG021 or TBL001; OPEN says the length and the days of a parking line; requirement and contribute say the parking lot merged by concept, on a line under the one it returns to that names its idea, and requirement, resolve and contribute write cards and pass an entry they touch to the card")
+def _entries_are_cards():
+    problems = []
+    flat = lambda rel: " ".join(framework_text(rel).split()).lower()
+    for rel in ("templates/OPEN.md", "templates/COMMITMENTS.md", "templates/GLOSSARY.md"):
+        text = flat(rel)
+        if "is a card" not in text or "one fact a line" not in text \
+                or "three sentences" not in text:
+            problems.append(f"{rel} does not say an entry is a card: one fact a line, the "
+                            "reasoning in at most three sentences")
+    for rel in ("templates/RSK.md", "templates/STACK.md"):
+        if "is a card" in flat(rel):
+            problems.append(f"{rel} asks for cards: its entries are rows, kept short by TBL001")
+    commitments = framework_text("templates/COMMITMENTS.md")
+    entry = commitments.split("### CMT-001", 1)[1].split("\n\n**", 1)[0]
+    if "|" in entry:
+        problems.append("templates/COMMITMENTS.md still writes CMT-001 as a table")
+    open_text = flat("templates/OPEN.md")
+    for word in ("600 characters", "60 days", "reg019", "reg020", "reg021"):
+        if word not in open_text:
+            problems.append(f"templates/OPEN.md does not say {word}")
+    if "three months" in open_text:
+        problems.append("templates/OPEN.md still gives a parking line three months")
+    with tempfile.TemporaryDirectory() as tmp:
+        for name in ("OPEN.md", "COMMITMENTS.md", "GLOSSARY.md", "RSK.md", "STACK.md"):
+            shutil.copy(ROOT / "templates" / name, Path(tmp) / name)
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", tmp, "--json"],
+                           capture_output=True, text=True)
+        try:
+            found = sorted({(f["code"], f["path"]) for f in json.loads(r.stdout)["findings"]
+                            if f["code"] in ("REG016", "REG019", "REG020", "REG021", "TBL001")})
+        except (ValueError, KeyError):
+            found = [("no JSON", r.stderr[-200:])]
+        if found:
+            problems.append(f"the templates, validated as a project: {found}")
+    # The line an idea comes back on names it: a merge that puts another line between the two
+    # -- `sync` keeps both sides' lines, one side first -- leaves it saying its idea.
+    for rel in ("templates/OPEN.md", "skills/requirement/SKILL.md",
+                "skills/contribute/references/working-and-pushing.md"):
+        if "`- again, <idea>: <where from>`" not in " ".join(framework_text(rel).split()):
+            problems.append(f"{rel} does not give the line an idea comes back on its idea")
+    for skill, words in (("requirement", ("merged by concept", "is a card", "passes to the card")),
+                         ("contribute", ("merged by concept", "is a card", "passes to the card")),
+                         ("resolve", ("is a card", "passes to the card", "REG021"))):
+        text = " ".join(skill_whole(skill).split())
+        for word in words:
+            if word not in text:
+                problems.append(f"skills/{skill} does not say {word!r}")
+    return problems
+
+
+# --- 4.22.0, steps 1-4: the effects with their text, written by `join --effects` ---
+
+_EFFECTS_BRIEF = ("---\nschema: framework/product-brief/v1\nartifact_type: product-brief\n"
+                  "lifecycle: living\nstatus: active\nproducts: [a]\nowners: [o]\n"
+                  "created: 2026-06-01 09:00\nlast_review: 2026-06-01 09:00\n---\n\n# Brief\n\n"
+                  "<!-- section: what -->\n## What it does\n\nIt reads file Y.\n\n"
+                  "<!-- section: what-today -->\n### Today\n\nOld today.\n\n"
+                  "<!-- section: later -->\n## Later\n\nLater text.\n")
+
+
+def _effect_block(target: str, kind: str | None, text: str | None = None, when: str = "",
+                  fields: str | None = None, becomes: str = "", before: str | None = None,
+                  da: str = "DEC-900") -> str:
+    """One effect as `effetti.md` holds it: written, `Tipo` and `Testo` -- and `Prima`, a passage
+    --, or described."""
+    rows = [f"## {target}", f"- Da: {da}"]
+    if kind:
+        rows.append(f"- Tipo: {kind}")
+    if when:
+        rows.append(f"- Quando: {when}")
+    if before is not None:
+        rows += ["- Prima:", "  ```markdown", *(f"  {x}" if x else "" for x in before.split("\n")),
+                 "  ```"]
+    if text is not None:
+        rows += ["- Testo:", "  ```markdown", *(f"  {x}" if x else "" for x in text.split("\n")),
+                 "  ```"]
+    if fields is not None:
+        rows += ["- Campi:", "  ```yaml", *(f"  {x}" for x in fields.split("\n")), "  ```"]
+    if becomes:
+        rows.append(f"- Diventa vero: {becomes}")
+    return "\n".join(rows + ["- Perché: the thread", ""]) + "\n"
+
+
+@check("from 4.22.0 pinned EFF001 reads an effect's Tipo, Quando, Prima, Testo and Campi and holds each to where it is anchored, EFF004 says one described but on RSK and STACK, EFF005 one waiting in _in-attesa on a change withdrawn, a decision or a classification superseded, and _in-attesa is out of the scan; below the pin the three lines alone")
+def _effects_format_checked():
+    problems = []
+    v = _load(VALIDATE, "validate_for_effect_format")
+    since = getattr(v, "EFFECT_TEXT_SINCE", None)
+    below = _previous_version(since) if since else None
+    if not since or not below:
+        return [f"no version from which an effect carries its text ({since}), or none before ({below})"]
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        repo.write("OPEN.md", _open_register({"OD-001": "open", "OD-002": "open"}))
+        repo.write("RSK.md", _fm(
+            schema="framework/risk-register/v1", artifact_type="risk-register", lifecycle="living",
+            status="active", products="[all]", owners="[o]", created="2026-01-01 09:00",
+            last_review="2026-08-01 09:30", risks="\n  RSK-001:\n    grade: high\n  RSK-002:\n    grade: low")
+            + "# Risks\n\n<!-- section: state -->\n## State\n\n| RSK-001 | high |\n")
+        repo.write("products/a/BRIEF.md", _EFFECTS_BRIEF)
+        repo.write("products/a/changes/CHG-001.md", _fm(
+            schema="framework/change-contract/v1", artifact_type="change-contract",
+            lifecycle="immutable", status="withdrawn", id="CHG-001", products="[a]",
+            owners="[o]", created="2026-06-01", withdrawn_by="DEC-001") + "# CHG-001\n")
+        repo.write("decisions/DEC-001.md", _decision("DEC-001", "OD-900", status="superseded"))
+        repo.write("decisions/DEC-002.md", _decision("DEC-002", "OD-901", status="proposed"))
+        repo.write("products/a/cycles/ICG-001.md", _fm(
+            schema="framework/impact-classification/v1", artifact_type="impact-classification",
+            lifecycle="immutable", status="superseded", id="ICG-001", products="[a]",
+            owners="[o]", created="2026-06-01") + "# ICG-001\n")
+        repo.write("_filoni/t/effetti.md", "# Effetti\n\n" + "".join((
+            _effect_block("OPEN.md#OD-001", None, becomes="decided"),                  # EFF004
+            _effect_block("RSK.md#RSK-002", None, becomes="lower"),                    # a row: nothing
+            _effect_block("RSK.md#RSK-001", "sostituisce", "| RSK-001 | low |"),            # EFF001
+            _effect_block("OPEN.md#OD-002", "aggiunge", "### OD-002 · x"),             # EFF001
+            _effect_block("products/a/BRIEF.md#what", "sostituisce", "t", fields="a: 1"),  # EFF001
+            _effect_block("products/a/BRIEF.md", "aggiunge", "At the end."),
+            _effect_block("products/a/BRIEF.md#what-today", "toglie"),
+            _effect_block("products/a/BRIEF.md#later", "aggiunge", "x", when="domani"),  # EFF001
+            # After the gate G-E1: on `RSK`, described with no anchor or on a section, left to
+            # whoever runs the join, and a passage written; a passage that does not read.
+            _effect_block("RSK.md", None, becomes="a new risk, its row written at the join"),
+            _effect_block("RSK.md#state", None, becomes="the state of RSK-001 lowered"),
+            _effect_block("RSK.md", "aggiunge", "| RSK-002 | low |", before="| RSK-001 | high |"),
+            _effect_block("products/a/BRIEF.md", "toglie", before=""),                  # EFF001
+            _effect_block("OPEN.md#OD-001", "sostituisce", fields="status: decided",
+                          before="    status: open"),                                    # EFF001
+            _effect_block("products/a/BRIEF.md#later", "aggiunge", "x", before="Later text.",
+                          when="dopo il merge di CHG-001 e dopo l'atto su DEC-002"),     # EFF001
+            # One key twice in a file: the join settles by it.
+            _effect_block("products/a/BRIEF.md#what-today", "toglie"))))                # EFF001
+        repo.write("_in-attesa/prodotto/a/effetti.md", "# Effetti in attesa\n\n" + "".join((
+            _effect_block("products/a/BRIEF.md#later", "aggiunge", "Late.",
+                          when="dopo il merge di CHG-001"),                             # EFF005
+            _effect_block("products/a/BRIEF.md#what", "aggiunge", "Later.",
+                          when="dopo l'atto su DEC-001"),                               # EFF005
+            _effect_block("products/a/BRIEF.md#what-today", "aggiunge", "Soon.",
+                          when="dopo l'atto su DEC-002"),
+            _effect_block("products/a/BRIEF.md", "aggiunge", "Gone.",
+                          when="dopo l'atto su CHG-001"),                               # EFF005
+            _effect_block("products/a/BRIEF.md", "aggiunge", "Reclassified.", before="Later text.",
+                          when="dopo l'atto su ICG-001"))))                             # EFF005
+        # A path of `_in-attesa/` named in `AGENTS.md` and not there: the folder's files come and
+        # go with the joins, and from the pin it is not read for `AG002`.
+        repo.write("AGENTS.md", "# Agents\n\nThe platform's effects wait in "
+                                "`_in-attesa/piattaforma/effetti.md`.\n")
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        for pin in (since, below):
+            repo.write("framework.yaml", f"framework_version: {pin}\n")
+            out = repo.validate()[1] or {}
+            found = out.get("findings", [])
+            pending_named = [f for f in found if f["code"] == "AG002"
+                             and "_in-attesa/piattaforma" in f["message"]]
+            if bool(pending_named) != (pin == below):
+                problems.append(f"pinned {pin}: AG002 on a path of _in-attesa named in AGENTS.md "
+                                f"{pending_named}")
+            eff = {c: [f for f in found if f["code"] == c] for c in ("EFF001", "EFF004", "EFF005")}
+            said = {c: " ".join(f["message"] for f in fs) for c, fs in eff.items()}
+            stray = sorted({f["code"] for f in found if f["path"].startswith("_in-attesa/")
+                            and not f["code"].startswith("EFF")})
+            if pin == since:
+                if len(eff["EFF001"]) != 8 or not all(w in said["EFF001"] for w in (
+                        "row of a table", "only `sostituisce`", "`Campi`, which go on an entry",
+                        "`Quando: domani`", "an empty `Prima`", "has `Prima` and `Campi`",
+                        "has two conditions", "#what-today is said again")) \
+                        or len(eff["EFF004"]) != 1 or "OPEN.md#OD-001" not in said["EFF004"] \
+                        or len(eff["EFF005"]) != 4 or "CHG-001 is `withdrawn`" not in said["EFF005"] \
+                        or "DEC-001 is `superseded`" not in said["EFF005"] \
+                        or "ICG-001 is `superseded`" not in said["EFF005"] \
+                        or "dopo l'atto su CHG-001" not in said["EFF005"] or stray:
+                    problems.append(f"pinned {pin}: EFF001 {said['EFF001'][:700]!r}, EFF004 "
+                                    f"{said['EFF004'][:300]!r}, EFF005 {said['EFF005'][:300]!r}, "
+                                    f"on _in-attesa {stray}")
+            elif eff["EFF004"] or eff["EFF005"] \
+                    or "is not one of the three lines" not in said["EFF001"]:
+                problems.append(f"pinned {pin}, below {since}: EFF001 {said['EFF001'][:300]!r}, "
+                                f"EFF004 {len(eff['EFF004'])}, EFF005 {len(eff['EFF005'])}")
+    return problems
+
+
+@check("from 4.22.0 pinned on the join's branch join --effects writes the effects with their text, byte for byte, one commit for each thread and in the cascade of the act one waits on, stops and writes nothing on two that meet or one described, --take chooses, --drop and --drop-act take them off, --finish keeps those waiting in _in-attesa/<area>/effetti.md and again the same, the to-do lists them and says one that can no longer hold; below the pin refused")
+def _join_effects_written():
+    problems = []
+    v = _load(VALIDATE, "validate_for_effects")
+    B, E = v._branches, v._effects
+    since = getattr(v, "EFFECT_TEXT_SINCE", None)
+    below = _previous_version(since) if since else None
+    if not since or not below:
+        return [f"no version from which an effect carries its text ({since}), or none before ({below})"]
+    env = {**os.environ, **_WORK_ENV}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        # Below the pin on the join's branch: refused, naming the version, nothing written.
+        old = tmp / "below"
+        old.mkdir()
+        a0, tree0, _ = _partial_world(old, below, below)
+        head = _g(tree0, "rev-parse", "HEAD").stdout.strip()
+        rc, out = _work(a0, "join", "--who", "Owner", "--effects")
+        if rc != 2 or since not in out or _g(tree0, "rev-parse", "HEAD").stdout.strip() != head:
+            problems.append(f"join --effects below {since} on the join's branch: exit {rc}: "
+                            f"{out[-300:]!r}")
+        rc, out = _work(a0, "join", "--who", "Owner", "--take", "notes/a.md=t")
+        if rc != 2 or "`--take` goes with `--effects`" not in out:
+            problems.append(f"--take without --effects: exit {rc}, {out[-200:]!r}")
+
+        origin = tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+        seed = _Repo(tmp / "seed")
+        seed.write("framework.yaml", f"framework_version: {since}\n")
+        seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+        seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        seed.write("products/a/OPEN.md", _register({
+            "OD-001": {"status": "open", "affects": "[products/a/BRIEF.md#what]"},
+            "KI-002": {"status": "open", "affects": "[products/a/BRIEF.md#later]"},
+            "KI-003": {"status": "open", "affects": "[products/a/OPEN.md#KI-003]"}}))
+        seed.write("products/a/BRIEF.md", _EFFECTS_BRIEF)
+        # The root's register, whose union the views rewrite when an entry of a is decided.
+        seed.write("OPEN.md", _open_register({}).replace("entries:\n---", "entries: {}\n---"))
+        seed.write("products/a/changes/CHG-001.md", _fm(
+            schema="framework/change-contract/v1", artifact_type="change-contract",
+            lifecycle="immutable", status="draft", id="CHG-001", products="[a]", owners="[o]",
+            created="2026-06-01") + "# CHG-001\n")
+        # A view the effects change: the product's index lists its open entries.
+        seed.write("products/a/product.yaml",
+                   "schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+                   "lifecycle: living\nstatus: active\nproducts: [a]\nname: a\n"
+                   "one_liner: A thing.\nowners: [o]\ncreated: 2026-06-01 09:00\n"
+                   "last_review: 2026-06-01 09:00\nstage:\n  phase: F5\n  block: A\n")
+        seed.validate("--emit-index")
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        a = tmp / "projects" / "docs"
+        a.parent.mkdir()
+        subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+        for who, thread in (("Junior", "a-ki-002"), ("Owner", "a-od-001")):
+            rc, out = _work(a, "open", "--who", who, "--thread", thread)
+            if rc:
+                return problems + [f"open --thread {thread}: exit {rc}, {out[-300:]!r}"]
+        dec = None
+        for thread, entry in (("a-ki-002", "KI-002"), ("a-od-001", "OD-001")):
+            tree = a.parent / f"docs--{thread}"
+            reg = tree / "products" / "a" / "OPEN.md"
+            reg.write_text(reg.read_text().replace(f"  {entry}:\n    status: open",
+                                                   f"  {entry}:\n    status: decided"))
+            if entry == "KI-002":
+                effects = (_effect_block("products/a/BRIEF.md#later", E.ADD, "Later, by KI-002.")
+                           + _effect_block("products/a/BRIEF.md#what-today", E.REMOVE)
+                           + _effect_block("products/a/OPEN.md#KI-002", None,
+                                           becomes="the title says what was fixed"))
+            else:
+                rc, out = _work(tree, "reserve", "DEC", "--who", "Owner")
+                found = re.search(r"Reserved: (DEC-\d+)", out)
+                if not found:
+                    return problems + [f"no DEC reserved: {out[-200:]!r}"]
+                dec = found.group(1)
+                (tree / "decisions").mkdir(exist_ok=True)
+                (tree / "decisions" / f"{dec}.md").write_text(
+                    _decision(dec, "OD-001", status="proposed", products="[a]"))
+                effects = (_effect_block("products/a/BRIEF.md#what", E.REPLACE,
+                                         "It reads service X.\n\n    and keeps Y, indented",
+                                         when=f"dopo l'atto su {dec}")
+                           + _effect_block("products/a/OPEN.md#OD-001", E.REPLACE,
+                                           "### OD-001 · decided once CHG-001 lands\n\nDone.",
+                                           when="dopo il merge di CHG-001")
+                           # On the root's register, in a commit after the views were rewritten.
+                           + _effect_block("OPEN.md", E.ADD, "- parked by OD-001",
+                                           before="- first line"))
+            (tree / "_filoni" / thread).mkdir(parents=True)
+            (tree / "_filoni" / thread / "effetti.md").write_text("# Effetti\n\n" + effects)
+            _commit_all(tree, f"{entry} closed")
+            _g(tree, "push", "-q", "origin", f"work/{thread}")
+        rc, out = _work(a, "join", "--who", "Owner")
+        join = a.parent / "docs--ricongiungimento-1"
+        if rc or not join.is_dir() or "--effects" not in out:
+            return problems + [f"join (exit {rc}) did not say `--effects` among what is left: "
+                               f"{out[-600:]!r}"]
+        brief = join / "products" / "a" / "BRIEF.md"
+        # Signed before the effects are written: refused, or the next join would write them
+        # again over what was written by hand.
+        head = _g(join, "rev-parse", "HEAD").stdout.strip()
+        rc, out = _work(a, "join", "--who", "Owner", "--finish")
+        if rc != 2 or "neither written nor settled" not in out \
+                or _g(join, "rev-parse", "HEAD").stdout.strip() != head:
+            return problems + [f"--finish before --effects: exit {rc}, {out[-300:]!r}"]
+        # Two threads on anchors that meet, and one described: nothing written.
+        rc, out = _work(a, "join", "--who", "Owner", "--effects")
+        if rc != 1 or "meeting" not in out or "described" not in out \
+                or "committed by `join --corrections` before `join --effects` runs again" not in out \
+                or "It reads service X." not in out \
+                or _g(join, "rev-parse", "HEAD").stdout.strip() != head \
+                or brief.read_text() != _EFFECTS_BRIEF:
+            problems.append(f"join --effects on two that meet and one described: exit {rc}, or "
+                            f"something written: {out[-900:]!r}")
+        # The text of the one described, in its place in the thread's file, on the person's yes,
+        # committed by `--corrections`: the thread's.
+        mine = join / "_filoni" / "a-ki-002" / "effetti.md"
+        mine.write_text(mine.read_text().replace(
+            "- Diventa vero: the title says what was fixed\n",
+            "- Tipo: sostituisce\n- Testo:\n  ```\n  ### KI-002 · fixed\n\n  The title says so.\n"
+            "  ```\n- Campi:\n  ```yaml\n  status: decided  # by the thread\n  ```\n")
+            # and one more, of the join, which the product's view follows.
+            + _effect_block("products/a/OPEN.md#KI-003", E.REPLACE, fields="status: decided"))
+        rc, out = _work(a, "join", "--who", "Owner", "--corrections")
+        if rc or "corrections of thread work/a-ki-002" not in out:
+            problems.append(f"the effect rewritten in its thread's file, committed: exit {rc}, "
+                            f"{out[-300:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--effects",
+                        "--take", "products/a/BRIEF.md#what=a-od-001")
+        subjects = _g(join, "log", "--reverse", "--format=%s%x00%b%x1e", f"{head}..HEAD").stdout
+        made = [r.strip("\n").split("\x00") for r in subjects.split("\x1e") if r.strip()]
+        made = [(s, b) for s, b in made if not s.startswith(("join: the corrections",
+                                                             "join: the review's log"))]
+        want_brief = _EFFECTS_BRIEF.replace(
+            "It reads file Y.\n\n<!-- section: what-today -->\n### Today\n\nOld today.\n\n",
+            "It reads service X.\n\n    and keeps Y, indented\n\n").replace(
+            "Later text.\n", "Later text.\n\nLater, by KI-002.\n")
+        register = (join / "products" / "a" / "OPEN.md").read_text()
+        if rc or [s for s, _ in made] != ["join: the effects of work/a-ki-002",
+                                          f"join: the cascade of {dec}",
+                                          "join: the effects of work/a-od-001"] \
+                or "effect: work/a-ki-002 products/a/BRIEF.md#later" not in made[0][1] \
+                or "effect: work/a-ki-002 products/a/OPEN.md#KI-002" not in made[0][1] \
+                or "effect: work/a-od-001 products/a/BRIEF.md#what" not in made[1][1] \
+                or "effect-left: work/a-ki-002 products/a/BRIEF.md#what-today" not in made[1][1] \
+                or "effect: work/a-od-001 OPEN.md ~" not in made[2][1] \
+                or brief.read_text() != want_brief \
+                or "### KI-002 · fixed\n\nThe title says so.\n" not in register \
+                or "  KI-002:\n    status: decided  # by the thread\n" not in register \
+                or "products/a/OPEN.md#OD-001" not in out.partition("Waiting for")[2]:
+            problems.append(f"join --effects --take: exit {rc}, commits {[s for s, _ in made]}, "
+                            f"the brief {brief.read_text()!r}: {out[-900:]!r}")
+        # The views regenerated in the commit of the effects that change them, as in a merge.
+        index = join / "products" / "a" / "product.index.yaml"
+        opened = index.read_text().partition("open_decisions:")[2].partition("\n")[0]
+        if "KI-003" in opened or _g(join, "status", "--porcelain").stdout.strip() \
+                or "products/a/product.index.yaml" not in _g(
+                    join, "log", "--format=", "--name-only", "-1", "--grep",
+                    "^join: the effects of work/a-ki-002").stdout:
+            problems.append(f"the product's view after the effects: open {opened!r}, the copy "
+                            f"{_g(join, 'status', '--porcelain').stdout!r}")
+        # The root's union, rewritten by the views of the first commit, kept by the commit that
+        # wrote on the root's register after it: the views regenerated now change nothing.
+        subprocess.run([sys.executable, str(VALIDATE), "--root", str(join), "--emit-index"],
+                       capture_output=True, text=True, env=env)
+        if _g(join, "status", "--porcelain").stdout.strip() \
+                or "- first line\n- parked by OD-001\n" not in (join / "OPEN.md").read_text():
+            problems.append(f"the root's union after a later commit on its register: "
+                            f"{_g(join, 'diff').stdout[-600:]!r}")
+            _g(join, "checkout", "-q", "--", ".")
+        rc, out = _work(a, "join", "--who", "Owner", "--effects")
+        if rc or "Nothing to write" not in out and "Nothing written" not in out:
+            problems.append(f"join --effects again: exit {rc}, {out[-300:]!r}")
+        # The meeting cards show what an effect writes, and a cascade `--effects` wrote is not set
+        # against the thread's own effect.
+        rc, out = _work(join, "meetings")
+        cards = "\n".join(c.read_text() for c in sorted(
+            (join / "_filoni" / "ricongiungimento-1" / "incontri").glob("incontro-*.md")))
+        if rc or "Tipo: sostituisce" not in cards or "> It reads service X." not in cards \
+                or "The cascade of" in cards:
+            problems.append(f"meetings with the effects written (exit {rc}): {cards[:900]!r}")
+        # The act taken off: its cascade, the effect with it, which then waits, and the choice
+        # with it (4.22.0, after the gate G-E1): `#what-today`, not taken in its place, meets it
+        # again, until a `--take` chooses again.
+        rc, out = _work(a, "join", "--who", "Owner", "--drop-act", dec)
+        rc2, out2 = _work(a, "join", "--who", "Owner", "--effects")
+        rc3, out3 = _work(a, "join", "--who", "Owner", "--effects",
+                          "--take", "products/a/BRIEF.md#what=a-od-001")
+        if rc or "It reads file Y." not in brief.read_text() or rc2 != 1 \
+                or "an effect of work/a-od-001 too" not in out \
+                or "- meeting:" not in out2 or "products/a/BRIEF.md#what-today" not in out2 \
+                or rc3 or "products/a/BRIEF.md#what (work/a-od-001)" not in out3 \
+                or "Old today." not in brief.read_text():
+            problems.append(f"--drop-act {dec} and --effects again: exit {rc}, {rc2}, {rc3}: "
+                            f"{out[-300:]!r} {out2[-400:]!r} {out3[-300:]!r}")
+        # A thread left out: its effects with it, the join resumed without them.
+        rc, out = _work(a, "join", "--who", "Owner", "--drop", "a-ki-002")
+        join = a.parent / "docs--ricongiungimento-2"
+        brief = join / "products" / "a" / "BRIEF.md"
+        if rc or not join.is_dir() or "Later, by KI-002." in brief.read_text() \
+                or "### KI-002 · fixed" in (join / "products/a/OPEN.md").read_text():
+            problems.append(f"join --drop a-ki-002 kept its effects (exit {rc}): {out[-500:]!r}")
+            return problems
+        # The cascade of the act taken off, picked again with a new name by the resume, is
+        # nobody's -- not the thread's whose effect it held --, as the removal that reverts it:
+        # leaving that thread out later leaves neither.
+        w = _load(WORK, "work_for_effects_owners")
+        p = w.Project(argparse.Namespace(root=a, remote="origin", main="main", retries=1, pause=0))
+        line = B.join_line(p.root, "work/ricongiungimento-2", p.base)
+        owners, removed, _ = w._join_owners(p, line, "work/ricongiungimento-2")
+        held = [line.graph[c][2].partition("\n")[0] for c in owners
+                if line.graph[c][2].startswith(f"join: the cascade of {dec}")]
+        if removed != {dec} or held:
+            problems.append(f"the resumed line: acts taken off {removed}, the cascade of {dec} "
+                            f"held by {[owners[c] for c in owners if line.graph[c][2].startswith('join: the cascade')]}")
+        # --finish keeps what waits, in the file of its area, and again the same.
+        rc, out = _work(a, "join", "--who", "Owner", "--finish")
+        kept = join / "_in-attesa" / "prodotto" / "a" / "effetti.md"
+        first = kept.read_text() if kept.is_file() else ""
+        if rc or (join / "_filoni").exists() or "## products/a/BRIEF.md#what" not in first \
+                or "## products/a/OPEN.md#OD-001" not in first \
+                or "  ### OD-001 · decided once CHG-001 lands" not in first \
+                or E.read(first)[1] or "products/a/BRIEF.md#later" in first:
+            problems.append(f"--finish did not keep what waits (exit {rc}): {first!r} "
+                            f"{out[-500:]!r}")
+        # Beside the `sostituisce` on `#what`, what the anchor held as its thread read it.
+        what = [x for x in E.read(first)[0] if x.target == "products/a/BRIEF.md#what"]
+        if not what or not what[0].seen_as or what[0].seen_as != E.fingerprint(_EFFECTS_BRIEF, what[0]):
+            problems.append(f"--finish did not keep what `#what` held as its thread read it: {first!r}")
+        brief.write_text(brief.read_text().replace("Later text.", "Later text, corrected."))
+        _work(a, "join", "--who", "Owner", "--corrections")
+        rc, out = _work(a, "join", "--who", "Owner", "--finish")
+        if rc or (kept.read_text() if kept.is_file() else "") != first:
+            problems.append(f"--finish again, after a correction, kept something else (exit {rc}): "
+                            f"{out[-400:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--merge")
+        _g(a, "fetch", "-q", "origin")
+        shown = _g(a, "show", f"origin/main:_in-attesa/prodotto/a/effetti.md", ok=False).stdout
+        if rc or shown != first:
+            problems.append(f"--merge did not land what waits (exit {rc}): {out[-400:]!r}")
+        # The area of the file, by the table of the pin.
+        side = B.Side(files=frozenset({"_in-attesa/prodotto/a/effetti.md"}), arts=(),
+                      read=lambda rel: None)
+        for table, want in ((B.TABLE_PENDING, {B.AREA_PRODUCT + "a"}), (B.TABLE_CONFIG, {B.AREA_ROOT})):
+            got = set(B.path_areas("_in-attesa/prodotto/a/effetti.md", side, config=table))
+            if got != want:
+                problems.append(f"the area of _in-attesa/prodotto/a/, table {table}: {sorted(got)}")
+        if B.pending_folder(B.AREA_PRODUCT + "a") != "_in-attesa/prodotto/a" \
+                or B.pending_area("_in-attesa/radice/effetti.md") != B.AREA_ROOT:
+            problems.append("pending_folder and pending_area do not read each other back")
+        # The to-do lists them under their document; a change withdrawn, one can no longer hold.
+        _g(a, "checkout", "-q", "main")
+        _g(a, "merge", "-q", "--ff-only", "origin/main")
+        todo = lambda: subprocess.run([sys.executable, str(TODO), "--root", str(a), "--json"],
+                                      capture_output=True, text=True, env=env).stdout
+        got = json.loads(todo() or "{}")
+        waiting = got.get("effects", {}).get("products/a/BRIEF.md", [])
+        if not any(f"{E.WAITING}, until dopo l'atto su {dec}" in x for x in waiting) \
+                or got.get("dead_effects"):
+            problems.append(f"the to-do on what waits: {got.get('effects')}, "
+                            f"{got.get('dead_effects')}")
+        chg = a / "products" / "a" / "changes" / "CHG-001.md"
+        chg.write_text(chg.read_text().replace("status: draft", "status: withdrawn"))
+        _commit_all(a, "CHG-001 withdrawn")
+        _g(a, "push", "-q", "origin", "main")
+        got = json.loads(todo() or "{}")
+        if [d.get("target") for d in got.get("dead_effects", [])] != ["products/a/OPEN.md#OD-001"]:
+            problems.append(f"the to-do on one that can no longer hold: {got.get('dead_effects')}")
+        r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(a), "--json",
+                            "--stale-days", "36500"], capture_output=True, text=True, env=env)
+        try:
+            found = json.loads(r.stdout).get("findings", [])
+        except ValueError:
+            found = []
+        codes = {(f["code"], f["path"]) for f in found if f["code"].startswith("EFF")}
+        if codes != {("EFF005", "_in-attesa/prodotto/a/effetti.md")}:
+            problems.append(f"the validator on what waits: {sorted(codes)}")
+        # A join after, what `#what` holds changed on the main line since its thread read it, and
+        # the act it waits for accepted at the join once `--effects` ran: `--finish` refuses to
+        # keep it, it would land a join after its act; `--effects` stops on it, `behind`, by its
+        # `Visto`; a correction of `_in-attesa/` at the join, read from the join's line (4.22.0,
+        # after the gate G-E1), settles it, written in the act's cascade.
+        on_main = a / "products" / "a" / "BRIEF.md"
+        on_main.write_text(on_main.read_text().replace("It reads file Y.", "It reads file Y, and Z."))
+        _commit_all(a, "what `#what` holds, changed")
+        _g(a, "push", "-q", "origin", "main")
+        rc, out = _work(a, "join", "--who", "Owner", "--no-threads")
+        later = max(a.parent.glob("docs--ricongiungimento-*"), key=lambda x: int(x.name.rsplit("-", 1)[1]))
+        rc2, out2 = _work(a, "join", "--who", "Owner", "--effects")
+        record = later / "decisions" / f"{dec}.md"
+        record.write_text(record.read_text().replace("status: proposed", "status: accepted"))
+        _commit_all(later, f"{dec} accepted")
+        rc3, out3 = _work(a, "join", "--who", "Owner", "--finish")
+        rc4, out4 = _work(a, "join", "--who", "Owner", "--effects")
+        pending = later / "_in-attesa" / "prodotto" / "a" / "effetti.md"
+        pending.write_text(pending.read_text().replace("It reads service X.", "It reads service X, and Z."))
+        _work(a, "join", "--who", "Owner", "--corrections")
+        rc5, out5 = _work(a, "join", "--who", "Owner", "--effects")
+        cascade = _g(later, "log", "-1", "--format=%s", "--grep", f"^join: the cascade of {dec}").stdout
+        rc6, out6 = _work(a, "join", "--who", "Owner", "--finish")
+        kept = pending.read_text() if pending.is_file() else ""
+        if rc or rc2 or "products/a/BRIEF.md#what (in-attesa)" not in out2 \
+                or not re.search(r"can no longer hold \(`EFF005`\): take each off, or rewrite it, in "
+                                 r"its file, on the person's yes, committed by `join( --join \d+)? "
+                                 r"--corrections` -- products/a/OPEN.md#OD-001", out2) \
+                or rc3 != 2 or "neither written nor settled" not in out3 \
+                or "products/a/BRIEF.md#what (in-attesa)" not in out3 \
+                or not re.search(r"in `_in-attesa/`, by `join( --join \d+)? --corrections`", out3) \
+                or rc4 != 1 or f"- {E.BEHIND}: products/a/BRIEF.md#what" not in out4 \
+                or "while it waited (`Visto`)" not in out4 \
+                or rc5 or not cascade.startswith(f"join: the cascade of {dec}") \
+                or "It reads service X, and Z." not in (later / "products/a/BRIEF.md").read_text() \
+                or rc6 or "## products/a/BRIEF.md" in kept or "## products/a/OPEN.md#OD-001" not in kept:
+            problems.append(f"a join after, what waits behind and corrected there: exit {rc}, {rc2}, "
+                            f"{rc3}, {rc4}, {rc5}, {rc6}: {out2[-300:]!r} {out3[-400:]!r} "
+                            f"{out4[-300:]!r} {out5[-300:]!r} {out6[-300:]!r} {kept!r}")
+        # Corrected after `--finish` wrote it, read so: what can no longer hold, taken off at the
+        # join (`EFF005`), stays off at the next `--finish`.
+        pending.write_text(kept[:kept.index("## products/a/OPEN.md#OD-001")].rstrip("\n") + "\n")
+        _work(a, "join", "--who", "Owner", "--corrections")
+        rc7, out7 = _work(a, "join", "--who", "Owner", "--finish")
+        now = pending.read_text() if pending.is_file() else ""
+        if rc7 or "OD-001" in now:
+            problems.append(f"`_in-attesa/` corrected after --finish: exit {rc7}, {now!r}: "
+                            f"{out7[-400:]!r}")
+        # Written at the join and kept again, a waiting `sostituisce` takes its `Visto` from the
+        # join's copy, in place of the one it had.
+        pending.parent.mkdir(parents=True, exist_ok=True)
+        pending.write_text("# Effetti in attesa\n\n## products/a/BRIEF.md#later\n- Da: DEC-900\n"
+                           "- Tipo: sostituisce\n- Visto: 000000000000\n- Quando: dopo il merge di "
+                           "CHG-077\n- Testo:\n  ```markdown\n  Later, once CHG-077 lands.\n  ```\n"
+                           "- Perché: rewritten at the join\n")
+        _g(later, "add", "--", "_in-attesa/prodotto/a/effetti.md")
+        _work(a, "join", "--who", "Owner", "--corrections")
+        rc8, out8 = _work(a, "join", "--who", "Owner", "--finish")
+        again = pending.read_text() if pending.is_file() else ""
+        effs, unread = E.read(again)
+        if rc8 or unread or len(effs) != 1 or again.count("- Visto:") != 1 \
+                or effs[0].seen_as != E.fingerprint((later / "products/a/BRIEF.md").read_text(), effs[0]):
+            problems.append(f"a waiting `sostituisce` written at the join, kept again: exit {rc8}, "
+                            f"{again!r}: {out8[-400:]!r}")
+    return problems
+
+
+@check("from 4.22.0 pinned, after the gate G-E1, two effects described on one risk meet at join --effects, and once --take chooses, the one not taken is among the rows whoever runs the join writes, said not taken; once a --finish kept in _in-attesa what a branch left waiting, it is read there, kept once by the next, and a branch ready since waits for the next join")
+def _join_effects_rows_taken():
+    problems = []
+    v = _load(VALIDATE, "validate_for_rows_taken")
+    since = getattr(v, "EFFECT_TEXT_SINCE", None)
+    if not since:
+        return ["no version from which an effect carries its text"]
+    env = {**os.environ, **_WORK_ENV}
+    risks = ("  RSK-001:\n    category: technical\n    state: open\n    likelihood: M\n"
+             "    impact: H\n  RSK-002:\n    category: technical\n    state: open\n"
+             "    likelihood: H\n    impact: H\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        origin = tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True,
+                       env=env)
+        seed = _Repo(tmp / "seed")
+        seed.write("framework.yaml", f"framework_version: {since}\n")
+        seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner]\nadmins: [Owner]\n")
+        seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        seed.write("RSK.md", _risk_register(risks))
+        # Waiting from an earlier join, on the risk r1 will wait on too: `--take` leaves it.
+        held = v._branches.pending_folder(v._branches.AREA_ROOT)
+        seed.write(f"{held}/effetti.md", "# Effetti in attesa\n\n## RSK.md#RSK-002\n- Da: RSK-002\n"
+                   "- Diventa vero: closed by an earlier join\n- Perché: it waited\n\n"
+                   # And one on a risk no longer there: `absent`, rewritten at the join.
+                   "## RSK.md#RSK-404\n- Da: RSK-404\n- Diventa vero: accepted, as it was\n"
+                   "- Perché: it waited\n")
+        seed.validate("--emit-index")
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        a = tmp / "projects" / "docs"
+        a.parent.mkdir()
+        subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+        for name, said in (("r1", "likelihood L, by r1"), ("r2", "likelihood L, by r2")):
+            rc, out = _work(a, "open", "--who", "Owner", "--branch", name)
+            park = a.parent / f"docs--parcheggio-{name}"
+            if rc or not park.is_dir():
+                return problems + [f"open --branch {name} (exit {rc}): {out[-300:]}"]
+            (park / "_filoni" / f"parcheggio-{name}").mkdir(parents=True)
+            (park / "_filoni" / f"parcheggio-{name}" / "effetti.md").write_text(
+                f"# Effetti\n\n## RSK.md#RSK-001\n- Da: RSK-001\n- Diventa vero: {said}\n"
+                f"- Perché: {name} measured it\n"
+                + ("\n## RSK.md#RSK-002\n- Da: RSK-002\n- Quando: dopo il merge di CHG-009\n"
+                   "- Diventa vero: closed by r1\n- Perché: r1 waits for it\n" if name == "r1"
+                   else ""), encoding="utf-8")
+            _commit_all(park, f"the risk, as {name} sees it")
+            _g(park, "push", "-q", "origin", f"work/parcheggio-{name}")
+        rc, out = _work(a, "join", "--who", "Owner")
+        if rc:
+            return problems + [f"join of the two parking branches (exit {rc}): {out[-300:]}"]
+        rc, out = _work(a, "join", "--who", "Owner", "--effects")
+        if rc != 1 or f"- meeting:" not in out or "- absent: RSK.md#RSK-404" not in out:
+            problems.append(f"two described on one risk did not meet, or one waiting on a risk "
+                            f"gone was not absent: exit {rc}, {out[-400:]!r}")
+        # What waits is read from the join's line: rewritten there, on the person's yes, and
+        # committed by `--corrections`, it is what the join reads.
+        join = a.parent / "docs--ricongiungimento-1"
+        pending = join / held / "effetti.md"
+        pending.write_text(pending.read_text().replace("## RSK.md#RSK-404\n", "## RSK.md#acceptances\n"))
+        _work(a, "join", "--who", "Owner", "--corrections")
+        rc, out = _work(a, "join", "--who", "Owner", "--effects",
+                        "--take", "RSK.md#RSK-001=parcheggio-r1",
+                        "--take", "RSK.md#RSK-002=parcheggio-r1")
+        rows = out[out.find("Described on `RSK` or `STACK`"):]
+        if "RSK.md#RSK-002 (in-attesa): closed by an earlier join -- not taken" not in rows \
+                or "RSK.md#acceptances (in-attesa): accepted, as it was\n" not in rows:
+            problems.append(f"what waited, not taken, not among the rows: {out[-600:]!r}")
+        if rc or "RSK.md#RSK-001 (work/parcheggio-r1): likelihood L, by r1\n" not in rows \
+                or ("RSK.md#RSK-001 (work/parcheggio-r2): likelihood L, by r2 -- not taken, "
+                    "`--take` chose work/parcheggio-r1 there") not in rows:
+            problems.append(f"the row not taken, not among those to write: exit {rc}, "
+                            f"{out[-600:]!r}")
+        # Kept by `--finish`, r1's waiting effect is read in `_in-attesa/` since -- `in-attesa`, its
+        # key the one the earlier join's had, which `--take` settled before -- and the next
+        # `--finish` keeps it once; a branch ready after the first waits for the next join.
+        rc1, out1 = _work(a, "join", "--who", "Owner", "--finish")
+        rc2, out2 = _work(a, "open", "--who", "Owner", "--branch", "r3")
+        park = a.parent / "docs--parcheggio-r3"
+        (park / "_filoni" / "parcheggio-r3").mkdir(parents=True, exist_ok=True)
+        (park / "_filoni" / "parcheggio-r3" / "effetti.md").write_text(
+            "# Effetti\n\n## RSK.md#acceptances\n- Da: RSK-002\n- Quando: dopo il merge di "
+            "CHG-008\n- Diventa vero: accepted by r3\n- Perché: r3 waits for it\n", encoding="utf-8")
+        _commit_all(park, "the risk, as r3 sees it")
+        _g(park, "push", "-q", "origin", "work/parcheggio-r3")
+        rc3, out3 = _work(a, "join", "--who", "Owner")
+        rc4, out4 = _work(a, "join", "--who", "Owner", "--effects")
+        # A correction after it, so that the next `--finish` signs again and writes what waits.
+        rsk = join / "RSK.md"
+        rsk.write_text(rsk.read_text().replace("# Risks\n", "# Risks\n\nCorrected at the join.\n", 1))
+        _work(a, "join", "--who", "Owner", "--corrections")
+        rc5, out5 = _work(a, "join", "--who", "Owner", "--finish")
+        kept = "".join(f.read_text() for f in sorted((join / "_in-attesa").rglob("effetti.md")))
+        if rc1 or rc2 or rc3 != 2 or "A thread ready since waits for the next join" not in out3 \
+                or rc4 or rc5 or kept.count("closed by r1") != 1 or "accepted by r3" in kept \
+                or "closed by an earlier join" in kept:
+            problems.append(f"what waits after a --finish and a branch merged after it: exit {rc1}, "
+                            f"{rc2}, {rc3}, {rc4}, {rc5}: {kept!r} {out1[-300:]!r} {out3[-300:]!r} "
+                            f"{out5[-300:]!r}")
+    return problems
+
+
+@check("from 4.22.0 pinned, after the gate G-E1, join --effects writes passages (Prima) word for word and holds them against the other threads by the lines they hold, stops on a sostituisce on an anchor changed after its thread read it unless rewritten at the join, waits an effect with no Quando on the act its Da names that the join brings, settles passages by their Prima, regenerates the views on a front matter a passage changed, and --finish keeps what waits with its Quando written; the meeting cards set passages apart by their lines")
+def _join_effects_passages():
+    problems = []
+    v = _load(VALIDATE, "validate_for_effect_passages")
+    E = v._effects
+    since = getattr(v, "EFFECT_TEXT_SINCE", None)
+    if not since:
+        return ["no version from which an effect carries its text"]
+    env = {**os.environ, **_WORK_ENV}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        origin = tmp / "origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True, env=env)
+        seed = _Repo(tmp / "seed")
+        seed.write("framework.yaml", f"framework_version: {since}\n")
+        seed.write(".framework/work.yaml", "mode: additive\npeople: [Owner, Junior]\nadmins: [Owner]\n")
+        seed.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        seed.write("products/a/OPEN.md", _register({
+            "OD-001": {"status": "open", "affects": "[products/a/OPEN.md#OD-001]"},
+            "OD-002": {"status": "open", "affects": "[products/a/BRIEF.md#what]"},
+            "KI-003": {"status": "open", "affects": "[products/a/BRIEF.md#later]"}}))
+        seed.write("products/a/BRIEF.md", _EFFECTS_BRIEF)
+        # A decision proposed on the main line, which no thread of the join brings.
+        seed.write("decisions/DEC-050.md", _decision("DEC-050", "OD-900", status="proposed"))
+        seed.write("products/a/product.yaml",
+                   "schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+                   "lifecycle: living\nstatus: active\nproducts: [a]\nname: a\n"
+                   "one_liner: A thing.\nowners: [o]\ncreated: 2026-06-01 09:00\n"
+                   "last_review: 2026-06-01 09:00\nstage:\n  phase: F5\n  block: A\n")
+        seed.validate("--emit-index")
+        seed.commit("base", "2026-06-01T09:00:00+02:00")
+        seed.git("remote", "add", "origin", str(origin))
+        seed.git("push", "-q", "origin", "main")
+        a = tmp / "projects" / "docs"
+        a.parent.mkdir()
+        subprocess.run(["git", "clone", "-q", str(origin), str(a)], check=True, env=env)
+        for who, thread in (("Owner", "a-od-001"), ("Owner", "a-od-002"), ("Junior", "a-ki-003")):
+            rc, out = _work(a, "open", "--who", who, "--thread", thread)
+            if rc:
+                return problems + [f"open --thread {thread}: exit {rc}, {out[-300:]!r}"]
+        dec, chained = None, None
+        for thread, entry in (("a-od-001", "OD-001"), ("a-od-002", "OD-002"), ("a-ki-003", "KI-003")):
+            tree = a.parent / f"docs--{thread}"
+            reg = tree / "products" / "a" / "OPEN.md"
+            reg.write_text(reg.read_text().replace(f"  {entry}:\n    status: open",
+                                                   f"  {entry}:\n    status: decided"))
+            if thread == "a-od-001":
+                # A new entry, as passages of one document: its row after the row of the entry the
+                # thread closed, as the thread reads it, and its heading after that entry's.
+                effects = (_effect_block("products/a/OPEN.md", E.ADD,
+                                         "  OD-009:\n    status: open\n    affects: [products/a/OPEN.md#OD-009]",
+                                         before="  OD-001:\n    status: decided\n"
+                                                "    affects: [products/a/OPEN.md#OD-001]")
+                           + _effect_block("products/a/OPEN.md", E.REPLACE,
+                                           "### OD-001 · od-001 title, decided\n\nDecided at the join.\n\n"
+                                           "### OD-009 · od-009 title",
+                                           before="### OD-001 · od-001 title")
+                           # From a decision the join does not bring: no condition of its act.
+                           + _effect_block("products/a/BRIEF.md", E.REPLACE, "Today, by OD-001.",
+                                           before="Old today.", da="DEC-050"))
+            elif thread == "a-od-002":
+                rc, out = _work(tree, "reserve", "DEC", "--who", "Owner")
+                found = re.search(r"Reserved: (DEC-\d+)", out)
+                if not found:
+                    return problems + [f"no DEC reserved: {out[-200:]!r}"]
+                dec = found.group(1)
+                (tree / "decisions").mkdir(exist_ok=True)
+                (tree / "decisions" / f"{dec}.md").write_text(
+                    _decision(dec, "OD-002", status="proposed", products="[a]"))
+                # With no `Quando`: those whose `Da` names the decision the thread proposes wait for
+                # its act; one resting on the text of one of them, and in the thread's commit, stops.
+                chained = _effect_block("products/a/BRIEF.md", E.ADD, "It keeps file Y as a copy.",
+                                        before="It reads service X.")
+                effects = (_effect_block("products/a/BRIEF.md", E.REPLACE, "# Brief of a",
+                                         before="# Brief")
+                           + _effect_block("products/a/BRIEF.md", E.REPLACE, "It reads service X.",
+                                           before="It reads file Y.", da=dec)
+                           + chained
+                           + _effect_block("products/a/OPEN.md", E.REPLACE,
+                                           f"    affects: [products/a/BRIEF.md#what]\n    closed_by: {dec}",
+                                           before="    affects: [products/a/BRIEF.md#what]", da=dec)
+                           + _effect_block("products/a/OPEN.md", E.ADD, "\nTaken up at the join.",
+                                           before="### OD-002 · od-002 title"))
+            else:
+                # And a passage of a `.yaml`, the product's manifest: written as a front matter is.
+                effects = (_effect_block("products/a/BRIEF.md#later", E.REPLACE, "Later, by KI-003.")
+                           + _effect_block("products/a/product.yaml", E.REPLACE,
+                                           "one_liner: A thing, said better.",
+                                           before="one_liner: A thing."))
+            (tree / "_filoni" / thread).mkdir(parents=True)
+            (tree / "_filoni" / thread / "effetti.md").write_text("# Effetti\n\n" + effects)
+            _commit_all(tree, f"{thread} ready")
+            _g(tree, "push", "-q", "origin", f"work/{thread}")
+        # The main line changes a section after the thread that rewrites it read it.
+        brief_main = a / "products" / "a" / "BRIEF.md"
+        brief_main.write_text(brief_main.read_text().replace("Later text.", "Later text, on main."))
+        _commit_all(a, "the brief's later, on the main line")
+        _g(a, "push", "-q", "origin", "main")
+        # The to-do counts each passage on its own: four on one register, of two threads, advise
+        # no join.
+        got = json.loads(subprocess.run([sys.executable, str(TODO), "--root", str(a), "--json"],
+                                        capture_output=True, text=True, env=env).stdout or "{}")
+        if got.get("join") != "possible":
+            problems.append(f"the to-do with passages on one register: join {got.get('join')!r}, "
+                            f"by area {got.get('join_areas')}")
+        quiet = _load(TODO, "todo_for_effect_passages").compute(a, "origin", "main", forecasts=False)
+        if quiet.get("join") != "possible":
+            problems.append(f"the to-do with no forecasts, passages on one register: join "
+                            f"{quiet.get('join')!r}")
+        rc, out = _work(a, "join", "--who", "Owner")
+        join = a.parent / "docs--ricongiungimento-1"
+        if rc or not join.is_dir():
+            return problems + [f"join: exit {rc}, {out[-600:]!r}"]
+        # A passage is within its thread's forecast where the anchor that holds it is.
+        if "effect on products/a/OPEN.md, outside the forecast" in out \
+                or "effect on products/a/BRIEF.md#what-today, outside the forecast" not in out:
+            problems.append(f"join on the forecast of passages: {out[:1200]!r}")
+        if not all((join / "_filoni" / t / "effetti.md").is_file()
+                   for t in ("a-od-001", "a-od-002", "a-ki-003")):
+            return problems + [f"join did not merge the three threads: {out[:900]!r}"]
+        brief, register = join / "products" / "a" / "BRIEF.md", join / "products" / "a" / "OPEN.md"
+        head, before = _g(join, "rev-parse", "HEAD").stdout.strip(), brief.read_text()
+        rc, out = _work(a, "join", "--who", "Owner", "--effects")
+        if rc != 1 or "- behind: products/a/BRIEF.md#later, an effect of work/a-ki-003" not in out \
+                or "changed after its thread read it" not in out \
+                or "- absent: products/a/BRIEF.md, an effect of work/a-od-002" not in out \
+                or "in another commit" not in out or "- meeting" in out \
+                or _g(join, "rev-parse", "HEAD").stdout.strip() != head or brief.read_text() != before:
+            problems.append(f"join --effects on a section changed on the main line and a passage "
+                            f"resting on a later commit: exit {rc}, {out[-1200:]!r}")
+        # Its `Perché` said again at the join: still the thread's text, still held to what it read.
+        f = join / "_filoni" / "a-ki-003" / "effetti.md"
+        f.write_text(f.read_text().replace("- Perché: the thread\n", "- Perché: the thread, said again\n"))
+        _work(a, "join", "--who", "Owner", "--corrections")
+        rc, out = _work(a, "join", "--who", "Owner", "--effects")
+        if rc != 1 or "- behind: products/a/BRIEF.md#later" not in out:
+            problems.append(f"an effect whose `Perché` alone was rewritten at the join is no longer "
+                            f"held to what its thread read: exit {rc}, {out[-600:]!r}")
+        head = _g(join, "rev-parse", "HEAD").stdout.strip()
+        # Both rewritten at the join, committed by `--corrections`: read against the join's copy.
+        for thread, old, new in (("a-ki-003", "Later, by KI-003.", "Later text, on main, and by KI-003."),
+                                 ("a-od-002", chained, "")):
+            f = join / "_filoni" / thread / "effetti.md"
+            f.write_text(f.read_text().replace(old, new))
+        rc, out = _work(a, "join", "--who", "Owner", "--corrections")
+        # A view gone stale by hand: the first commit that regenerates the views puts it back.
+        view = join / "products" / "a" / "product.index.yaml"
+        view.write_text(view.read_text() + "# stale, by hand\n")
+        _commit_all(join, "a view gone stale")
+        rc, out = _work(a, "join", "--who", "Owner", "--effects")
+        log = _g(join, "log", "--reverse", "--format=%s%x00%b%x1e", f"{head}..HEAD").stdout
+        made = [r.strip("\n").split("\x00") for r in log.split("\x1e") if r.strip()]
+        made = {s: b for s, b in made if s.startswith(("join: the effects", "join: the cascade"))}
+        text = brief.read_text()
+        reg = register.read_text()
+        if rc or set(made) != {"join: the effects of work/a-od-001", "join: the effects of work/a-od-002",
+                               f"join: the cascade of {dec}", "join: the effects of work/a-ki-003"} \
+                or "effect: work/a-od-002 products/a/BRIEF.md ~" not in made.get(f"join: the cascade of {dec}", "") \
+                or "effect: work/a-od-002 products/a/OPEN.md ~" not in made.get(f"join: the cascade of {dec}", "") \
+                or made.get("join: the effects of work/a-od-001", "").count("effect: work/a-od-001 products/a/OPEN.md ~") != 2 \
+                or "effect: work/a-od-001 products/a/BRIEF.md ~" not in made.get("join: the effects of work/a-od-001", "") \
+                or "Today, by OD-001." not in text \
+                or not text.startswith(_EFFECTS_BRIEF.partition("# Brief")[0] + "# Brief of a\n") \
+                or "It reads service X.\n" not in text \
+                or "## Later\n\nLater text, on main, and by KI-003.\n" not in text \
+                or "  OD-009:\n    status: open\n    affects: [products/a/OPEN.md#OD-009]\n  OD-002:" not in reg \
+                or f"    affects: [products/a/BRIEF.md#what]\n    closed_by: {dec}\n" not in reg \
+                or "### OD-001 · od-001 title, decided\n\nDecided at the join.\n\n### OD-009 · od-009 title\n" not in reg \
+                or "### OD-002 · od-002 title\n\nTaken up at the join.\n\n### KI-003" not in reg:
+            problems.append(f"join --effects with passages: exit {rc}, commits {sorted(made)}, the "
+                            f"brief {text!r}, the register {reg[-500:]!r}: {out[-900:]!r}")
+        # A passage that changed a `.yaml` regenerates the views in its commit, the first of the
+        # effects: the stale line goes there.
+        first = [s_ for s_ in _g(join, "log", "--reverse", "--format=%s", f"{head}..HEAD").stdout.split("\n")
+                 if s_.startswith(("join: the effects", "join: the cascade"))][:1]
+        ki_commit = _g(join, "log", "-1", "--format=%H", "--grep", "^join: the effects of work/a-ki-003").stdout.strip()
+        if first != ["join: the effects of work/a-ki-003"] \
+                or "products/a/product.index.yaml" not in _g(join, "show", "--name-only", "--format=", ki_commit).stdout \
+                or "# stale, by hand" in (join / "products" / "a" / "product.index.yaml").read_text() \
+                or "one_liner: A thing, said better.\n" not in (join / "products" / "a" / "product.yaml").read_text():
+            problems.append(f"a passage on a `.yaml`: the commits {first}, the manifest "
+                            f"{(join / 'products' / 'a' / 'product.yaml').read_text()!r}")
+        # A passage that changed a front matter regenerates the views in its commit.
+        index = join / "products" / "a" / "product.index.yaml"
+        opened = index.read_text().partition("open_decisions:")[2].partition("\n")[0]
+        if "OD-009" not in opened or "products/a/product.index.yaml" not in _g(
+                join, "log", "--format=", "--name-only", "-1", "--grep",
+                "^join: the effects of work/a-od-001").stdout:
+            problems.append(f"the product's view after a passage on the front matter: open {opened!r}")
+        # Passages of two threads on lines apart: no card.
+        rc, out = _work(join, "meetings")
+        cards = "\n".join(c.read_text() for c in sorted(
+            (join / "_filoni" / "ricongiungimento-1" / "incontri").glob("incontro-*.md")))
+        if rc or "a-od-001" in cards or "a-od-002" in cards:
+            problems.append(f"meetings on passages apart (exit {rc}): {cards[:900]!r}")
+        # The act taken off: what its `Da` implied waits, and `--finish` keeps it with its `Quando`;
+        # the passages of the same thread written in its own commit stay settled.
+        rc, out = _work(a, "join", "--who", "Owner", "--drop-act", dec)
+        rc2, out2 = _work(a, "join", "--who", "Owner", "--effects")
+        if rc or rc2 or "It reads file Y." not in brief.read_text() \
+                or "# Brief of a" not in brief.read_text() \
+                or f"products/a/BRIEF.md (work/a-od-002): `dopo l'atto su {dec}`" not in out2:
+            problems.append(f"--drop-act {dec} and --effects again: exit {rc}, {rc2}: "
+                            f"{out[-300:]!r} {out2[-500:]!r}")
+        rc, out = _work(a, "join", "--who", "Owner", "--finish")
+        kept = join / "_in-attesa" / "prodotto" / "a" / "effetti.md"
+        first = kept.read_text() if kept.is_file() else ""
+        waiting, unread = E.read(first)
+        if rc or unread or [(e.path, e.when) for e in waiting] != [
+                ("products/a/BRIEF.md", f"dopo l'atto su {dec}"),
+                ("products/a/OPEN.md", f"dopo l'atto su {dec}")] \
+                or f"- Tipo: sostituisce\n- Quando: dopo l'atto su {dec}\n- Prima:" not in first:
+            problems.append(f"--finish on what the act taken off implied (exit {rc}): {first!r} "
+                            f"{out[-500:]!r}")
+    return problems
+
+# --- 4.22.0, step 9: the validator in work.py's own process ---
+
+@check("from the plugin of 4.22.0 validate.run runs the validator in the caller's process as validate.py does in its own: the same exit code and stdout byte for byte, as text, as JSON, with --emit-index and --check, with --base on a detached head named by GITHUB_HEAD_REF; --rules-version and the variables given put back after each run; a refusal and a run that breaks said on stderr with their code, never raised; and work.py runs it there")
+def _validator_in_process():
+    problems = []
+    v = _load(VALIDATE, "validate_for_run")
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        repo.write(".framework/work.yaml", "mode: additive\npeople: [Owner]\nadmins: [Owner]\n")
+        repo.write("OPEN.md", _open_register({"OD-001": "open", "OD-002": "open"}))
+        repo.write("products/a/OPEN.md", _register({
+            "OD-003": {"status": "open", "affects": "[products/a/OPEN.md#OD-003]"}}))
+        repo.write("products/a/product.yaml",
+                   "schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+                   "lifecycle: living\nstatus: active\nproducts: [a]\nname: a\n"
+                   "one_liner: A thing.\nowners: [o]\ncreated: 2026-06-01 09:00\n"
+                   "last_review: 2026-06-01 09:00\nstage:\n  phase: F5\n  block: A\n")
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        repo.git("checkout", "-q", "-b", "work/a-od-003")
+        text = (repo.path / "products/a/OPEN.md").read_text()
+        repo.write("products/a/OPEN.md", text.replace("    status: open", "    status: decided"))
+        repo.commit("OD-003 decided", "2026-06-02T09:00:00+02:00")
+        repo.git("checkout", "-q", "--detach")
+        root = str(repo.path)
+
+        def process(argv: list[str], env: dict | None = None) -> tuple[int, str, str]:
+            e = {**os.environ, **(env or {})}
+            for k, x in (env or {}).items():
+                if x is None:
+                    e.pop(k, None)
+            r = subprocess.run([sys.executable, str(VALIDATE), *argv], capture_output=True,
+                               text=True, env=e)
+            return r.returncode, r.stdout, r.stderr
+
+        def here(argv: list[str], env: dict | None = None) -> tuple[int, str, str]:
+            err = io.StringIO()
+            code, out = v.run(argv, env=env, stderr=err)
+            return code, out, err.getvalue()
+
+        below = _previous_version(v.EFFECT_TEXT_SINCE)
+        cases = [
+            (["--root", root], None),
+            (["--root", root, "--json", "--stale-days", "36500"], None),
+            (["--root", root, "--emit-index", "--json", "--check"], None),
+            (["--root", root, "--base", "main", "--json", "--stale-days", "36500"],
+             {"GITHUB_HEAD_REF": "work/a-od-003"}),
+            (["--root", root, "--json", "--rules-version", below], None),
+            (["--root", root, "--json"], {"GITHUB_HEAD_REF": None}),
+            (["--root", str(Path(tmp) / "nowhere"), "--json"], None),
+            (["--root", root, "--rules-version", "four"], None),
+        ]
+        os.environ.pop("GITHUB_HEAD_REF", None)
+        for argv, env in cases:
+            want, got = process(argv, env), here(argv, env)
+            if want[:2] != got[:2] or (want[0] and want[2].strip().splitlines()[-1:]
+                                       != got[2].strip().splitlines()[-1:]):
+                problems.append(f"validate {argv[2:]} (env {env}): the process gave exit "
+                                f"{want[0]}, {len(want[1])} characters, here exit {got[0]}, "
+                                f"{len(got[1])}: {want[2][-200:]!r} {got[2][-200:]!r}")
+            if v.RULES_VERSION is not None or "GITHUB_HEAD_REF" in os.environ:
+                problems.append(f"after validate {argv[2:]}: RULES_VERSION {v.RULES_VERSION!r}, "
+                                f"GITHUB_HEAD_REF {os.environ.get('GITHUB_HEAD_REF')!r}")
+        # The views written, here and by the process, from the same tree.
+        repo.git("checkout", "-q", "main")
+        (repo.path / "OPEN.md").write_text(_open_register({"OD-001": "open"}))
+        argv = ["--root", root, "--emit-index", "--json", "--stale-days", "36500"]
+        want = process(argv)
+        written = {p: (repo.path / p).read_text() for p in ("OPEN.md",)}
+        repo.git("checkout", "-q", "--", ".")
+        repo.git("clean", "-fdq")
+        (repo.path / "OPEN.md").write_text(_open_register({"OD-001": "open"}))
+        got = here(argv)
+        if want[:2] != got[:2] or {p: (repo.path / p).read_text() for p in written} != written:
+            problems.append(f"--emit-index here and in a process: exit {want[0]}, {got[0]}, "
+                            f"{want[1][-200:]!r} {got[1][-200:]!r}")
+        # A run that breaks: its traceback on stderr and 1, as a process exits, and the git the
+        # run kept open for the history closed, as the process's end closed it.
+        kept, close = v.check_effects, v.Repository.close
+        closed = []
+        v.check_effects = lambda *a, **k: 1 / 0
+        v.Repository.close = lambda self: (closed.append(self), close(self))
+        try:
+            code, out, err = here(["--root", root, "--json"])
+        except Exception as e:      # noqa: BLE001
+            code, out, err = None, "", f"raised: {e!r}"
+        finally:
+            v.check_effects, v.Repository.close = kept, close
+        if code != 1 or "ZeroDivisionError" not in err or out or len(closed) != 1:
+            problems.append(f"a run that breaks: exit {code}, the history closed {len(closed)} "
+                            f"times: {err[-200:]!r}")
+    # And work.py runs it in its own process: no validate.py started by it.
+    source = WORK.read_text(encoding="utf-8")
+    if "str(Path(v.__file__))" in source or source.count("_validator(") < 9:
+        problems.append("work.py still starts validate.py as a process, or runs it in fewer "
+                        f"than eight places ({source.count('_validator(') - 1})")
     return problems
 
 

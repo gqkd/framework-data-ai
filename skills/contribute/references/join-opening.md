@@ -33,7 +33,9 @@ the sandbox, and a line to paste where it stops one anyway; from 4.16.0 pinned o
 branch, or no version that reads, `join --corrections` and `join --drop-act` alone are yours too,
 run inside the sandbox in the join's worktree, since neither fetches nor pushes -- `--drop-act`
 beside `--drop` or `--from` is of those commands, the person's --: `--finish` pushes what they
-commit -- and so is `meetings` with no `--out`, which writes its cards in the join's worktree --;
+commit -- and so is `meetings` with no `--out`, which writes its cards in the join's worktree, and
+from 4.22.0 pinned on the join's branch, or no version that reads, `join --effects`, with its
+`--take`, which writes the effects there and neither fetches nor pushes (step 2) --;
 once the join is open, have the work go on in a session started in its worktree, as for a thread,
 since the views and an adoption are written there. Where the project pins a version before
 4.12.0, the acts of step 5 are written at step 2 with the texts, step 3 is skipped, and the review

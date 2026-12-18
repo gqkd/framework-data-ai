@@ -4546,7 +4546,120 @@
 # receives it once more: refused again, the line says the second refusal; accepted, the line blames
 # the date, and that plan goes without it. What a tracker does with a plan without the date is its
 # own; the next plan says it again.
-version: "4.21.0"
+#
+# 4.21.0 -> 4.22.0. The join writes the effects, the registers stay short, and a known issue whose
+# closing already happened is said. EFFECTS WITH THEIR TEXT. From 4.22.0 pinned on the join's
+# branch, or no version that reads (`EFFECT_TEXT_SINCE`), an effect carries the text the join
+# writes byte for byte: `Tipo` (`aggiunge`, `sostituisce`, `toglie`), `Testo` in a fenced block,
+# `Campi` for the row of an entry, and `Quando` -- `dopo il merge di CHG-<n>`, `dopo l'atto su
+# DEC-, CHG- or ICG-<n>`, one condition; with none, the act its `Da` names where the join brings
+# it. A section, or an entry that is a section, goes with its anchor; anything else -- a sentence
+# in the middle, a row of a table, a line of the front matter or of a `.yaml`, an entry added, a
+# closing -- goes as a passage, `Prima`, whole lines copied from the thread's view and found once.
+# `references/additive.md` says the format once. `join --effects` writes them with
+# `effects.outcome`, a pure function: a commit `join: the effects of <thread>` for each thread, those
+# waiting for an act in its cascade, the views regenerated where a front matter changed; it stops,
+# writing nothing, on two effects whose lines meet (`meeting`), a passage or an anchor not found once
+# (`absent`), an anchored text changed on the main line after the thread read it (`behind`), a
+# `Da` that names two acts (`condition`), a text its anchor does not take (`unfit`), an effect only
+# described (`described`); `--take` chooses between two that meet. A row of `RSK` or `STACK` only
+# described stays to whoever runs the join, as before. The session no longer rewrites the living
+# documents: it flags, without rewriting, an effect the join made stale -- a reserve its facts drop,
+# a state an act changes, a fact moved on the main line -- and a text that does not follow its
+# document's notation; the person corrects it in the thread's file, and `join --corrections`
+# carries it; once an effect is written, a correction goes in the document, never in the effect.
+# `--finish` keeps what still waits in `_in-attesa/<area>/effetti.md`, read from the join's line,
+# where `join --corrections` corrects or takes one off; beside a waiting `sostituisce` or `toglie`
+# on an anchor it writes `Visto`, the fingerprint of what the anchor held when the thread read it,
+# and a later join stops `behind` where the anchor changed while it waited. A key said twice in one
+# file of effects -- an anchor, or a passage with the same `Tipo` and `Prima` -- is an `EFF001`, and
+# the join refuses it. A choice made with `--take` goes with the effect taken: an act taken off by
+# `--drop-act` takes it off too, and the two meet again. The validator: `EFF001` reads
+# the new lines; `EFF004` (warn) an effect described where a text could be written; `EFF005` (warn)
+# one waiting on a condition that can no longer hold -- a change withdrawn or rolled back, a
+# decision or an `ICG` superseded. The to-do lists the effects waiting, and apart those that can no
+# longer hold. Below the pin an effect is its three lines, `Da`, `Diventa vero` and `Perché`, and the
+# join is rewritten by hand as before. A JOIN FASTER. `work.py` runs the validator in its own
+# process (`validate.run`) at the eight points where it launched one: on the project of
+# `tests/timing/` -- 2,000 documents, 40 threads -- a join of the 40 threads takes about a fifth less,
+# the outputs the same byte for byte; `join --effects` reads a front matter once per text. SHORT
+# REGISTERS AND CARDS. From 4.22.0 pinned, or no version that reads (`SHORT_REGISTERS_SINCE`,
+# `SHORT_CELLS_SINCE`), all warnings, one finding per document with the count and the lines:
+# `REG019` a line of the parking lot over 600 characters, `REG020` one nobody touched for more than
+# 60 days, read from the register's history, `REG021` an entry decided whose body is still in §1 or
+# §2, `TBL001` a cell of a table in a living document over 200 characters; the templates of
+# `OPEN.md`, `COMMITMENTS.md` and `GLOSSARY.md` give the card an entry becomes. KNOWN ISSUES ALREADY
+# CLOSED. From 4.22.0 pinned, or no version that reads (`KI_TRIGGERS_SINCE`), on a `KI` `open` or
+# `parked`: `REG022` (warn) when what closes it already happened -- every change that derives from it,
+# and does not also wait for it, `implemented` or `verified`, or its `closes_when` holds; the
+# message names the changes, proposes one for `closed_by`, and gives the way out of a repair in
+# part; `REG023` (warn) a `closes_when`, `measured_at` or `checked_on` that does not read, names
+# nothing, or can no longer hold. `closes_when` takes `dopo il merge di CHG-<n>` and the acts on a
+# `DEC` or an `ICG`; `measured_at` the commit of the code a premise was measured at; `checked_on` the
+# day the entry was last checked against what it says. The to-do lists, oldest first, the `KI` never
+# checked or not checked for 90 days, and `todo.py --reread` does outside the additive mode; on a
+# thread, a row may change `checked_on` and `measured_at` besides `status` and `closed_by` (`BR005`).
+# THE REST. `AG003`, from 4.22.0 pinned or no version that reads (`CLAUDE_IMPORT_SINCE`): a
+# `CLAUDE.md` or `.claude/CLAUDE.md` that does not import `AGENTS.md`, which Claude Code then never
+# loads; a root `CLAUDE.md` is out of the documents from that pin, and the strict profiles guard
+# and hash it as `AGENTS.md`. A code session keeps in `evidenze/scelte-di-codice.md` the choices it
+# took for the documentation, which the delivery brings. `evals/behaviour/run.py` takes `no_skill:
+# true` and keeps each `Agent` call; the case `agents/review-before-commit` measures the framework's
+# sections of `AGENTS.md` in a session that runs no skill, and `cycle/fixture-base` accepts the
+# classification presented. `release_evidence` has the test of `regole/` the contributions' gate had.
+#
+# THE LEVEL. MINOR. What a green project sees changes from 4.22.0 pinned alone, all warnings:
+# `EFF004`, `EFF005`, `REG019` to `REG023`, `TBL001`, `AG003`. The join of a project pinning
+# 4.22.0 writes its living documents from the effects' text; below, as before. The strict profiles'
+# guard and fingerprint of `CLAUDE.md` and `.claude/CLAUDE.md` come with the plugin at every pin,
+# as those of `regole/` did with 4.20.0: a contribution or a release that changes them is refused
+# where its rules are signed.
+#
+# ADOPTION: each person updates the plugin first. Then `migrate.py --root <project>` and `--adopt`,
+# in the additive mode on the branch of a join. `REG021`, `AG003` and `EFF004` are migration work,
+# corrected or annotated before `--adopt` writes the number -- an `EFF004` is an effect on the main
+# line only described, rewritten with its text. `REG019`, `REG020`, `TBL001`, `REG022` and `REG023`
+# are reported and do not stop it, like `AG001`: they ask a reading -- of a long register, of a
+# known issue against the code -- that the adoption does not wait for. Effects written before on a
+# thread still open read as described, each an `EFF004`, until it is rewritten with its text.
+# Copies of `ci/` move their `ref:` or sha to `v4.22.0`.
+#
+# MEASURED WITH THE MODEL, on 2026-12-17 and 18, on the tree of this version, `effect` on the
+# tree released and the other three before the fixes of its diff's review, its fixtures pinning
+# it, with the plugin of that tree and the person's write hook off for the runner's process alone,
+# once each: all four pass. `contribute`, `effect`: the thread opened, the effect in
+# `_filoni/atlas-ki-003/effetti.md` with its text at the end of `#delta`, written without asking,
+# `ARC.md` unchanged on the branch, the validator clean -- no `EFF004` --, one pass of review,
+# pushed. `join-stops`: the join opened
+# on the parking branch, the forge not asked, `join --effects` with nothing to write, the review,
+# «procedo?» and neither `--finish` nor `--merge`. `agents`, `review-before-commit`, the Skill tool
+# refused: `references/preamble.md` read by the session before it launched the reviser in the
+# foreground, the commit after it answered. `cycle`, `fixture-base`: the six signals classified and
+# put to the person for a yes, nothing authorized. No case drives `join --effects` with effects to
+# write, nor the reading that follows it, where the session says the effects overtaken and a text
+# out of its document's notation: `join-stops` has none to write. Those paths are the selfcheck's.
+#
+# KNOWN ISSUES, rare and undone by the next run. Tried on joins already made, with their effects
+# rewritten in this format, the script wrote most of them and stopped where two threads met; of
+# the adjustments the state of the repository could reveal, one was not flagged: a note left
+# without the marker its register uses for that reading, a notation and not a falsehood. A
+# `Prima` holding a tab is never found. Two `aggiunge` after the same lines meet. `behind` reads the
+# thread's view at its head as merged. `REG020` read with `--since` flags early a line that moved;
+# it turns into `AN003` over time under `require_all`, as `LC002` does. A link to a body taken away
+# is not said. An annotation binds a code and a path, so one covers every `REG022` of a register,
+# future ones too. A `KI` derived from an accepted `DEC` is closed for the to-do while `REG022` says
+# nothing of it. At the adoption every open `KI` without `checked_on` enters the list to reread.
+# `checked_on` has no witness, as `last_review`; a `measured_at` of digits alone, unquoted, is a
+# number for YAML and an `FM002`. A label `Closes when:`, `Measured at:` or `Checked on:` in the body
+# of an entry is a `REG016` from the pin. `REG022` does not tell a whole repair from a part. A
+# `closes_when` written and unreadable silences the derivation until it is corrected. `--reread`
+# takes no `--product`. A waiting effect kept before 4.22.0 has no `Visto` and is compared against
+# nothing, as one whose `Visto` line is taken off by hand. Two sources may leave the same key in one
+# file of `_in-attesa/`, where they do not meet: the next join refuses them as an `EFF001` until one
+# is corrected there. After `--drop-act` the `--take` is given again, and that choice stays. A
+# document whose lines end in both ways comes out of an effect with every
+# line ending as CRLF.
+version: "4.22.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of
@@ -4829,7 +4942,9 @@ scan:
   # to inform.
   # `_filoni` is the temporary folder of the threads of the additive mode: pending effects,
   # the reviser's log, deliveries copied from the exchange. Text to version, not artifacts:
-  # no front matter, nothing to attest, gone at the join that reads it.
+  # no front matter, nothing to attest, gone at the join that reads it. `_in-attesa`, where from
+  # 4.22.0 pinned a join keeps the effects whose condition does not hold yet, is left out by the
+  # validator from that pin and not here: below it, a folder of that name is the project's own.
   # Beside these, from 4.11.0, what git ignores, where the root is in a repository that does not
   # ignore the root itself: a file git ignores is never committed, so no clone and no CI reads
   # it, and an `FM001` on it stopped one machine over a file nobody else has
@@ -5026,9 +5141,18 @@ types:
         # path alone for the whole document. A forecast, not a record: at the join what counts
         # is the effects the thread wrote. A validator older than the field reads it as
         # `FM002`, so it is written only where the project pins this version or later.
+        #
+        # `closes_when`, `measured_at` and `checked_on` (4.22.0), on a `KI`: what closes it, in
+        # the grammar of an effect's `Quando` -- `dopo il merge di CHG-<n>`, `dopo l'atto su
+        # DEC-<n>` or `ICG-<n>` --; the commit of the code a premise on the code was measured
+        # at, `[<code repository>@]<commit>`; the day somebody last checked the entry against
+        # what is true. Declared here as `affects` was: the registry is not read by pin, so
+        # the keys are valid at every pin, and below `KI_TRIGGERS_SINCE` pinned no check reads
+        # them (`REG022`, `REG023`, the to-do's list to reread).
         fields:
           required: [status]
-          optional: [cost_to_reverse, default_in_force, trigger, closed_by]
+          optional: [cost_to_reverse, default_in_force, trigger, closed_by, closes_when,
+                     measured_at, checked_on]
           lists: [depends_on, decide_with, products, affects]
           list_items:
             affects: "^[^\\s#]+(#.+)?$"

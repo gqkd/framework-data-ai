@@ -59,6 +59,15 @@ in the order the run made them, each `Read` with the path of its file, each `Ski
 with its command on one line and each `Write` or `Edit` with its path, and prints them after
 everything else, numbered: a step file read after the first command or write of its step is seen
 there. A call a subagent made is marked, since the session that launched it read nothing by it.
+From 4.22.0 each `Agent` too, with the agent it launched and `[background]` where it did not wait
+for it: whether the reviser ran, and before which commit, is otherwise a guess from the reads of
+an unnamed subagent.
+
+A CASE MAY REFUSE THE SKILL TOOL, from 4.22.0. `no_skill: true`, on a case or on its file and
+inherited as `beside` is, gives the run `--disallowedTools Skill`, and the case's header says so:
+what a session that runs no skill follows comes from what Claude Code loads, `AGENTS.md`, and
+from what that sends it to read. A prompt that asks for a correction would otherwise fire
+`requirement`, whose preamble states the same rules, and the case would measure the skill.
 
 A CODE SESSION A SKILL LAUNCHES IS STOOD IN FOR, from 4.13.0. A documentation session launches
 the code session with `exchange.py code --launch`, on the person's yes, and a run has the
@@ -804,18 +813,21 @@ def probe(timeout: int, baseline: bool = False, plugin_dir: Path | None = None
 
 # The tools whose calls the runner keeps, in order: what a run read, and what could write.
 TRACED = {"Read": "file_path", "Skill": "skill", "Bash": "command", "Write": "file_path",
-          "Edit": "file_path", "NotebookEdit": "notebook_path"}
+          "Edit": "file_path", "NotebookEdit": "notebook_path", "Agent": "subagent_type"}
 
 
 def tool_call(content: dict, subagent: bool = False) -> str | None:
     """One line for a tool call of the transcript, or nothing for a tool the runner does not
     keep: the tool's name, then the path a `Read`, a `Write` or an `Edit` was given, the name of
-    a `Skill`, or the command of a `Bash`, on one line and cut at 300 characters. `subagent`
+    a `Skill`, the command of a `Bash`, or the agent an `Agent` launched, `[background]` after it
+    where it was not waited for (4.22.0), on one line and cut at 300 characters. `subagent`
     marks a call made by an agent the session launched."""
     name = content.get("name")
     if name not in TRACED:
         return None
     given = " ".join(str((content.get("input") or {}).get(TRACED[name], "")).split())
+    if name == "Agent" and (content.get("input") or {}).get("run_in_background"):
+        given += " [background]"
     if len(given) > 300:
         given = given[:300] + " [...]"
     return f"{name:<6}{'(subagent) ' if subagent else ''}{given}"
@@ -823,7 +835,7 @@ def tool_call(content: dict, subagent: bool = False) -> str | None:
 
 def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
             beside: list[str] | None = None, plugin_dir: Path | None = None,
-            scene: str | None = None
+            scene: str | None = None, no_skill: bool = False
             ) -> tuple[str, list[str], list[str], str, list[str], list[str], list[str]]:
     """Return the closing text, the skills invoked, what was written, the validator, what
     changed in git and beside the project -- for a case that names something `beside` it --
@@ -836,7 +848,8 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
     of that checkout to load in place of the plugin installed, which nothing here reads -- a run
     that loaded both is not told apart. The fixture and the validator stay those of
     the tree this runner is in. `scene` names one of `SCENES`, set in the copy before the
-    prompt, with the run's environment."""
+    prompt, with the run's environment. `no_skill`, from 4.22.0, refuses the run the Skill
+    tool."""
     beside = list(beside or [])
     tmp = Path(tempfile.mkdtemp(prefix="rel-"))
     cwd = lay_out(fixture, beside, tmp)
@@ -887,7 +900,8 @@ def run_one(fixture: Path, prompt: str, timeout: int, baseline: bool = False,
             ["claude", "-p", prompt, "--output-format", "stream-json", "--verbose",
              "--permission-mode", "acceptEdits", "--allowedTools", *ALLOWED]
             + (["--plugin-dir", str(plugin_dir)] if plugin_dir else [])
-            + (["--add-dir", str(tmp)] if beside else []),
+            + (["--add-dir", str(tmp)] if beside else [])
+            + (["--disallowedTools", "Skill"] if no_skill else []),
             cwd=cwd, env=env, stdin=subprocess.DEVNULL,
             capture_output=True, text=True, timeout=timeout)
         out = p.stdout
@@ -1005,6 +1019,7 @@ def main() -> int:
         c.setdefault("prompt", spec.get("prompt"))
         c.setdefault("beside", spec.get("beside") or [])
         c.setdefault("without_sandbox", bool(spec.get("without_sandbox")))
+        c.setdefault("no_skill", bool(spec.get("no_skill")))
     cases = [c for c in spec["cases"]
              if not args.case or c["name"].startswith(args.case)]
     if not cases:
@@ -1023,6 +1038,8 @@ def main() -> int:
               f"settings declare it: {declared}\n"
               + (f"  scene: {c['scene']}, set in the copy before the prompt\n"
                  if c.get("scene") else "")
+              + ("  the Skill tool refused (`no_skill`): the session runs no skill\n"
+                 if c["no_skill"] else "")
               + f"  because: {c['because']}\n{'=' * 78}")
         if c["without_sandbox"] and declared.startswith("on"):
             print("! NOT RUN: the settings declare the Bash sandbox on, and this case is measured "
@@ -1052,7 +1069,7 @@ def main() -> int:
         # values of before is read as before, and prints no block of them.
         text, skills, written, valid, moved, changes, *traced = run_one(
             fx, c["prompt"], args.timeout, baseline=args.baseline, beside=c["beside"],
-            plugin_dir=plugin_dir, scene=c.get("scene"))
+            plugin_dir=plugin_dir, scene=c.get("scene"), no_skill=c["no_skill"])
         if text.startswith("NOT A MEASUREMENT. The scene"):
             # Not a run that never reached a model, and nothing in git to read: no run was made.
             print("! NOT RUN: " + text[len("NOT A MEASUREMENT. "):])
@@ -1083,7 +1100,7 @@ def main() -> int:
         # a reader looks at for one thing, whether a step's file was read before its first write.
         if traced and not unusable and not timed_out:
             calls = traced[0]
-            print("tool calls, in order (Read, Skill, Bash, Write, Edit): "
+            print("tool calls, in order (Read, Skill, Agent, Bash, Write, Edit): "
                   + ("\n  " + "\n  ".join(f"{n:>3} {call}" for n, call in enumerate(calls, 1))
                      if calls else "none"))
     return 0

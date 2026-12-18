@@ -70,17 +70,23 @@ One entry per commitment. `CMT-NNN`.
 
 ### CMT-001 · Commitment title
 
-| Field | Content |
-|---|---|
-| **What was promised** | The words used, as faithfully as possible |
-| **By whom and when** | Who said it and in what context |
-| **Implicit or explicit deadline** | "by the end of the year" is a deadline too |
-| **Room for interpretation** | How binding the literal wording is |
-| **Technical translation** | What it actually takes to build |
-| **Architectural constraint that follows from it** | link to a `DEC` or an `OPEN.md` entry |
+- **What was promised:** the words used, as faithfully as possible.
+- **By whom and when:** who said it and in what context.
+- **Implicit or explicit deadline:** "by the end of the year" is a deadline too.
+- **Room for interpretation:** how binding the literal wording is, in at most three sentences.
+- **Technical translation:** what it actually takes to build.
+- **Architectural constraint that follows from it:** link to a `DEC` or an `OPEN.md` entry.
+
+**An entry is a card: one fact a line, each line with its label, and the reasoning in at most
+three sentences.** A fact that needs a paragraph is two facts, or the argument of a document of
+its own that the line names; the words of the promise are the one line kept as long as they
+were said. New entries are written so. Until 4.22.0 the template wrote these lines as the rows
+of a table, and an entry written so stays as it is until a session touches it, when it passes to
+the card -- a cell over 200 characters is a `TBL001`, from 4.22.0 pinned. Nobody rewrites the
+register for it.
 
 **Who received it, the status, the feasibility and the products are in `commitments:` above
-and are not rows here.** They were both until 3.0.0, and an empty map under a full body
+and are not lines here.** They were both until 3.0.0, and an empty map under a full body
 validated clean while `XP005`, `XP007` and `REF006` -- every check that joins a promise
 to anything -- read the map and therefore said nothing. `REG015` reports an entry present in
 one half and missing from the other. The vocabularies below describe those fields, and
@@ -161,6 +167,6 @@ makes sure it cannot: written off, and somebody's name on it.
   status has to carry that, because the difference decides whether the next step is a sprint
   or a phone call.
 - **Treating it as a sales document.** Every entry generates a technical constraint: if the
-  "architectural constraint" column is empty on every row, you have not finished reading it.
+  "architectural constraint" line is empty on every entry, you have not finished reading it.
 - **Not dating it.** A commitment made eight months ago to a prospect who never bought does
   not bind you the way one made last week to a paying customer does.

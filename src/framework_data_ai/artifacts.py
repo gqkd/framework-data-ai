@@ -230,12 +230,15 @@ RULES_FOLDER = "regole"
 def document_selected(relative: Path, scan: dict) -> bool:
     """Whether the scan reads this file as a document. `skip_root`, where the caller sets it, are
     folders left out at the root alone: `validate.load_scan` puts `regole/` there from 4.20.0
-    pinned, a name a project may well give a folder of documents further down."""
+    pinned, a name a project may well give a folder of documents further down. `skip_root_files`
+    the same for files: `CLAUDE.md` from 4.22.0 pinned, Claude Code's instruction file, which
+    `AG003` asks to import `AGENTS.md` and which has no front matter to give."""
     parts = relative.parts
     return (relative.suffix in {".md", ".yaml", ".yml"}
             and not (scan["skip_hidden"] and any(p.startswith(".") for p in parts))
             and not skipped_dir(parts[:-1], scan["skip_dirs"])
             and not (len(parts) > 1 and parts[0] in scan.get("skip_root", ()))
+            and not (len(parts) == 1 and parts[0] in scan.get("skip_root_files", ()))
             and relative.name not in scan["skip_files"])
 
 

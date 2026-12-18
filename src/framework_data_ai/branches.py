@@ -1040,6 +1040,11 @@ AREA_ROOT = "radice"
 AREA_ALL = "tutto"
 AREA_CONFIG = "configurazione"    # from 4.20.0 pinned: `.framework/` and `.github/`, as above
 AREA_CODE = "codice:"             # followed by the repository's id, `repository:product:q:app`
+# The table a reader of the areas reads, by the pin it is said, passed as `config`: 0 (or False)
+# the table of 4.16.0; 1 (or True), from 4.20.0 pinned, the configuration an area of its own; 2,
+# from 4.22.0 pinned (`validate.EFFECT_TEXT_SINCE`, `validate.area_table`), the effects a join left
+# waiting in `_in-attesa/<area>/` the area their folder names (`pending_folder`), not the root's.
+TABLE_CONFIG, TABLE_PENDING = 1, 2
 
 # The value of `products:` that says every product, including those that do not exist yet; and
 # the one that says none, an entry whose subject is the repository itself. Defined here and
@@ -1437,6 +1442,8 @@ def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True,
         for row in (held or {}).values():
             out |= _row(row, rows[1], both)
         return out
+    if parts[0] == PENDING and len(parts) > 1 and int(config) >= TABLE_PENDING:
+        return {pending_area(rel)}
     if rel in ("decisions/INDEX.md", "TRACEABILITY.md") or (parts[0] == "_filoni" and len(parts) > 1) \
             or (len(parts) == 3 and parts[0] == "products" and parts[2] == "product.index.yaml"):
         return set()
@@ -1463,6 +1470,35 @@ def _by_path(rel: str, side: Side, both: _Both, blocks: bool = True,
     if rel == "AGENTS.md" and framework_sections(side.read(rel) or ""):
         return {AREA_ROOT, AREA_ALL}
     return {AREA_ROOT}
+
+
+# THE EFFECTS A JOIN LEFT WAITING (4.22.0), one file for each area, `_in-attesa/<area>/effetti.md`,
+# the area by the name of its lock under `ricongiungimento/` -- `prodotto/<folder>`,
+# `piattaforma`, `radice` --, `tutto` for every area: no `:` in a path, which a checkout on
+# Windows cannot hold. From 4.22.0 pinned the file is of the area its folder names, so that a
+# join by area writes it within its locks and two joins side by side never write the same one;
+# a folder that names no area is everything, wider where in doubt.
+PENDING = "_in-attesa"
+
+
+def pending_folder(area: str) -> str | None:
+    """`_in-attesa/<...>` for the effects waiting on `area`, or None for an area with no folder:
+    a code repository's, or one whose lock is no name of ref."""
+    if area == AREA_ALL:
+        return f"{PENDING}/{AREA_ALL}"
+    name = lock_name(area) if not str(area).startswith(AREA_CODE) else None
+    return f"{PENDING}/{name[len(JOIN_LOCK) + 1:]}" if name and name != JOIN_LOCK else None
+
+
+def pending_area(rel: str) -> str:
+    """The area a path under `_in-attesa/` is of: `pending_folder` turned back, `tutto` for a
+    folder that names none."""
+    parts = str(rel).replace("\\", "/").split("/")
+    if len(parts) >= 3 and parts[1] == "prodotto" and parts[2] and len(parts) >= 4:
+        return lock_area(f"{LOCK_PRODUCT}{parts[2]}") or AREA_ALL
+    if len(parts) >= 3 and parts[1] in (AREA_PLATFORM, AREA_ROOT, AREA_CONFIG):
+        return parts[1]
+    return AREA_ALL
 
 
 def is_decision(rel: str) -> bool:

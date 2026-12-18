@@ -200,6 +200,10 @@ Delivery           <absolute path>/in-arrivo/CHG-NNN/, under the fixed names: ve
                    mr.md -- the text of the merge request, which the session that launched
                    you opens and whose link it writes in mr-link.txt --, evidenze/,
                    contribution-policy.json
+                   evidenze/scelte-di-codice.md: each choice you take that the
+                   documentation would have to say -- what this brief and the change leave
+                   open and the code cannot --, with why and what it costs if it is wrong;
+                   none, no file
                    documentazione.md: what the documentation should say after this change,
                    which the thread, or the parking branch of a hotfix, turns into effects,
                    or, outside the additive mode, the session that launched you writes into

@@ -130,7 +130,15 @@ reference to the `DEC`. Closing a decision is not the moment to refile it: an en
 changes register on the way out breaks every `depends_on` a reader follows to find out why
 it closed. It
 does not get deleted. An entry deleted outright takes with it the fact that the question was
-ever asked, and the next person re-derives it from scratch.
+ever asked, and the next person re-derives it from scratch. What moves is one line -- the
+date, the identifier, the `DEC` and one line on what was decided --, and the body is deleted
+from §1, since its reasoning now lives in the `DEC`: a body left whole is what keeps the
+register growing, and from 4.22.0 pinned, or no version that reads, `REG021` says it.
+
+An entry you write -- the part a decision leaves open, the halves of an entry split -- is a
+card (`templates/OPEN.md`): one fact a line with its label, the reasoning in at most three
+sentences. An entry you change without closing it -- its question narrowed, a leaning added --
+passes to the card as you rewrite it; nobody rewrites the register for its own sake.
 
 The row in `entries:` moves with it rather than going away: `status: decided` and
 `closed_by: DEC-NNN`, keeping whatever else it carried. That is what the `depends_on` of
@@ -180,7 +188,12 @@ of a mandate waits for, decided alone (`contribute`, *A decision the launch wait
 a join, accepting one proposed. The `DEC` is a new file, with the person who decides in
 `approvers`, and the entry's `status` and `closed_by` move on
 the thread's branch; the entry moving from §1 to §4 of its register and the rest of the cascade
--- `ARC`, `PBR`, `PLATFORM` -- are pending effects, which the join applies.
+-- `ARC`, `PBR`, `PLATFORM` -- are pending effects, which the join applies: from 4.22.0 pinned, or
+no version that reads, each with its text (`references/additive.md`, *The effects*), the move two
+passages -- the body taken off §1, its line added to §4 after the line before it --, and none with
+a `Quando`, since its `Da` names the `DEC` the join takes. A new entry is
+written on the branch as a card; an entry passed to the card is a pending effect on it, as every
+rewrite of the body of a register is (`references/additive.md`).
 
 ## Handing back
 
@@ -189,7 +202,8 @@ why**. An entry left open on purpose, with the reason and what would settle it, 
 outcome. A register emptied in one session usually means somebody decided things that were
 not theirs to decide.
 
-Close by running the validator. If `REG002` fires, an entry you closed did not move to §4.
+Close by running the validator. If `REG002` fires, an entry you closed did not move to §4;
+if `REG021` fires, its body is still in §1 or §2.
 
 **Then the two closing blocks the preamble describes, and they go last:** what changed in
 plain words, one line per file, and what to do next with what each option buys and costs. The

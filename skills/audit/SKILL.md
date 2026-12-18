@@ -95,7 +95,8 @@ and wait, when supplying the value means knowing something the repository does n
 
 Read `references/fix-or-propose.md`, beside this file, before the first write of this step. It
 holds the three repairs that pass the test and what is proposed for `FM001`, `FM002`, `FM004`,
-`REF001`, `REF002`, `REG002` and anything at all on an `immutable`.
+`REF001`, `REF002`, `REG002`, `REG022` and anything at all on an `immutable`; `todo.py --reread`
+lists the known issues to read again (`references/running-it.md`).
 
 ## What you must never do
 

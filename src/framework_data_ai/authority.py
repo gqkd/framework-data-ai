@@ -21,7 +21,7 @@ from .artifacts import (Artifact, RULES_FOLDER, as_list, document_selected, load
                         locate_sections, split_front_matter)
 from .artifacts import unique_pairs as _unique_pairs
 from .branches import DOUBLED, merge_policy, product_folders, product_policy, repository_product
-from .git_snapshot import GitSnapshot, ancestor, commit, relative, MAX_TOTAL, git
+from .git_snapshot import GitSnapshot, ancestor, commit, relative, MAX_FILE, MAX_TOTAL, git
 from .memory.models import FRAMEWORK, canonical, digest, validate, _read_contract
 from .memory.operational_io import read_json
 from .references import ReferenceIndex, canonical_repo
@@ -222,6 +222,29 @@ def project_rules(snapshot):
     return {path: snapshot.read(path) for path in sorted(snapshot.entries) if path.startswith(prefix)}
 
 
+# Claude Code's instruction files a project commits (4.22.0): Claude Code reads them, and
+# `AGENTS.md` only through them (`AG003`), so they are rules as `AGENTS.md` is. Out of the scan,
+# as `CLAUDE.md` at the root is from 4.22.0 and `.claude/` always was, they would be out of every
+# guard: a change to one on the approved branch stops a gate, and the receipt hashes them.
+CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
+
+
+def claude_files(snapshot):
+    """Path to (mode, bytes) of each of `CLAUDE_FILES` the snapshot has, in order: a link -- to
+    `AGENTS.md`, say -- is its target's path, read as git stores it, and counts as a file does."""
+    found = {}
+    for path in CLAUDE_FILES:
+        entry = snapshot.entries.get(path)
+        if entry:
+            found[path] = (entry[0], git(snapshot.root, "cat-file", "blob", entry[2], limit=MAX_FILE))
+    return found
+
+
+def claude_hash(files):
+    """One hash for the files of `claude_files`, each with its path and mode."""
+    return digest(canonical([[path, mode, digest(data)] for path, (mode, data) in files.items()]))
+
+
 def rules_hash(files):
     """One hash for the files of `project_rules`, each with its path: a file renamed or moved
     changes it as a byte changed does."""
@@ -271,9 +294,10 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
             raise MemoryInputError("document repository differs from the approved policy")
         project = mapping(before.read("framework.yaml"))
         moved = project_rules(before)
+        claude = claude_files(before)
         if (project != mapping(tip.read("framework.yaml"))
                 or before.read("AGENTS.md") != tip.read("AGENTS.md")
-                or moved != project_rules(tip)):
+                or moved != project_rules(tip) or claude != claude_files(tip)):
             raise MemoryInputError("selected rules have changed on the approved branch")
         registry, rules = runtime(project, control["framework_commit"], framework_root)
         pin = rules.revision
@@ -285,6 +309,8 @@ def evaluate(control, text, api, *, framework_root=FRAMEWORK):
         rule_hashes["AGENTS.md"] = digest(before.read("AGENTS.md"))
         if moved:
             rule_hashes[RULES_FOLDER + "/"] = rules_hash(moved)
+        if claude:
+            rule_hashes["CLAUDE.md"] = claude_hash(claude)
         base_arts, base_blocked = artifacts(before, project, policy, registry)
         head_arts, head_blocked = artifacts(after, project, policy, registry)
         tip_arts, _ = artifacts(tip, project, policy, registry)

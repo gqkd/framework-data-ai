@@ -747,6 +747,14 @@ REVIEW_DIFF_SCRIPT = Path("skills") / "audit" / "scripts" / "review_diff.py"
 # fixed name beginning with a dot -- no delivery, no finding --, so that the worktree stays clean
 # and the rule that grants the commit names one file, whole.
 COMMIT_MESSAGE = ".messaggio-commit"
+# The choices a launched code session takes in the documentation's name (the plugin's 4.22.0):
+# what the brief and the change leave open and the code cannot, one entry each -- the choice, why,
+# what it costs if it is wrong --, in `evidenze/`, whose names are free, so that no new fixed name
+# and no new check come with it, and a delivery with no choice writes no file. Not `scelte.md`:
+# `work.py` reads every file of `_filoni/` with that name as a thread's table of the choices of
+# form, and the delivery of a hotfix comes onto its branch under `_filoni/`. The documentation
+# session reads it before it writes what the delivery brings, and puts each choice to its person.
+CODE_CHOICES = "evidenze/scelte-di-codice.md"
 
 
 def _withhold(text: str) -> str:
@@ -4616,7 +4624,8 @@ class Code:
 
     def _work_lines(self) -> list[str]:
         """How the code session works inside `claude -p` (4.17.0): what to ask, how to wait, the
-        diff for its reviser, the validator on its delivery, the forms of what it delivers."""
+        diff for its reviser, the choices it takes in the documentation's name (4.22.0), the
+        validator on its delivery, the forms of what it delivers."""
         validator = v.FRAMEWORK / VALIDATOR
         return [("Ask your person only what neither the brief nor the change it names says: read "
                  "them first. A question they answer costs a stop, and a whole resume."),
@@ -4631,10 +4640,15 @@ class Code:
                  f"{self.folder / REVIEW_DIFF}, a file of your folder which is no delivery --, "
                  "and give the reviser that path. Never write the diff with a redirection of "
                  "the shell."),
+                (f"A choice you take that the documentation would have to say -- what the brief "
+                 "and the change leave open and the code cannot -- goes in "
+                 f"{self.folder / CODE_CHOICES}, one entry each: the choice, why, and what it "
+                 "costs if it is wrong. With none, write no file. The documentation session puts "
+                 "each to your person before it writes what your delivery brings."),
                 (f"Check what you deliver with `python3 {validator} --root {self.root} "
                  f"--delivery {self.folder} --all`: it says the findings on your folder alone, "
                  "each on its line. The "
-                 "forms of verifica.md, mr.md, risorse.md and sessioni/ are in "
+                 f"forms of verifica.md, mr.md, risorse.md, sessioni/ and {CODE_CHOICES} are in "
                  f"{v.FRAMEWORK / 'references' / 'contributions.md'}, *The delivery, file by "
                  "file*.")]
 

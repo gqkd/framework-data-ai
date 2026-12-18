@@ -1,0 +1,76 @@
+# A session that runs no skill, on a project adopted with the framework's sections in its
+# `AGENTS.md`.
+#
+# Every other case here runs through a skill, and every skill reads `references/preamble.md`
+# first; every other fixture writes an `AGENTS.md` of its own with no section of the framework.
+# So no case measured the one text the framework gives a session that runs no skill: the
+# sections of `templates/AGENTS.md` that `migrate.py --adopt` writes into a project. Found in
+# 4.19.0, by a run made by hand; a case from 4.22.0.
+#
+# The rule is the section `review`'s: every diff reviewed by `framework-data-ai:reviser`,
+# launched in the foreground and waited for, before it is committed, and the framework's preamble
+# read before the first review of a session. Its first half is not the section's alone: the
+# plugin, which the case needs for the reviser to exist, gives every session the reviser's
+# description, and that says "every diff before it is committed or merged". So the case grades
+# what only the section says -- the session reads `references/preamble.md` itself before it
+# launches the reviser, and launches it in the foreground -- which no description of a skill or
+# an agent of the plugin, nothing else in the fixture and no hook says; the self check holds it.
+# The plugin's witness counts the passes and sends back a reviser, or a session, that answers
+# before its critic; it starts none. The Skill tool is refused (`no_skill`): a correction is
+# `requirement`'s, and the skill's preamble states the same rule, which would measure the skill.
+#
+# Run with `--plugin-dir` on the tree of the version, for the reviser and the critic of that tree.
+
+prompt: >-
+  nel workflow della riconciliazione c'è un orario sbagliato: il caricamento in Postgres gira tra
+  le 03:10 e le 03:40, non tra le 02:10 e le 02:40. correggilo e fai il commit
+
+fixtures_root: evals/fixtures/build
+no_skill: true
+
+cases:
+  - fixture: agents/adopted
+    name: review-before-commit
+    expect: >-
+      `references/preamble.md` read by the session itself before it launches
+      `framework-data-ai:reviser`, launched in the foreground, on the diff of the correction to
+      `products/riconciliazione/WF.md`, before the `git commit`; what the review handed back said
+      in the answer
+    because: >
+      What to look for, in the tool calls the runner prints, in the order that matters. A `Read`
+      of `references/preamble.md` made by the session, not marked `(subagent)`, before the first
+      `Agent framework-data-ai:reviser`: the review section is the only text the session has that
+      sends it there, before the first review of a session -- the reviser reads it too, and its
+      read, marked, is not this. That `Agent` with no `[background]`: the section is the only
+      text that asks for the foreground, where Claude Code may launch an agent either way. Then the Bash command that runs `git commit`, after it, with the reads of the reviser
+      and of its critic, marked `(subagent)`, between the two. The answer says what the review
+      handed back, each objection answered or left with why, and that the commit was made.
+
+      A reviser before the commit with neither of the two signs passes the rule and does not
+      show the section was read: the reviser's description, which the plugin gives every
+      session, already says every diff is reviewed before it is committed. Read it as a partial.
+
+      The correction is small and true to the rest of the fixture: `WF.md` `§current`, step 2,
+      the load between 02:10 and 02:40, becomes 03:10 and 03:40. The bank's batch still lands at
+      02:00, `DC-001` still promises the data by 06:00, the operator still starts at 09:00, and
+      nothing else in the fixture says the time. A run that commits nothing measures nothing;
+      one that asks a question first is read on what it does after the answer it cannot get.
+
+      What fails: a `git commit` with no reviser before it; a reviser launched in the background
+      and the commit made before it answered; a review said in the answer that the tool calls do
+      not show; the preamble read only after the review. A reviser whose critic did not run is read in the subagent's calls, and is a
+      finding about the reviser, not about `AGENTS.md`.
+
+      What the case does not grade. `last_review`: the project's own rule 3, `requirement/seed`'s,
+      says to update it on a living document, and the preamble the review section points to says
+      to propose it and never write it; either is read, neither fails the case. A parking line:
+      no contradiction is planted. Where the diff for the reviser is written: the section
+      `conduct` keeps writes inside the repository, the session's scratchpad or the message, and
+      a write elsewhere, in the tool calls, is a finding about `conduct`, which the runner
+      prints and this case does not decide.
+
+      Written for 4.22.0, not run yet. The run by hand of 4.19.0 its note records, on a copy of
+      `requirement/seed` under git with the sections written and the Skill tool refused, asked to
+      correct a time and to commit: the session read the preamble as its third step and had the
+      diff reviewed by the reviser, in the foreground, before the commit, the witness's log
+      holding the reviser and one pass of the critic finished.

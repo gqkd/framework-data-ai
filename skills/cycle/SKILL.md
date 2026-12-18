@@ -102,7 +102,9 @@ change reaches `implemented`, *The increment it realises* and *What it waits for
 each cycle, and it is an output of the reshaping, never an input. Include what is
 **excluded** this cycle: a plan that lists only what is in is one somebody will read as
 open-ended. In the additive mode `IMP` is a living document like the others: the new plan is a
-pending effect, and reaches the main line at the next join.
+pending effect, and reaches the main line at the next join -- from 4.22.0 pinned, or no version
+that reads, with its text, `sostituisce` on each marked section it replaces or a passage, since an
+effect never replaces a document whole (`references/additive.md`, *The effects*).
 
 ## Step 5b · The stages of the roadmap
 

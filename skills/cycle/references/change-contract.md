@@ -81,7 +81,9 @@ the brief is written again in that session, naming the `CHG` in that worktree, b
 one pass of review, as the lightning join's, and kept for its first call. When the code session
 delivers, open its merge request on the person's yes, as for any launch, and bring the whole
 delivery onto the branch, in `_filoni/<slug>/consegne/<CHG>/`: `documentazione.md`, from which you
-write the effects, `verifica.md`, `evidenze/` -- which enters the history of the documentation
+write the effects -- from 4.22.0 pinned, or no version that reads, each with the text that holds
+once the code is merged and `Quando: dopo il merge di <CHG>` (`references/additive.md`, *The
+effects*) --, `verifica.md`, `evidenze/` -- which enters the history of the documentation
 with it: read its text files first, and a file that carries the value of a credential is said to
 the person, who deletes or cleans it in the exchange before it comes onto the branch, deleting
 `evidenze/` too where it is left empty, which git would not keep and `integrate` would find

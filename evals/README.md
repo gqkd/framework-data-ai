@@ -349,16 +349,17 @@ fires, one skill at a time, against the repositories in `fixtures/`:
 ```bash
 python evals/fixtures/make.py          # build the repositories first
 python evals/behaviour/run.py release  # or audit, cycle, requirement, resolve, start, digest,
-                                       # contribute
+                                       # contribute; agents, a session with no skill
 ```
 
-Seven of them have a run, and every one of those found something; in five cases the defect was in
+The first seven to have a run each found something; in five cases the defect was in
 this repository rather than in the skill: a gate rule that blocked on metrics the plan declares
 non-blocking, a fixture claiming a coverage it did not have, a measurement that could not reach
 the validator the skill is told to run first, a truncated transcript read as a result, and, for
 `contribute`, a case that called a line of a delivery plain when it settles an open decision and a
 fixture whose `ICG-001` called `DEC-001`, the landing zone, the warehouse choice, fixed in 4.14.0.
-`digest` has a case and no run yet.
+`digest` has a case, first run on 2026-12-16, which its `because` records; `agents`, a session
+that runs no skill, a case from 4.22.0 and no run yet.
 
 **`contribute`, written again for 4.14.0: 8 of 9 on 2026-11-15 and 16.** Its seven cases of 4.12.0
 ran on 2026-11-04 on the tree of the commit that declared that version, since the fixture pins the
@@ -441,6 +442,12 @@ passed to every run for Claude Code to load the skills, agents and hooks of that
 of the plugin installed, which the runner does not read, as in the triggering runner above, and
 the case's header names it; the fixtures and the validator stay those of the tree the runner is in,
 so a version not yet released is run from its own tree, with `--plugin-dir` on that tree.
+From 4.22.0 a case, or its file, may refuse the run the Skill tool, `no_skill: true`, which the
+header says: `agents` runs that way, on `agents/adopted`, the one fixture whose `AGENTS.md` carries
+the framework's sections, so that what a session follows comes from what Claude Code loads and not
+from a skill's preamble. And the tool calls printed last name each `Agent` with the agent it
+launched, `[background]` where it was not waited for: whether the reviser ran before a commit is
+read there.
 
 `audit` and `resolve` were re-run twice on **2026-08-18**: once against 1.1.0 and the
 register split one per product, and again after 2.0.0 replaced `deadline` with `trigger`

@@ -28,5 +28,19 @@ Three more supply a context the repository does not contain, and without them th
 that need it stay quiet: `--pr-text` and `--pr-text-file` for what a change set says it is
 doing, `--changed-files` for the paths it touches. See *The change set and its contract*.
 
+The known issues to read again, from 4.22.0 pinned, or no version that reads: the `KI` open or
+parked whose `checked_on` is missing, or older than 90 days. No finding: a proposal to the
+person, which you show beside the report.
+
+```bash
+python3 "$F/todo.py" --root <project> --reread          # --json for the same as JSON
+```
+
+`$F` is the folder of the validator. It reads the registers where the to-do reads them -- in the
+additive mode the main line, where the to-do already lists them; outside it the working tree,
+with no `.framework/work.yaml` and no repository needed. Those never checked come first, then
+the oldest check; ten shown, the rest counted. What to do with one: *Fix directly, or propose*,
+`REG022`.
+
 If `--root` is not obvious, ask. Running it against the wrong directory produces a clean
 report, and a clean report on the wrong repository is worse than an error.

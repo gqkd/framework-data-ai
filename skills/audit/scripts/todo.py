@@ -7,6 +7,7 @@
     python3 todo.py --root . --out <file>
     python3 todo.py --root . --who "Name"       # which threads to take are theirs to take
     python3 todo.py --root . --product atlas    # the named products alone, the rest counted
+    python3 todo.py --root . --reread           # the known issues to read again, alone
 
 THE THREADS ARE COMPUTED, NEVER DRAWN. Nobody -- no person, no agent -- proposes which pieces of
 work go together: a script does, from the registers, the contribution policy and the version
@@ -162,6 +163,18 @@ taken again, and one taken differently wants a new launch. A parking branch ties
 hotfix's code rests on a choice made for the incident, which its brief says and its parking
 branch writes down, and the open decision stays open.
 
+THE KNOWN ISSUES TO READ AGAIN, where the main line pins 4.22.0 or later, or no version that
+reads (`v.KI_TRIGGERS_SINCE`): the `KI` open or parked -- not one that names a `closed_by`, which
+`View` reads as closed -- whose `checked_on`, the day somebody last checked it against what is
+true, is missing, does not read, or is older than `v.KI_REREAD_DAYS` days. Those never checked
+first, by identifier, then the oldest check; ten shown, the rest counted, after `--product` has
+kept its own. A proposal to the person, and no finding: a reading that finds the entry still true
+writes today's `checked_on`, and `measured_at` where it read the code, which takes it off; one that
+finds it repaired closes it. No blame and no history: the day is in the row. `--reread` gives the
+list alone, read where the to-do reads the registers -- the main line in the additive mode, the
+working tree outside it, where it wants neither `.framework/work.yaml` nor a repository --, which is
+how `audit` shows it outside the additive mode.
+
 Read only, and no network: the main line and the remote branches as this clone has them, after
 whatever fetch was last made. Exit 0, or 2 when the repository does not allow it.
 """
@@ -175,7 +188,7 @@ import json
 import re
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -210,6 +223,9 @@ MR_LINE = re.compile(r"^[ \t]*(?:[-*][ \t]+)?Merge request:[ \t]+(https?://\S+)[
 # `git log -G`, whose regular expression is POSIX: nothing here that reads otherwise in the basic
 # and the extended syntax.
 APPROVED_LINE = "^status:.*approved"
+# The known issues to read again shown, on the page, in the summary and in the JSON; the rest are
+# counted.
+REREAD_SHOWN = 10
 
 
 def git(root: Path, *args: str, plain: bool = False) -> str:
@@ -585,55 +601,9 @@ def nodes_of(tree: Tree, policy: dict, apart: bool = False, depends: bool = Fals
     return out, sorted(drafts, key=order) + proposed
 
 
-def meet(a: set[str], b: set[str], nest: str = "both", flat=frozenset()) -> list[str]:
-    """The anchors two forecasts share: one `<path>#<anchor>`; two of one document one of which
-    is inside the other by name, `#delta` and `#delta-inc-17`; one document when either names
-    it whole; a code prefix within another in one repository; a documents prefix with a
-    document under it.
-
-    INSIDE BY NAME, SINCE 4.10.0, `<id>-<rest>` within `<id>`, and not by the headings. A name
-    does not move when a thread adds lines, and a heading's reach does: a line between a marker
-    and its heading, a second marker, a heading of the same level, and two threads on a
-    section and on one inside it would stop meeting without anybody seeing it. A name the
-    headings contradict would err both ways -- in the threads one meeting too many, at the
-    join an effect taken as within a forecast it is not within --, and `AFF001` and `EFF001`
-    hold the name to the headings, both ways, wherever an anchor is in use. Keys of a map stay flat --
-    nothing in a body says for sure which section holds one, and a key of `STACK` or of
-    `GLOSSARY` is written with hyphens --: `flat` holds the anchors that are keys
-    (`Tree.keys`).
-
-    `nest="inside"` reads the second set inside the first and not the reverse: the join asks
-    whether an effect is within what its thread forecast, and one on `#delta` is not within a
-    forecast on `#delta-inc-17`, nor one on the whole document within a forecast on a section."""
-    def doc(x: str) -> str | None:
-        return x[4:] if x.startswith("doc:") else None
-    out = []
-    for x in a:
-        for y in b:
-            if x == y:
-                out.append(x)
-            elif "#" in x and "#" in y and not x.startswith(("code:", "doc:")) \
-                    and x.split("#", 1)[0] == y.split("#", 1)[0] and x not in flat and y not in flat:
-                ax, ay = x.split("#", 1)[1], y.split("#", 1)[1]
-                if ay.startswith(ax + "-"):
-                    out.append(x)
-                elif nest == "both" and ax.startswith(ay + "-"):
-                    out.append(y)
-            elif x.startswith("code:") and y.startswith("code:"):
-                rx, _, px = x[5:].rpartition(":")
-                ry, _, py = y[5:].rpartition(":")
-                if rx == ry and (px == py or px.startswith(py + "/") or py.startswith(px + "/")):
-                    out.append(f"{rx}:{min(px, py, key=len)}")
-            elif doc(x) is not None or doc(y) is not None:
-                pre, other = (doc(x), y) if doc(x) is not None else (doc(y), x)
-                path = doc(other) if doc(other) is not None else other.split("#", 1)[0]
-                if not other.startswith("code:") and (path == pre or path.startswith(pre + "/")
-                                                     or pre.startswith(path + "/")):
-                    out.append(pre)
-            elif "#" not in x and y.split("#", 1)[0] == x or \
-                    nest == "both" and "#" not in y and x.split("#", 1)[0] == y:
-                out.append(x if "#" not in x else y)
-    return sorted(set(out))
+# Where two forecasts meet, the same anchor or one inside the other by name: one reading, in
+# `effects.meet` since 4.22.0, which `join --effects` reads too to stop on two effects that meet.
+meet = E.meet
 
 
 def placed(target: str, own: set[str], others: dict[str, set[str]], flat=frozenset()) -> tuple[bool, list[str]]:
@@ -848,7 +818,7 @@ def forecast_why(root: Path, r: dict, name: str, side, codes=None, arts_at=None)
     `v.CONFIG_AREA_SINCE`): what is under `.framework/` and `.github/` the configuration from it, but
     `work.yaml` and the root's annotations, everything below and where the to-do did not read it."""
     t = (r.get("open") or {}).get(name) or {"ref": f"refs/remotes/{r.get('remote', 'origin')}/{name}"}
-    config = bool(r.get("config_area"))
+    config = int(r.get("config_area") or 0)
     head = t["ref"]
     arts_at = arts_at or r["arts_at"]
     base = B.merge_base(root, r["base"], head)
@@ -972,13 +942,38 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
     effects: dict[str, list[str]] = {}
     per_section: dict[str, int] = {}
     waiting_effects: list[tuple[str, str]] = []
+    # From `v.EFFECT_TEXT_SINCE` pinned on the main line, the effects a join left waiting for their
+    # condition, in `_in-attesa/<area>/effetti.md`, read once from the main line and listed under
+    # their document beside the threads'; and apart, those whose condition can no longer hold
+    # (`EFF005`) -- a change withdrawn or rolled back, a decision or a classification superseded --,
+    # for whoever reads the to-do to take off or rewrite: no join writes them, and the validator's
+    # warning is read by nobody at a join.
+    dead_effects: list[dict] = []
+    if v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.EFFECT_TEXT_SINCE):
+        where = B.prefix(root)
+        states = {str(a.id): str(a.meta.get("status")) for a in main_tree.view.arts
+                  if a.type in E.ACT_TYPES and isinstance(a.id, str)}
+        for path in git(root, "ls-tree", "-r", "--name-only", "--full-tree", base, "--",
+                        f"{where}{E.PENDING}", plain=names).split("\n"):
+            if not path.endswith(f"/{E.EFFECTS}"):
+                continue
+            for eff in E.read(git(root, "show", f"{base}:{path}"))[0]:
+                effects.setdefault(eff.path, []).append(
+                    f"{eff.target} ({E.WAITING}{', until ' + eff.when if eff.when else ''})")
+                cond = eff.condition
+                state = states.get(bare(cond[1])) if cond else None
+                if E.standing(cond, state) == E.DEAD:
+                    dead_effects.append({"target": eff.target, "file": path[len(where):],
+                                         "when": eff.when, "why": f"{bare(cond[1])} is `{state}`"})
     for name, t in sorted(open_threads.items()):
         tree = trees.get(name)
         found = effects_on(root, t["ref"], names)
         for eff in found:
             effects.setdefault(eff.path, []).append(f"{eff.target} ({name})")
-            per_section[eff.target] = per_section.get(eff.target, 0) + 1
-            waiting_effects.append((eff.path, eff.target))
+            # A passage counts on its own (4.22.0, after the gate G-E1): where it is, the text
+            # says, which the to-do does not read, and four of a closing are not four on one place.
+            per_section[eff.key] = per_section.get(eff.key, 0) + 1
+            waiting_effects.append((eff.path, eff.key))
         own = int(git(root, "rev-list", "--count", "--no-merges", f"{base}..{t['ref']}").strip() or 0)
         anchored = {f"{e.path}#{e.anchor}" for e in found if e.anchor}
         ids = [i for i, _ in t["claims"]]
@@ -1158,6 +1153,9 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
             "waiting_nodes": [{"node": n, "preds": open_preds(n)} for n in waiting_nodes],
             "circles": circles, "circling": circling,
             "edges": edges, "unanchored": unanchored, "abandoned": abandoned, "effects": effects,
+            "dead_effects": dead_effects,
+            # From `v.KI_TRIGGERS_SINCE` pinned on the main line, the known issues to read again.
+            "reread": reread(main_tree, pinned if isinstance(pinned, dict) else {}),
             "hotfixes": hotfixes, "hotfix_days": hotfix_days, "link_on": link_on,
             "ready": ready, "join": join, "unread": unread, "tree": main_tree,
             "trees": trees, "work": work, "roles_on": roles_on, "delegated": delegated,
@@ -1170,8 +1168,7 @@ def compute(root: Path, remote: str, main: str, forecasts: bool = True) -> dict:
             "remote": remote, "plain": names, "arts_at": arts_at,
             # From 4.20.0 pinned on the main line, what is under `.framework/` and `.github/` is
             # the configuration in the forecasts, not everything (`v.CONFIG_AREA_SINCE`).
-            "config_area": v.rules_hold(pinned if isinstance(pinned, dict) else {},
-                                        v.CONFIG_AREA_SINCE)}
+            "config_area": v.area_table(pinned if isinstance(pinned, dict) else {})}
     if forecasts and v.rules_hold(pinned if isinstance(pinned, dict) else {}, v.AREA_LOCKS_SINCE):
         _joins_open(root, r, set(branches), after_join, waiting_effects)
     return r
@@ -1246,15 +1243,15 @@ def _joins_open(root: Path, r: dict, on_remote: set[str], after_join: list,
         unblocks[n.key] = sorted(name for name in r["ready"] if name in trees
                                  and any(trees[name].closed(x) for x in open_))
     r["after_join_by"] = unblocks
-    areas_of_effect = {path: B.path_areas(path, side, config=bool(r.get("config_area")))
+    areas_of_effect = {path: B.path_areas(path, side, config=int(r.get("config_area") or 0))
                        for path, _ in waiting_effects}
     join_areas: dict[str, dict] = {}
     for a, names in sorted(by_area.items()):
         after_a = any(set(names) & set(by) for by in unblocks.values())
         sections: dict[str, int] = {}
-        for path, target in waiting_effects:
+        for path, key in waiting_effects:          # a passage on its own, as above
             if a in areas_of_effect[path] or a == B.AREA_ALL:
-                sections[target] = sections.get(target, 0) + 1
+                sections[key] = sections.get(key, 0) + 1
         join_areas[a] = {"state": join_state(after_a, [r["open"][x]["age_days"] for x in names],
                                              sections, r["limits"]),
                          "ready": sorted(names)}
@@ -1283,7 +1280,8 @@ def narrow(r: dict, root: Path, products: list[str]) -> None:
     it claims, and one that claims nothing -- a parking branch -- is shown; those not shown are
     counted, with the products their areas name (`not_shown`). What waits, the drafts, the
     elements to anchor, the hotfixes, the known issues repaired and what waits in a circle follow
-    the same rule; the effects waiting and what a join brought by the areas of their document.
+    the same rule, and from 4.22.0 the known issues to read again, before ten are cut; the
+    effects waiting and what a join brought by the areas of their document.
     The join -- its state by area, the joins open, the threads ready, the branches abandoned --
     is the repository's, and stays whole. A folder that is no product of the main line stops it."""
     tree = r["tree"]
@@ -1341,8 +1339,12 @@ def narrow(r: dict, root: Path, products: list[str]) -> None:
     r["edges"] = [(a, b) for a, b in r.get("edges", []) if touches(of_ids([a]) | of_ids([b]))]
     r["effects"] = {path: targets for path, targets in r["effects"].items()
                     if touches(of_path(path))}
+    r["dead_effects"] = [d for d in r.get("dead_effects", [])
+                         if touches(of_path(d["target"].split("#", 1)[0]))]
     if r.get("unread"):
         r["unread"] = [u for u in r["unread"] if touches(of_path(u["path"]))]
+    if r.get("reread"):
+        r["reread"] = [x for x in r["reread"] if touches(of_ids([x["id"]]))]
     r["products"] = named
     r["not_shown"] = {
         "threads": {"count": len(hidden),
@@ -1366,6 +1368,77 @@ def repaired_by(nodes: list[Node]) -> dict[str, list[str]]:
         for k in n.repairs:
             out.setdefault(k, []).append(n.key)
     return {k: sorted(out[k], key=order) for k in sorted(out, key=order)}
+
+
+def reread(tree: Tree, project: dict, today: date | None = None) -> list[dict] | None:
+    """The known issues to read again (`THE KNOWN ISSUES TO READ AGAIN`, above), every one, in
+    their order: each with its identifier, its title, its register, the day of its `checked_on`
+    and the days since -- None, never checked or a day that does not read (`REG023`) --, and its
+    `measured_at`. None below `v.KI_TRIGGERS_SINCE` pinned. A pure function of the tree's rows:
+    no blame, no history, nothing written."""
+    if not v.rules_hold(project if isinstance(project, dict) else {}, v.KI_TRIGGERS_SINCE):
+        return None
+    today = today or datetime.now().astimezone().date()
+    out = []
+    for key, row in tree.entries.items():
+        if not key.startswith("KI-") or not v.ki_open(row):
+            continue
+        day, _ = v.checked_day(row.get("checked_on"), today)
+        days = (today - day).days if day is not None else None
+        if days is not None and days <= v.KI_REREAD_DAYS:
+            continue
+        at = row.get("measured_at")
+        out.append({"id": key, "title": tree.titles.get(key, ""),
+                    "register": tree.register.get(key, ""),
+                    "checked_on": day.isoformat() if day else None, "days": days,
+                    "measured_at": str(at) if at not in (None, "") else None})
+    return sorted(out, key=lambda x: (x["days"] is not None, -(x["days"] or 0), order(x["id"])))
+
+
+def reread_said(r: dict) -> tuple[list[dict], int]:
+    """What of the list to reread is shown, ten, and how many more."""
+    items = r.get("reread") or []
+    return items[:REREAD_SHOWN], max(len(items) - REREAD_SHOWN, 0)
+
+
+def reread_alone(root: Path, remote: str, main: str) -> dict:
+    """`--reread`: the list alone, read where the to-do reads the registers -- the main line,
+    `<remote>/<main>`, or `main` where this clone has no such branch, when it declares `mode:
+    additive`; the working tree otherwise, which wants no `.framework/work.yaml` and no
+    repository. By the pin of what it reads."""
+    registry = v.yaml.safe_load(v.REGISTRY.read_text(encoding="utf-8"))
+    inside = bool(git(root, "rev-parse", "--show-toplevel"))
+    base = next((ref for ref in (f"{remote}/{main}", main) if inside and git(
+        root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}").strip()), None)
+    project = v.load_project(root)
+    scan = v.load_scan(registry, project)
+    if base is not None and B.work_at(root, base).get("mode") == "additive":
+        tree = Tree(B.snapshot(root, base, registry, scan), registry)
+        pinned, where = v._pin.read(root, base).project, base
+    else:
+        tree = Tree(v.discover(root, scan, registry, v.Report({}), gitignore=inside), registry)
+        pinned, where = project, "the working tree"
+    return {"base": where, "reread": reread(tree, pinned if isinstance(pinned, dict) else {})}
+
+
+def reread_page(r: dict, heading: str = "##") -> list[str]:
+    """The lines of the list to reread, on the page and alone."""
+    shown, more = reread_said(r)
+    if not shown:
+        return []
+    out = [f"{heading} To reread: known issues nobody checked for {v.KI_REREAD_DAYS} days "
+           "(`checked_on`)"]
+    for x in shown:
+        out.append(f"- {x['id']}" + (f" · {x['title']}" if x["title"] else "")
+                   + f" ({x['register']}): "
+                   + ("never checked" if x["days"] is None else
+                      f"checked {x['days']} days ago, on {x['checked_on']}")
+                   + (f"; measured at {x['measured_at']}" if x["measured_at"] else ""))
+    if more:
+        out.append(f"- and {more} more")
+    out.append("Read each against what is true: still true, write today's `checked_on` -- and "
+               "`measured_at`, the commit, where you read the code --; repaired, close it.")
+    return out + [""]
 
 
 def _unread(repo, joins: dict, tree: Tree, base: str, now: datetime, out: list) -> None:
@@ -1676,6 +1749,13 @@ def markdown(r: dict) -> str:
         for path, targets in sorted(r["effects"].items()):
             out.append(f"- {path}: {len(targets)} -- {'; '.join(sorted(targets))}")
         out.append("")
+    if r.get("dead_effects"):
+        out.append("## Waiting on a condition that can no longer hold: take each off, or rewrite "
+                   "it, at a join that holds its area (`EFF005`)")
+        out += [f"- {d['target']}, in {d['file']}: `{d['when']}`, and {d['why']}"
+                for d in r["dead_effects"]]
+        out.append("")
+    out += reread_page(r)
     if r["unread"] is None:
         out += ["## Merged by a join, not reread", "- not computed: the history of the joins could "
                 "not be read here -- a shallow clone wants `git fetch --unshallow`", ""]
@@ -1751,14 +1831,27 @@ def summary(r: dict) -> str:
                      f"{', '.join(ring)}")
     for path, targets in sorted(r["effects"].items()):
         lines.append(f"- effects waiting on {path}: {len(targets)}")
+    if r.get("dead_effects"):
+        lines.append(f"- waiting on a condition that can no longer hold (`EFF005`), to take off or "
+                     f"rewrite: {', '.join(d['target'] for d in r['dead_effects'][:5])}"
+                     + (f" and {len(r['dead_effects']) - 5} more" if len(r["dead_effects"]) > 5
+                        else ""))
     if r["unread"] is None:
         lines.append("- what the joins brought and nobody read: not computed here (`todo.py` says why)")
     late = [u["path"] for u in r["unread"] or [] if u["days"] > r["limits"]["unread_days"]]
     if late:
         lines.append(f"- merged by a join and not reread for over {r['limits']['unread_days']} "
                      f"days: {', '.join(late[:5])}" + (f" and {len(late) - 5} more" if len(late) > 5 else ""))
-    lines.append("The whole to-do: python3 <framework>/skills/audit/scripts/todo.py --root <documentation>")
-    return "\n".join(lines)[:4000] + "\n"
+    last = "The whole to-do: python3 <framework>/skills/audit/scripts/todo.py --root <documentation>"
+    shown, more = reread_said(r)
+    if not shown:
+        lines.append(last)
+        return "\n".join(lines)[:4000] + "\n"
+    # The known issues to read again (4.22.0), one line, kept with the last one inside the 4,000
+    # characters: what a long to-do cuts is what comes before them.
+    again = (f"- known issues nobody checked for {v.KI_REREAD_DAYS} days, to reread: "
+             + ", ".join(x["id"] for x in shown) + (f" and {more} more" if more else ""))
+    return "\n".join(lines)[:4000 - len(again) - len(last) - 2] + f"\n{again}\n{last}\n"
 
 
 def as_json(r: dict) -> dict:
@@ -1805,12 +1898,23 @@ def as_json(r: dict) -> dict:
                          for n in r.get("hotfixes", [])],
             "repaired": r.get("repaired", {}), "repaired_held": r.get("repaired_held", {}),
             "abandoned": r["abandoned"], "effects": r["effects"],
+            # A new key (4.22.0): the effects waiting whose condition can no longer hold.
+            "dead_effects": r.get("dead_effects", []),
+            # A new key (4.22.0), from `v.KI_TRIGGERS_SINCE` pinned on the main line: the known
+            # issues to read again, ten, and how many more.
+            **({"reread": reread_json(r)} if r.get("reread") is not None else {}),
             "unread": None if r["unread"] is None else
             [{"path": u["path"], "merged": u["merged"].date().isoformat(), "days": u["days"]}
              for u in r["unread"]],
             # `--product` (4.20.0): the products named, and what of the others is not shown.
             **({"products": r["products"], "not_shown": r["not_shown"]}
                if r.get("products") else {})}
+
+
+def reread_json(r: dict) -> dict:
+    """The list to reread as JSON: its threshold, ten entries and how many more."""
+    shown, more = reread_said(r)
+    return {"days": v.KI_REREAD_DAYS, "entries": shown, "more": more}
 
 
 def lost_waits(root: Path, ref: str, declared: str, arrival: str | None = None) -> dict[str, dict]:
@@ -1894,7 +1998,8 @@ def main() -> int:
                                  description="""\
 The to-do of a project in the additive mode, computed from its main line and the threads open as
 this clone has them, offline: the threads to take, the threads open and ready, the joins open, what
-waits and why. --product narrows it to some products, --summary gives the hook's few lines.
+waits and why. --product narrows it to some products, --summary gives the hook's few lines;
+--reread the known issues to read again alone, outside the additive mode too.
 Writes: nothing in the repository; the page, or --json, on stdout or in --out.
 Then: `work.py open --thread <name>` takes a thread; `work.py join` lands those ready, where the
 join is said needed or advised; `work.py list` first, which fetches.""")
@@ -1918,8 +2023,39 @@ join is said needed or advised; `work.py list` first, which fetches.""")
                          "and the elements of the others not shown, those threads counted; the "
                          "root's and the platform's shown where their products name it; "
                          "repeated for more")
+    ap.add_argument("--reread", action="store_true",
+                    help=f"the known issues nobody checked for {v.KI_REREAD_DAYS} days alone: "
+                         "of the main line in "
+                         "the additive mode, of the working tree outside it, which wants no "
+                         "work.yaml and no repository")
     args = ap.parse_args()
     root = args.root.resolve()
+    if args.reread:
+        # Before the repository is asked for: outside the additive mode the list reads the
+        # working tree, and `audit` shows it where there is no `work.yaml`, and no git.
+        if args.product or args.summary or args.who or args.lost_waits:
+            v.refuse("--reread gives the list alone: not with --product, --summary, --who or "
+                     "--lost-waits.")
+        if not root.is_dir():
+            v.refuse(f"{root}: not a directory.")
+        r = reread_alone(root, args.remote, args.main)
+        if args.json:
+            text = json.dumps({"base": r["base"], **({"reread": reread_json(r)}
+                                                     if r["reread"] is not None else {})},
+                              indent=2, ensure_ascii=False) + "\n"
+        elif r["reread"] is None:
+            text = (f"The known issues to read again are listed from {v.KI_TRIGGERS_SINCE} "
+                    f"pinned; {r['base']} pins an earlier version.\n")
+        else:
+            page = reread_page(r, "#")
+            text = "\n".join(page) if page else (
+                f"No known issue to read again in {r['base']}: each open one was checked in the "
+                f"last {v.KI_REREAD_DAYS} days.\n")
+        if args.out:
+            args.out.write_text(text, encoding="utf-8")
+        else:
+            sys.stdout.write(text)
+        return 0
     if not root.is_dir() or not git(root, "rev-parse", "--show-toplevel"):
         v.refuse(f"{root}: not a directory inside a git repository.")
     if args.lost_waits:

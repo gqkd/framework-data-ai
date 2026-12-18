@@ -928,6 +928,11 @@ checks:
       English reported clean on the whole corpus. The bench reproduced the flaw of the thing it
       was testing.
 
+      The three keys of a known issue, `closes_when`, `measured_at` and `checked_on`, are fields
+      of the open registers' map from 4.22.0 pinned, or no version that reads, and read so here:
+      below that pin a body that writes `Closes when:` repeats nothing the project's version
+      declares, and is not said.
+
   REG017:
     level: warn
     title: a commitment or a tool written in two files of the same register
@@ -972,6 +977,110 @@ checks:
       them above it. Those readings do not change, at any version: only the finding is new. A
       warning, because nothing is wrong with what the register declares. Below 4.20.0 pinned,
       nothing is said.
+
+  REG019:
+    level: warn
+    title: a line of the parking lot over 600 characters
+    prevents: >
+      The parking lot growing into a second register nobody decides from. Its rule is one line
+      each, and nothing kept it: a line becomes a paragraph, then the argument of a question
+      that has no entry, no cost to reverse and no default -- read by every session that opens
+      the register, and seen by no check that reads `entries:`. From 4.22.0 pinned, or no
+      version that reads, a line of the parking lot over 600 characters is said: a list item
+      under the level-one heading that starts with `# §3`, with the lines that continue it,
+      measured on one line without its marker. Prose under the heading that is no item is not
+      a line. The repair is the person's: an entry in §1 or §2 when it has become a question, or
+      the line brought back to a pointer. One finding per register, with the lines, since an
+      annotation joins on the code and the path. A warning: nothing is wrong with what the
+      register declares. `migrate.py` files it apart, with `AG001`: a size brought down over
+      time, which `--adopt` does not wait for. Below 4.22.0 pinned, nothing is said.
+
+  REG020:
+    level: warn
+    title: a line of the parking lot nobody touched for more than 60 days
+    prevents: >
+      A parking lot that never empties, which the template has always called a second backlog
+      nobody reads, and nothing measured. From 4.22.0 pinned, or no version that reads, a line
+      of the parking lot -- as `REG019` reads one -- whose lines were all written more than 60
+      days ago is said: the author instant of the newest commit `git blame` gives its lines, in
+      one call per register and run on the lines of §3 alone, none where §3 holds no line, and
+      `--since` the cutoff, so that the walk reads only the commits after it and a line
+      unchanged since is given to the boundary, older than the cutoff -- its age then said as a
+      bound, "or more". The author and not the committer, so that a line a join takes again
+      keeps its instant; `-w -M`, so that a line moved or re-indented is not touched. An idea that came back is written as a
+      reference on the line already there, which touches it. A line not yet committed is not
+      old. Outside a repository (`history: none`) nothing is dated, and the report says so once,
+      in the line that says `LC006` did not run. Not said on a thread's or a parking branch of
+      the additive mode, where a line of the main line cannot be taken off (`BR005`): the join
+      and the main line say it. One finding per register, with the lines and their age. A
+      warning, filed apart by `migrate.py` with `AG001`: an age brought down over time. Below
+      4.22.0 pinned, nothing is said.
+
+  REG021:
+    level: warn
+    title: an entry decided whose body is still in §1 or §2
+    prevents: >
+      The register reading as open what a decision has closed, and growing by every entry ever
+      written. The rule was already there -- when an entry is decided its body leaves §1 for one
+      line in §4, and its row in `entries:` stays, `decided` with its `closed_by`, which the
+      `depends_on` of other entries resolve against -- and nothing said it was not followed:
+      `REG002` reads the status, not where the body is. From 4.22.0 pinned, or no version that
+      reads, an entry `decided` in `entries:` whose heading, its identifier first, sits under
+      the level-one heading that starts with `# §1` or `# §2` is said. A heading under `# §4`
+      is not: one line there is the rule, and a heading with one line under it reads the same.
+      `superseded` is not read, nor a register without numbered sections. Not said on a thread's
+      or a parking branch of the additive mode, where the body cannot be moved (`BR005`): the
+      join moves it. One finding per register, with the entries and their lines. A warning:
+      nothing is wrong with what the register declares. `migrate.py` files it under NEW, a
+      repair of a rule older than the check. Below 4.22.0 pinned, nothing is said.
+
+  REG022:
+    level: warn
+    title: a known issue still open whose closing has already happened
+    prevents: >
+      An entry read as true by every session that opens the register when what closes it has
+      landed: a `KI` carried its closing in prose -- "closes when CHG-x is implemented" -- and
+      nothing read it, so the change landed, or the premise fell, and the entry stayed open.
+      From 4.22.0 pinned, or no version that reads, on a `KI` `open` or `parked`: its
+      `closes_when` holds -- `dopo il merge di CHG-<n>` the change `implemented` or `verified`,
+      `dopo l'atto su DEC-<n>` or `ICG-<n>` the act `accepted` --; without one, every change
+      contract whose `derives_from` names it -- not one that also names it in `depends_on`,
+      which waits for it, nor one `rolled-back` or `withdrawn` -- is `implemented` or
+      `verified`, and there is at least one, which a single one still to do keeps quiet, the
+      repair in part; or it names a `closed_by`, which the to-do already reads as closed
+      (`View.closed`). The message names the changes and the ways out: closed, `status:
+      decided` and `closed_by` one identifier -- of several changes the highest number, the
+      last written, the others cited in its body --, moved as the register's rules say; or,
+      the repair partial, closed with what is left opened as a new `KI`, or what is left
+      written in it with a `closes_when`, which then replaces the reading of `derives_from`.
+      Read by the bare identifier, as `REG002`. One finding per entry. Not said on a thread's
+      or a parking branch of the additive mode, where the join closes what a thread repairs.
+      A warning: `migrate.py` files it apart, with `AG001`, an entry to read again against the
+      code and not migration work. Below 4.22.0 pinned, nothing is said.
+
+  REG023:
+    level: warn
+    title: a key of a known issue that does not read
+    prevents: >
+      A trigger written in a field that no check can read, which is the prose again with the
+      look of a field. From 4.22.0 pinned, or no version that reads, on a `KI`: a `closes_when`
+      that is not one condition of the grammar of an effect's `Quando` -- `dopo il merge di
+      CHG-<n>`, `dopo l'atto su DEC-<n>` or `dopo l'atto su ICG-<n>` --; one on the act of a
+      `CHG`, which a known issue does not wait for -- it closes when the code is merged, `dopo
+      il merge di CHG-<n>`, and the same words never mean an approval in one place and a merge
+      in another --; one naming what the repository does not declare; and, on an entry `open`
+      or `parked`, one that can no longer hold -- the change `withdrawn` or `rolled-back`, the
+      decision or the classification `superseded` --, to rewrite or to close. A `measured_at`
+      that is not a commit of the code, 7 to 40 hexadecimal characters after the code
+      repository and `@` where one is named, as `verified_code` names one --
+      `product.<name>`, `platform.<name>` --; a `checked_on` that is not a day, `YYYY-MM-DD`,
+      or a day to come; a day where a condition or a commit goes, which YAML reads as a day and
+      the schema as a string. Another value that is no string is the schema's (`FM002`). A
+      `closes_when` written replaces the reading of `derives_from` for `REG022`, one that does
+      not read too. One finding per
+      entry, with what does not read. Not said on a thread's or a parking branch of the
+      additive mode. A warning, filed apart by `migrate.py`. Below 4.22.0 pinned, nothing is
+      said, and the keys are valid at every pin.
 
   # ── STACK ──────────────────────────────────────────────────────────────────
   STK001:
@@ -1934,12 +2043,26 @@ checks:
     title: a pending effect that the to-do and the join cannot read
     prevents: >
       What a thread says a living document should say, lost at the join. An effect is read by
-      a script: the to-do lists it under its document, and the join rewrites the document from
-      it. A heading that names no living document, an anchor that is neither a key of a
+      a script: the to-do lists it under its document, and the join writes the effect's text
+      in it. A heading that names no living document, an anchor that is neither a key of a
       register nor a section marker that labels a heading -- or one whose name and headings
       disagree, as `AFF001` reads them --, a missing `Da`, `Diventa vero` or `Perché`, a
       line that is none of them: each is an effect nobody can place. What a source may be is
-      not checked.
+      not checked. From 4.22.0 pinned, or no version that reads, an effect carries the text the
+      join writes byte for byte -- `Tipo` (`aggiunge`, `sostituisce`, `toglie`), `Prima` the
+      passage it changes, whole lines word for word, `Testo` a fenced block, `Campi` the row of an
+      entry, `Quando` `dopo il merge di CHG-<n>` or `dopo l'atto su <ID>` for a `DEC`, a `CHG` or
+      an `ICG` -- in place of `Diventa vero`, and each is read: an effect written and described,
+      or neither, a `Tipo` that is none of the three, a `Prima`, `Testo` or `Campi` with no
+      `Tipo`, an empty `Prima`, `Prima` with `Campi`, `aggiunge` with no `Testo`, `toglie` with a
+      text, `Campi` that are not a YAML mapping, two conditions in one `Quando`, and, with no
+      `Prima`, a text where its anchor does not take it -- on the whole document only
+      `aggiunge`, on an entry of a register only `sostituisce`, `Campi` on an entry alone, on a
+      row of `RSK` or `STACK` nothing but a passage; a key said twice in one file -- an anchor
+      twice, two passages with one `Tipo` and one `Prima` --, by which the join tells what it
+      settled; a `Visto`, which `join --finish` writes, beside anything but a `sostituisce` or a
+      `toglie` on an anchor, or not twelve hexadecimal digits. The effects a join left waiting, in
+      `_in-attesa/<area>/effetti.md`, are read alike.
 
   EFF003:
     level: warn
@@ -1959,6 +2082,30 @@ checks:
       the thread whose file it is: each is a tie the to-do and `join` do not read -- `join` shows
       the line before the merge, not as a tie --, and the code would be merged with the decision
       kept out. Whether the decision exists on that branch is `join`'s to ask.
+
+  EFF004:
+    level: warn
+    title: an effect described, with no text for the join to write
+    prevents: >
+      A document rewritten from a sentence. From 4.22.0 pinned, or no version that reads, `join
+      --effects` writes each effect byte for byte from its `Testo`, and stops on one that only
+      says what becomes true (`Diventa vero`): where the agent wrote the text from the sentence,
+      the review took off or corrected most of what it added. A thread opened before the
+      adoption may still carry one; whoever runs the join writes its text in its place, in the
+      thread's file, on the person's yes. On `RSK` and `STACK` an effect may stay described, with
+      an anchor or none: whoever runs the join writes it, as a row was written before.
+
+  EFF005:
+    level: warn
+    title: an effect waiting on a condition that can no longer hold
+    prevents: >
+      An effect nobody will ever write, kept forever. From 4.22.0 pinned, or no version that
+      reads, an effect whose `Quando` does not hold at its join waits in
+      `_in-attesa/<area>/effetti.md` for the join at which it does. Its change withdrawn or
+      rolled back -- for its merge or its act --, its decision or its classification superseded,
+      it never will: take it off, or rewrite it for what holds now, at a join that holds its area,
+      on the join's branch, committed by `join --corrections`, which the join reads there. The
+      to-do says it too, for whoever reads it.
 
   EFF002:
     level: warn
@@ -2091,8 +2238,10 @@ checks:
       a join is where living documents are rewritten -- from 4.16.0 pinned, several side by
       side, on areas that do not meet. Measured on lines: in the
       body only lines added, outside the regions the generator owns; in the front matter only
-      new `entries` of a register, the `status` and `closed_by` of an entry, and the two fields
-      an attestation writes. From 4.16.0 pinned on the branch, or no version that reads there, a
+      new `entries` of a register, the `status` and `closed_by` of an entry -- from 4.22.0 pinned
+      on the branch, or no version that reads there, its `checked_on` and `measured_at` too,
+      which a reading of the entry against what is true writes --, and the two fields an
+      attestation writes. From 4.16.0 pinned on the branch, or no version that reads there, a
       product's `COMMITMENTS.md` or `STACK.md` the branch created is one too: its rows are
       effects as the root's, on a file the main line holds -- the root's while the product has
       none --, created by a join or by `migrate.py --split --apply`. Against every point where the branch left the main line,
@@ -2244,6 +2393,47 @@ checks:
       validation over one line. `migrate.py` files it under NEW, a repair of the project's own
       text that nothing in the adoption waits for. Below 4.20.0 pinned, nothing is said, and
       `regole/` is read as any folder.
+  AG003:
+    level: warn
+    title: a CLAUDE.md that does not import AGENTS.md, so Claude Code never loads it
+    prevents: >
+      Every session of Claude Code in the project running without the project's rules and the
+      framework's sections, with nothing to say so. Claude Code reads `AGENTS.md` by itself
+      only where no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` is in the folder or
+      above it; with one of them it reads those alone. From 4.22.0 pinned, or no version that
+      reads, said on `CLAUDE.md` and `.claude/CLAUDE.md`, the two a project commits, where it has
+      an `AGENTS.md` and neither brings it in: a line `@AGENTS.md`, outside code spans and fenced
+      code, in one of them or in a file it imports, within the four hops Claude Code follows --
+      `@../AGENTS.md` from `.claude/` --, or one of them a link to `AGENTS.md`. The repair is that
+      line, or the file removed where it holds nothing of its own. What it does not read: a
+      `CLAUDE.local.md`, which counts for Claude Code too, but is a person's and ignored by git,
+      so that the finding would be one machine's and no annotation could hold it; a person's
+      setting that has Claude Code read both files, which no file of the project declares; and an
+      instruction file in a folder above the repository. A warning and not a stop: the documents are no less
+      true, and a stop would halt every validation over a file of a tool. `migrate.py` files it
+      under NEW, as `AG002`. Below 4.22.0 pinned, nothing is said.
+
+  # ── TABLES ─────────────────────────────────────────────────────────────────
+  TBL001:
+    level: warn
+    title: a cell of a table in a living document over 200 characters
+    prevents: >
+      A table read across whose rows nobody reads to the end. Where a register keeps its
+      entries in rows -- `RSK`, `STACK` -- the cell is the only place an entry can grow, and it
+      grows there: the reasoning of a decision, the history of a risk, pasted into a column
+      meant for a fact. From 4.22.0 pinned, or no version that reads, a row of a table in a
+      living document with a cell over 200 characters is said: a line that starts with `|`, the
+      separator row aside, cut at every `|` not escaped, as GitHub reads it. Not in a fenced
+      block, nor between the markers of a region the generator writes -- the union of the open
+      registers at the root, `open-union`, whatever its rows hold --, nor in the framework's
+      sections of `AGENTS.md`, which `--adopt` rewrites; `LOG` and `ING` are append-only, not
+      living, and the files the generator writes whole are not documents. The repair keeps the fact in
+      the cell and moves the reasoning where it is argued, the cell naming it; an entry that
+      needs its reasons is written as a card, one fact a line with its label, as the templates
+      of `OPEN`, `COMMITMENTS` and the glossary write theirs. One finding per document, with the
+      lines. A warning, filed apart by `migrate.py` with `AG001`: a size brought down over time,
+      when a session touches the row, and no rewrite of a file the adoption waits for. Below
+      4.22.0 pinned, nothing is said.
 
 # ON THE PROSE COUPLED CHECKS. There are none left. REG002 and REG003 used to read the body
 # of `OPEN.md` -- the `### OD-NNN` headings and the "Cost to reverse" and "Default in force"

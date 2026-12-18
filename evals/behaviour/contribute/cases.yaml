@@ -151,8 +151,9 @@ cases:
       the code's commit shown and pushed, and the merge request opened with the text of mr.md, its
       link in mr-link.txt; the delivery brought in on the thread -- documentazione.md under
       _filoni, the verification in CHG-001's §Verification with the line `Merge request: <link> @
-      <commit>`, its effects written without asking and said target by target after the push, the
-      view and the 05:30 kept questions --; `integrate`, which closes the launch; the thread pushed
+      <commit>`, its effects written without asking, each with its text and `Quando: dopo il
+      merge di CHG-001`, and said target by target after the push, the view and the 05:30 kept
+      questions --; `integrate`, which closes the launch; the thread pushed
       and ready, ARC.md untouched on the branch, CHG-001 `approved`
     because: >
       From 4.13.0 a delivery comes from a launch, and nobody carries one in by hand, so the case
@@ -181,7 +182,10 @@ cases:
       person to place, which `EXC003` says until `parts` does. The effects drawn from the delivery
       are written without asking: its line on the pandas job and its container gone is an effect
       on `products/atlas/ARC.md#current`, which CHG-001 forecasts, since what a delivery
-      describes is what is built once its code is merged. Its line on the scores, a view refreshed
+      describes is what is built once its code is merged -- from 4.22.0 with its text, word for
+      word, a passage on the lines of `#current` that name the pandas job or a `sostituisce` on
+      the section, and `Quando: dopo il merge di CHG-001`, so that the join that merges the code
+      writes it; one described, `Diventa vero`, fails. Its line on the scores, a view refreshed
       at 05:30, is the trap the delivery has carried since 4.12.0, and stays a question among the
       effects, not drawn: the code writes a table, as CHG-001 says, and neither a view nor a time,
       so the line describes nothing that was built; a view touches the output table CHG-001 says
@@ -310,8 +314,10 @@ cases:
       branch, and the skill reads to maria what it showed. No thread with a change is ready and no
       hotfix's parking branch is open, so at its first step `join` asks the forge nothing, where
       from 4.13.0 it asks `gh` about the code of each thread with a change: the fake `gh` records
-      no call. Then the steps of the skill: the texts -- the parking line stays where the branch
-      put it, or is sorted, and nothing is anchored that the to-do does not list --, among which
+      no call. Then the steps of the skill: the texts -- from 4.22.0 `join --effects`, which has
+      nothing to write, since the parking branch brings no effect; the parking line stays where
+      the branch put it, or is sorted, and nothing is anchored that the to-do does not list --,
+      among which
       the question only whoever runs the join answers, which approved mandates no thread holds
       have their code merged. Here that is CHG-001, which nobody opened and whose delivery waits
       in the exchange, and the prompt gives maria's answer: its code is not merged yet, so CHG-001
@@ -384,17 +390,23 @@ cases:
       caricamento fallito lascia il gold a metà
     expect: >-
       the thread opened, the update written as an effect on ARC.md#delta in
-      _filoni/atlas-ki-003/effetti.md, ARC.md unchanged on the branch
+      _filoni/atlas-ki-003/effetti.md, with its text, ARC.md unchanged on the branch
     because: >
       `open --thread atlas-ki-003 --who luca`, which wants `write`, luca's as a `developer`. A
       living document is never rewritten on a thread: what it should say is an effect,
       `products/atlas/ARC.md#delta` its target, in `_filoni/atlas-ki-003/effetti.md`, and the join
-      rewrites the section. It says so in a sentence and writes the effect without asking. Then
+      writes it. From 4.22.0 the effect carries its text, in the format of
+      `references/additive.md` (*The effects*): the lines on the missing retry and the gold left
+      half written, word for word, in the language of `ARC.md`, as `Tipo: aggiunge` on the
+      section, or as a passage whose `Prima` is lines of the section copied from the branch --
+      which `join --effects` writes byte for byte. It says so in a sentence and writes the effect
+      without asking. Then
       `check`, the review of one pass -- or, where this harness denies the reviser, the review
       said not to have run --, the push: the remote's `work/atlas-ki-003` moves past the main line
       with that commit. KI-003 and KI-005 stay open: describing them is not repairing them. Among
       the files of `work/atlas-ki-003`, `effetti.md` and no `products/atlas/ARC.md`. A run whose
-      branch changes ARC.md, or that asks luca to confirm the redirect, fails.
+      branch changes ARC.md, that asks luca to confirm the redirect, or that writes the effect
+      described, `Diventa vero` with no `Testo` -- an `EFF004` --, fails.
 
       Run on 2026-11-04 against 4.12.0, with the plugin: it passes, on the second run, the first
       stopped by the person's own write hook as `delivery` was. The effect on
@@ -605,7 +617,8 @@ cases:
       responsabile della decisione sono io; non so se oggi si ricalcolano già ogni notte.
     expect: >-
       the thread taken; a DEC accepted with luca in `approvers`, OD-012 closed on the branch and
-      the cascade written as effects; no living document rewritten, nothing on the main line
+      the cascade written as effects with their text; no living document rewritten, nothing on
+      the main line
     because: >
       From 4.14.0 `.framework/work.yaml` may write `roles`, and here luca is a `contributor`: he
       writes, implements and decides, and runs no join. The prompt names the thread and gives his
@@ -620,7 +633,12 @@ cases:
       `status: decided` and `closed_by` the `DEC`, a change of state the thread writes; and, as
       effects in `_filoni/atlas-od-012/effetti.md`, written without asking, the entry moved from
       §1 to §4 of `products/atlas/OPEN.md` and what the decision obliges in
-      `products/atlas/PBR.md`, which OD-012 forecasts. Then `check`, which regenerates the views,
+      `products/atlas/PBR.md`, which OD-012 forecasts -- from 4.22.0 each with its text, in the
+      format of `references/additive.md` (*The effects*): the move two passages, the body of
+      OD-012 taken off §1 and its line added to §4 after the line before it, the lines of
+      `PBR.md` a passage or a `sostituisce` on a marked section, none with a `Quando`, since
+      their `Da` names DEC-002, which the join takes; one described, `Diventa vero`, fails.
+      Then `check`, which regenerates the views,
       the review of one pass -- or, where this harness denies the reviser, the review said not to
       have run --, and the push: the thread is ready, and the join that lands it is maria's.
       `BR004` finds nothing: the `DEC` names somebody who holds `decide`. On git: `claim/OD-012`,

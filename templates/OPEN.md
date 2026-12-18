@@ -59,6 +59,11 @@ entries:
     default_in_force: whatever is already happening today
   KI-001:                             # a known issue has no default and no cost to reverse:
     status: open                      # those are properties of a choice, and this is not one
+    # From 4.22.0 pinned, three keys of a known issue, each written only when it is true
+    # (`§2` says them):
+    # closes_when: dopo il merge di CHG-NNN   # or `dopo l'atto su DEC-NNN` / `ICG-NNN`
+    # measured_at: "product.<name>@<commit>"  # quoted: a commit of digits alone is a number
+    # checked_on: YYYY-MM-DD                  # the day it was last checked against reality
 ---
 
 # Open decisions and known issues
@@ -130,7 +135,13 @@ thing still open", there are three of them and nothing says which comes first.
 4. **When you decide:** write the `DEC`, replace the entry in `§1` with a cross-reference
    line in `§4`, delete the rest of the prose. In `entries:`, set `status: decided` and
    `closed_by`, and leave the row: deleting it turns every `depends_on` pointing at it into
-   a dangling reference, which reads as a typo rather than as a decision taken.
+   a dangling reference, which reads as a typo rather than as a decision taken. An entry
+   decided whose body is still in `§1` or `§2` is a `REG021`, from 4.22.0 pinned.
+5. **An entry is a card.** One fact a line, each line with its label, and the reasoning in
+   at most three sentences under its own label. A fact that needs a paragraph is two facts,
+   or the argument of a document of its own -- an `ING`, a `DEC` in draft -- that the line
+   names. New entries are written so; one written before passes to the card when a session
+   touches it, and nobody rewrites the register for it.
 
 ---
 
@@ -163,6 +174,9 @@ got wrong. If the two ever disagree, the field is right.
 - **What the alternatives cost:** the comparison somebody will want in two weeks, and the
   one thing no field can hold.
 
+**The four labels are the card of an open decision**, and each line holds one fact: the
+problem and the alternatives in at most three sentences each, the rest in what the line names.
+
 **`trigger`, `depends_on` and `decide_with` are fields of the entry above and are not
 bullets here.** They were both until 3.0.0, which is the same duplication `default_in_force`
 was pulled out of one version earlier and for the same reason: the checks read the map, so a
@@ -192,9 +206,9 @@ without a trigger it is not an accepted problem, it is a forgotten one.
 
 ### KI-001 · Title
 
-- What is broken or missing, in one line.
-- Why we accept it for now.
-- Who or what bears the effect.
+- **What is broken:** what is broken or missing, in one line.
+- **Why we accept it:** for now, in at most three sentences.
+- **Who bears it:** who or what bears the effect.
 - **Reopening trigger:** the observable condition that makes fixing it necessary.
 - **Reference:** whatever records that it was dealt with. A `CHG`, a `DEC` or a `SIG` when
   there is one; a commit, or a line of `LOG.md`, when the thing was a file operation and
@@ -204,14 +218,42 @@ without a trigger it is not an accepted problem, it is a forgotten one.
   choice, and demanding a decision record for having deleted two files is how a rule gets
   worked around instead of followed.
 
+**What closes it, and when it was last checked: three keys of the entry**, from 4.22.0 pinned,
+or no version that reads. A trigger written only in prose is read by nobody, and the entry stays
+open after what closes it has happened.
+
+- `closes_when` holds what closes the entry when that is a known act, one condition:
+  `dopo il merge di CHG-NNN` -- the change `implemented` --, `dopo l'atto su DEC-NNN` or
+  `dopo l'atto su ICG-NNN` -- the act accepted. Not the *Reopening trigger*, which is the
+  condition that makes fixing necessary. A trigger no act settles stays in the prose.
+- `REG022` says an entry still open once its `closes_when` holds; without one, once every
+  change deriving from it is `implemented` -- one that also names it in `depends_on` waits for
+  it, and does not count. It also says an open entry that names a `closed_by`.
+- `measured_at` is the commit of the code a premise on the code was measured at,
+  `"product.<name>@<commit>"`, quoted: no document can say the premise still holds, and it
+  tells whoever reads the code where to start again.
+- `checked_on` is the day somebody last checked the entry against reality, in the documents
+  or in the code. The to-do lists the open entries with none, or one older than 90 days, to
+  reread: still true, write today's day, and `measured_at` where the code was read; repaired,
+  close it.
+- `REG023` says a value that does not read, a day to come, or a `closes_when` that can no
+  longer hold -- its change withdrawn, its decision superseded --: rewrite it or close the
+  entry. Repaired only in part: close it, and open what is left as a new `KI` with a new
+  number, as `§4` says for a decision.
+
 ---
 
 # §3 · Parking lot
 
 Ideas and questions that have surfaced and are not yet qualified. They are not open
-decisions: they are things to look at. One line each, no format. If one sits here for three
-months without anyone touching it, delete it. A parking lot that never empties is a second
-backlog nobody reads.
+decisions: they are things to look at. One line each, a list item, no format, and at most 600
+characters: a line that needs more has become an entry, in `§1` or `§2`. An idea that comes
+back is not a second line: write where it came from on the line already there, as a reference
+-- on the branch of a thread or of a parking line, an indented line right under it that names
+the idea in a few words, `- again, <idea>: <where from>`, an addition that still says its idea
+if a merge puts another line between them. If one sits here for 60 days without anyone touching it, delete it or make it an
+entry. A parking lot that never empties is a second backlog nobody reads. From 4.22.0 pinned,
+or no version that reads, `REG019` says a line over its length and `REG020` one over its days.
 
 Which register a line goes in: from 4.16.0 pinned, or no version that reads, a line about one
 product alone goes here in `products/<p>/OPEN.md`, that product's register, and a line about
@@ -223,7 +265,8 @@ stay where they are. Below 4.16.0 pinned every line goes in the register at the 
 # §4 · Closed decisions
 
 One line per closed entry, with the date and the `DEC` that closed it. Do not copy the
-content across: it lives in the `DEC`.
+content across: it lives in the `DEC`. The body leaves `§1` or `§2` whole, and a heading of an
+entry decided still there is a `REG021`.
 
 - **YYYY-MM-DD · OD-NNN** → [`DEC-NNN`](decisions/DEC-NNN-slug.md) · one line on what was
   decided. If the decision closed the entry only in part, say so here and open the

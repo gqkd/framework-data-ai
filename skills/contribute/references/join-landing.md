@@ -8,7 +8,11 @@
    command, `attest.py --all <code>`, which commits them on their own; a conflict all inside an attestation block `join` and `sync` settle by themselves,
    from the plugin's 4.17.0 with the main line's, and the document joins the others in this one
    attestation, while a hunk that mixes it with text stays the person's; then `join --finish --who "<name>"
-   --review full`, which removes `_filoni/`, signs the branch and writes beside the signature
+   --review full`, which removes `_filoni/` -- from 4.22.0 pinned on the join's branch, or no
+   version that reads, keeping in `_in-attesa/<area>/effetti.md` the effects whose condition did
+   not hold, and signing nothing while one whose condition holds was not written by
+   `join --effects`, or one would wait in an area the join does not hold, `join --widen <area>`
+   (`references/additive.md`, *The effects*) --, signs the branch and writes beside the signature
    `Revisione: completa` -- the review it had, which tells the next join which hotfixes are still
    to read whole, from 4.16.0 pinned on the main line, or no version that reads, on the areas
    the `area:` lines of its landing name; `--review one-pass` in a lightning join, and with no

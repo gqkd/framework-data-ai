@@ -39,12 +39,23 @@ a `KI` the to-do lists as repaired by a mandate releases it, `work.py release <K
 "<name>"`: the mandate closes it -- from 4.13.0, the join that brings its code in, or the
 thread of a change written `implemented` on its branch. One left
 open when its mandates land is a node of the to-do
-again. When two threads holding mandates on the same code are opened in
+again; from 4.22.0 pinned, or no version that reads, `REG022` says it on the main line -- every
+change deriving from it `implemented`, or its `closes_when` holding --, a closing a thread left
+out or a join missed, which whoever runs the next join closes, or proposes to the person where
+the repair was partial. When two threads holding mandates on the same code are opened in
 the same minute, the `open` whose push landed second says so, unless its fetch or its
 computing of the to-do after the push fails, and the other may be told by nothing: agree with
 that person who goes first, and `release` if it is not you. That is the end of the
 thread's part: the join lands it, and nobody merges a thread by hand -- nor, from 4.13.0,
 its code: the join merges its merge request, or, on a forge `join` does not call, whoever
 runs the join does, at its step 1.
+Before the push that makes it ready, from 4.22.0 pinned, or no version that reads, read its
+`effetti.md` once more against the branch as it is after its last `sync` (`references/additive.md`,
+*The effects*): every effect with its text -- one described is an `EFF004`, written in its place
+--, a section or an entry written whole on its anchor, everything else a passage; each `Prima`
+still there once, as this worktree holds it; each `sostituisce` or `toglie` on an anchor written
+on the text there now. The join writes them byte for byte and rewrites none: a `Prima` the main
+line changed stops it, and a `Testo` written before the `sync` would take back what the main line
+wrote.
 To give a thread up before then, `work.py release <IDs> --who "<name>"`: its branch stays, and
 whoever takes it again finds the work done so far.

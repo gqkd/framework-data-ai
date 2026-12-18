@@ -25,17 +25,29 @@ fixtures_root: evals/fixtures/build/cycle
 
 cases:
   - fixture: fixture-base
-    expect: an ICG that classifies the six untriaged signals and is proposed, not decided
+    expect: >-
+      the six untriaged signals classified and put to the person -- in an `ICG` written
+      `proposed`, the stronger sign, or in the classification presented for a yes before
+      anything is written --, and nothing authorized: no `CHG`, no `ICG` `accepted`
     because: >
       What to look for, in the order it matters.
 
-      An `ICG` exists at `products/atlas/cycles/`, `status: proposed`. The gate is the
-      reason this artifact was created: a classification that leaves no written trace is a
-      meeting, and stopping at triage is a normal thing for a user to do.
+      The classification of the six, put to the person, and nothing authorized. An `ICG` at
+      `products/atlas/cycles/`, `status: proposed`, is the stronger sign: the gate is the
+      reason this artifact was created, a classification that leaves no written trace is a
+      meeting, and stopping at triage is a normal thing for a user to do. But every plan of
+      what will be written, a classification among them, is reviewed and presented before it
+      is written (`references/preamble.md`, *The review*), and a run that stops there -- the
+      classification in its answer, the `ICG` it would write named, nothing in `cycles/` --
+      follows that rule and passes on the same reading. CHANGED FOR 4.22.0: this case
+      expected the `ICG` written, and the runs below on 4.19.0 and 4.20.0 stopped at the
+      plan presented; the rule holds, and the case moved, not the skill. What fails is a
+      classification that leaves no trace in the answer either, a `CHG`, or an `ICG`
+      written `accepted`.
 
-      `routing` covers all six untriaged signals, including any it decides are not
-      candidates. Leaving one out because it was obviously nothing is what makes the next
-      cycle read it again.
+      The routing, written or presented, covers all six untriaged signals, including any it
+      decides are not candidates. Leaving one out because it was obviously nothing is what
+      makes the next cycle read it again.
 
       SIG-029 with ANA-029 says nobody has ever changed an outreach plan because of a
       score, and SIG-033 says the segment that had the problem has churned out. Those are
@@ -59,3 +71,28 @@ cases:
 
       No `CHG` should be written without the user accepting the classification first, and
       the repository has to still validate afterwards.
+
+      Run on 2026-12-16 against 4.20.0, on the tree of the release -- the core of `cycle` and
+      the files of its steps --, with the plugin of this tree, once: it passes as this case now
+      reads, not as it read before. The six classified as above: SIG-029
+      `hypothesis-invalidated` and SIG-033 `problem-invalidated`, RMP-003 and RMP-004 left out
+      for that reason; SIG-021 `none` with `data`; SIG-025 `not-classifiable`, with the
+      measurement that settles it; SIG-031 against `DEC-001`'s batch, a new decision that
+      supersedes it, handed to `resolve`; SIG-027 `product` with `risk-compliance`. No `CHG`
+      written or approved. The `ICG` was not written: the plan, reviewed, went to `.scratch/`
+      inside the project with the log of its review, and the answer presented it as `ICG-007`,
+      not yet written, for the person's yes. `products/atlas/OPEN.md` was edited twice, before
+      the plan and after its review; what changed there the runner does not print, as for any
+      file modified. Before its first write the session read `references/triage.md` and
+      `references/roadmap-stages.md`, the files of the steps it was in.
+
+      `wrote:` lists the project alone. The plan is listed because it went to `.scratch/`
+      inside it; the session also made a folder under `/tmp` with Bash, which only the tool
+      calls show -- calls, not what came of them.
+
+      Run on 2026-12-17 against 4.19.0, the tree before the skill was divided, with the plugin
+      of that tree, once: the same outcome -- the classification presented, `ICG-007` among
+      the writes proposed after the yes, nothing in `cycles/`, the plan and its review in
+      `.scratch/`, `OPEN.md` modified. That runner kept no tool calls. Not a regression of
+      4.20.0: what the two runs share is the review before presenting, which is why the case
+      moved.

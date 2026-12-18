@@ -79,7 +79,10 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    nothing here calls, the person opens it with that text and gives you its link --, and write
    the link in `mr-link.txt`. A push refused because the remote moved does not close the
    launch: say it, open nothing and bring nothing in; a new launch makes the delivery again,
-   verified on the branch brought up to date. Then bring the delivery in: on a thread as
+   verified on the branch brought up to date. Then bring the delivery in, and first, where it
+   holds `evidenze/scelte-di-codice.md`, the choices the code session took in the documentation's
+   name, read it and put each to the person before anything the delivery brings is written
+   (`references/contributions.md`, *The delivery, file by file*): on a thread as
    `contribute` says (*What a code session delivered*), on a hotfix's parking branch as *A
    hotfix* says; outside the additive mode, what `documentazione.md` proposes written into the
    documents by the rules of `requirement`, and `verifica.md` into the change's §Verification,

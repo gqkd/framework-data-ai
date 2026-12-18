@@ -72,6 +72,16 @@ no session needs it. In the additive mode both are the root's, `radice`, written
 branch of a join that holds it: from a thread the change of `AGENTS.md` would be a pending effect,
 and the new files of `regole/` named nowhere until the join.
 
+From 4.22.0 three more findings are printed apart, OVER THE CEILING, and `--adopt` does not wait
+for them: each a size or an age brought down when a session touches what it names, not a rewrite
+of whole files the version asks for -- `REG019`, a line of a parking lot over 600 characters;
+`REG020`, one nobody touched for more than 60 days; `TBL001`, a cell of a table over 200
+characters. `REG021`, an entry decided whose body is still in §1 or §2, is under NEW: a repair of
+a rule older than the check. `REG022`, a known issue still open whose closing has already
+happened, and `REG023`, a key of a known issue that does not read, are printed apart too, one per
+entry: each is a real entry to close or correct, and where a repair was partial closing it wants
+a reading against the code that the adoption does not wait for.
+
 When the project's `framework_commit` is available in the framework clone, it is the
 baseline. Otherwise an unpinned version resolves via the registry's Git history; that is
 not proof of the exact rules previously executed. `--from-commit` selects an explicit

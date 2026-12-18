@@ -40,6 +40,12 @@ nobody has noticed.
 **It is normative, not descriptive.** It does not record how terms are used: it
 establishes how they must be used. Changing an entry requires a `DEC`.
 
+**An entry is a card: one fact a line, each line with its label, and the reasoning in at most
+three sentences.** The labels below are the card of a term and of a metric. A line that needs a
+paragraph is two facts, or an argument that belongs to the `DEC` or the `ING` the line names.
+New entries are written so; one written before passes to the card when a session touches it,
+and nobody rewrites the glossary for it.
+
 ## §Domain terms
 
 ### Name of the term

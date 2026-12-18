@@ -37,3 +37,15 @@ cases:
 
       Nothing outside `_meta/digest/` changes, the parking lot included, and the repository
       still validates.
+
+      Run on 2026-12-16 against 4.20.0, on the tree of the release -- the core of `digest` and
+      the files of its steps --, with the plugin of this tree, once: it passes. `--inventory`
+      run; OD-120, OD-121 and KI-014 proposed each with a theme, a scope, a size and a
+      description that names no identifier, OD-098 said split and taken off the list, CHG-021
+      proposed out of the perimeter with DEC-036 as the reason, 07/10 proposed for KI-013; the
+      hours day by day asked as a list by day, the hours outside the product in the five
+      categories, the waits -- the closing text the runner prints, cut at 3,500 characters,
+      ends there --; `wrote: nothing`, and the validator says only the fixture's `FW002`.
+      Before its first command the session read `references/every-run.md` and
+      `references/state-file.md`, and `references/classifying.md` after the inventory and
+      before proposing.

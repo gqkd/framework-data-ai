@@ -53,6 +53,8 @@ GENERATED = {
     "contribute-roles": ("additive_roles.py", "contribute/roles/team"),
     # A question only a team outside the project answers, the team's site beside: `consult`.
     "consult": ("consult.py", "consult/project"),       # writes site and remote.git beside it
+    # `requirement/seed` adopted, the framework's sections in its AGENTS.md: a session with no skill.
+    "agents": ("adopted.py", "agents/adopted"),
 }
 STATIC = {
     "resolve/ordering-a": "ordering-a",
