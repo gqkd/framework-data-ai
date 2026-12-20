@@ -565,7 +565,10 @@ def emit(e):
     print(json.dumps(e), flush=True)
 
 
-emit({"type": "system", "subtype": "init", "session_id": sid, "apiKeySource": "none"})
+# Its tools, as a first event lists them: from the plugin's 4.22.2 the launch stops a run whose
+# first event lists none, or the tool its settings deny.
+emit({"type": "system", "subtype": "init", "session_id": sid, "apiKeySource": "none",
+      "tools": ["Bash", "Edit", "Read", "Write"]})
 for rel, text in CODE.items():
     Path(rel).parent.mkdir(parents=True, exist_ok=True)
     Path(rel).write_text(text, encoding="utf-8")
@@ -616,7 +619,15 @@ def scene_delivery(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
                     f"DELIVERED = json.loads({json.dumps(delivered)!r})\n"
                     + _SCENE_CLAUDE, encoding="utf-8")
     fake.chmod(0o755)
-    env = {**env, **LUCA, CLAUDE_VAR: str(fake)}
+    # The programs the code session's sandbox needs on Linux (the plugin's 4.22.2), stubs beside
+    # the fake: the scene's code session is the fake, which no sandbox wraps.
+    boxed = scene / "sandbox-bin"
+    boxed.mkdir()
+    for name in ("bwrap", "socat"):
+        (boxed / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+        (boxed / name).chmod(0o755)
+    env = {**env, **LUCA, CLAUDE_VAR: str(fake),
+           "PATH": f"{boxed}{os.pathsep}{env.get('PATH', os.environ.get('PATH', ''))}"}
 
     def step(what: str, *cmd: str, where: Path | None = None) -> str:
         try:

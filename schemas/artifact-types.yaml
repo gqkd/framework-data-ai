@@ -4727,7 +4727,159 @@
 # (`--git-dir --git-common-dir`), also where nothing is kept. A process keeps up to 8 views of
 # commits and up to 200,000 entries in each of its two memories. `todo.compute` inside a join still
 # reads its trees through `snapshot`.
-version: "4.22.1"
+#
+# 4.22.1 -> 4.22.2. The code session apart from the person's own Claude Code, and nothing else.
+#
+# WHAT WAS WRONG. The code session `exchange.py code` launches runs under `dontAsk`, and it loaded
+# the person's own configuration of Claude Code: their settings, and with them their allow rules,
+# their hooks and the plugins they enabled; the plugins the `env` block of those settings names in
+# `CLAUDE_CODE_PLUGIN_DIRS`, which reaches the launch's environment too; their skills; their MCP
+# servers, some with tools that write, and the connectors of their claude.ai account; their auto
+# memory; and the tools of Claude Code's 2.1.353 that reach the web, or outside the worktree, or
+# outlive the run -- a search and a fetch, a remote trigger, push notifications, schedules and
+# wake-ups, workflows, a monitor of commands, publishing and sharing. Its sandbox was what the
+# person's settings declared, none where they declared none. Variables of the person's shell profile
+# and what the documentation session's starter says of itself reached its environment. Seen in the
+# first event of a launch built as `code` builds it.
+#
+# WHAT THE LAUNCH DOES NOW, at `--launch` and `--resume` alike and whatever the version pinned, as
+# the guard does; one function builds the command line, one the environment. `--setting-sources
+# project,local`: of Claude Code's settings the code session loads the worktree's two files, which
+# `code` holds to the base, and the organisation's, which nothing leaves out. `--strict-mcp-config`
+# with no configuration, `ENABLE_CLAUDEAI_MCP_SERVERS=false` in its environment and
+# `disableClaudeAiConnectors` in its settings, the three together: no MCP server, neither the
+# person's, nor the worktree's `.mcp.json`, nor a claude.ai connector. `--plugin-dir`, this plugin,
+# and none of the person's; the worktree's settings, the project's, may still enable theirs. The
+# person's model, where their settings name one, by `--model`, which Claude Code refuses aloud and
+# which comes before a model the worktree's settings name. The settings it passes, which come after
+# the worktree's: the sandbox, with the three keys `references/workstation.md` recommends,
+# `autoAllowBashIfSandboxed: false`, and the hosts the worktree's settings allow and deny
+# (`sandbox.network.allowedDomains` and `deniedDomains`), the code repository's own, which `code`
+# holds to the base and the launch reads and passes itself, since Claude Code ignores the network of
+# a folder's `.claude` files while the folder is not trusted and nobody trusted the worktree; with
+# the organisation's, those are the hosts its commands reach, never the person's, whose settings are
+# neither loaded nor carried (the owner, 20/12); `disableBypassPermissionsMode: "disable"`; the auto
+# memory off, with `CLAUDE_CODE_DISABLE_AUTO_MEMORY=1` in its environment; the refusal of what other
+# sessions send, as before; `EnterWorktree` denied, the witness that Claude Code took them; and of
+# the person's settings only the rules that deny or ask and the paths their sandbox denies reading
+# (`sandbox.filesystem.denyRead`), each entry a string and one that is not left out alone -- which
+# can only take away. Nothing else of theirs: not the effort, the language or the attribution of
+# commits, never their allow rules, hooks, `env`, plugins or the rest of their sandbox. Denied by
+# their bare names beside `SendMessage` and `ListAgents`: `RemoteTrigger`, `PushNotification`,
+# `CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`, `Workflow`, `Monitor` -- a command the
+# guard, matched on Bash, does not read --, `PublishPlugin`, `SavePlugin`, `ShareOnboardingGuide`,
+# `ReportFindings`, `McpTaskCheck` and `ExitWorktree`; and the web, `WebSearch`, `WebFetch` and the
+# agent `web-fetch`, `Agent(web-fetch)` -- every other agent runs under the same rules. Of the
+# `CLAUDE_*` variables of its environment only those the launch needs pass: `CLAUDE_CONFIG_DIR`,
+# `CLAUDE_CODE_OAUTH_TOKEN`, `CLAUDE_CODE_MANAGED_SETTINGS_PATH`, the certificates and the proxy by
+# which an organisation's network reaches Anthropic, and two that only limit or watch it,
+# `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` and `CLAUDE_CODE_ENABLE_TELEMETRY` (`CLAUDE_KEPT`);
+# every other is dropped, those Claude Code may add included. The guard, the witness hook, the
+# folders granted, the mark, `CLAUDE_CONFIG_DIR` after a stop `account` and the outputs are as
+# before; the guard already stops a write in Claude Code's memory. The notice on the sandbox is said
+# only where the organisation's settings weaken it, the one source after the launch's. The first
+# event is read back: its tools still listing the witness, or none, mean the launch's settings were
+# not taken; the sandbox off there, where the launch expects it on, means it did not start; either
+# way the run is killed at its start, a `fine` that says why -- the second naming `bubblewrap` or
+# `socat` where the machine lacks one. A tool or an agent the launch denies, which a code session
+# asks for anyway, is said in a `negata` stop with no rule proposed, where a fetch was proposed its
+# domain: no rule would grant it. On Linux and WSL2 `--launch` and `--resume` refuse before anything
+# while the machine lacks `bubblewrap` or `socat`, the first call says it ahead, and `work.py
+# doctor` says them missing, a `todo`.
+#
+# MEASURED on 2026-12-20 with Claude Code 2.1.353. On the trees of this version before the owner's
+# change of the network, 20/12 -- the code otherwise as now --, a world built as the checks build
+# it, the project's settings allowing the host `example.com`; the first call, `--launch` and
+# `--resume` run by this version's `exchange.py`, with a stand-in for `claude` that runs the real
+# one with a short prompt in place of the launch's and keeps its output. The first event of the
+# launch: the tools `Task`, `Bash`, `Edit`, `Glob`, `Grep`, `NotebookEdit`, `Read`, `Skill`,
+# `TaskStop`, `ToolSearch`, `Write` -- no witness, no search or fetch, no `ExitWorktree`; of the
+# five deferred in the first half's run -- `EnterWorktree`, `ExitWorktree` and `WebSearch`, denied
+# now, `NotebookEdit` and `TaskStop` -- the last two are left and kept, the first a write the guard
+# reads, the second the end of a task of the session's own; no MCP server; this plugin and Claude
+# Code's built-in ones; the sandbox on; no path of auto memory; `dontAsk`; `--model` given. Of
+# `CLAUDE_*` it got the auto memory's switch alone. The agent `web-fetch` is not among those its
+# model is shown, though the first event still names it, and asked for, Claude Code denied it by the
+# rule `Agent(web-fetch)`; a `general-purpose` agent found no fetch, and its `curl` was denied under
+# `dontAsk`; a Write into Claude Code's memory folder stopped by the guard; `./test.sh` ran in the
+# sandbox, its `curl` to the host the project's settings allow refused by the sandbox's proxy, 403,
+# under the override of the network this change removes, and its `touch` outside the worktree on a
+# read-only file system. The instructions it was given, read from its transcript: the worktree's
+# `CLAUDE.md` alone. A resume whose `--settings` the stand-in made refused, `cleanupPeriodDays` a
+# string: Claude Code did not start, saying the settings failed validation, none of them apply, and
+# it refuses to run without the sandbox they configure -- no first event, the stop `fine` with that
+# error. The resume after: the same first event, no witness, and the run to its end, `fine` with its
+# answer. A run on the last of those trees committed in the worktree under the launch's sandbox, a
+# linked `git worktree`: the commit message written into the delivery folder, `git commit -F` from
+# there, the commit created, the sandbox on in its first event. Before, with the same command line
+# for these: a throwaway folder of settings, not logged in, holding a `CLAUDE.md`, `rules/`,
+# `agents/`, an output style and a `settings.json` choosing it gave a first event without the agent
+# or the style and the worktree's `CLAUDE.md` alone among the instructions; and, in the first half,
+# a message sent by name from another session never reached the code session. On the tree of the
+# owner's change before the launch passed the project's hosts, the override removed and nothing
+# passed instead: `./test.sh` found the host the project allows refused, `deny network-outbound
+# example.com:443`, as the one it does not. On this tree but this note, the launch passing them, a
+# resume's `./test.sh` reached the host the project allows, `example.com`, HTTP 200, and the
+# sandbox's proxy refused `example.org`, 403, `deny network-outbound example.org:443`; the sandbox
+# on in its first event. Eight runs of Claude Code in this half: the five above on the trees before
+# the change, the one that committed, and two for the network.
+#
+# THE LEVEL. PATCH. Nothing to migrate; no check changes, and no output but the notice on the
+# sandbox, the stops on a first event that says the settings not taken or the sandbox off, the
+# denial of a tool the launch denies said with no rule, the refusal without `bubblewrap` and
+# `socat`, the first call's line on them and the line of `doctor`. The code session no longer has
+# the person's plugins, skills, hooks, MCP servers, allow rules, memory and settings beyond those
+# carried, nor the web, and its Bash runs in the sandbox, reaching the hosts the code repository's
+# settings allow, whatever the person's settings say: for the code session the sandbox is no longer
+# recommended but the launch's.
+#
+# ADOPTION: update the plugin. On Linux and WSL2 `bubblewrap` and `socat` are required for the code
+# session: whoever implements installs them before the next launch, which refuses without them. A
+# `test:` of a brief that needs a host the code repository's settings do not allow, or writes
+# outside the worktree, `$TMPDIR` and the delivery folder, fails under the launch's sandbox. A host
+# is declared in the code repository's `.claude/settings.json`, `sandbox.network.allowedDomains`,
+# committed on the base of the branch -- the person's settings, and a `settings.local.json` the base
+# does not have, count for nothing --; what else needs the network moves to the brief's `prepare:`,
+# which the documentation session runs. A launch running ends its run as it began, unless the
+# command that waits for it is closed (below); its `--resume` is isolated. Copies of `ci/` move
+# their `ref:` or sha to `v4.22.2`.
+#
+# KNOWN ISSUES. `recover()`, which closes a run whose command was closed, reads the first event too:
+# a run whose sandbox was off, or one a plugin before 4.22.2 launched, whose first event lists the
+# witness, is said "stopped at its start" though it ran to its end, and its denials are not proposed
+# until the code session meets them again. The organisation's settings are read from the system's
+# file alone: drop-in files, those an MDM or the server manages and the file
+# `CLAUDE_CODE_MANAGED_SETTINGS_PATH` names are not, so a sandbox switched off there is expected on,
+# and its first event stops the run, its text naming the machine. The witness is a tool's name: a
+# Claude Code without `EnterWorktree`, or worktree's or organisation's settings that deny it
+# themselves, would never list it, and a `--settings` dropped would pass unseen; a key dropped
+# alone, where a version drops one rather than the file, is seen only for the sandbox. A `denyRead`
+# of the person's is carried without the `allowRead` that may open part of it again: one that covers
+# the worktree's parents makes the code session's commands fail, until it is narrowed. The tools
+# denied are 2.1.353's, by name: one a later version adds is not denied until named. Variables whose
+# names do not begin with `CLAUDE_` still pass but for those named, `AI_AGENT` and the `ANTHROPIC_*`
+# ones that set no provider among them. `CLAUDE_KEPT` comes from the names Claude Code's 2.1.353
+# holds: a login by `CLAUDE_CODE_OAUTH_TOKEN`, a managed path and a client certificate were not
+# tried, and another `CLAUDE_*` that only switches something off, set in the person's shell rather
+# than the organisation's settings, is dropped. A sub-agent of the code session is not continued,
+# `SendMessage` denied since 4.16.1. A stop still calls a hook not the framework's "a hook of the
+# person's"; from 4.22.2 it is the worktree's or the organisation's. A message sent to the code
+# session by its id, not by a name, was not tried. The witness's stop is for a Claude Code that
+# starts with the launch's settings dropped: 2.1.353, given a refused `--settings`, does not start
+# (above), and the stop was seen with the fake `claude` alone. A denial of an agent is not among the
+# run's `permission_denials` in 2.1.353: the stop that says a tool or an agent the launch denies is
+# reached by a tool alone, the agent said by the code session's answer. The `denyRead` carried was
+# not tried with a real run. Which keys of a folder's `.claude` files Claude Code ignores while the
+# folder is not trusted, besides its hosts, was not read: the launch passes the hosts alone. A
+# secret the code session reads -- the `.env` a brief links, a file of the worktree -- can leave
+# toward a host the project's settings allow. The run with a throwaway folder of settings holding a
+# `CLAUDE.md`, `rules/`, `agents/` and a style of the person's had no positive control: no run
+# without the launch's flags showed those files entering, so their absence does not show the
+# exclusion.
+# A launch prepared before the plugin's 4.16.0 compares at a resume the sandbox's three keys
+# of the worktree's settings alone, not their whole text: a host written there between two
+# runs would be passed to the next.
+version: "4.22.2"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

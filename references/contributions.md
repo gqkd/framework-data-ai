@@ -780,10 +780,13 @@ it:
   what stands in its way is the person's to clear. While a merge or a rebase is in progress in the
   worktree nothing is held, until it concludes. A file as the base has it is the project's, joined
   with `--join-base` or brought by a fast-forward of the branch to a remote that joined it, and the
-  person's settings and the organisation's are theirs: weaker there, only the first call's notice
-  says it, again at `--launch` and `--resume` -- from the plugin's 4.17.0 only where the keys it
-  names changed since, once per launch --, as a fact -- never an alarm nor a refusal, so the
-  sandbox stays recommended and not required. A brief's `link:` under `.claude` is never made;
+  organisation's settings are theirs: weaker there, only the first call's notice says it, again at
+  `--launch` and `--resume` -- from the plugin's 4.17.0 only where the keys it names changed
+  since, once per launch --, as a fact, never an alarm nor a refusal. From the plugin's 4.22.2 the
+  launch passes the sandbox's three keys itself, after the worktree's settings, and the code
+  session reads none of the person's: weaker in the project's or the person's, they are not said,
+  since the code session has the three whole (`references/workstation.md`). A brief's
+  `link:` under `.claude` is never made;
 - **a launch with no copy**, made with a plugin before 4.14.0, or whose state folder was removed,
   has no state: from the plugin's 4.16.0 `--launch` and `--resume` refuse it before any git and
   want the first call again, which checks the repository given and keeps both, and `--status`
@@ -793,7 +796,9 @@ it:
 - **when it goes.** The copy stays while the delivery folder is in `in-arrivo/` or in
   `integrati/` -- a new launch after the close, to bring the code up to its base, starts from it
   -- and while its change is open: a folder missing alone is not enough, since a code session can
-  move another element's folder under the recommended sandbox. The next call of `code` removes
+  move another element's folder where its sandbox writes the exchange -- the person's
+  recommended one did until the plugin's 4.22.2; from it the launch's does where the worktree's
+  settings or the organisation's let it. The next call of `code` removes
   it, with `trovati/`, once the change is closed on the documentation's main line, read from
   `--root` -- `implemented`, `verified`, `rolled-back` or `withdrawn`, on `origin/main`, or
   `main`, in the additive mode, on the checkout outside it --, its folder is in neither place,
@@ -1014,7 +1019,7 @@ in the `env` block of Claude Code's settings, which no environment reaches, and 
 `apiKeyHelper` there, make `--launch` and `--resume` refuse, exit 2, each said with its file,
 its line and its name, never its value -- and so does a settings file that opens and does not
 read --; the first call says so ahead. A `CLAUDE_CODE_USE_*` set to a value that turns it off is
-no provider. The settings read are the organisation's, the person's and the worktree's
+no provider. The settings this reads are the organisation's, the person's and the worktree's
 (`references/workstation.md`).
 
 **Apart from the other sessions**, from the plugin's 4.16.1. The code session neither sends nor
@@ -1025,6 +1030,19 @@ environment what Claude Code puts there for the documentation session that launc
 which a session is reached, and every `CLAUDE_CODE_CHILD_*` --: kept, the code session, or a
 command it runs, would speak as the session that launched it. The names are Claude Code's, read
 in its 2.1.346; a version that renames them is to be read again.
+
+**Apart from the person's own Claude Code**, from the plugin's 4.22.2, at `--launch` and
+`--resume` alike: none of the person's settings -- the worktree's and the organisation's alone --,
+no MCP server nor claude.ai connector, no auto memory, none of the person's plugins, the sandbox
+the launch passes with the hosts the code repository's settings allow, which it passes itself,
+and none of the person's,
+the tools that reach outside the worktree or outlive the run
+and those of the web denied, and no `CLAUDE_*` variable but those the launch needs. Of the
+person's settings the launch carries only the rules that deny or ask and the paths their sandbox
+denies reading, and their model by `--model`. A first event that says the launch's settings not
+taken, or the sandbox off, stops the run at its start; on Linux and WSL2 without `bubblewrap` and
+`socat` nothing is started (`references/workstation.md`, *Apart from the person's own Claude
+Code*).
 
 **Windows.** On Windows outside WSL `code` refuses: it watches the code session's process with
 POSIX calls, and there asking whether a process runs ends it. There `integrate` refuses too an

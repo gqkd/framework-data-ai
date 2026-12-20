@@ -27,7 +27,12 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    stops the launch, unless a rebase or a merge of the base is in progress.
 3. `code <CHG> --launch`, in the background. The code session runs on the person's subscription
    only: a setting of Claude Code's that gives it a key or another provider is refused, with its
-   file and line, and one its first event shows stops it on `account`.
+   file and line, and one its first event shows stops it on `account`. From the plugin's 4.22.2 it
+   runs apart from the person's own Claude Code -- none of their plugins, hooks, MCP servers,
+   allow rules or memory, no web -- under the sandbox the launch passes, which reaches only the
+   hosts the code repository's settings allow: a `test:` that needs another host fails, and the
+   host goes in the code repository's `.claude/settings.json` on the base. On Linux and WSL2 it
+   refuses without `bubblewrap` and `socat` (`references/workstation.md`).
 4. Each run ends on a stop, said in a few lines, which you tell in plain words. `negata`: "the code
    session asks to run `<command>`, because <its why>: approve?" -- for a commit, below the
    plugin's 4.17.0, with `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
@@ -69,8 +74,8 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    removes them before the new first call, which puts the two settings files back whole to the
    base's version, or sets one aside where the base has none, by itself and goes on, as it may
    with no alarm before, and takes the rest as it finds it; `FRAMEWORK_DATA_AI_*` in their `env`
-   refused always; the sandbox weaker in the person's settings, the organisation's or the
-   project's as the base has it, the notice alone --; a resume refused because processes of the last run still run, made again, and
+   refused always; the sandbox weaker in the organisation's settings -- before the plugin's
+   4.22.2, the person's or the project's as the base has it too --, the notice alone --; a resume refused because processes of the last run still run, made again, and
    refused again, a new launch, whose first call names those it could not stop; which brief the
    first call took after the yes -- given, kept with its day, found in the delivery folder below
    4.14.0 pinned, or the copy --, relayed as a fact.

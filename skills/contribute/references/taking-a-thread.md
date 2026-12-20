@@ -151,8 +151,9 @@ What `code` says besides, which you tell the person as facts, without a question
   settings file that sets `FRAMEWORK_DATA_AI_*` in its `env` is refused always: say which, and
   that it is removed there. A first call may say it put one back with no alarm before
   -- a worktree added on a branch that carries the change, a launch prepared before 4.16.0 --:
-  tell it the same way. A sandbox weaker in their own settings, the organisation's
-  or the project's as the base has it is the first call's notice alone, said as a fact. A first
+  tell it the same way. A sandbox weaker in the organisation's settings -- before the plugin's
+  4.22.2, their own or the project's as the base has it too -- is the first call's notice alone,
+  said as a fact. A first
   call that says it could not put a settings file back: tell the person what stands in its way,
   which is theirs to clear; the launch stops on it until a first call can.
 - **processes still running.** A resume refused because processes of the last run still run:

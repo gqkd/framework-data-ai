@@ -118,8 +118,18 @@ repository. Five forms, each one call:
               read, `git add`, the validator and the brief's tests. Never a credential or a
               provider of the environment: it runs on the person's subscription, is refused
               where Claude Code's settings set one, and is stopped at its start when its
-              first event says otherwise. Under a sandbox the sandbox does not approve a
-              command by itself. A rebase in progress, or a merge of the base, is the first
+              first event says otherwise. From the plugin's 4.22.2 apart from the person's own
+              Claude Code: none of the person's settings -- the worktree's and the
+              organisation's alone, and of the person's the rules that deny or ask, the paths
+              their sandbox denies reading and their model --, no MCP server, no claude.ai
+              connector, no auto memory, none of the person's plugins, no `CLAUDE_*` variable
+              but those it needs, and the tools that reach outside the worktree or outlive the
+              run and those of the web denied; the sandbox is the launch's, with the three keys
+              recommended and the hosts the worktree's settings allow, does not approve a
+              command by itself, and a first event that says it off, or the launch's settings
+              not taken, stops the run at its start. On Linux and WSL2 it refuses without
+              bubblewrap and socat. A rebase in progress, or
+              a merge of the base, is the first
               thing the code session is given; the join, each `--continue` and the commit
               that concludes the merge are printed with the person's `rerere` off, so that no
               resolution of another rebase or merge comes back by itself.
@@ -182,8 +192,8 @@ repository. Five forms, each one call:
               what the last command of the launch left: what changed between two commands is an
               alarm, naming the files and the keys (4.16.0; a launch prepared before compares
               the three keys of the sandbox alone, and says so). `FRAMEWORK_DATA_AI_*` in the
-              `env` of those settings is refused always. The sandbox weaker in the person's
-              settings, the organisation's or the project's as the base has it is said, as a
+              `env` of those settings is refused always. The sandbox weaker in the
+              organisation's settings, which alone come after the launch's, is said, as a
               fact. Processes of the last run nothing could stop are named by the first call,
               which goes on.
     --status  whether it runs, and where it stopped; a run whose end was never written, its
@@ -636,16 +646,101 @@ CLAUDE_VAR = "FRAMEWORK_DATA_AI_CLAUDE"
 # `CLAUDE_CODE_CHILD_` begins more than one: by prefix, those and any it adds.
 # And the person's key to the tracker the project declares (4.18.0, `tracker.ENV_KEY`): the code
 # session tells the tracker nothing, and a command it runs would tell it as the person.
+# From the plugin's 4.22.2 every other `CLAUDE_*` too, but those the launch needs (`CLAUDE_KEPT`):
+# what the person's settings, their profile or the documentation session's own Claude Code put
+# there -- the folders of more plugins, `CLAUDE_CODE_PLUGIN_DIRS`, what its starter says of itself
+# -- is not the code session's, and the launch sets its own after.
 DROPPED_ENV = ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
                "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY",
                "CLAUDECODE", "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID",
                "FRAMEWORK_TRACKER_KEY")
 DROPPED_PREFIXES = ("CLAUDE_CODE_MESSAGING_", "CLAUDE_CODE_CHILD_")
+CLAUDE_PREFIX = "CLAUDE_"
+# Kept, of Claude Code's 2.1.353: the folder of its settings; the subscription's login where
+# `claude setup-token` gave it; the organisation's settings where they are not in the system's
+# folder; and the certificates and the proxy by which an organisation's network reaches
+# Anthropic. Without them the code session would not start where the documentation session does,
+# or would start without the organisation's settings.
+# Kept too, as the person's rules that deny are carried: what turns off the traffic that is not
+# the work, and the telemetry an organisation collects, which the person or the organisation set
+# in the environment to limit or watch Claude Code.
+CLAUDE_KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_MANAGED_SETTINGS_PATH",
+               "CLAUDE_CODE_CLIENT_CERT", "CLAUDE_CODE_CLIENT_KEY",
+               "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE", "CLAUDE_CODE_CERT_STORE",
+               "CLAUDE_CODE_HTTPS_PROXY", "CLAUDE_CODE_HTTP_PROXY",
+               "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_ENABLE_TELEMETRY")
 # Nor does the code session send or take a message of another session's (4.16.1): its tools to
 # send and to list the sessions denied, by their bare names, which Claude Code's rules take for
 # them, and what comes from another session refused, in the settings the launch passes.
 CROSS_SESSION_TOOLS = ("SendMessage", "ListAgents")
 CROSS_SESSION_SETTING = ("crossSessionInbound", "refuse")
+# Apart from the person's own Claude Code (the plugin's 4.22.2). The code session loads no
+# settings of the person's: of the sources Claude Code reads, the worktree's two files alone,
+# which this command holds to the base (`HELD_SETTINGS`), and the organisation's, which nothing
+# leaves out -- so none of the person's plugins, hooks, allow rules, `env`, skills or
+# instructions. No MCP server, by `--strict-mcp-config` with no configuration given, and the
+# variable and the setting Claude Code names for the connectors of a claude.ai account. No auto
+# memory, by its setting and its variable: the code session neither reads nor writes the memory
+# the person's sessions load. This command's plugin by `--plugin-dir`; the person's model, where
+# their settings name one, by `--model`.
+SETTING_SOURCES = "project,local"
+MCP_ISOLATION = ("--strict-mcp-config",)
+LAUNCH_ENV = {"ENABLE_CLAUDEAI_MCP_SERVERS": "false", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"}
+# The sandbox the launch passes itself: the three keys `references/workstation.md` recommends and
+# a command in it never approved by itself. The launch's settings come after the worktree's, so
+# that only the organisation's can weaken it (`sandbox_settings`).
+LAUNCH_SANDBOX = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUnavailable": True,
+                  "autoAllowBashIfSandboxed": False}
+# Its network: the hosts the code repository's own settings declare, and the organisation's --
+# never the person's, whose settings are neither loaded nor carried (the owner, 20/12). Claude
+# Code ignores the network of a folder's `.claude` files while the folder is not trusted ("This
+# folder is not trusted, so these settings in its .claude files are ignored", its 2.1.353), and
+# the code session's worktree is a folder nobody trusted: a run on 20/12 found the host the
+# project allows refused. So the launch reads them itself from the worktree's two files, which
+# `code` holds to the base, never through a link, and passes them: the hosts allowed and those
+# denied, each entry a string.
+PROJECT_NETWORK = ("allowedDomains", "deniedDomains")
+LAUNCH_SETTINGS = {CROSS_SESSION_SETTING[0]: CROSS_SESSION_SETTING[1],
+                   "disableClaudeAiConnectors": True, "autoMemoryEnabled": False}
+# The witness that the launch's settings were taken whole: a tool of Claude Code's own, listed
+# whatever the account or the provider, that they deny and nothing else the launch passes does.
+# Claude Code drops a `--settings` it refuses whole: its 2.1.353, the sandbox they configure then
+# missing, does not start, and says why (trial of 20/12) -- a stop `fine` with its error. A Claude
+# Code that starts without them all the same lists this tool in its first event, or lists none,
+# and the run is stopped at its start. It opens another worktree than the one the launch gives,
+# which the code session never does.
+SETTINGS_WITNESS = "EnterWorktree"
+# The programs Claude Code's Bash sandbox needs on Linux, WSL2 included, by the name `which`
+# finds and the package's: without them the code session cannot start.
+SANDBOX_PROGRAMS = (("bwrap", "bubblewrap"), ("socat", "socat"))
+# The tools of Claude Code's 2.1.353 that reach outside the worktree or outlive the run, denied by
+# their bare names beside those of the messages; the rest, the code session's work, stays.
+OUTSIDE_TOOLS = (
+    "RemoteTrigger",         # starts an agent in the cloud
+    "PushNotification",      # reaches the person's devices
+    "CronCreate", "CronDelete", "CronList",  # prompts on a schedule, after the run, the person's
+    "ScheduleWakeup",        # wakes the session after its stop
+    "Workflow",              # agents run by a script, beyond what the launch watches
+    "Monitor",               # runs a shell command the guard, matched on Bash, does not read
+    "PublishPlugin", "SavePlugin",  # write a plugin to a marketplace or the person's Claude Code
+    "ShareOnboardingGuide",  # shares with other people
+    "ReportFindings",        # findings to a host, where the delivery is the exchange alone
+    "McpTaskCheck",          # tasks of MCP servers, none connected
+    "ExitWorktree")          # leaves the worktree the launch gives; to enter one, the witness
+# No web: the search, the fetch, and the agent that fetches where the session has no fetch of its
+# own (Claude Code's 2.1.353 lists it, `web-fetch`). Every agent the code session starts has its
+# tools under the same rules, so none reaches the web either.
+WEB_TOOLS = ("WebSearch", "WebFetch", "Agent(web-fetch)")
+# The same by name, as a stop reads a denial: the tools, and the agents by their type.
+LAUNCH_DENIED = frozenset((*CROSS_SESSION_TOOLS, *OUTSIDE_TOOLS, SETTINGS_WITNESS,
+                           *(t for t in WEB_TOOLS if "(" not in t)))
+LAUNCH_AGENTS = frozenset(t[len("Agent("):-1] for t in WEB_TOOLS if t.startswith("Agent("))
+# Of the person's settings, what the launch carries into its own: the rules that deny or ask,
+# which under `dontAsk` can only take away, and the paths their sandbox denies reading, which can
+# only restrict it -- each entry a string, one that is not left out alone. Nothing else of theirs
+# but the model, on the command line, where Claude Code says a value it refuses.
+CARRIED_RULES = ("deny", "ask")
+MODEL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@\[\]-]{0,127}")
 # The first six again, as Claude Code reads them from the `env` block of its settings too, where
 # no environment of this command's reaches them: there the first event says `none` for all but
 # the key (trial of 9/11, after the review of step 1), and the run goes to another provider, an
@@ -1078,7 +1173,8 @@ SANDBOX_KEYS = (("enabled", True, "`sandbox.enabled: true`"),
 # this command, put back whole to the version of the base the branch stands on at every first
 # call (4.16.0), and kept whole in the state with the rest of the worktree's configuration
 # (`take_inventory`), which `--launch`, `--resume` and a first call made again compare before
-# they write. The person's and the organisation's are theirs, and only said.
+# they write. The organisation's are theirs, and only said; the person's, from the plugin's
+# 4.22.2, the code session does not load.
 HELD_SETTINGS = (".claude/settings.json", ".claude/settings.local.json")
 _NONE = object()
 # What Claude Code loads from the worktree at a resume besides those two (4.16.0): every file
@@ -1473,23 +1569,23 @@ def base_version(tree: Path, commit: str, rel: str) -> str | None:
 
 def sandbox_settings(tree: Path, config: Path | None = None) -> dict[str, tuple[object, Path]]:
     """What the settings the code session reads say of the three keys, each with the file that
-    says it: the person's, the worktree's and its local ones, a later file winning, and the
-    organisation's above them all. The worktree's are read never through a link. `config`, the
-    folder of another Claude Code's settings (4.17.0, `--claude-config`)."""
+    says it: the worktree's and its local ones, a later file winning, then the launch's own,
+    which declare the three as recommended (`LAUNCH_SANDBOX`, said `--settings`), and the
+    organisation's above them all. From the plugin's 4.22.2 the person's are not among them:
+    the code session does not load them (`SETTING_SOURCES`), and the launch passes the sandbox
+    itself. The worktree's are read never through a link. `config`, the folder of another Claude
+    Code's settings (4.17.0, `--claude-config`), whose settings the code session no more loads."""
     files = _settings_files(tree, config)
     merged: dict[str, tuple[object, Path]] = {}
-    # By place, not by path: the person's could be the worktree's own, `CLAUDE_CONFIG_DIR`
-    # naming its `.claude`.
-    for at in [*range(1, len(files)), 0]:
-        path = files[at]
-        if at >= 2:
-            text, _ = read_held(tree, HELD_SETTINGS[at - 2])
-        else:
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (OSError, ValueError):
-                continue
-        merged.update({k: (value, path) for k, value in settings_box(text).items()})
+    for at in (2, 3):
+        text, _ = read_held(tree, HELD_SETTINGS[at - 2])
+        merged.update({k: (value, files[at]) for k, value in settings_box(text).items()})
+    merged.update({k: (LAUNCH_SANDBOX[k], Path("--settings")) for k, _, _ in SANDBOX_KEYS})
+    try:
+        text = files[0].read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        text = None
+    merged.update({k: (value, files[0]) for k, value in settings_box(text).items()})
     return merged
 
 
@@ -1841,6 +1937,138 @@ def forbidden(framework: Path, validators: list[str] = ()) -> list[str]:
     return [*(f"Bash(git {c} *--output*)" for c in ("log", "diff", "show")),
             *(rule for p in (framework / VALIDATOR, *validators)
               for rule in (f"Bash(python3 {p} --e*)", f"Bash(python3 {p} * --e*)"))]
+
+
+def _person_settings(config: Path | None = None) -> dict:
+    """The person-level settings of the Claude Code the run starts, `config` after a stop
+    `account`, else the person's: empty where the file is not there or does not read as an
+    object."""
+    config = config or Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    try:
+        data = json.loads((config / "settings.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError, RecursionError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _entries(value) -> list[str]:
+    """The entries of a list that are strings with something in them, each other one left out
+    alone; nothing where it is no list."""
+    return [v for v in value if isinstance(v, str) and v.strip()] \
+        if isinstance(value, list) else []
+
+
+def carried_settings(config: Path | None = None) -> dict:
+    """What the launch carries of the person's settings, which the code session no longer loads
+    (the plugin's 4.22.2): their rules that deny or ask and the paths their sandbox denies
+    reading, in the shape of a settings file, each entry a string."""
+    data = _person_settings(config)
+    rules = data.get("permissions") if isinstance(data.get("permissions"), dict) else {}
+    out: dict = {}
+    kept = {k: _entries(rules.get(k)) for k in CARRIED_RULES}
+    if any(kept.values()):
+        out["permissions"] = {k: v for k, v in kept.items() if v}
+    box = data.get("sandbox") if isinstance(data.get("sandbox"), dict) else {}
+    files = box.get("filesystem") if isinstance(box.get("filesystem"), dict) else {}
+    unread = _entries(files.get("denyRead"))
+    if unread:
+        out["sandbox"] = {"filesystem": {"denyRead": unread}}
+    return out
+
+
+def person_model(config: Path | None = None) -> str | None:
+    """The model the person's settings name, passed with `--model`, where it reads as the name
+    of one -- never a word that would read as an option."""
+    model = _person_settings(config).get("model")
+    return model if isinstance(model, str) and MODEL_NAME.fullmatch(model) else None
+
+
+def project_hosts(tree: Path | None) -> dict:
+    """The `sandbox.network` hosts of the worktree's two settings files (`PROJECT_NETWORK`), each
+    list the union of both in their order, each entry a string; nothing where they declare none
+    or no worktree is given."""
+    out: dict = {}
+    for rel in HELD_SETTINGS if tree is not None else ():
+        text, _ = read_held(tree, rel)
+        try:
+            data = json.loads(text) if text is not None else {}
+        except (ValueError, RecursionError):
+            data = {}
+        box = data.get("sandbox") if isinstance(data, dict) else None
+        net = box.get("network") if isinstance(box, dict) else None
+        for key in PROJECT_NETWORK if isinstance(net, dict) else ():
+            for host in _entries(net.get(key)):
+                if host not in out.setdefault(key, []):
+                    out[key].append(host)
+    return out
+
+
+def launch_settings(config: Path | None = None, tree: Path | None = None) -> dict:
+    """The settings the launch passes the code session (`--settings`): its sandbox, with the
+    hosts of the worktree's settings (`project_hosts`) and the person's paths denied reading;
+    the witness and the person's rules that deny or ask, the mode that answers every question
+    yes refused; the refusal of what other sessions send, the claude.ai connectors and the auto
+    memory off. Nothing carried changes what the launch sets."""
+    carried = carried_settings(config)
+    rules = carried.get("permissions", {})
+    sandbox = dict(LAUNCH_SANDBOX)
+    hosts = project_hosts(tree)
+    if hosts:
+        sandbox["network"] = hosts
+    if "sandbox" in carried:
+        sandbox["filesystem"] = carried["sandbox"]["filesystem"]
+    permissions = {"deny": [SETTINGS_WITNESS, *rules.get("deny", [])],
+                   **({"ask": rules["ask"]} if rules.get("ask") else {}),
+                   "disableBypassPermissionsMode": "disable"}
+    return {"permissions": permissions, "sandbox": sandbox, **LAUNCH_SETTINGS}
+
+
+def launch_command(claude: str, prompt: str, sid: str, resume: bool, folder: Path,
+                   denied: list[str], rules: list[str], config: Path | None = None,
+                   tree: Path | None = None) -> list[str]:
+    """The command line of one run of the code session, a launch or a resume alike: under
+    `dontAsk`, on the worktree's settings and the launch's alone, with no MCP server, this
+    command's plugin and the person's model (4.22.2), the hosts the settings of `tree`, the
+    worktree, declare (20/12), the delivery folder added, its first event read; the rules that
+    deny -- `denied`, those of the messages between sessions, those that reach outside and those
+    of the web --, then those that grant, last, which `--allowedTools` takes to the end."""
+    model = person_model(config)
+    return [claude, "-p", prompt, *(["--resume", sid] if resume else ["--session-id", sid]),
+            "--permission-mode", "dontAsk", *(["--model", model] if model else []),
+            "--setting-sources", SETTING_SOURCES, *MCP_ISOLATION,
+            "--plugin-dir", str(v.FRAMEWORK),
+            "--add-dir", str(folder), "--settings", json.dumps(launch_settings(config, tree)),
+            "--output-format", "stream-json", "--verbose",
+            "--disallowedTools", *denied, *CROSS_SESSION_TOOLS, *OUTSIDE_TOOLS, *WEB_TOOLS,
+            "--allowedTools", *rules]
+
+
+def launch_env(environ, mark: str, tree: Path, folder: Path, dirs: list[str],
+               config: Path | None = None) -> dict:
+    """The environment of one run of the code session: the launch's, but for what is never
+    passed (`DROPPED_ENV`, `DROPPED_PREFIXES`) and, from the plugin's 4.22.2, every `CLAUDE_*` but
+    those of `CLAUDE_KEPT`; the mark of the run and the folders its guard reads; the claude.ai
+    connectors and the auto memory off; and, after a stop `account`, the folder of the other
+    Claude Code's settings (4.17.0)."""
+    env = {k: val for k, val in environ.items()
+           if k not in DROPPED_ENV and not k.startswith(DROPPED_PREFIXES)
+           and (not k.startswith(CLAUDE_PREFIX) or k in CLAUDE_KEPT)}
+    env[MARK_VAR] = mark
+    env[TREE_VAR] = os.path.realpath(tree)
+    env[FOLDER_VAR] = os.path.realpath(folder)
+    env[DIRS_VAR] = json.dumps(dirs)
+    env.update(LAUNCH_ENV)
+    if config is not None:
+        env["CLAUDE_CONFIG_DIR"] = str(config)
+    return env
+
+
+def sandbox_programs_missing() -> list[str]:
+    """The packages Claude Code's Bash sandbox needs that this machine lacks, on Linux and WSL2;
+    none elsewhere."""
+    if not sys.platform.startswith("linux"):
+        return []
+    return [package for program, package in SANDBOX_PROGRAMS if shutil.which(program) is None]
 
 
 def _command_line(pid: int) -> str | None:
@@ -2960,8 +3188,17 @@ class Code:
         launch prepared before 4.16.0, with no inventory, compares as before what the two
         settings files say of the sandbox's three keys against the first call, and says so. A
         settings file that sets the framework's variables in its `env` is refused always. Never
-        as recommended, whatever file says so -- the person's, the organisation's, the project's
-        as the base has it --, the notice of the first call said again, as a fact."""
+        as recommended -- from the plugin's 4.22.2, which passes the three itself after the
+        worktree's settings, only where the organisation's say otherwise --, the notice of the
+        first call said again, as a fact."""
+        # The sandbox the code session runs under, from the plugin's 4.22.2, needs two programs
+        # on Linux and WSL2: without them it would not start, and nothing is started.
+        missing = sandbox_programs_missing()
+        if missing:
+            v.refuse(f"{self.ident}: nothing is {what}: the code session runs only under the Bash "
+                     "sandbox the launch passes, which on Linux and WSL2 needs bubblewrap and "
+                     f"socat, and this machine lacks {' and '.join(missing)}. Install bubblewrap "
+                     "and socat (`references/workstation.md`), then run this again.")
         recorded = (self.state or {}).get("impostazioni")
         changed = []
         if isinstance(recorded, dict):
@@ -3968,6 +4205,12 @@ class Code:
         missing = sandbox_missing(tree)
         if missing:
             notes.append(sandbox_notice(missing))
+        lacking = sandbox_programs_missing()
+        if lacking:
+            notes.append(f"`--launch` will refuse while this machine lacks "
+                         f"{' and '.join(lacking)}: from the plugin's 4.22.2 the code session runs only under the Bash "
+                         "sandbox, which on Linux and WSL2 needs them. Install bubblewrap and "
+                         "socat.")
         record, _ = worktree_pointers(repo, tree)
         try:
             fd = self.folder_fd(create=True)
@@ -4829,30 +5072,18 @@ class Code:
             pass
         number = len(self.runs()) + 1
         out = outputs / f"{self.ident}-{sid[:8]}-{number}.jsonl"
-        settings = {"sandbox": {"autoAllowBashIfSandboxed": False},
-                    CROSS_SESSION_SETTING[0]: CROSS_SESSION_SETTING[1]}
         # The person's `allowed_dirs` go to the guard in a variable of the launch, filtered, not
         # as the plugin's option, which Claude Code might take from the worktree's settings too
         # (4.16.0).
         dirs, left = self.granted_dirs(self.repo.parent, self.repo)
-        cmd = [claude, "-p", prompt, *(["--resume", sid] if resume else ["--session-id", sid]),
-               "--permission-mode", "dontAsk", "--plugin-dir", str(v.FRAMEWORK),
-               "--add-dir", str(self.folder), "--settings", json.dumps(settings),
-               "--output-format", "stream-json", "--verbose",
-               "--disallowedTools", *forbidden(v.FRAMEWORK, self.validators),
-               *CROSS_SESSION_TOOLS,
-               "--allowedTools", *rules]
+        # Another Claude Code, after a stop `account`, on the folder of its settings (4.17.0).
+        config = self.claude_config()
+        cmd = launch_command(claude, prompt, sid, resume, self.folder,
+                             forbidden(v.FRAMEWORK, self.validators), rules, config,
+                             self.tree)
         # The mark every process of this run carries, by which those that outlive it are found.
         mark = f"{sid[:8]}-{number}-{secrets.token_hex(8)}"
-        env = {k: val for k, val in os.environ.items()
-               if k not in DROPPED_ENV and not k.startswith(DROPPED_PREFIXES)}
-        env[MARK_VAR] = mark
-        env[TREE_VAR] = os.path.realpath(self.tree)
-        env[FOLDER_VAR] = os.path.realpath(self.folder)
-        env[DIRS_VAR] = json.dumps(dirs)
-        # Another Claude Code, after a stop `account`, on the folder of its settings (4.17.0).
-        if self.claude_config() is not None:
-            env["CLAUDE_CONFIG_DIR"] = str(self.claude_config())
+        env = launch_env(os.environ, mark, self.tree, self.folder, dirs, config)
         for line in self.carry_session():
             print(line, flush=True)
         if left:
@@ -4898,10 +5129,17 @@ class Code:
         print(f"{self.ident}: the code session runs (session {sid}, run {len(runs)}, process "
               f"{proc.pid}); its output goes to {out}.", flush=True)
         source = None
+        # The launch's settings and its sandbox, read back from the first event (4.22.2): the
+        # witness of the settings still listed, or the sandbox off where only the organisation's
+        # settings could switch it off and do not, and the run is stopped at its start as for a
+        # credential.
+        expected = sandbox_settings(self.tree, config).get("enabled", (None,))[0] is True
+        unlaunched = None
         while proc.poll() is None:
             if source is None:
                 source = self._source(out)
-                if source not in (None, "none"):
+                unlaunched = self._not_as_launched(out, expected) if source is not None else None
+                if source not in (None, "none") or unlaunched:
                     for sig in (signal.SIGTERM, signal.SIGKILL):
                         try:
                             os.killpg(proc.pid, sig)
@@ -4925,7 +5163,7 @@ class Code:
         # The first event is read again from the output by `finish`: a run that ended between
         # two looks, or is read back later, passes the same check (T-2).
         return self.finish(run, credential=source if source not in (None, "none") else None,
-                           left=left)
+                           left=left, unlaunched=unlaunched)
 
     @staticmethod
     def _source(out: Path) -> str | None:
@@ -4943,6 +5181,35 @@ class Code:
                             and e.get("subtype") == "init":
                         source = e.get("apiKeySource")
                         return str(source) if source else ""
+        except OSError:
+            return None
+        return None
+
+    @staticmethod
+    def _not_as_launched(out: Path, expected: bool) -> str | None:
+        """What the first event says the launch did not get (4.22.2): `settings`, where its tools
+        still list the witness the launch's settings deny, or it lists no tools -- nothing then
+        says Claude Code took them, and it started without them, where its 2.1.353 refuses to
+        start --; `sandbox`, where it says the Bash sandbox off and
+        `expected` says the launch expects it on; `None` otherwise -- a first event without
+        `sandbox_enabled`, which a Claude Code before 2.1.353 may not write, says nothing of the
+        sandbox."""
+        try:
+            with open(out, encoding="utf-8", errors="replace") as f:
+                for line in f:
+                    try:
+                        e = json.loads(line)
+                    except ValueError:
+                        continue
+                    if isinstance(e, dict) and e.get("type") == "system" \
+                            and e.get("subtype") == "init":
+                        tools = e.get("tools")
+                        if not isinstance(tools, list) or not tools \
+                                or SETTINGS_WITNESS in tools:
+                            return "settings"
+                        if expected and e.get("sandbox_enabled") is False:
+                            return "sandbox"
+                        return None
         except OSError:
             return None
         return None
@@ -4972,7 +5239,8 @@ class Code:
         return True
 
     def finish(self, run: dict, credential: str | None, quiet: bool = False,
-               recovered: bool = False, left: list[int] | None = None) -> int:
+               recovered: bool = False, left: list[int] | None = None,
+               unlaunched: str | None = None) -> int:
         kept = self.runs()[-1] if self.decides and self.runs() else None
         # Where the output is, and when the run began, from the state where there is one.
         out = self.check_output((kept or run).get("uscita"))
@@ -4980,6 +5248,9 @@ class Code:
             source = self._source(out)
             if source not in (None, "none"):
                 credential = source
+        if not unlaunched and out is not None and out.is_file():
+            unlaunched = self._not_as_launched(out, sandbox_settings(
+                self.tree, self.claude_config()).get("enabled", (None,))[0] is True)
         events, other = [], []
         if out is not None and out.is_file():
             for line in out.read_text(encoding="utf-8", errors="replace").splitlines():
@@ -5012,7 +5283,8 @@ class Code:
             self.alarm(f"the code repository's git folder: {problem}")
         tree_ok = repo is not None and problem is None and not (
             self.decides and self.pointers_problem(repo, self.tree) is not None)
-        stop, said = self.classify(events, kept or run, credential, tree_ok, other)
+        stop, said = self.classify(events, kept or run, credential, tree_ok, other,
+                                   unlaunched)
         result = next((e for e in reversed(events) if e.get("type") == "result"), {})
         # The counts of subagents this stop read, for the stop after (4.16.1): in the state where
         # there is one, which the code session cannot write.
@@ -5068,7 +5340,8 @@ class Code:
         return 0
 
     def classify(self, events: list[dict], run: dict, credential: str | None,
-                 tree_ok: bool = True, other: list[str] = ()):
+                 tree_ok: bool = True, other: list[str] = (),
+                 unlaunched: str | None = None):
         """The stop, of the five, and what to say of it. Without `tree_ok`, git is not run in
         the worktree, whose git files are not as they were: no rebase or merge is read there."""
         said: dict = {"denied": [], "guard": [], "hook": [], "not_b": [], "continue": [],
@@ -5082,6 +5355,32 @@ class Code:
                                "(`--resume`); where the resume does not start, a new launch "
                                "from the first call.")
             return "account", said
+        if unlaunched == "settings":
+            said["fine"] = (f"the code session's first event lists `{SETTINGS_WITNESS}`, which the "
+                            "settings the launch passes deny, or no tools at all: nothing says "
+                            "Claude Code took them -- it drops them whole where it refuses a value "
+                            "in them, and this one started all the same, without the sandbox and "
+                            "the refusal of other sessions' messages they hold --. It was stopped "
+                            "at its start. Of the person's "
+                            "settings the launch carries only the rules that deny or ask and the "
+                            "paths their sandbox denies reading: one there Claude Code refuses is "
+                            "to be corrected, then resume it (`--resume`) -- where the resume does "
+                            "not start, a new launch from the first call.")
+            return "fine", said
+        if unlaunched == "sandbox":
+            missing = sandbox_programs_missing()
+            said["fine"] = ("the code session's first event says its Bash sandbox is off, and it "
+                            "runs only under it: it was stopped at its start. " + (
+                                f"This machine lacks {' and '.join(missing)}, which the sandbox "
+                                "needs on Linux and WSL2: install bubblewrap and socat, then "
+                                "resume it (`--resume`)" if missing else
+                                "The launch passes it on and the organisation's settings, as this "
+                                "command reads them, do not switch it off: it could not start "
+                                "here. `/sandbox`, in a session of the person's, says what it "
+                                "lacks; then resume it (`--resume`)")
+                            + " -- where the resume does not start, a new launch from the first "
+                            "call.")
+            return "fine", said
         result = next((e for e in reversed(events) if e.get("type") == "result"), None)
         # A hook that stopped the prompt, before a limit of the account is read in an error
         # (4.16.1): nothing ran, and nothing is delivered by this run.
@@ -5199,6 +5498,12 @@ class Code:
                     said["patterns"].append(what)
                 else:
                     said["denied"].append((tool, what, f"Bash({what})"))
+            elif tool in LAUNCH_DENIED or (tool in ("Agent", "Task") and isinstance(given, dict)
+                                           and given.get("subagent_type") in LAUNCH_AGENTS):
+                # A tool, or an agent, the launch denies to every code session (4.22.2): the
+                # web, or what reaches outside the worktree. No rule would grant it -- the launch
+                # denies it after -- and none is proposed.
+                said.setdefault("launch", []).append((tool, what))
             else:
                 # The narrowest rule Claude Code writes for the tool: a domain for a fetch.
                 url = given.get("url") if tool == "WebFetch" else None
@@ -5215,7 +5520,7 @@ class Code:
         if said["denied"] or said["guard"] or said["hook"] or said["continue"] \
                 or said["writes"] or said["lost"] or said["patterns"] or said.get("lines") \
                 or said.get("commit") or said.get("redirect") or said.get("forma") \
-                or said.get("git") or said.get("passo_testo"):
+                or said.get("git") or said.get("passo_testo") or said.get("launch"):
             return "negata", said
         if failed.startswith("error"):
             said["fine"] = (f"the run ended on an error of its own, `{failed}`, not of the "
@@ -5471,6 +5776,14 @@ class Code:
             else:
                 print(f"  denied: {tool} `{what}`\n    on the person's yes, resume with the "
                       f"rule: {rule}")
+        for tool, what in said.get("launch", []):
+            print(f"  denied: {tool} `{what}`\n    the launch denies it to every code session -- "
+                  "the web, or a tool that reaches outside the worktree or outlives the run "
+                  "(4.22.2) --, and no rule grants it: on the person's yes to the rest, resume "
+                  "with `--reply` saying how to go on without it. A host the code's tests need "
+                  "goes in the code repository's settings, `sandbox.network.allowedDomains` on "
+                  "the base; what else needs the web, in the brief's `prepare:`, which the "
+                  "documentation session runs.")
         for what in said.get("patterns", []):
             print(f"  denied: Bash `{what}`\n    it holds `*`, `?` or `[` -- `*` is a pattern in a "
                   "rule for Claude Code, and the rule would grant other commands than this one; "

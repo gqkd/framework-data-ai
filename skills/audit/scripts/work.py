@@ -8833,6 +8833,16 @@ def cmd_doctor(p: Project, args) -> int:
              + ": the code session is launched with it, from the documentation session"
              + ("" if claude else " -- the desktop app or an editor's extension alone does not "
                 "bring it: install the command line"))
+        # From the plugin's 4.22.2 the code session runs only under the Bash sandbox, which on
+        # Linux and WSL2 needs two programs: without them it does not start.
+        if sys.platform.startswith("linux"):
+            lacking = [package for program, package in (("bwrap", "bubblewrap"), ("socat", "socat"))
+                       if shutil.which(program) is None]
+            line(not lacking, ("bubblewrap and socat are on the PATH" if not lacking else
+                               f"{' and '.join(lacking)} not on the PATH")
+                 + ": from the plugin's 4.22.2 the code session runs only under the Bash sandbox, "
+                 "which on Linux and WSL2 needs them" + (" -- install bubblewrap and socat"
+                                                         if lacking else ""))
         gh = gh_binary()
         line(bool(gh), "`gh`, GitHub's command line, is " + (
              (f"the one {GH_VAR} names ({gh})" if os.environ.get(GH_VAR) else
@@ -8919,11 +8929,15 @@ def cmd_doctor(p: Project, args) -> int:
                 if str(e) not in excluded or excluded[str(e)].name == "settings.local.json":
                     excluded[str(e)] = f
 
-    # The tracker's key in a settings file's `env`, which a code session started on this machine
-    # reads too: the launch drops it from the environment it hands over, not from there (4.18.0).
+    # The tracker's key in the `env` of the person's settings or the documentation's (4.18.0):
+    # every session that loads the file gets it. From the plugin's 4.22.2 the code session loads
+    # neither, and the launch drops the variable from its environment.
     if keyed:
-        line(False, f"{TR.ENV_KEY} is set in the `env` of {', '.join(map(str, keyed))}, which a "
-             "code session started on this machine reads: keep it in the shell profile")
+        line(False, f"{TR.ENV_KEY} is set in the `env` of {', '.join(map(str, keyed))}: keep it "
+             "in the shell profile. A settings file hands it to every session that loads it and to "
+             "each command those sessions run, and one of a repository goes with the repository; "
+             "the code session, from the plugin's 4.22.2, loads neither the person's settings nor "
+             "the documentation's, and the launch drops the variable from its environment")
 
     def where(key: str) -> str:
         if key not in found:

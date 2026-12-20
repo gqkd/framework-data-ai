@@ -30,6 +30,10 @@ one the to-do and the validator apply (`validate.rules_hold`).
   `python3 -I` and needs nothing else: with no `python3` on the PATH the hook fails, and a
   hook that fails lets every write through, which only the last check below notices. The
   scripts of the skills need PyYAML and the rest.
+- **`bubblewrap` and `socat`**, on Linux and WSL2, for whoever implements: from the plugin's
+  4.22.2 the code session runs only under the Bash sandbox the launch passes, which needs them
+  there (*The code session*, below): without them `--launch` and `--resume` refuse, and
+  `work.py doctor` says them missing.
 - **git**, with worktrees: `work.py open` creates one beside the documentation repository for every
   work it opens. Where the project pins 4.17.0 or later, or no version that reads, for whoever runs
   a join in the additive mode, git 2.36 or later: a whole pass of a join's review reads what the
@@ -331,13 +335,13 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
   files as its own folder, with its `config.worktree` as the first call found it. From the
   plugin's 4.14.0 the write guard stops Write and Edit in a repository's git folder, for every
   session;
-- an `allow` rule in the person's own settings adds to what the launch grants: one that covers
-  `git commit` lets the code session commit without the question, and the documentation session
-  then shows the commits before it pushes them. From the plugin's 4.17.0 the launch itself grants
+- before the plugin's 4.22.2 an `allow` rule in the person's own settings added to what the
+  launch grants; from it the code session loads none of the person's settings, and an `allow`
+  rule of the worktree's does. From the plugin's 4.17.0 the launch itself grants
   `git commit -F <folder>/.messaggio-commit`, whole, with the message in that file of the delivery
   folder, and the git commands the guard stops are said below: with them, whatever an `allow` rule
-  of the person's says. A hook of the person's that stops a write of the
-  code session is said apart, at its stop.
+  says. A hook not the framework's that stops a write of the code session -- from 4.22.2 the
+  worktree's or the organisation's -- is said apart, at its stop.
 
 **Nothing stops the code session physically.** What it may do without asking is a list it
 follows, and a rule of Bash is no security boundary, by Claude Code's own documentation: nothing
@@ -348,8 +352,10 @@ merge request. The framework adds no stop of its own, and no fallback.
 
 ## The Bash sandbox, recommended
 
-Recommended in this version and not required. No tool of the framework writes it: each person
-puts it in their own settings, `~/.claude/settings.json` -- not the documentation repository's
+Recommended in this version and not required, for the sessions a person opens; the code session
+`code` launches has its own, which the launch passes (below). No tool of the framework writes it:
+each person puts it in their own settings, `~/.claude/settings.json` -- not the documentation
+repository's
 `.claude/settings.local.json`, which is not committed, and so a thread's worktree, where the
 sessions of a thread start, does not have it --, and `work.py doctor` says whether the settings
 files declare it. The exchange is the one folder outside the repository it has to open,
@@ -423,10 +429,48 @@ rebase --continue` and the commit that concludes a merge of the base, the regene
 generated files -- each writes in the code session's worktree, outside the session's folder, or
 reaches the network. `work.py doctor` says whether the settings files hold it.
 
-The code session reads the person's settings and opens its own sandbox in the folder it starts
+**Apart from the person's own Claude Code**, from the plugin's 4.22.2. The code session loads
+none of the person's settings: `--setting-sources project,local`, the worktree's two files, which
+`code` holds to the base, and the organisation's, which nothing leaves out. So none of the
+person's plugins, skills, hooks, allow rules, agents, output style, `CLAUDE.md` or rules of their
+own folder, nor the plugins `CLAUDE_CODE_PLUGIN_DIRS` names: of the `CLAUDE_*` variables of its
+environment the launch passes only those it needs -- `CLAUDE_CONFIG_DIR`, the login of
+`claude setup-token`, the organisation's settings named elsewhere than the system's folder, the
+certificates and the proxy of the organisation's network -- and two that only limit or watch it,
+`CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` and `CLAUDE_CODE_ENABLE_TELEMETRY`; every other is
+dropped. No MCP server and no claude.ai
+connector: `--strict-mcp-config` with no configuration, `ENABLE_CLAUDEAI_MCP_SERVERS=false` and
+`disableClaudeAiConnectors`, together -- which of the three cuts the connectors was not tried
+apart --, the worktree's `.mcp.json` too. No auto memory, by `autoMemoryEnabled: false` and
+`CLAUDE_CODE_DISABLE_AUTO_MEMORY=1`; the guard stops a write in Claude Code's memory as before.
+This plugin by `--plugin-dir`, Claude Code's built-in ones, and those the worktree's settings
+enable, the project's. Denied besides `SendMessage` and `ListAgents`, by name, the tools that
+reach outside the worktree or outlive the run -- `RemoteTrigger`, `PushNotification`,
+`CronCreate`, `CronDelete`, `CronList`, `ScheduleWakeup`, `Workflow`, `Monitor`, `PublishPlugin`,
+`SavePlugin`, `ShareOnboardingGuide`, `ReportFindings`, `McpTaskCheck`, `ExitWorktree` -- and
+those of the web, `WebSearch`, `WebFetch` and the agent `web-fetch` (`Agent(web-fetch)`); every
+other agent runs under the same rules. The settings the launch passes, after the worktree's: the
+sandbox, the three keys above and `autoAllowBashIfSandboxed: false`, and the hosts the worktree's
+settings allow and deny (`sandbox.network.allowedDomains` and `deniedDomains`), the code
+repository's own, which `code` holds to the base: the launch passes them itself, since Claude
+Code ignores the network of a folder's `.claude` files while nobody trusted the folder, and nobody
+trusted the worktree. With the organisation's, those are the hosts its commands reach -- never the
+person's. A host the code's tests need is declared in the code repository's
+`.claude/settings.json`, `sandbox.network.allowedDomains`, committed on the base of the branch.
+Then
+`crossSessionInbound: refuse`; `disableBypassPermissionsMode: "disable"`; `EnterWorktree` denied,
+the witness that Claude Code took them -- a first event that still lists it, or lists no tools,
+stops the run at its start; and of the person's settings only the rules that deny or ask and the
+paths their sandbox denies reading (`sandbox.filesystem.denyRead`), each entry a string, which can
+only take away. Their model passes by `--model`, which comes before a model the worktree's
+settings name too. Nothing else of theirs: not the effort, the language or the attribution of
+commits, and never their allow rules, hooks, `env`, plugins or the rest of their sandbox, its
+hosts among it.
+
+The code session opens its sandbox in the folder it starts
 in, its worktree: there Bash writes the worktree, of the shared `.git` what a commit needs --
-under `worktrees/` the worktree's own folder, where its index is, not the others' --, `$TMPDIR`,
-the delivery folder the launch adds and the exchange of `allowWrite`, and not the main checkout
+under `worktrees/` the worktree's own folder, where its index is, not the others' --, `$TMPDIR`
+and the delivery folder the launch adds, and not the main checkout
 of the code repository, where the files the launch links are only read. With the recommended
 configuration the trial of 7/12 found `git add` and `git commit` succeeding in the worktree, and
 its `.git` file, another folder under `.git/worktrees/`, `git config --local` and
@@ -445,9 +489,17 @@ the person's `allowed_dirs`. Without the sandbox, where a
 command it blocks is retried outside, or where a sandbox that cannot start leaves Bash with none, a
 `test:` the launch grants runs the code the code session writes with the person's whole access, and
 that code can write the copy. The first call of each launch says so, as a fact, where the settings
-the code session reads -- the organisation's, the person's, the worktree's -- do not declare the
-three, and `--launch` and `--resume` say it again while they do not -- from the plugin's 4.17.0
-once per launch, again only where the keys missing changed. Even with the sandbox, what
+the code session reads do not declare the three, and `--launch` and `--resume` say it again while
+they do not -- from the plugin's 4.17.0 once per launch, again only where the keys missing
+changed. From the plugin's 4.22.2 the launch passes the three itself, after the worktree's
+settings, whose other sandbox keys apply as Claude Code reads them -- their hosts the launch
+passes itself -- but for their `excludedCommands`, which Claude Code's own text says it ignores
+under `allowUnsandboxedCommands: false` passed this way, not tried: only the organisation's can
+weaken the three, and only then is it said. The first event says whether the sandbox is on, and
+whether the launch's settings were taken: off where the launch expects it, or the witness of the
+settings still listed, the run is stopped at its start, a `fine` that says why. On Linux and WSL2
+without `bubblewrap` and `socat` the sandbox cannot start, and `--launch` and `--resume` refuse
+before starting anything. Even with the sandbox, what
 the person runs outside it in the code session's worktree runs what the branch holds, the code
 session's lines included -- the `prepare:` of a new launch on the same branch, say --, as a `test:`
 without the sandbox would; the hooks there are off. The reads that write a file through an option,
@@ -498,9 +550,9 @@ what the alarm named -- a `.claude` that is a link, or no folder, set aside firs
 the brief, or a change of yours, that writes there between two runs is not told from the code
 session's: it costs a new launch, and a change the project's `.claude/` needs is made on the base.
 The framework's variables, `FRAMEWORK_DATA_AI_*`, in the `env` of those settings are refused
-always. The sandbox weaker in your own
-settings, the organisation's, or the project's as the base has it, is only said, as a fact: it
-stays recommended and not required.
+always. The sandbox weaker in the organisation's settings, which alone come after the
+launch's, is only said, as a fact -- before the plugin's 4.22.2, in your own settings or the
+project's as the base has it too.
 
 What it lets Bash write, by Claude Code's documentation: the folder the session started in and what
 is below it, `$TMPDIR`, the directories added with `--add-dir` or
@@ -537,7 +589,8 @@ command that fails, naming the host, not as a permission denied; and the entry
 `python3 *exchange.py* code *` lets that command out, with the network and writes in the
 worktree. The rest -- the two commands of 4.12.0 let out, a commit in a thread's worktree,
 `check` and `meetings` -- is still what the documentation says, and the sandbox stays
-recommended: requiring it is for a later version.
+recommended for the sessions a person opens: requiring it is for a later version. The code
+session's, from the plugin's 4.22.2, is the launch's.
 
 ## The tracker, where the project declares one
 
@@ -547,10 +600,10 @@ it what they did (`references/tracker.md`). On each machine:
 
 - **The key** is the person's own, given by the tracker, in the environment variable
   `FRAMEWORK_TRACKER_KEY`: exported by the shell profile the sessions start from, and in no file
-  of a repository. Not in the `env` block of Claude Code's settings either, which a code session
-  started on the machine reads too: the launch drops the variable from the environment it hands
-  over, not from there, and `work.py doctor` says it, a `todo`, where a settings file it reads
-  holds it. Without the key the commands tell nothing, each saying so in one line.
+  of a repository. Not in the `env` block of Claude Code's settings either -- the worktree's a
+  code session reads too, and the person's before the plugin's 4.22.2 --: the launch drops the
+  variable from the environment it hands over, not from there, and `work.py doctor` says it, a
+  `todo`, where a settings file it reads holds it. Without the key the commands tell nothing, each saying so in one line.
 - **The address** is the project's, and only `https` -- or `http` to the machine itself -- is
   sent a key; and only once the person has confirmed it on this clone, `work.py tracker trust`,
   which `contribute` proposes after showing it. A join that changes it asks again: the copy of

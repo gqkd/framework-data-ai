@@ -128,6 +128,17 @@ def corpus() -> list[Path]:
     roots += [p.parent for p in (ROOT / "evals" / "fixtures" / "static").rglob("AGENTS.md")]
     return sorted(roots)
 
+# The programs the code session's sandbox needs on Linux (the plugin's 4.22.2), stubs first on
+# the PATH of every process the checks start: `exchange.py code` refuses `--launch` without them,
+# and no check here runs a sandbox -- the code session is a fake. A check that wants them missing
+# gives its own PATH, or its own `shutil.which`.
+_SANDBOX_STUBS = Path(tempfile.mkdtemp(prefix="selfcheck-sandbox-"))
+atexit.register(shutil.rmtree, str(_SANDBOX_STUBS), True)
+for _program in ("bwrap", "socat"):
+    (_SANDBOX_STUBS / _program).write_text("#!/bin/sh\nexit 0\n")
+    (_SANDBOX_STUBS / _program).chmod(0o755)
+os.environ["PATH"] = f"{_SANDBOX_STUBS}{os.pathsep}{os.environ.get('PATH', '')}"
+
 failures: list[str] = []
 
 
@@ -9095,14 +9106,22 @@ calls.append({"argv": argv, "cwd": os.getcwd(),
               # the checks run inside a session, the real ones are in the environment too.
               "claude": sorted(k for k in os.environ if k.startswith("CLAUDE")),
               # Which Claude Code ran, on which folder of settings (4.17.0).
-              "exe": sys.argv[0], "config": os.environ.get("CLAUDE_CONFIG_DIR")})
+              "exe": sys.argv[0], "config": os.environ.get("CLAUDE_CONFIG_DIR"),
+              # The claude.ai connectors' and the auto memory's switches, which the launch sets
+              # (4.22.2).
+              "connectors": os.environ.get("ENABLE_CLAUDEAI_MCP_SERVERS"),
+              "memory": os.environ.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY")})
 record.write_text(json.dumps(calls))
 scene = json.loads(Path(os.environ["FINTO_SCENA"]).read_text())
 sid = argv[argv.index("--session-id") + 1] if "--session-id" in argv else argv[argv.index("--resume") + 1]
 def emit(e):
     print(json.dumps(e), flush=True)
 emit({"type": "system", "subtype": "init", "session_id": sid,
-      "apiKeySource": scene.get("source", "none")})
+      "apiKeySource": scene.get("source", "none"),
+      # Whether its Bash sandbox is on, and its tools, as Claude Code's 2.1.353 says them, where
+      # the scene says.
+      **({"sandbox_enabled": scene["sandbox"]} if "sandbox" in scene else {}),
+      "tools": scene.get("tools", ["Bash", "Edit", "Read", "Write"])})
 time.sleep(float(scene.get("sleep", 0)))
 for _ in range(600 if scene.get("until") else 0):
     if Path(scene["until"]).exists():
@@ -9225,7 +9244,7 @@ class _CodeWorld:
                                *args], capture_output=True, text=True, env=e)
 
 
-@check("exchange.py code prepares, launches and resumes the code session: the worktree, the links and risorse.md, the options passed, each stop said and written, a fetch proposed by its domain, the rule approved for the rest of the launch and no other, the answer, values withheld, the output removed, and the brief's Commands granted as they were at the launch")
+@check("exchange.py code prepares, launches and resumes the code session: the worktree, the links and risorse.md, the options passed, each stop said and written, a fetch -- from the plugin's 4.22.2 the launch denies it -- and an agent web-fetch said with no rule, the rule approved for the rest of the launch and no other, the answer, values withheld, the output removed, and the brief's Commands granted as they were at the launch")
 def _code_launch_and_stops():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -9257,7 +9276,8 @@ def _code_launch_and_stops():
              "text": "PreToolUse:Write hook error: Confinamento attivo"},
             {"tool": "Bash", "input": {"command": "git push origin chg-002"}},
             {"tool": "WebFetch", "input": {"url": "https://docs.example.org/api?x=1",
-                                           "prompt": "the limits"}}],
+                                           "prompt": "the limits"}},
+            {"tool": "Agent", "input": {"subagent_type": "web-fetch", "prompt": "fetch it"}}],
             "answer": "I need the commit."})
         call = w.calls()[-1]
         argv = call["argv"]
@@ -9297,8 +9317,10 @@ def _code_launch_and_stops():
             problems.append(f"the launch file: {json.dumps(run)[:400]}")
         if list((w.tmp / "state" / "framework-data-ai" / "uscite").glob("*")):
             problems.append("the output of a run is left after its stop was written")
-        if "rule: WebFetch(domain:docs.example.org)" not in out:
-            problems.append(f"a fetch denied is not proposed with its domain alone: {out[-600:]!r}")
+        if "rule: WebFetch" in out or "rule: Agent" in out \
+                or out.count("the launch denies it to every code session") != 2:
+            problems.append(f"a fetch or an agent web-fetch denied is proposed a rule, or not "
+                            f"said as the launch's: {out[-900:]!r}")
         # A yes grants what the stop proposed, and nothing else (S-5).
         stranger = w.tmp / "regola-mai-proposta.txt"
         stranger.write_text("Bash(rm -rf build)\n")
@@ -9433,7 +9455,113 @@ def _code_launch_and_stops():
     return problems
 
 
-@check("exchange.py code launches and resumes the code session cut off from the other sessions (4.16.1): SendMessage and ListAgents denied by their bare names, crossSessionInbound refuse in the settings it passes, and none of the documentation session's variables of session and messages in its environment, CLAUDE_CODE_CHILD_ by prefix")
+# The tools of Claude Code's 2.1.353 the launch denies besides those of the messages (4.22.2):
+# named here, never read from the command, so that one taken off there is seen; those of the web;
+# and the witness, which the launch's settings alone deny.
+_OUTSIDE_TOOLS = ("RemoteTrigger", "PushNotification", "CronCreate", "CronDelete", "CronList",
+                  "ScheduleWakeup", "Workflow", "Monitor", "PublishPlugin", "SavePlugin",
+                  "ShareOnboardingGuide", "ReportFindings", "McpTaskCheck", "ExitWorktree")
+_WEB_TOOLS = ("WebSearch", "WebFetch", "Agent(web-fetch)")
+_WITNESS = "EnterWorktree"
+# The person's settings in the checks of the isolation (4.22.2): what the launch carries -- the
+# rules that deny or ask, the paths their sandbox denies reading, the model by `--model` -- and
+# what it never does -- the effort, the language, the attribution, allow rules, hooks, `env`,
+# plugins, a sandbox off with its writes and hosts, the auto memory on, the rest.
+_PERSON_SETTINGS = {"model": "modello-x", "effortLevel": "high", "language": "italiano",
+                    "attribution": {"commit": "", "pr": ""}, "includeCoAuthoredBy": False,
+                    "permissions": {"allow": ["Bash"], "deny": ["Bash(rm *)"],
+                                    "ask": ["WebFetch"], "defaultMode": "acceptEdits"},
+                    "hooks": {"PreToolUse": []}, "env": {"PERSONA_X": "1"},
+                    "enabledPlugins": {"altro@mercato": True},
+                    "sandbox": {"enabled": False,
+                                "filesystem": {"denyRead": ["~/segreti"], "allowWrite": ["/"]},
+                                "network": {"allowedDomains": ["example.com"]}},
+                    "autoMemoryEnabled": True, "statusLine": {"type": "command", "command": "true"}}
+# The launch's sandbox: no key of its network, whose hosts are the worktree's settings' (the
+# owner, 20/12), and none of the person's, whose `allowedDomains` above is never carried.
+_LAUNCH_SANDBOX = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUnavailable": True,
+                   "autoAllowBashIfSandboxed": False}
+# The settings the launch passes with `_PERSON_SETTINGS`, whole: nothing else of the person's.
+_LAUNCH_SETTINGS = {"permissions": {"deny": [_WITNESS, "Bash(rm *)"], "ask": ["WebFetch"],
+                                    "disableBypassPermissionsMode": "disable"},
+                    "sandbox": {**_LAUNCH_SANDBOX, "filesystem": {"denyRead": ["~/segreti"]}},
+                    "crossSessionInbound": "refuse", "disableClaudeAiConnectors": True,
+                    "autoMemoryEnabled": False}
+# The code repository's own hosts (the owner, 20/12): its settings, on the base, allow one and
+# deny one, with an entry no host; the launch passes them itself, the worktree being a folder
+# Claude Code does not trust, and nothing else of the network.
+_PROJECT_SETTINGS = {"sandbox": {"network": {"allowedDomains": ["api.example.com", 3],
+                                             "deniedDomains": ["bad.example.com"]}}}
+_PROJECT_HOSTS = {"allowedDomains": ["api.example.com"], "deniedDomains": ["bad.example.com"]}
+_LAUNCH_SETTINGS_HOSTS = {**_LAUNCH_SETTINGS,
+                          "sandbox": {**_LAUNCH_SETTINGS["sandbox"], "network": _PROJECT_HOSTS}}
+# What the documentation session's environment hands down and is never the code session's
+# (4.22.2): every `CLAUDE_*` but those the launch needs -- the person's plugin folders, a
+# variable of their profile, the coredump filter, the starter's words, one Claude Code may add --;
+# the claude.ai connectors' and the auto memory's switches, set on, which the launch turns off.
+_PLANTED_ENV = {"CLAUDE_CODE_PLUGIN_DIRS": "/x/mods/a:/x/mods/b",
+                "CLAUDE_PERSONS_OWN": "persona",
+                "CLAUDE_CODE_PERSONS_COREDUMP_FILTER": "0x33",
+                "CLAUDE_CODE_STARTER_READS_FOLDER_SETTINGS": "1",
+                "CLAUDE_CODE_STARTER_FUTURE": "x", "CLAUDE_CODE_FUTURE": "x",
+                "ENABLE_CLAUDEAI_MCP_SERVERS": "true", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "0"}
+# What the launch passes of `CLAUDE_*`: the login and the organisation's settings among them.
+_KEPT_ENV = {"CLAUDE_CODE_OAUTH_TOKEN": "t", "CLAUDE_CODE_MANAGED_SETTINGS_PATH": "/o",
+             "CLAUDE_CODE_CLIENT_CERT": "/c.pem", "CLAUDE_CODE_CLIENT_KEY": "/k.pem",
+             "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE": "p", "CLAUDE_CODE_CERT_STORE": "system",
+             "CLAUDE_CODE_HTTPS_PROXY": "http://proxy", "CLAUDE_CODE_HTTP_PROXY": "http://proxy",
+             "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1", "CLAUDE_CODE_ENABLE_TELEMETRY": "1"}
+
+
+def _isolation_problems(how: str, argv: list[str], call: dict | None = None,
+                        settings: dict | None = None, model: str | None = "modello-x") -> list[str]:
+    """What a code session's command line lacks of its isolation from the person's own Claude
+    Code (4.22.2), against the settings it should pass and the model; with the fake's record of
+    the call, its environment."""
+    problems = []
+
+    def given(flag: str) -> str | None:
+        return argv[argv.index(flag) + 1] if flag in argv[:-1] else None
+
+    if given("--setting-sources") != "project,local":
+        problems.append(f"{how} loads the settings of {given('--setting-sources') or 'every source'}"
+                        ", not the worktree's alone")
+    if "--strict-mcp-config" not in argv or "--mcp-config" in argv:
+        problems.append(f"{how} may connect an MCP server: --strict-mcp-config "
+                        f"{'given' if '--strict-mcp-config' in argv else 'missing'}, --mcp-config "
+                        f"{given('--mcp-config')!r}")
+    if argv.count("--plugin-dir") != 1 or given("--plugin-dir") != str(ROOT):
+        problems.append(f"{how} loads plugins other than this one: "
+                        f"{[argv[i + 1] for i, a in enumerate(argv[:-1]) if a == '--plugin-dir']}")
+    if argv.count("--model") != (1 if model else 0) or given("--model") != model:
+        problems.append(f"{how} passes the model {given('--model')!r}, not {model!r}")
+    try:
+        passed = json.loads(given("--settings") or "{}")
+    except ValueError:
+        passed = {}
+    want = _LAUNCH_SETTINGS if settings is None else settings
+    if passed != want:
+        problems.append(f"{how} passes the settings {passed}, not {want}")
+    denied = argv[argv.index("--disallowedTools") + 1:argv.index("--allowedTools")] \
+        if "--disallowedTools" in argv and "--allowedTools" in argv else []
+    missing = [t for t in ("SendMessage", "ListAgents", *_OUTSIDE_TOOLS, *_WEB_TOOLS)
+               if t not in denied]
+    if missing or _WITNESS in denied:
+        problems.append(f"{how} does not deny {missing}" + (
+            f", or denies the witness {_WITNESS} on the command line" if _WITNESS in denied
+            else ""))
+    if call is not None:
+        names = set(call["claude"]) & set(_PLANTED_ENV) - {"CLAUDE_CODE_DISABLE_AUTO_MEMORY"}
+        lost = set(_KEPT_ENV) - set(call["claude"])
+        if names or lost or call.get("connectors") != "false" or call.get("memory") != "1":
+            problems.append(f"{how}: the code session got {sorted(names)} from the environment, "
+                            f"lost {sorted(lost)}, the claude.ai connectors "
+                            f"{call.get('connectors')!r} and the auto memory's switch "
+                            f"{call.get('memory')!r}")
+    return problems
+
+
+@check("exchange.py code launches and resumes the code session cut off from the other sessions (4.16.1): SendMessage and ListAgents denied by their bare names, crossSessionInbound refuse in the settings it passes, and none of the documentation session's variables of session and messages in its environment, CLAUDE_CODE_CHILD_ by prefix; and from the plugin's 4.22.2 cut off from the person's own Claude Code, at --launch and at --resume alike: the worktree's settings alone, no MCP server, this plugin alone, the person's model by --model, the launch's settings whole -- its sandbox with the hosts the code repository's settings allow and deny, which the launch passes itself, never the person's, and the person's paths denied reading, the mode that approves all refused, the auto memory off, of the person's settings only the rules that deny or ask --, the tools that reach outside the worktree or outlive the run and those of the web denied, the witness in the settings alone; no CLAUDE_* in the environment but those the launch needs, the claude.ai connectors and the auto memory off; a first event that lists the witness, or no tools, or says the sandbox off where the launch expects it on, stops the run at its start, killed, a `fine` that says why; one that says it off where the organisation's settings switch it off goes on")
 def _code_launch_alone():
     problems = []
     dropped = {"CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
@@ -9442,20 +9570,30 @@ def _code_launch_alone():
                "FRAMEWORK_TRACKER_KEY"}
     with tempfile.TemporaryDirectory() as tmp:
         w = _CodeWorld(Path(tmp).resolve())
+        # The person's settings, which the code session no longer loads (4.22.2).
+        w.config.mkdir(exist_ok=True)
+        (w.config / "settings.json").write_text(json.dumps(_PERSON_SETTINGS))
+        # The code repository's own hosts, on the base the first call holds its settings to.
+        _put(w.code, {".claude/settings.json": json.dumps(_PROJECT_SETTINGS)})
+        _git_in(w.code, "add", "-f", ".claude/settings.json")
+        _git_in(w.code, "commit", "-qm", "the project's hosts")
+        _git_in(w.code, "push", "-q", "origin", "main")
         r = w.run("--repo", str(w.code))
         if r.returncode:
             return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
         _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
-        # A variable of the person's that only begins like one of Claude Code's is passed.
-        kept = {"CLAUDE_CONFIG_DIR"}
+        kept = {"CLAUDE_CONFIG_DIR", *_KEPT_ENV}
         for how, args in (("--launch", ("--launch",)), ("--resume", ("--resume",))):
             r = w.run(*args, scene={"answer": "I need the commit.", "deny": [
-                {"tool": "Bash", "input": {"command": "git commit -m x"}}]})
+                {"tool": "Bash", "input": {"command": "git commit -m x"}}]},
+                env={**_PLANTED_ENV, **_KEPT_ENV})
             if r.returncode or len(w.calls()) != (1 if how == "--launch" else 2):
                 problems.append(f"{how}: exit {r.returncode}, {r.stderr[-300:]!r}")
                 continue
             call = w.calls()[-1]
             argv = call["argv"]
+            if ("--resume" in argv) != (how == "--resume"):
+                problems.append(f"{how}: {argv[:6]}")
             denied = argv[argv.index("--disallowedTools") + 1:argv.index("--allowedTools")] \
                 if "--disallowedTools" in argv and "--allowedTools" in argv else []
             if "SendMessage" not in denied or "ListAgents" not in denied:
@@ -9468,13 +9606,172 @@ def _code_launch_alone():
             names = set(call["claude"])
             if names & dropped or not kept <= names:
                 problems.append(f"{how}: of Claude Code's variables the code session got "
-                                f"{sorted(names & dropped)}, and of the person's lacks "
-                                f"{sorted(kept - names)}")
+                                f"{sorted(names & dropped)}, and lacks {sorted(kept - names)}")
+            problems += _isolation_problems(how, argv, call, _LAUNCH_SETTINGS_HOSTS)
+        # The first event lists the witness, or no tools: the launch's settings were not taken,
+        # and the run is stopped at its start -- killed, so what it would write after is never
+        # written --, a `fine` that says so. The sandbox off where the launch expects it on,
+        # the same, and the cause said.
+        late = w.folder / "tardi.md"
+        for what, scene, said in (
+                ("the witness listed", {"tools": ["Bash", _WITNESS]}, f"lists `{_WITNESS}`"),
+                ("no tools listed", {"tools": None}, "or no tools at all"),
+                ("an empty list of tools", {"tools": []}, "or no tools at all"),
+                ("the sandbox off", {"sandbox": False}, "Bash sandbox is off")):
+            before = len(w.calls())
+            r = w.run("--resume", scene={**scene, "sleep": 20, "answer": "done",
+                                         "write": {"tardi.md": "late"}})
+            if r.returncode or len(w.calls()) != before + 1 or said not in r.stdout \
+                    or "stopped at its start" not in r.stdout or late.exists() \
+                    or w.launch_file()["lanci"][-1]["tranche"][-1].get("fermata") != "fine":
+                problems.append(f"a first event with {what} is not stopped at its start and "
+                                f"said: exit {r.returncode}, written after {late.exists()}, "
+                                f"{r.stdout[-500:]!r}, {r.stderr[-300:]!r}")
+            late.unlink(missing_ok=True)
+        r = w.run("--resume", scene={"sandbox": True, "answer": "ok"})
+        if r.returncode or "stopped at its start" in r.stdout:
+            problems.append(f"a first event with the sandbox on is stopped: {r.stdout[-300:]!r}")
+        # The organisation's settings switch the sandbox off: the launch does not expect it, and
+        # a first event that says it off goes on.
+        managed = w.tmp / "managed-settings.json"
+        managed.write_text(json.dumps({"sandbox": {"enabled": False}}))
+        org = (f"from pathlib import Path; f = x._settings_files; x._settings_files = "
+               f"lambda t, c=None: [Path({str(managed)!r}), *f(t, c)[1:]]")
+        r = w.run("--resume", scene={"sandbox": False, "answer": "ok",
+                                     "write": {"tardi.md": "late"}}, patched=org)
+        if r.returncode or "stopped at its start" in r.stdout or not late.exists():
+            problems.append(f"a first event with the sandbox off the organisation's settings "
+                            f"switch off is stopped: written after {late.exists()}, "
+                            f"{r.stdout[-300:]!r}")
+    return problems
+
+
+@check("from the plugin's 4.22.2 the code session's command line and environment are built once, for a launch and a resume alike: the denied list holds the tools of the messages, every tool that reaches outside the worktree or outlives the run -- RemoteTrigger, PushNotification, CronCreate, CronDelete, CronList, ScheduleWakeup, Workflow, Monitor, PublishPlugin, SavePlugin, ShareOnboardingGuide, ReportFindings, McpTaskCheck, ExitWorktree -- and those of the web -- WebSearch, WebFetch, the agent web-fetch --, the rules that grant last; the worktree's settings alone, no MCP server, this plugin alone; the launch's settings whole, the witness among their denials, the hosts the worktree's two settings files allow and deny, never read through a link, of the person's only the rules that deny or ask and the paths their sandbox denies reading, each entry a string and one that is not left out alone, nothing of theirs where their file does not read; the model by --model where it reads as a name; the environment without any CLAUDE_* but those the launch needs, the claude.ai connectors and the auto memory off, the rest passed")
+def _code_launch_isolated():
+    problems = []
+    x = _load(EXCHANGE, "exchange_isolated")
+    with tempfile.TemporaryDirectory() as tmp:
+        config = Path(tmp)
+        (config / "settings.json").write_text(json.dumps(_PERSON_SETTINGS))
+        sid = "00000000-0000-4000-8000-000000000001"
+        for resume in (False, True):
+            how = "a resume" if resume else "a launch"
+            argv = x.launch_command("claude", "the prompt", sid, resume, config / "f",
+                                    ["Bash(git log *--output*)"], ["Read", "Agent"], config)
+            problems += _isolation_problems(how, argv)
+            if argv[argv.index("--allowedTools") + 1:] != ["Read", "Agent"] \
+                    or argv[argv.index("--resume" if resume else "--session-id") + 1] != sid \
+                    or "Bash(git log *--output*)" not in argv:
+                problems.append(f"{how}: the rules or the session are not as given: {argv}")
+        # Each entry carried left out alone where it is not a string; nothing else carried,
+        # `includeCoAuthoredBy` among it; a model that is no name, or would read as an option,
+        # not passed.
+        (config / "settings.json").write_text(json.dumps({
+            "model": 3, "effortLevel": "ultra", "language": " ", "includeCoAuthoredBy": True,
+            "attribution": {"commit": "", "other": ""},
+            "permissions": {"deny": ["Bash(rm *)", 1, " "], "ask": "WebFetch"},
+            "sandbox": {"filesystem": {"denyRead": ["~/a", None]}}}))
+        got = x.carried_settings(config)
+        if got != {"permissions": {"deny": ["Bash(rm *)"]},
+                   "sandbox": {"filesystem": {"denyRead": ["~/a"]}}}:
+            problems.append(f"the person's settings are carried as {got}")
+        argv = x.launch_command("claude", "p", sid, False, config / "f", [], [], config)
+        if "--model" in argv or "includeCoAuthoredBy" in argv[argv.index("--settings") + 1]:
+            problems.append(f"a model that is no name, or includeCoAuthoredBy, is passed: {argv}")
+        for model, want in (("--dangerously-skip-permissions", None), ("opus", "opus"),
+                            ("claude-x-1[1m]", "claude-x-1[1m]"), ("a b", None)):
+            (config / "settings.json").write_text(json.dumps({"model": model}))
+            argv = x.launch_command("claude", "p", sid, False, config / "f", [], [], config)
+            if (argv[argv.index("--model") + 1] if "--model" in argv else None) != want:
+                problems.append(f"the model {model!r} is passed as "
+                                f"{argv[argv.index('--model') + 1] if '--model' in argv else None}")
+        tree = config / "arbre"
+        (tree / ".claude").mkdir(parents=True)
+        (tree / ".claude" / "settings.json").write_text(json.dumps(_PROJECT_SETTINGS))
+        (tree / ".claude" / "settings.local.json").write_text(json.dumps(
+            {"sandbox": {"network": {"allowedDomains": ["api.example.com", "db.example.com:5432"],
+                                     "allowLocalBinding": True}}}))
+        got = x.project_hosts(tree)
+        if got != {"allowedDomains": ["api.example.com", "db.example.com:5432"],
+                   "deniedDomains": ["bad.example.com"]}:
+            problems.append(f"the worktree's hosts are read as {got}")
+        (tree / ".claude" / "settings.local.json").unlink()
+        argv = x.launch_command("claude", "p", sid, True, config / "f", [], [], config, tree)
+        if json.loads(argv[argv.index("--settings") + 1])["sandbox"].get("network") \
+                != _PROJECT_HOSTS:
+            problems.append(f"the launch does not pass the worktree's hosts: {argv}")
+        elsewhere = config / "altrove.json"
+        elsewhere.write_text(json.dumps(_PROJECT_SETTINGS))
+        (tree / ".claude" / "settings.json").unlink()
+        (tree / ".claude" / "settings.json").symlink_to(elsewhere)
+        if x.project_hosts(tree) or x.project_hosts(None):
+            problems.append("the hosts of a settings file are read through a link, or with no "
+                            "worktree")
+        (config / "settings.json").write_text("{not json")
+        own = {**_LAUNCH_SETTINGS, "permissions": {"deny": [_WITNESS],
+                                                   "disableBypassPermissionsMode": "disable"},
+               "sandbox": _LAUNCH_SANDBOX}
+        if x.carried_settings(config) != {} or x.launch_settings(config) != own:
+            problems.append("a settings file of the person's that does not read changes what "
+                            f"the launch passes: {x.launch_settings(config)}")
+        env = x.launch_env({**_PLANTED_ENV, **_KEPT_ENV, "CLAUDE_CONFIG_DIR": "/c",
+                            "PATH": "/bin"}, "m", config, config / "f", [])
+        got = sorted(set(env) & set(_PLANTED_ENV)
+                     - {"ENABLE_CLAUDEAI_MCP_SERVERS", "CLAUDE_CODE_DISABLE_AUTO_MEMORY"})
+        if got or env.get("ENABLE_CLAUDEAI_MCP_SERVERS") != "false" \
+                or env.get("CLAUDE_CODE_DISABLE_AUTO_MEMORY") != "1" \
+                or any(env.get(k) != val for k, val in _KEPT_ENV.items()) \
+                or env.get("CLAUDE_CONFIG_DIR") != "/c" or env.get("PATH") != "/bin":
+            problems.append(f"the environment of a run: {got} passed, connectors "
+                            f"{env.get('ENABLE_CLAUDEAI_MCP_SERVERS')!r}, auto memory "
+                            f"{env.get('CLAUDE_CODE_DISABLE_AUTO_MEMORY')!r}, the rest "
+                            f"{ {k: env.get(k) for k in (*_KEPT_ENV, 'CLAUDE_CONFIG_DIR')} }")
     return problems
 
 
 _TITLED_BRIEF = ("## Mandate\n\nCHG-002 §what-changes\n\n## Commands\n\n- test: `./test.sh`\n"
                  "- **prepare**: `python3 prepara.py`\n\n## Context\n\nAGENTS.md\n")
+
+
+@check("from the plugin's 4.22.2, on Linux and WSL2, exchange.py code refuses --launch and --resume while the machine lacks bubblewrap or socat, which the code session's sandbox needs, naming what is missing, and starts nothing; the first call says it ahead; a first event with the sandbox off on such a machine names them as the cause")
+def _code_sandbox_programs():
+    problems = []
+    lacking = ("import shutil, sys; sys.platform = 'linux'; w_ = shutil.which; "
+               "shutil.which = lambda n, *a, **k: None if n == '{}' else w_(n, *a, **k)")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        r = w.run("--repo", str(w.code), patched=lacking.format("bwrap"))
+        if r.returncode or "`--launch` will refuse while this machine lacks bubblewrap" \
+                not in r.stdout:
+            problems.append(f"the first call does not say bubblewrap missing: exit "
+                            f"{r.returncode}, {r.stdout[-400:]!r}")
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        for how, args, program in (("--launch", ("--launch",), "bwrap"),
+                                   ("--launch", ("--launch",), "socat")):
+            r = w.run(*args, scene={"answer": "ok"}, patched=lacking.format(program))
+            package = "bubblewrap" if program == "bwrap" else "socat"
+            if r.returncode != 2 or w.calls() or f"this machine lacks {package}." not in r.stderr \
+                    or "Install bubblewrap and socat" not in r.stderr:
+                problems.append(f"{how} without {package}: exit {r.returncode}, "
+                                f"{len(w.calls())} runs, {r.stderr[-400:]!r}")
+        r = w.run("--launch", scene={"answer": "ok"})
+        if r.returncode or len(w.calls()) != 1:
+            problems.append(f"--launch with both: exit {r.returncode}, {r.stderr[-300:]!r}")
+        r = w.run("--resume", scene={"answer": "ok"}, patched=lacking.format("socat"))
+        if r.returncode != 2 or len(w.calls()) != 1 or "this machine lacks socat." not in r.stderr:
+            problems.append(f"--resume without socat: exit {r.returncode}, {len(w.calls())} "
+                            f"runs, {r.stderr[-400:]!r}")
+        # The sandbox off in the first event of a run whose programs went missing meanwhile:
+        # the cause named. The check before the run is passed over to reach it.
+        r = w.run("--resume", scene={"sandbox": False, "answer": "ok"},
+                  patched=lacking.format("socat") + "; f_ = x.Code.check_sandbox; "
+                  "x.Code.check_sandbox = lambda self, what: (setattr(shutil, 'which', w_), "
+                  "f_(self, what), setattr(shutil, 'which', lambda n, *a, **k: None if n == "
+                  "'socat' else w_(n, *a, **k)))")
+        if r.returncode or "This machine lacks socat, which the sandbox needs" not in r.stdout:
+            problems.append(f"a first event with the sandbox off does not name socat missing: "
+                            f"exit {r.returncode}, {r.stdout[-500:]!r}, {r.stderr[-300:]!r}")
+    return problems
 
 
 @check("exchange.py code reads a brief's Commands in every form or refuses them (4.16.1): the brief's columns as before, a markdown title with list items, a label in bold; a line that only begins with the word is no block, and a block that gives nothing -- its kinds misspelt -- is refused at the first call and at --launch with the form expected; the first call and --launch say what the launch grants; a launch made with the reading before keeps it at --resume")
@@ -10495,7 +10792,7 @@ def _framework_copy(place: Path, version: str) -> Path:
     return validator
 
 
-@check("exchange.py code, from the plugin's 4.17.0: a rule approved stays granted for every run of the launch and for no new launch; --allow and --reply go together; a command over several lines is denied with no rule, and --allow refuses one; a read the guard stopped for its redirection said apart, with no rule; the first prompt lists what is granted -- the commit with -F, ls, grep, cat -- and forbids git -C, and the commit is git commit -F with .messaggio-commit of the folder, whole; the guard's stop on a commit is the commit of the merge's step only with git first, or said apart, and its stop on a git command not granted a stop of its own, a push said as a push; no rule proposed for git; a rule written in the launch file never granted; the validator's --emit-index denied as an option, every prefix its parser takes, and not a --root that holds --e; the notice on the sandbox once per launch; a validator of a framework the brief names -- by its folder, a file in it or the validator -- granted only at the version pinned and out of the code session's places; another Claude Code taken after `account` only, nowhere the code session writes or may -- the worktree, the exchange, the system's temporary folder -- on settings equal to the person's on every key of what the code session may do, the session's transcript carried, never through a link; a validator the brief names in the exchange or the temporary folder not granted")
+@check("exchange.py code, from the plugin's 4.17.0: a rule approved stays granted for every run of the launch and for no new launch; --allow and --reply go together; a command over several lines is denied with no rule, and --allow refuses one; a read the guard stopped for its redirection said apart, with no rule; the first prompt lists what is granted -- the commit with -F, ls, grep, cat -- and forbids git -C, and the commit is git commit -F with .messaggio-commit of the folder, whole; the guard's stop on a commit is the commit of the merge's step only with git first, or said apart, and its stop on a git command not granted a stop of its own, a push said as a push; no rule proposed for git; a rule written in the launch file never granted; the validator's --emit-index denied as an option, every prefix its parser takes, and not a --root that holds --e; from the plugin's 4.22.2 no notice on the sandbox the launch passes itself; a validator of a framework the brief names -- by its folder, a file in it or the validator -- granted only at the version pinned and out of the code session's places; another Claude Code taken after `account` only, nowhere the code session writes or may -- the worktree, the exchange, the system's temporary folder -- on settings equal to the person's on every key of what the code session may do, the session's transcript carried, never through a link; a validator the brief names in the exchange or the temporary folder not granted")
 def _code_grants_for_the_launch():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -10514,7 +10811,8 @@ def _code_grants_for_the_launch():
                         f"`python3 {inside} --root {w.docs.path}`, "
                         f"`python3 {aside} --root {w.docs.path}`\n"})
         r = w.run("--repo", str(w.code))
-        if r.returncode or "do not declare" not in r.stdout:
+        # From the plugin's 4.22.2 the launch passes the sandbox itself: no notice.
+        if r.returncode or "do not declare" in r.stdout:
             return [f"the first call: exit {r.returncode}, {r.stdout[-300:]!r} "
                     f"{r.stderr[-300:]!r}"]
         _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
@@ -11741,7 +12039,7 @@ def _code_copy_alarms():
     return problems
 
 
-@check("exchange.py code runs git with no hook and no fsmonitor of the code repository's -- at the first call, at --join-base and at a stop -- and prints the commands for the worktree the same way; a stop read again later prints the generated files and the preparation from the copy of the brief; the first call says once that the copy is out of the code session's reach only with the sandbox the settings declare, and nothing where they declare it whole; --launch and --resume read it again: the worktree's local settings weakening it against the first call, or a link in their place never read through, an alarm naming the file and the key, which a new first call sets aside -- the link alone, its target as it was --, keeps in trovati/, says and goes on; the person's own settings weaker, the notice alone, at --launch and at the first call, and never touched")
+@check("exchange.py code runs git with no hook and no fsmonitor of the code repository's -- at the first call, at --join-base and at a stop -- and prints the commands for the worktree the same way; a stop read again later prints the generated files and the preparation from the copy of the brief; the first call says once that the copy is out of the code session's reach only with the sandbox the settings declare -- from the plugin's 4.22.2, which passes it itself after the worktree's, only where the organisation's weaken it --, and nothing where they declare it whole; --launch and --resume read it again: the worktree's local settings weakening it against the first call, or a link in their place never read through, an alarm naming the file and the key, which a new first call sets aside -- the link alone, its target as it was --, keeps in trovati/, says and goes on; the person's own settings weaker, from 4.22.2 nothing said, at --launch and at the first call, and never touched")
 def _code_git_without_hooks():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -11760,29 +12058,29 @@ def _code_git_without_hooks():
         _git_in(w.code, "config", "core.fsmonitor", str(monitor), env=own)
         w.run("--brief", str(w.given))
         r = w.run("--repo", str(w.code))
-        if r.returncode or "do not declare `sandbox.enabled: true`" not in r.stdout:
-            problems.append(f"the first call with no sandbox declared does not say what the copy "
-                            f"is out of reach by: exit {r.returncode}, {r.stdout[-400:]!r}")
+        # From the plugin's 4.22.2 the launch passes the sandbox itself, after the worktree's
+        # settings: declared nowhere else, nothing to say.
+        if r.returncode or "do not declare" in r.stdout:
+            problems.append(f"the first call with no sandbox declared but the launch's says the "
+                            f"notice: exit {r.returncode}, {r.stdout[-400:]!r}")
         if f"git -C {w.tree} -c core.hooksPath=" not in r.stdout \
                 or "-c protocol.ext.allow=never push" not in r.stdout:
             problems.append(f"the push printed for the worktree runs its hooks, or the `ext` "
                             f"protocol: {r.stdout[-300:]!r}")
-        # Never as recommended, and said once per launch from the plugin's 4.17.0: the first
-        # call said it, and --launch, with the same keys missing, does not say it again.
         r = w.run("--launch", scene={"answer": "ok"})
         if r.returncode or "do not declare" in r.stdout:
-            problems.append(f"--launch with no sandbox declared says again what the first call "
-                            f"said: {r.stdout[-300:]!r}")
+            problems.append(f"--launch with no sandbox declared but the launch's says the "
+                            f"notice: {r.stdout[-300:]!r}")
         w.config.mkdir(exist_ok=True)
         settings = w.config / "settings.json"
         full = {"enabled": True, "allowUnsandboxedCommands": False, "failIfUnavailable": True}
-        for box, want in (({"enabled": True}, "`allowUnsandboxedCommands: false`, "
-                                               "`failIfUnavailable: true`"), (full, None)):
+        # The person's settings, whatever they say of it, are not the code session's (4.22.2).
+        for box in ({"enabled": True}, full, {**full, "enabled": False}):
             settings.write_text(json.dumps({"sandbox": box}))
             r = w.run("--repo", str(w.code))
-            said = "do not declare" in r.stdout
-            if r.returncode or said != bool(want) or (want and want not in r.stdout):
-                problems.append(f"the first call with the sandbox {box}: {r.stdout[-400:]!r}")
+            if r.returncode or "do not declare" in r.stdout:
+                problems.append(f"the first call with the person's sandbox {box}: "
+                                f"{r.stdout[-400:]!r}")
         # Read again at --launch and --resume against what the worktree's settings files said at
         # the first call: the code session's local settings weakening it, the alarm; and the new
         # first call sets them aside -- the base has none --, keeps them and goes on.
@@ -11809,23 +12107,40 @@ def _code_git_without_hooks():
                             f"the sandbox does not set them aside, keep them and say so, or does "
                             f"not go on: exit {r.returncode}, {r.stdout[-400:]!r}, "
                             f"{r.stderr[-300:]!r}")
-        # The person's own settings weaker are theirs: said as a fact, never an alarm nor a
-        # refusal, and never touched.
+        # The person's own settings weaker are theirs, and from the plugin's 4.22.2 not the
+        # code session's: nothing said, never an alarm nor a refusal, and never touched.
         weak = json.dumps({"sandbox": {**full, "enabled": False}})
         settings.write_text(weak)
         r = w.run("--launch", scene={"answer": "ok"})
-        if r.returncode or "ALARM" in r.stdout + r.stderr \
-                or "do not declare `sandbox.enabled: true`" not in r.stdout:
-            problems.append(f"--launch with the person's settings weaker is not the notice "
-                            f"alone: exit {r.returncode}, {r.stdout[-300:]!r}, "
-                            f"{r.stderr[-300:]!r}")
+        if r.returncode or "ALARM" in r.stdout + r.stderr or "do not declare" in r.stdout:
+            problems.append(f"--launch with the person's settings weaker: exit {r.returncode}, "
+                            f"{r.stdout[-300:]!r}, {r.stderr[-300:]!r}")
         r = w.run("--repo", str(w.code))
-        if r.returncode or "do not declare `sandbox.enabled: true`" not in r.stdout \
-                or "weakened the sandbox" in r.stdout \
+        if r.returncode or "do not declare" in r.stdout or "weakened the sandbox" in r.stdout \
                 or settings.read_text() != weak:
-            problems.append(f"a first call with the person's settings weaker is not the notice "
-                            f"alone: exit {r.returncode}, {r.stdout[-300:]!r}, "
-                            f"{r.stderr[-300:]!r}")
+            problems.append(f"a first call with the person's settings weaker: exit "
+                            f"{r.returncode}, {r.stdout[-300:]!r}, {r.stderr[-300:]!r}")
+        # The organisation's, which alone come after the launch's: said as a fact, once per
+        # launch from the plugin's 4.17.0 -- the first call says it, and --launch, with the same
+        # keys missing, does not say it again.
+        managed = w.tmp / "managed-settings.json"
+        managed.write_text(json.dumps({"sandbox": {"enabled": False}}))
+        org = (f"from pathlib import Path; f = x._settings_files; x._settings_files = "
+               f"lambda t, c=None: [Path({str(managed)!r}), *f(t, c)[1:]]")
+        r = w.run("--repo", str(w.code), patched=org)
+        if r.returncode or "do not declare `sandbox.enabled: true`" not in r.stdout \
+                or "`failIfUnavailable: true`" in r.stdout or "ALARM" in r.stdout + r.stderr:
+            problems.append(f"a first call with the organisation's settings weaker does not say "
+                            f"the notice alone: exit {r.returncode}, {r.stdout[-400:]!r}")
+        r = w.run("--launch", scene={"answer": "ok"}, patched=org)
+        if r.returncode or "do not declare" in r.stdout:
+            problems.append(f"--launch with the organisation's settings weaker says again what "
+                            f"the first call said: {r.stdout[-300:]!r}")
+        # A new launch prepared, as before the organisation's settings.
+        r = w.run("--repo", str(w.code))
+        if r.returncode or "do not declare" in r.stdout:
+            problems.append(f"a first call after the organisation's settings: exit "
+                            f"{r.returncode}, {r.stdout[-300:]!r}")
         settings.write_text(json.dumps({"sandbox": full}))
         # A link in place of the local settings, to a file that declares the sandbox whole:
         # never read through, so an alarm at --launch; the new first call removes the link, its
@@ -11963,7 +12278,7 @@ def _code_git_without_hooks():
     return problems
 
 
-@check("exchange.py code, at a first call, holds the worktree's .claude/settings.json to the version of the base the branch stands on: the base's own, weaker, joined with --join-base, is the project's and said by the notice alone, and --launch raises no alarm on it; a code session's commit weakening it is an alarm at --resume, and the new first call puts it back to the base's version, keeps what it found in trovati/, names the file and the key and goes on; a link in its place is replaced by the base's version, its target left as it was; `.claude` a link, set aside, the link alone, and what the branch has under it checked out again")
+@check("exchange.py code, at a first call, holds the worktree's .claude/settings.json to the version of the base the branch stands on: the base's own, weaker, joined with --join-base, is the project's, and from the plugin's 4.22.2 the launch's sandbox comes after it, so nothing is said, and --launch raises no alarm on it; a code session's commit weakening it is an alarm at --resume, and the new first call puts it back to the base's version, keeps what it found in trovati/, names the file and the key and goes on; a link in its place is replaced by the base's version, its target left as it was; `.claude` a link, set aside, the link alone, and what the branch has under it checked out again")
 def _code_settings_held_to_the_base():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -11995,10 +12310,11 @@ def _code_settings_held_to_the_base():
         _git_in(w.tree, "push", "-q", "origin", "chg-002", env=own)
         weak = on_base({**full, "enabled": False})
         r = w.run("--repo", str(w.code), "--join-base")
-        if r.returncode or "do not declare `sandbox.enabled: true`" not in r.stdout \
+        # From the plugin's 4.22.2 the launch's sandbox comes after them: nothing to say.
+        if r.returncode or "do not declare" in r.stdout \
                 or "weakened the sandbox" in r.stdout \
                 or project.read_text() != weak:
-            problems.append(f"the base's own settings weaker, joined, are not the notice alone: "
+            problems.append(f"the base's own settings weaker, joined, are not kept quietly: "
                             f"exit {r.returncode}, {r.stdout[-400:]!r}, {r.stderr[-300:]!r}")
         _git_in(w.tree, "push", "-q", "origin", "chg-002", env=own)
         # The notice the first call said, not again at --launch (4.17.0).
@@ -31447,7 +31763,7 @@ def _doctor_plugin_folder():
     return problems
 
 
-@check("from 4.13.0 work.py doctor runs without work.yaml too, and says the command line of Claude Code, gh and the access its files declare for whoever runs a join, the launch of the code session out of the sandbox, and the exchange a requirement to implement")
+@check("from 4.13.0 work.py doctor runs without work.yaml too, and says the command line of Claude Code, gh and the access its files declare for whoever runs a join, the launch of the code session out of the sandbox, and the exchange a requirement to implement; from the plugin's 4.22.2, on Linux, bubblewrap and socat, which the code session's sandbox needs")
 def _doctor_from_the_code_session():
     problems = []
     work = _load(WORK, "work_for_doctor_code")
@@ -31464,6 +31780,12 @@ def _doctor_from_the_code_session():
         config.mkdir()
         claude_dir = tmp / "claude-bin"
         claude_dir.mkdir()
+        # The programs the code session's sandbox needs on Linux (4.22.2), stubs.
+        boxed = tmp / "sandbox-bin"
+        boxed.mkdir()
+        for name in ("bwrap", "socat"):
+            (boxed / name).write_text("#!/bin/sh\nexit 0\n")
+            (boxed / name).chmod(0o755)
 
         def claude(pin: str) -> None:
             (claude_dir / "claude").write_text(
@@ -31474,7 +31796,7 @@ def _doctor_from_the_code_session():
             (config / "settings.json").write_text(json.dumps({"sandbox": {
                 "enabled": True, "excludedCommands": excluded}}))
         only_git = _only_git(tmp / "solo-git")
-        everything = {"PATH": os.pathsep.join(map(str, (claude_dir, tools, only_git))),
+        everything = {"PATH": os.pathsep.join(map(str, (claude_dir, boxed, tools, only_git))),
                       "GH_CONFIG_DIR": str(gh_config), "CLAUDE_CONFIG_DIR": str(config),
                       "GH_TOKEN": "", "GITHUB_TOKEN": "", "GH_ENTERPRISE_TOKEN": ""}
 
@@ -31507,9 +31829,18 @@ def _doctor_from_the_code_session():
                                              "GH_TOKEN": "x"},
              ["ok    `gh` declares an access to a token in GH_TOKEN"]),
             ("no claude", ("--who", "Owner"),
-             {"PATH": os.pathsep.join(map(str, (tools, only_git)))},
+             {"PATH": os.pathsep.join(map(str, (boxed, tools, only_git)))},
              ["todo  `claude`, the command line of Claude Code, is not on the PATH"]),
         ]
+        # From the plugin's 4.22.2, on Linux, the programs of the code session's sandbox.
+        if sys.platform.startswith("linux"):
+            cases += [
+                ("everything, the sandbox's programs", ("--who", "Owner"), {},
+                 ["ok    bubblewrap and socat are on the PATH"]),
+                ("no sandbox programs", ("--who", "Junior"),
+                 {"PATH": os.pathsep.join(map(str, (claude_dir, tools, only_git)))},
+                 ["todo  bubblewrap and socat not on the PATH: from the plugin's 4.22.2 the code "
+                  "session runs only under the Bash sandbox", "install bubblewrap and socat"])]
         for name, who, env, says in cases:
             rc, out = doctor(team, *who, **env)
             missing = [x for x in says if x not in out]
