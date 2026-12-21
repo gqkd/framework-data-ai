@@ -34,6 +34,18 @@ critic.
   once per agent to wait for the report -- the case of `claude -p`, where the session ended
   before its reviser.
 
+OUTSIDE CLAUDE CODE (4.23.0). There the critic is `skills/audit/scripts/critic.py`, a process of
+the session's harness, which writes its own lines in the same log, with the witness's code: the
+launch, a pass running, then `done` with a report, or `failed` -- an error, its limit of 20
+minutes, the run interrupted --, a pass neither running nor finished. In Codex this hook runs on
+the `Stop` of the session, declared in the command of `hooks/codex.json`
+(`FRAMEWORK_DATA_AI_HARNESS=codex`, `hooks/harness.py`), and sends back once a session that ends
+while a `critic.py` it started runs: Codex may leave a long command in the background (G-11).
+Codex wants JSON from a hook that exits 0: where there is nothing to say it prints `{}`, which
+Codex takes for nothing (G-1). In Claude Code the output stays as it was. Where `critic.py` cannot
+run in Codex, the critic is Codex's own subagent, and `critic.py --tree` writes its pass, of a kind
+of its own, `subagent`: finished where the tree is as before it, `failed` where it changed.
+
 WHERE THE LOG IS. In the framework's state folder, the one `exchange.py` keeps its launches in
 (`state_folder()`), one file per session: `revisioni/<session_id>.jsonl`. Outside every
 repository -- nothing in the git folder of a code repository, which `exchange.py` watches -- and
@@ -62,9 +74,28 @@ CRITIC = "framework-data-ai:critic"
 REVISER = "framework-data-ai:reviser"
 FALLBACK_MARK = "agents/critic.md"
 SIGN = "nessun critico"
-WATCHED = ("critic", "fallback", "reviser")
-PASSES = ("critic", "fallback")
+# `subagent` from 4.23.0: in Codex, where `critic.py` cannot run, a pass of Codex's own subagent,
+# read only as declared, which `critic.py --tree` holds to the tree's fingerprint.
+WATCHED = ("critic", "fallback", "reviser", "subagent")
+PASSES = ("critic", "fallback", "subagent")
 PREFIX = "The framework's review witness: "
+# What Codex takes for nothing from a hook that exits 0 (4.23.0).
+NOTHING = {}
+
+
+def declared_codex() -> bool:
+    """Whether Codex runs this hook: its hook file declares the harness in the command, since
+    nothing of Codex's own reaches a hook (4.23.0). The name of the declaration is the profile's,
+    `hooks/harness.py`, loaded by its path; where it does not load, not Codex."""
+    import importlib.util
+    try:
+        spec = importlib.util.spec_from_file_location(
+            "framework_data_ai_harness", Path(__file__).resolve().parent / "harness.py")
+        harness = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(harness)
+    except Exception:  # noqa: BLE001 -- the witness never stops anybody on its own error
+        return False
+    return (os.environ.get(harness.DECLARATION) or "").strip() == "codex"
 
 
 def state_folder() -> Path:
@@ -132,12 +163,15 @@ def kind_of(tool_input: object) -> str | None:
 
 class Log:
     """What the lines of a session's log say, read once. `starts`, the start of each launch by its
-    `tool_use_id` (4.20.0), read by `work.py status` alone: the rules below read the launches."""
+    `tool_use_id` (4.20.0), read by `work.py status` alone: the rules below read the launches.
+    `failed`, from 4.23.0, the agents of `critic.py` that ended with no report: a pass neither
+    running nor finished."""
 
     def __init__(self, records: list[dict]):
         self.starts: dict[str, dict] = {}
         self.launches: dict[str, dict] = {}
         self.done: set[str] = set()
+        self.failed: dict[str, dict] = {}
         self.sent: set[tuple[str, str]] = set()
         self.handed: set[str] = set()
         for rec in records:
@@ -150,6 +184,8 @@ class Log:
                 self.starts[rec["use"]] = rec
             elif e == "done" and isinstance(rec.get("agent"), str):
                 self.done.add(rec["agent"])
+            elif e == "failed" and isinstance(rec.get("agent"), str):
+                self.failed.setdefault(rec["agent"], rec)
             elif e == "sent_back":
                 who = str(rec.get("agent"))
                 self.sent.add((who, str(rec.get("why"))))
@@ -161,6 +197,15 @@ class Log:
     def finished(self, launch: dict) -> bool:
         return launch.get("status") == "completed" or launch.get("agent") in self.done
 
+    def ended(self, launch: dict) -> bool:
+        """A launch that ended with no report, not finished (4.23.0)."""
+        return launch.get("agent") in self.failed and not self.finished(launch)
+
+    def pending(self, launch: dict) -> bool:
+        """A launch in the background with no end yet, good or not."""
+        return launch.get("status") == "async_launched" and not self.finished(launch) \
+            and not self.ended(launch)
+
     def by(self, caller: str, kinds: tuple[str, ...]) -> list[dict]:
         return [x for x in self.launches.values()
                 if x.get("by") == caller and x.get("kind") in kinds]
@@ -170,8 +215,7 @@ class Log:
 
     def running(self, caller: str, kinds: tuple[str, ...]) -> list[dict]:
         return [x for x in self.by(caller, kinds)
-                if x.get("status") == "async_launched" and not self.finished(x)
-                and isinstance(x.get("agent"), str)]
+                if self.pending(x) and isinstance(x.get("agent"), str)]
 
 
 def first_line(text: object) -> str:
@@ -314,12 +358,27 @@ def on_stop(data: dict, path: Path | None) -> dict | None:
 
 
 def main() -> int:
+    codex = declared_codex()
+    try:
+        out = answer()
+    except Exception as e:  # noqa: BLE001 -- the witness never stops anybody on its own error
+        print(f"witness: {type(e).__name__}: {e}; it lets everything through", file=sys.stderr)
+        out = None
+    if out:
+        print(json.dumps(out))
+    elif codex:
+        print(json.dumps(NOTHING))
+    return 0
+
+
+def answer() -> dict | None:
+    """What the hook answers for the input on stdin; None to say nothing."""
     try:
         data = json.load(sys.stdin)
     except Exception:  # noqa: BLE001 -- an input it cannot read lets everything through
-        return 0
+        return None
     if not isinstance(data, dict):
-        return 0
+        return None
     try:
         event = data.get("hook_event_name")
         tool = data.get("tool_name")
@@ -340,10 +399,8 @@ def main() -> int:
             out = None
     except Exception as e:  # noqa: BLE001 -- the witness never stops anybody on its own error
         print(f"witness: {type(e).__name__}: {e}; it lets everything through", file=sys.stderr)
-        return 0
-    if out:
-        print(json.dumps(out))
-    return 0
+        return None
+    return out
 
 
 if __name__ == "__main__":

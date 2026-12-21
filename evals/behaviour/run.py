@@ -384,7 +384,12 @@ def run_env(env: dict, folder: Path, fake_claude: Path, fake_gh: Path) -> dict:
     state, config = folder / "state", folder / "gh-config"
     state.mkdir(exist_ok=True)
     config.mkdir(exist_ok=True)
-    env = {k: v for k, v in env.items() if k not in GH_TOKENS}
+    # Nor the signs or the declaration of another harness the runner's shell holds (4.23.0): a run
+    # is Claude Code's, and its `exchange.py code` would read as pi's, refused, or as Codex's, with
+    # the configuration of whoever runs it (`hooks/harness.py`).
+    env = {k: v for k, v in env.items() if k not in GH_TOKENS
+           and k not in ("AI_AGENT", "FRAMEWORK_DATA_AI_HARNESS")
+           and not k.startswith(("CODEX_", "PI_"))}
     exports = {"XDG_STATE_HOME": str(state), CLAUDE_VAR: str(fake_claude), GH_VAR: str(fake_gh),
                "GH_CONFIG_DIR": str(config), "GH_TOKEN": NO_TOKEN, "GH_ENTERPRISE_TOKEN": NO_TOKEN}
     theirs = env.get("CLAUDE_ENV_FILE")

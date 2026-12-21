@@ -9311,13 +9311,17 @@ def _status_reviews(given: str | None, now: datetime) -> list[str]:
             running.append((start, None))
         elif done.get("status") == "async_launched" and not log.finished(done):
             running.append((start, done))
+    # A launch with no start line: from the plugin's 4.23.0 a `critic.py`'s too, running until
+    # its end, good or not (`Log.pending`).
     for use, done in log.launches.items():
-        if use not in log.starts and done.get("status") == "async_launched" \
-                and not log.finished(done):
+        if use not in log.starts and log.pending(done):
             running.append((done, done))
     for start, done in sorted(running, key=lambda x: str(x[0].get("t"))):
         kind = start.get("kind")
-        what = "the critic's fallback" if kind == "fallback" else str(kind)
+        what = {"fallback": "the critic's fallback",
+                "subagent": "the critic as Codex's subagent"}.get(kind, str(kind))
+        if (done or {}).get("via"):
+            what += f" ({done['via']})"
         line = (f"{what} running for {_minutes(start.get('t'), now)} minutes (since "
                 f"{start.get('t')}"
                 + ("" if start.get("by") == "session" else f", launched by {start.get('by')}")
@@ -9342,7 +9346,17 @@ def _status_reviews(given: str | None, now: datetime) -> list[str]:
     lines.append(f"finished: {len(revisers)} reviser(s), with "
                  f"{sum(len(log.passes(x.get('agent') or '')) for x in revisers)} critic "
                  f"pass(es) between them; {len(alone)} pass(es) of the critic launched by the "
-                 "session itself")
+                 "session itself"
+                 + (f", {sub} of them by Codex's subagent, read only as declared"
+                    if (sub := sum(x.get("kind") == "subagent" for x in alone)) else ""))
+    # A `critic.py` that ended with no report (4.23.0): no pass, and nothing to wait for.
+    ended = [x for x in log.launches.values() if log.ended(x)]
+    if ended:
+        lines.append(f"ended with no report: {len(ended)} pass(es) of the critic -- "
+                     + "; ".join(f"{x.get('via') or x.get('kind')} {x.get('agent')}, "
+                                 f"{log.failed[x['agent']].get('why')}" for x in ended)
+                     + " --, which are no review: the review they were for is owed again, "
+                     "where no pass finished after them")
     return [f"{head}: {x}" for x in lines]
 
 

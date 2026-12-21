@@ -10154,6 +10154,10 @@ def _codex_launch_refusals():
                 w.run("--repo", str(w.code), env={**codex, "CODEX_HOME": None,
                                                   "HOME": str(person)}),
                 before, str(person / ".codex" / "config.toml"), f"`{key} = \"auto_review\"`")
+        # What follows launches from Codex with its configuration read, which a Python without
+        # tomllib refuses, as said above.
+        if not has_toml:
+            return problems
         # The person: prepared.
         reviewer('"user"')
         r = w.run("--repo", str(w.code), env=codex)
@@ -10237,7 +10241,10 @@ def _codex_launch_environment():
         w = _CodeWorld(Path(tmp).resolve())
         home = w.tmp / "codex-home"
         home.mkdir()
-        (home / "config.toml").write_text('approvals_reviewer = "user"\n')
+        # The person's reviewer, where this Python reads it; without tomllib no file, which
+        # passes, as a file there would be refused.
+        if importlib.util.find_spec("tomllib") is not None:
+            (home / "config.toml").write_text('approvals_reviewer = "user"\n')
         w.config.mkdir(exist_ok=True)
         (w.config / "settings.json").write_text(json.dumps(_PERSON_SETTINGS))
         _put(w.code, {".claude/settings.json": json.dumps(_PROJECT_SETTINGS)})
@@ -14880,6 +14887,786 @@ def _review_witness():
         if r.returncode or r.stdout.strip() or "could not be written" not in r.stderr:
             problems.append(f"a log it cannot write stops something or says nothing: "
                             f"{r.returncode} {r.stdout!r} {r.stderr!r}")
+    return problems
+
+
+# ── 4.23.0 · the critic outside Claude Code and the witness (step 5) ───────────────────────────
+# `skills/audit/scripts/critic.py` runs one pass of `agents/critic.md` as a process of the
+# session's harness, Codex or pi, and writes its launch and its end in the witness's log. The
+# checks run it with a fake `codex` and a fake `pi` beside `_FAKE_CLAUDE`, named as the command
+# reads them (`FRAMEWORK_DATA_AI_CODEX`, `FRAMEWORK_DATA_AI_PI`): each records its arguments, the
+# names of its variables -- never their values --, its folder and its stdin, then plays a scene.
+CRITIC_PY = ROOT / "skills" / "audit" / "scripts" / "critic.py"
+
+_FAKE_CODEX = '''
+"""The fake `codex` of the checks of `critic.py` (4.23.0): records the call, then plays the scene
+FINTO_SCENA names -- the report written in the file of `-o`, an error, nothing, a sleep, a
+process of its group that writes a file late, a file to wait for, files written or a command run
+in the folder it runs in, SIGTERM ignored. It prints the final message on stdout too, as `codex
+exec` does. `codex plugin list` fails: it does not answer for minutes in Codex 0.179.0, and
+`work.py doctor` never runs it."""
+import json, os, signal, subprocess, sys, time
+from pathlib import Path
+
+argv = sys.argv[1:]
+record = Path(os.environ["FINTO_REGISTRO"]) if os.environ.get("FINTO_REGISTRO") else None
+calls = json.loads(record.read_text()) if record and record.exists() else []
+if argv[:2] == ["plugin", "list"]:
+    calls.append({"argv": argv})
+    if record:
+        record.write_text(json.dumps(calls))
+    print("the fake codex: `plugin list` is never to be run", file=sys.stderr)
+    sys.exit(97)
+stdin = sys.stdin.read() if argv[-1:] == ["-"] else None
+calls.append({"argv": argv, "cwd": os.getcwd(), "env": sorted(os.environ), "stdin": stdin})
+if record:
+    record.write_text(json.dumps(calls))
+scene = json.loads(Path(os.environ["FINTO_SCENA"]).read_text())
+if scene.get("ignore_term"):
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+if scene.get("late"):
+    subprocess.Popen([sys.executable, "-c", "import pathlib, sys, time; time.sleep(float("
+                      "sys.argv[2])); pathlib.Path(sys.argv[1]).write_text('late')",
+                      scene["late"], str(scene.get("late_after", 3))])
+for _ in range(600 if scene.get("until") else 0):
+    if Path(scene["until"]).exists():
+        break
+    time.sleep(0.1)
+time.sleep(float(scene.get("sleep", 0)))
+for rel, text in (scene.get("write") or {}).items():
+    Path(rel).write_text(text)
+if scene.get("run"):
+    subprocess.run(scene["run"], capture_output=True)
+if "report" in scene:
+    Path(argv[argv.index("-o") + 1]).write_text(scene["report"])
+print(scene.get("stdout", scene.get("report", "")), flush=True)
+if scene.get("stderr"):
+    print(scene["stderr"], file=sys.stderr)
+sys.exit(int(scene.get("exit", 0)))
+'''
+
+_FAKE_PI = '''
+"""The fake `pi` of the checks of `critic.py` (4.23.0): reads its stdin until it is closed, as
+`pi -p` does (G-6), records the call and the text of the file `--append-system-prompt` names,
+then plays the scene: the report on stdout, an error, nothing, a sleep, or files written in the
+folder it runs in."""
+import json, os, sys, time
+from pathlib import Path
+
+stdin = sys.stdin.read()
+argv = sys.argv[1:]
+appended = None
+if "--append-system-prompt" in argv:
+    given = Path(argv[argv.index("--append-system-prompt") + 1])
+    appended = given.read_text() if given.is_file() else None
+record = Path(os.environ["FINTO_REGISTRO"])
+calls = json.loads(record.read_text()) if record.exists() else []
+calls.append({"argv": argv, "cwd": os.getcwd(), "env": sorted(os.environ), "stdin": stdin,
+              "appended": appended})
+record.write_text(json.dumps(calls))
+scene = json.loads(Path(os.environ["FINTO_SCENA"]).read_text())
+time.sleep(float(scene.get("sleep", 0)))
+for rel, text in (scene.get("write") or {}).items():
+    Path(rel).write_text(text)
+if "report" in scene:
+    sys.stdout.write(scene["report"])
+if scene.get("stderr"):
+    print(scene["stderr"], file=sys.stderr)
+sys.exit(int(scene.get("exit", 0)))
+'''
+
+# A report in the critic's fixed form, one objection of each class and two on the proposal, in
+# Italian, as the critic answers a request in Italian.
+_CRITIC_REPORT = ("### 1. Aggiungere una riga\n"
+                  "- [sostanza] La riga cambia una decisione presa.\n"
+                  "  - Assunzione non verificata: nessuna trovata\n"
+                  "  - Costo nascosto: nessuno trovato\n"
+                  "  - Cosa manca: niente\n"
+                  "- [proposta] piano.md:2 il verbo non è quello del registro.\n"
+                  "- [proposta] piano.md:2 manca la virgola.\n"
+                  "- [caso limite] piano.md:2 una riga vuota; quando: mai; raro perché: nessuno "
+                  "la scrive; a carico di: chi legge\n"
+                  "- [fuori perimetro] piano.md:1 il titolo.\n"
+                  "### Trasversale\nNessuna.\n0 punti controllati senza obiezioni.\n")
+_CRITIC_COUNTS = "substance 1, proposal 2, edge case 1, out of scope 1"
+# What a session's environment holds besides its harness's signs: what the critic must not get --
+# Claude Code's own, any `CLAUDE_*`, the messages, the tracker's key, Codex's mark of a sandbox --
+# and what it must: the provider's keys, which it runs on. Made-up names stand for any `CLAUDE_*`.
+_CRITIC_SESSION_ENV = {
+    "ANTHROPIC_API_KEY": "kept", "ANTHROPIC_AUTH_TOKEN": "kept", "ANTHROPIC_BASE_URL": "kept",
+    "OPENAI_API_KEY": "kept", "CLAUDE_CODE_USE_BEDROCK": "1", "CLAUDE_PROJECT_DIR": "/x",
+    "CLAUDE_CODE_SESSION_ID": "00000000-0000-4000-8000-000000000000", "CLAUDE_PID": "1",
+    "FRAMEWORK_TRACKER_KEY": "dropped", "CLAUDE_CODE_MESSAGING_SOCKET": "/x/sock",
+    "CLAUDE_CODE_MESSAGING_TOKEN": "dropped", "CLAUDE_CODE_CHILD_SESSION": "1",
+    "CLAUDE_CONFIG_DIR": "/x/config", "CLAUDE_MADE_UP_FOR_THE_CHECK": "dropped",
+    "CODEX_SANDBOX_NETWORK_DISABLED": "1"}
+_CRITIC_KEPT = {"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL",
+                "OPENAI_API_KEY"}
+_CRITIC_DROPPED = {"FRAMEWORK_TRACKER_KEY", "CODEX_SANDBOX_NETWORK_DISABLED"}
+
+
+def _without_harness(env) -> dict:
+    """`env` with no sign and no declaration of a harness, as CI has it: each check says its own."""
+    return {k: v for k, v in env.items()
+            if k not in ("CLAUDECODE", "AI_AGENT", "FRAMEWORK_DATA_AI_HARNESS")
+            and not k.startswith(("CLAUDE_", "CODEX_", "PI_"))}
+
+
+class _CriticWorld:
+    """A repository under review, a request, the person's state folder, and the fakes."""
+
+    def __init__(self, tmp: Path):
+        self.tmp = tmp
+        self.root = tmp / "docs"
+        self.root.mkdir()
+        (self.root / "piano.md").write_text("# Piano\n1. Aggiungere una riga.\n")
+        # A repository: `critic.py` holds the critic's pass to the tree's fingerprint.
+        _git_in(self.root, "init", "-q", "-b", "main")
+        _git_in(self.root, "add", "-A")
+        _git_in(self.root, "commit", "-qm", "base")
+        self.request = tmp / "richiesta.md"
+        self.request.write_text("Rivedi il piano in piano.md, nella radice data: «prova».\n")
+        self.state = tmp / "state"
+        self.record = tmp / "chiamate.json"
+        self.scene = tmp / "scena.json"
+        self.fakes = {}
+        for name, source in (("codex", _FAKE_CODEX), ("pi", _FAKE_PI)):
+            fake = tmp / f"{name}-finto"
+            fake.write_text(f"#!{sys.executable}\n" + source)
+            fake.chmod(0o755)
+            self.fakes[name] = fake
+
+    def env(self, signs: dict) -> dict:
+        e = _without_harness(os.environ)
+        e.update(_CRITIC_SESSION_ENV)
+        e.update(XDG_STATE_HOME=str(self.state), HOME=str(self.tmp),
+                 FINTO_REGISTRO=str(self.record), FINTO_SCENA=str(self.scene),
+                 FRAMEWORK_DATA_AI_CODEX=str(self.fakes["codex"]),
+                 FRAMEWORK_DATA_AI_PI=str(self.fakes["pi"]),
+                 CODEX_HOME=str(self.tmp / "codex-home"),
+                 PI_CODING_AGENT_DIR=str(self.tmp / "pi-home"))
+        e.update(signs)
+        return {k: v for k, v in e.items() if v is not None}
+
+    def calls(self) -> list[dict]:
+        return json.loads(self.record.read_text()) if self.record.exists() else []
+
+    def log(self, session: str) -> Path:
+        return self.state / "framework-data-ai" / "revisioni" / f"{session}.jsonl"
+
+    def lines(self, session: str) -> list[dict]:
+        log = self.log(session)
+        return [json.loads(x) for x in log.read_text().splitlines()] if log.exists() else []
+
+    def command(self, *extra: str, root: Path | None = None) -> list[str]:
+        return [sys.executable, str(CRITIC_PY), "--root", str(root or self.root), "--request",
+                str(self.request), *extra]
+
+    def run(self, signs: dict, scene: dict, *extra: str, stdin=subprocess.DEVNULL,
+            timeout: int = 90, root: Path | None = None) -> subprocess.CompletedProcess:
+        self.scene.write_text(json.dumps(scene))
+        return subprocess.run(self.command(*extra, root=root), capture_output=True, text=True,
+                              env=self.env(signs), stdin=stdin, timeout=timeout)
+
+    def start(self, signs: dict, scene: dict, *extra: str) -> subprocess.Popen:
+        self.scene.write_text(json.dumps(scene))
+        return subprocess.Popen(self.command(*extra), stdout=subprocess.PIPE,
+                                stderr=subprocess.PIPE, text=True, env=self.env(signs),
+                                stdin=subprocess.DEVNULL)
+
+    def launched(self, session: str, count: int, seconds: float = 20) -> list[dict]:
+        """The launch lines of the session, once there are `count` of them."""
+        for _ in range(int(seconds * 10)):
+            found = [x for x in self.lines(session) if x.get("e") == "launch"]
+            if len(found) >= count:
+                return found
+            time.sleep(0.1)
+        return [x for x in self.lines(session) if x.get("e") == "launch"]
+
+
+def _witness_log(w: _CriticWorld, session: str):
+    """The witness's own reader on a session's log."""
+    witness = _load(ROOT / "hooks" / "witness.py", "witness_for_critic")
+    return witness.Log(witness.read(w.log(session)))
+
+
+def _critic_body() -> str:
+    """The instructions of `agents/critic.md`, its front matter off."""
+    text = (ROOT / "agents" / "critic.md").read_text(encoding="utf-8")
+    return text[text.find("\n---\n", 4) + 5:].strip()
+
+
+def _critic_env_problems(call: dict, what: str, also: set) -> list[str]:
+    names = set(call.get("env") or [])
+    problems = []
+    if any(n.startswith("CLAUDE") for n in names):
+        problems.append(f"{what}: the critic's environment has "
+                        f"{sorted(n for n in names if n.startswith('CLAUDE'))}")
+    if names & _CRITIC_DROPPED:
+        problems.append(f"{what}: the critic's environment has {sorted(names & _CRITIC_DROPPED)}")
+    if (_CRITIC_KEPT | also) - names:
+        problems.append(f"{what}: the critic's environment lacks "
+                        f"{sorted((_CRITIC_KEPT | also) - names)}")
+    return problems
+
+
+@check("4.23.0: critic.py in Codex runs `codex exec` with --strict-config, the read-only sandbox, --ephemeral, --ignore-rules, plugins, hooks and apps off, no web search, no MCP server, the approval policy fixed at never, the body of agents/critic.md as developer instructions in a JSON string TOML reads as the same text, -C the root and the report in -o of the session's folder in the state folder, the request on stdin, never --ignore-user-config; the critic's environment without CLAUDECODE, any CLAUDE_*, the messages, the tracker's key or Codex's mark of a sandbox, with CODEX_HOME, the provider's keys and the three ANTHROPIC_* kept, its copies of DROPPED_ENV, PROVIDER_ENV and DROPPED_PREFIXES those of exchange.py; the report's path and its objections by class printed, exit 0, a pass finished for the witness; an error, no answer, a run past its limit -- its process group stopped -- or critic.py stopped by a signal is no pass, run once and never again, no report left, a `failed` line the witness reads as neither running nor finished; a resumption that found nothing is a pass; a critic that adds a file, changes one -- by its diff alone where it had changed already -- or makes a commit under the root does not count -- its report not used, the files said, nothing undone --, held to a fingerprint of the tree its git takes with SAFE_GIT, the copy of exchange.py's, no fsmonitor run and no GIT_* of the session's; a root out of git refused before anything runs; in Claude Code it refuses and sends to the subagent; with no session id, or one that is no plain name, it refuses; the limit shortened only by the checks' variable where a fake is named, never lengthened; the standard library and the two hooks alone")
+def _critic_in_codex():
+    problems = []
+    imported = set()
+    for node in ast.walk(ast.parse(CRITIC_PY.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            imported.add(node.module.split(".")[0])
+    if imported - set(sys.stdlib_module_names) - {"__future__"}:
+        problems.append(f"critic.py imports {sorted(imported - set(sys.stdlib_module_names))}, "
+                        "not the standard library alone")
+    c = _load(CRITIC_PY, "critic_for_the_checks")
+    x = _load(EXCHANGE, "exchange_for_the_critic")
+    for name in ("DROPPED_ENV", "PROVIDER_ENV", "DROPPED_PREFIXES", "SAFE_GIT"):
+        if getattr(c, name, None) != getattr(x, name):
+            problems.append(f"critic.py's {name} is not exchange.py's: "
+                            f"{getattr(c, name, None)} != {getattr(x, name)}")
+    # The limit: 20 minutes; the checks' variable shortens it only where the fake of the harness
+    # in use is named, and never lengthens it.
+    fake = {c.PROGRAM_VARS["codex"]: "/fake/codex"}
+    for env, want in (({}, 1200), ({c.LIMIT_VAR: "2"}, 1200),
+                      ({c.PROGRAM_VARS["pi"]: "/fake/pi", c.LIMIT_VAR: "2"}, 1200),
+                      ({**fake, c.LIMIT_VAR: "2"}, 2), ({**fake, c.LIMIT_VAR: "99999"}, 1200),
+                      ({**fake, c.LIMIT_VAR: "-1"}, 1200)):
+        if c.limit(env, "codex") != want:
+            problems.append(f"the critic's limit with {sorted(env)}: {c.limit(env, 'codex')}, "
+                            f"expected {want}")
+    try:
+        import tomllib
+    except ImportError:             # Python before 3.11: the JSON reading below stands alone
+        tomllib = None
+    tricky = "«x» \"q\" \\ \t\n\x01\x7f \U0001F600 fine"
+    try:
+        read = tomllib.loads("v = " + c.toml_string(tricky))["v"] if tomllib else tricky
+    except ValueError as e:
+        read = f"not read: {e}"
+    if read != tricky:
+        problems.append(f"toml_string gives a string TOML reads otherwise: {read!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CriticWorld(Path(tmp).resolve())
+        sid = "s-critico"
+        codex = {"CLAUDECODE": "1", "CODEX_THREAD_ID": sid}
+        # The repository names an fsmonitor, a program `git status` would run: the fingerprint's
+        # git runs none.
+        trap, ran = w.tmp / "fsmonitor.sh", w.tmp / "fsmonitor-partito"
+        trap.write_text(f"#!/bin/sh\ntouch {shlex.quote(str(ran))}\n")
+        trap.chmod(0o755)
+        _git_in(w.root, "config", "core.fsmonitor", str(trap))
+        r = w.run(codex, {"report": _CRITIC_REPORT})
+        _git_in(w.root, "config", "--unset", "core.fsmonitor")
+        if ran.exists():
+            problems.append("the fingerprint's git ran the fsmonitor the repository names")
+        report = w.state / "framework-data-ai" / "revisioni" / sid / "1.md"
+        if r.returncode or f"the critic's report is {report}" not in r.stdout \
+                or _CRITIC_COUNTS not in r.stdout:
+            problems.append(f"critic.py with a report: exit {r.returncode}, {r.stdout!r} "
+                            f"{r.stderr[-300:]!r}")
+        if not report.is_file() or report.read_text() != _CRITIC_REPORT:
+            problems.append(f"the report is not kept at {report}")
+        calls = w.calls()
+        argv = calls[-1]["argv"] if calls else []
+        pairs = set(zip(argv, argv[1:]))
+        wanted = {("--sandbox", "read-only"), ("--disable", "plugins"), ("--disable", "hooks"),
+                  ("--disable", "apps"), ("-c", 'web_search="disabled"'), ("-c", "mcp_servers={}"),
+                  ("-c", 'approval_policy="never"'), ("-C", str(w.root)), ("-o", str(report))}
+        if argv[:1] != ["exec"] or wanted - pairs or argv[-1:] != ["-"] \
+                or not {"--strict-config", "--ephemeral", "--ignore-rules"} <= set(argv) \
+                or "--ignore-user-config" in argv:
+            problems.append(f"codex exec is not run as the critic: lacks {sorted(wanted - pairs)}"
+                            f", {argv[:16]}")
+        given = next((argv[i + 1][len("developer_instructions="):] for i in range(len(argv) - 1)
+                      if argv[i] == "-c" and argv[i + 1].startswith("developer_instructions=")),
+                     None)
+        try:
+            read = json.loads(given) if given is not None else None
+            toml_read = tomllib.loads("v = " + given)["v"] if tomllib and given else read
+        except ValueError as e:
+            read, toml_read = None, f"{e}"
+        if read is None or read.strip() != _critic_body() or toml_read != read \
+                or read.lstrip().startswith("---"):
+            problems.append(f"the critic's instructions are not the body of agents/critic.md as "
+                            f"a JSON string TOML reads alike: {str(given)[:120]!r}")
+        if calls and (calls[-1].get("stdin") != w.request.read_text()
+                      or calls[-1].get("cwd") != str(w.root)):
+            problems.append(f"the request is not on stdin, or the critic not in the root: "
+                            f"{calls[-1].get('stdin')!r} {calls[-1].get('cwd')}")
+        problems += _critic_env_problems(calls[-1] if calls else {}, "codex", {"CODEX_HOME"})
+        log = _witness_log(w, sid)
+        launch = next(iter(log.launches.values()), {})
+        if len(log.passes("session")) != 1 or log.running("session", ("critic",)) \
+                or launch.get("by") != "session" or launch.get("kind") != "critic" \
+                or launch.get("status") != "async_launched" or not launch.get("use"):
+            problems.append(f"the witness does not read one pass finished: {w.lines(sid)}")
+        # What fails is no pass, runs once and leaves no report: an option Codex refuses, as
+        # `--strict-config` refuses it before the model, a critic that answers nothing.
+        for n, (what, scene, said) in enumerate((
+                ("an option refused", {"exit": 1, "stderr": "Error loading config.toml: unknown "
+                                       "configuration field `x` in -c/--config override"},
+                 "unknown configuration field"),
+                ("no answer", {}, "answered nothing")), 2):
+            before = len(w.calls())
+            r = w.run(codex, scene)
+            log = _witness_log(w, sid)
+            ended = [a for a in log.launches.values() if log.ended(a)]
+            if r.returncode != 1 or "did not run" not in r.stderr or said not in r.stderr \
+                    or len(w.calls()) != before + 1:
+                problems.append(f"critic.py on {what}: exit {r.returncode}, "
+                                f"{len(w.calls()) - before} run(s), {r.stderr[-300:]!r}")
+            if (report.parent / f"{n}.md").exists() or len(ended) != n - 1 \
+                    or len(log.passes("session")) != 1 or log.running("session", ("critic",)):
+                problems.append(f"critic.py on {what}: a report left, or the witness reads it "
+                                f"as a pass or running: {w.lines(sid)[-2:]}")
+        # A number is never taken twice: the output a failed run named is still there.
+        kept = report.parent / "2.uscita.txt"
+        if not kept.exists() or "unknown configuration field" not in kept.read_text() \
+                or not (report.parent / "3.uscita.txt").exists():
+            problems.append("the output of a failed run is not kept -- an empty one too, which "
+                            "holds its number --, or another run wrote over it")
+        # A critic that writes does not count (decision 3 of 19/12): a file added, a file
+        # changed, a commit made -- the report not used, the files said, nothing undone.
+        passes = len(_witness_log(w, sid).passes("session"))
+        for what, scene, name in (
+                ("adds a file", {"write": {"nuovo.txt": "x\n"}}, "nuovo.txt"),
+                # An untracked file rewritten: its line of `git status` the same, only its size
+                # and its time tell.
+                ("changes an untracked file", {"write": {"nuovo.txt": "yy\n"}}, "nuovo.txt"),
+                ("changes a file", {"write": {"piano.md": "cambiato\n"}}, "piano.md"),
+                # Its line of `git status` the same: only its diff tells.
+                ("changes a file changed already", {"write": {"piano.md": "di nuovo\n"}},
+                 "piano.md"),
+                ("makes a commit", {"run": ["git", "-c", "user.name=t", "-c",
+                                            "user.email=t@example.com", "commit", "-q",
+                                            "--allow-empty", "-m", "dal critico"]}, "HEAD")):
+            r = w.run(codex, {**scene, "report": _CRITIC_REPORT})
+            ends = [x.get("why", x.get("e")) for x in w.lines(sid)
+                    if x.get("e") in ("done", "failed")]
+            if r.returncode != 1 or "changed while the critic ran" not in r.stderr \
+                    or name not in r.stderr or "did not run" not in r.stderr \
+                    or len(_witness_log(w, sid).passes("session")) != passes \
+                    or ends[-1:] != ["wrote"] \
+                    or sorted(f.name for f in report.parent.glob("*.md")) != ["1.md"]:
+                problems.append(f"a critic that {what}: exit {r.returncode}, {ends[-1:]}, "
+                                f"{r.stderr[-300:]!r}")
+        if (w.root / "nuovo.txt").read_text() != "yy\n" \
+                or (w.root / "piano.md").read_text() != "di nuovo\n":
+            problems.append("critic.py undid what the critic wrote")
+        # A root that is not in a git repository: refused before anything runs.
+        plain = w.tmp / "non-repository"
+        plain.mkdir()
+        before = len(w.calls())
+        r = w.run(codex, {"report": "x"}, root=plain)
+        if r.returncode != 2 or "not in a git repository" not in r.stderr \
+                or "did not run" not in r.stderr or len(w.calls()) != before:
+            problems.append(f"critic.py on a root out of git: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        # A resumption that found nothing is a pass, under the session --session names; the
+        # session's GIT_DIR, which names another repository, does not reach the fingerprint.
+        r = w.run({"FRAMEWORK_DATA_AI_HARNESS": "codex", "GIT_DIR": str(w.tmp / "altrove")},
+                  {"report": "Nothing found.\n"}, "--session", "s-ripresa")
+        if r.returncode or "substance 0, proposal 0, edge case 0, out of scope 0" not in r.stdout \
+                or len(_witness_log(w, "s-ripresa").passes("session")) != 1:
+            problems.append(f"a resumption that found nothing: exit {r.returncode}, "
+                            f"{r.stdout!r} {r.stderr[-200:]!r}")
+        # Past the limit, and stopped by a signal: the critic's process group stopped, what it
+        # started too -- a process of its group that would write a file later.
+        late = w.tmp / "tardi"
+        began = time.monotonic()
+        r = w.run({**codex, "FRAMEWORK_DATA_AI_CRITIC_LIMIT": "2"},
+                  {"sleep": 30, "late": str(late), "late_after": 4, "report": "x"})
+        took = time.monotonic() - began
+        time.sleep(5)
+        why = [x.get("why") for x in w.lines(sid) if x.get("e") == "failed"]
+        if r.returncode != 1 or "limit" not in r.stderr or took > 20 or late.exists() \
+                or why[-1:] != ["limit"]:
+            problems.append(f"a critic past its limit: exit {r.returncode} in {took:.0f}s, a "
+                            f"late write {'made' if late.exists() else 'not made'}, {why}, "
+                            f"{r.stderr[-300:]!r}")
+        late = w.tmp / "tardi-segnale"
+        count = len([x for x in w.lines(sid) if x.get("e") == "launch"])
+        proc = w.start(codex, {"sleep": 30, "late": str(late), "late_after": 4, "report": "x"})
+        w.launched(sid, count + 1)
+        time.sleep(0.5)
+        proc.send_signal(signal.SIGTERM)
+        try:
+            _, err = proc.communicate(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            _, err = proc.communicate()
+        time.sleep(5)
+        why = [x.get("why") for x in w.lines(sid) if x.get("e") == "failed"]
+        if proc.returncode != 1 or "signal" not in err or late.exists() \
+                or why[-1:] != ["interrupted"]:
+            problems.append(f"critic.py stopped by a signal: exit {proc.returncode}, a late "
+                            f"write {'made' if late.exists() else 'not made'}, {why}, "
+                            f"{err[-300:]!r}")
+        # The person's state folder that cannot be written -- in Codex's sandbox --: refused, and
+        # the way out of the sandbox said.
+        blocked = w.tmp / "bloccato"
+        blocked.write_text("a file where the state folder would be")
+        before = len(w.calls())
+        r = w.run({**codex, "XDG_STATE_HOME": str(blocked)}, {"report": "x"})
+        if r.returncode != 2 or "cannot be written" not in r.stderr \
+                or "out of the sandbox" not in r.stderr or "did not run" not in r.stderr \
+                or len(w.calls()) != before:
+            problems.append(f"critic.py with a state folder it cannot write: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        # Refused before anything is launched or written: in Claude Code, with no session id,
+        # with one that is no plain name, with one that is not the harness's.
+        for what, signs, extra, said in (
+                ("in Claude Code", {"CLAUDECODE": "1"}, (), "framework-data-ai:critic"),
+                ("with no session id", {"FRAMEWORK_DATA_AI_HARNESS": "codex"}, (),
+                 "no id of this session"),
+                ("with a session id that is no name", {"FRAMEWORK_DATA_AI_HARNESS": "codex"},
+                 ("--session", "../fuori"), "not a plain name"),
+                ("with another session's id than the harness gives", codex,
+                 ("--session", "s-altra"), "is not this session's id")):
+            before, lines = len(w.calls()), sum(len(w.lines(s)) for s in (sid, "s-ripresa"))
+            r = w.run(signs, {"report": "x"}, *extra)
+            if r.returncode != 2 or said not in r.stderr or "did not run" not in r.stderr \
+                    or len(w.calls()) != before \
+                    or sum(len(w.lines(s)) for s in (sid, "s-ripresa")) != lines \
+                    or (w.state / "framework-data-ai" / "fuori").exists():
+                problems.append(f"critic.py {what}: exit {r.returncode}, {r.stderr[-300:]!r}")
+    return problems
+
+
+@check("4.23.0: critic.py in pi runs `pi -p` with no session kept, the read tools alone, no MCP, no extension, no skill, no project file trusted, the body of agents/critic.md appended from a file taken away after, AGENTS.md read (no -nc), the request as its one message after --, and its stdin closed -- a pi that reads its stdin until it closes is not left waiting, whatever stdin critic.py has --; the report from its stdout, the environment as in Codex, PI_CODING_AGENT_DIR kept; a critic that writes under the root does not count, and a root out of git is refused, as in Codex; a request longer than one argument is refused before anything runs; in a harness the framework does not recognise it refuses, and says the review did not run")
+def _critic_in_pi():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CriticWorld(Path(tmp).resolve())
+        sid = "s-pi"
+        pi = {"CLAUDECODE": "1", "PI_CODING_AGENT": "true", "AI_AGENT": "pi",
+              "PI_SESSION_ID": sid, "FRAMEWORK_DATA_AI_CRITIC_LIMIT": "8"}
+        # critic.py's own stdin an open pipe: the critic must not inherit it.
+        held, keep = os.pipe()
+        try:
+            r = w.run(pi, {"report": _CRITIC_REPORT}, stdin=held, timeout=60)
+        finally:
+            os.close(held)
+            os.close(keep)
+        report = w.state / "framework-data-ai" / "revisioni" / sid / "1.md"
+        if r.returncode or f"the critic's report is {report}" not in r.stdout \
+                or _CRITIC_COUNTS not in r.stdout or not report.is_file() \
+                or report.read_text() != _CRITIC_REPORT:
+            problems.append(f"critic.py in pi: exit {r.returncode}, {r.stdout!r} "
+                            f"{r.stderr[-300:]!r}")
+        calls = w.calls()
+        call = calls[-1] if calls else {}
+        argv = call.get("argv") or []
+        head = ["-p", "--no-session", "--tools", "read,grep,find,ls", "--no-mcp", "-ne", "-ns",
+                "-na", "--append-system-prompt"]
+        if argv[:len(head)] != head or argv[len(head) + 1:] != ["--", w.request.read_text()] \
+                or {"-nc", "--no-context-files"} & set(argv):
+            problems.append(f"pi -p is not run as the critic: {argv}")
+        if (call.get("appended") or "").strip() != _critic_body() \
+                or (argv[len(head):len(head) + 1] and Path(argv[len(head)]).exists()):
+            problems.append("the body of agents/critic.md is not appended from a file taken "
+                            f"away after: {str(call.get('appended'))[:80]!r}")
+        if call.get("stdin") != "" or call.get("cwd") != str(w.root):
+            problems.append(f"pi's stdin is not closed, or it does not run in the root: "
+                            f"{call.get('stdin')!r} {call.get('cwd')}")
+        problems += _critic_env_problems(call, "pi", {"PI_CODING_AGENT_DIR"})
+        log = _witness_log(w, sid)
+        if len(log.passes("session")) != 1 or log.running("session", ("critic",)):
+            problems.append(f"the witness does not read one pass finished in pi: {w.lines(sid)}")
+        # A critic that writes does not count, in pi too; a root out of git is refused.
+        r = w.run(pi, {"write": {"da-pi.txt": "x\n"}, "report": _CRITIC_REPORT})
+        ends = [x.get("why", x.get("e")) for x in w.lines(sid) if x.get("e") in ("done", "failed")]
+        if r.returncode != 1 or "da-pi.txt" not in r.stderr \
+                or "changed while the critic ran" not in r.stderr or ends[-1:] != ["wrote"] \
+                or not (w.root / "da-pi.txt").exists() \
+                or sorted(f.name for f in report.parent.glob("*.md")) != ["1.md"]:
+            problems.append(f"a critic that writes in pi: exit {r.returncode}, {ends[-1:]}, "
+                            f"{r.stderr[-300:]!r}")
+        plain = w.tmp / "non-repository"
+        plain.mkdir()
+        before = len(w.calls())
+        r = w.run(pi, {"report": "x"}, root=plain)
+        if r.returncode != 2 or "not in a git repository" not in r.stderr \
+                or len(w.calls()) != before:
+            problems.append(f"critic.py in pi on a root out of git: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        # Refused before anything runs: a request longer than one argument, a harness not
+        # recognised.
+        c = _load(CRITIC_PY, "critic_for_pi")
+        w.request.write_text("x" * (c.ARGUMENT + 1))
+        before = len(w.calls())
+        r = w.run(pi, {"report": "x"})
+        if r.returncode != 2 or "longer than one argument" not in r.stderr \
+                or len(w.calls()) != before:
+            problems.append(f"a request too long for pi: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        w.request.write_text("Rivedi il piano.\n")
+        r = w.run({}, {"report": "x"}, "--session", "s-nessuno")
+        if r.returncode != 2 or "does not recognise" not in r.stderr \
+                or "did not run" not in r.stderr or len(w.calls()) != before \
+                or w.log("s-nessuno").exists():
+            problems.append(f"critic.py in a harness not recognised: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+    return problems
+
+
+@check("4.23.0: the witness in Codex, run as hooks/codex.json runs it -- FRAMEWORK_DATA_AI_HARNESS=codex python3 -I hooks/witness.py -- on Codex's Stop: a session that ends while a critic.py it started runs is sent back once, never on the turn a Stop hook continues (stop_hook_active), and with nothing to say -- no log, a critic.py finished or failed, an input it cannot read -- it prints {} and exits 0; without the declaration it says nothing, as in Claude Code; work.py status says a critic.py running, a pass of it finished, and one that ended with no report")
+def _critic_witness_in_codex():
+    problems = []
+    witness = ROOT / "hooks" / "witness.py"
+    stop = json.loads((ROOT / "tests" / "fixtures" / "witness" / "codex-stop.json")
+                      .read_text(encoding="utf-8"))["stop"]
+    sid = stop["session_id"]
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CriticWorld(Path(tmp).resolve())
+        docs = _Repo(w.tmp / "repo")
+        docs.commit("base", "2026-06-01T09:00:00+02:00")
+        hook_env = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": str(w.state),
+                    "HOME": str(w.tmp), "PLUGIN_ROOT": str(ROOT), "CLAUDE_PLUGIN_ROOT": str(ROOT),
+                    "FRAMEWORK_DATA_AI_HARNESS": "codex"}
+
+        def feed(raw=None, env=hook_env, **over):
+            payload = raw if raw is not None else json.dumps({**stop, **over})
+            r = subprocess.run([sys.executable, "-I", str(witness)], input=payload,
+                               capture_output=True, text=True, env=env, timeout=30)
+            return r.returncode, r.stdout.strip(), r.stderr
+
+        def status() -> str:
+            r = subprocess.run([sys.executable, str(WORK), "--root", str(docs.path), "status",
+                                "--session", sid], capture_output=True, text=True,
+                               env={**os.environ, **_WORK_ENV, "XDG_STATE_HOME": str(w.state)})
+            return r.stdout + r.stderr
+
+        nothing = (0, "{}")
+        for what, args in (("no log", {}), ("an input it cannot read", {"raw": "not json"}),
+                           ("an input that is no object", {"raw": "[]"})):
+            got = feed(**args)[:2]
+            if got != nothing:
+                problems.append(f"the witness in Codex on {what}: {got}, expected exit 0 and {{}}")
+        codex = {"CODEX_THREAD_ID": sid}
+        go = w.tmp / "via"
+        proc = w.start(codex, {"until": str(go), "report": _CRITIC_REPORT})
+        launch = (w.launched(sid, 1) or [{}])[0]
+        agent = launch.get("agent", "?")
+        running = status()
+        got = feed(stop_hook_active=True)[:2]
+        if got != nothing:
+            problems.append(f"the witness sends back a session on the turn a Stop hook "
+                            f"continues: {got}")
+        code, out, _ = feed()
+        said = json.loads(out) if out.startswith("{") else {}
+        if code or said.get("decision") != "block" or agent not in said.get("reason", ""):
+            problems.append(f"a session that ends while critic.py runs is not sent back: "
+                            f"{code} {out!r}")
+        if feed()[:2] != nothing:
+            problems.append("a session is sent back twice for the same critic.py")
+        go.write_text("")
+        try:
+            out, err = proc.communicate(timeout=60)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            out, err = proc.communicate()
+        if proc.returncode or feed()[:2] != nothing:
+            problems.append(f"critic.py waited for and finished: exit {proc.returncode}, "
+                            f"{err[-200:]!r}, the witness after {feed()[:2]}")
+        finished = status()
+        r = w.run(codex, {"exit": 2, "stderr": "boom"})
+        if r.returncode != 1 or feed()[:2] != nothing:
+            problems.append(f"a critic.py that failed is still waited for: exit {r.returncode}, "
+                            f"{feed()[:2]}")
+        failed = status()
+        if not re.search(r"critic \(critic\.py\) running for 0 minutes", running) \
+                or "1 pass(es) of the critic launched by the session itself" not in finished \
+                or "running for" in finished \
+                or not re.search(r"ended with no report: 1 pass\(es\) of the critic -- critic\.py "
+                                 r"critic-py-\S+, error", failed) or "running for" in failed:
+            problems.append(f"work.py status on critic.py: {running[-300:]!r} {finished[-300:]!r} "
+                            f"{failed[-400:]!r}")
+        # Without the declaration, Claude Code's hooks: nothing said, as before.
+        claude = {k: v for k, v in hook_env.items() if k != "FRAMEWORK_DATA_AI_HARNESS"}
+        for what, args in (("nothing to say", {}), ("an input it cannot read", {"raw": "x"})):
+            got = feed(env=claude, **args)[:2]
+            if got != (0, ""):
+                problems.append(f"the witness in Claude Code on {what}: {got}, expected nothing")
+    return problems
+
+
+@check("4.23.0: what critic.py keeps of a run and how it stops: codex's stdout, which repeats the critic's last message, goes to no file, the report being -o's alone; a failed run keeps only the end of the critic's stderr, a few tens of KB at most, said as a diagnosis and not a report; a --session equal to the id the harness gives runs; a fingerprint that cannot be taken again is a change; a second signal while the critic's group is stopped is ignored, and the group is killed whole; the fingerprint's git runs with GIT_OPTIONAL_LOCKS=0 and SAFE_GIT")
+def _critic_keeps_and_stops():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CriticWorld(Path(tmp).resolve())
+        sid = "s-tiene"
+        codex = {"CODEX_THREAD_ID": sid}
+        folder = w.state / "framework-data-ai" / "revisioni" / sid
+        mark = "il verbo non è quello del registro"
+
+        def holding(text: str) -> list[str]:
+            return sorted(str(f.relative_to(w.tmp)) for base in (w.state, w.root)
+                          for f in base.rglob("*") if f.is_file() and ".git" not in f.parts
+                          and text in f.read_text(errors="replace"))
+
+        # Codex's stdout, the critic's last message again, goes to no file; the report is -o's.
+        r = w.run(codex, {"report": _CRITIC_REPORT}, "--session", sid)
+        if r.returncode or holding(mark) != [str((folder / "1.md").relative_to(w.tmp))]:
+            problems.append(f"the critic's last message is kept elsewhere than its report: exit "
+                            f"{r.returncode}, {holding(mark)}, {r.stderr[-200:]!r}")
+        # A failed run: its stderr, a diagnosis, never its stdout; of a long one, the end alone.
+        said = "SOLO-SU-STDOUT"
+        r = w.run(codex, {"exit": 1, "stdout": said, "stderr": "Error: una riga di diagnosi"})
+        text = (folder / "2.uscita.txt").read_text() if (folder / "2.uscita.txt").exists() else ""
+        if r.returncode != 1 or holding(said) or "una riga di diagnosi" not in text \
+                or "diagnosis" not in r.stderr or "not a report" not in r.stderr:
+            problems.append(f"a failed run's output: exit {r.returncode}, stdout kept in "
+                            f"{holding(said)}, {text[-100:]!r}, {r.stderr[-300:]!r}")
+        r = w.run(codex, {"exit": 1, "stderr": "riga di diagnosi\n" * 8000 + "Error: ULTIMA RIGA"})
+        text = (folder / "3.uscita.txt").read_text() if (folder / "3.uscita.txt").exists() else ""
+        if r.returncode != 1 or not text.rstrip().endswith("ULTIMA RIGA") \
+                or len(text.encode()) > 64 * 1024:
+            problems.append(f"a long diagnosis: exit {r.returncode}, {len(text.encode())} bytes, "
+                            f"{text[-100:]!r}")
+        # A fingerprint that cannot be taken again -- the critic took the repository away -- is
+        # a change.
+        r = w.run(codex, {"run": ["mv", ".git", ".git-via"], "report": _CRITIC_REPORT})
+        (w.root / ".git-via").rename(w.root / ".git")
+        ends = [x.get("why", x.get("e")) for x in w.lines(sid) if x.get("e") in ("done", "failed")]
+        if r.returncode != 1 or "could not be taken again" not in r.stderr \
+                or ends[-1:] != ["wrote"]:
+            problems.append(f"a fingerprint that cannot be taken again: exit {r.returncode}, "
+                            f"{ends[-1:]}, {r.stderr[-300:]!r}")
+        # Two signals in a row: the second, while the critic's group is stopped, is ignored, and
+        # the group -- which ignores SIGTERM -- is killed whole.
+        late = w.tmp / "tardi"
+        count = len([x for x in w.lines(sid) if x.get("e") == "launch"])
+        began = time.monotonic()
+        proc = w.start(codex, {"ignore_term": True, "sleep": 40, "late": str(late),
+                               "late_after": 12, "report": "x"})
+        w.launched(sid, count + 1)
+        time.sleep(0.5)
+        proc.send_signal(signal.SIGTERM)
+        time.sleep(1)
+        proc.send_signal(signal.SIGTERM)
+        try:
+            _, err = proc.communicate(timeout=40)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+            _, err = proc.communicate()
+        time.sleep(max(0.0, 14 - (time.monotonic() - began)))
+        ends = [x.get("why", x.get("e")) for x in w.lines(sid) if x.get("e") in ("done", "failed")]
+        if proc.returncode != 1 or "Traceback" in err or "signal" not in err or late.exists() \
+                or ends[-1:] != ["interrupted"]:
+            problems.append(f"two signals in a row: exit {proc.returncode}, a late write "
+                            f"{'made' if late.exists() else 'not made'}, {ends[-1:]}, "
+                            f"{err[-300:]!r}")
+        # The fingerprint's git: no optional lock, no fsmonitor, every call.
+        real = shutil.which("git")
+        stub = w.tmp / "git-bin"
+        stub.mkdir()
+        calls = w.tmp / "git-chiamate.txt"
+        (stub / "git").write_text(f'#!/bin/sh\nprintf "%s|%s\\n" "$GIT_OPTIONAL_LOCKS" "$*" '
+                                  f'>> {shlex.quote(str(calls))}\nexec {shlex.quote(real)} "$@"\n')
+        (stub / "git").chmod(0o755)
+        r = w.run({**codex, "PATH": f"{stub}{os.pathsep}{os.environ.get('PATH', '')}"},
+                  {"report": "Nothing found.\n"})
+        seen = calls.read_text().splitlines() if calls.exists() else []
+        if r.returncode or len(seen) < 6 or any(not x.startswith("0|") for x in seen) \
+                or any("core.fsmonitor=false" not in x for x in seen):
+            problems.append(f"the fingerprint's git: exit {r.returncode}, {seen[:3]}")
+    return problems
+
+
+@check("4.23.0: where critic.py cannot run in Codex, Codex's own subagent is held to the tree's fingerprint: critic.py --tree before --root R takes it, keeps its digests in the temporary folder -- never the state folder --, prints a mark and writes in the witness a pass of a kind of its own, subagent, running; --tree after <mark> --root R takes it again: the same, exit 0, a pass finished; changed, exit 1, the files said, the pass not counted until the person has looked, nothing undone, `failed` in the witness; a mark unknown is no pass, a mark of another root or not a mark refused; where the state folder cannot be written it says so and goes on; out of Codex refused; work.py status counts the subagent's passes; FALLBACK says the two forms")
+def _critic_tree_for_codex_subagent():
+    problems = []
+    c = _load(CRITIC_PY, "critic_for_the_tree")
+    if "--tree before" not in c.FALLBACK or "--tree after" not in c.FALLBACK:
+        problems.append(f"FALLBACK does not say the two forms of --tree: {c.FALLBACK!r}")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CriticWorld(Path(tmp).resolve())
+        sid = "s-sotto"
+        keep = w.tmp / "tmp"
+        keep.mkdir()
+        codex = {"CODEX_THREAD_ID": sid, "TMPDIR": str(keep)}
+        docs = _Repo(w.tmp / "repo")
+        docs.commit("base", "2026-06-01T09:00:00+02:00")
+
+        def tree(signs, *when, root=None):
+            r = subprocess.run([sys.executable, str(CRITIC_PY), "--tree", *when, "--root",
+                                str(root or w.root)], capture_output=True, text=True,
+                               env=w.env(signs), stdin=subprocess.DEVNULL, timeout=60)
+            return r.returncode, r.stdout.strip(), r.stderr
+
+        def status() -> str:
+            r = subprocess.run([sys.executable, str(WORK), "--root", str(docs.path), "status",
+                                "--session", sid], capture_output=True, text=True,
+                               env={**os.environ, **_WORK_ENV, "XDG_STATE_HOME": str(w.state)})
+            return r.stdout + r.stderr
+
+        # The same tree: a pass finished.
+        rc, mark, err = tree(codex, "before")
+        kept = keep / f"{c.TREE_FILE}{mark}.json"
+        log = _witness_log(w, sid)
+        launch = next(iter(log.launches.values()), {})
+        if rc or not re.fullmatch(r"[0-9a-f]{12}", mark) or not kept.is_file() \
+                or launch.get("kind") != "subagent" or not log.running("session", ("subagent",)) \
+                or any(f.name.startswith(c.TREE_FILE) for f in w.state.rglob("*")):
+            problems.append(f"--tree before: exit {rc}, mark {mark!r}, kept "
+                            f"{kept.is_file()}, {w.lines(sid)}, {err[-200:]!r}")
+        if kept.is_file() and "Aggiungere una riga" in kept.read_text():
+            problems.append("--tree before keeps the text of the tree, not its digests")
+        rc, out, err = tree(codex, "after", mark)
+        log = _witness_log(w, sid)
+        if rc or "the pass counts" not in out or kept.exists() \
+                or len(log.passes("session")) != 1 or log.running("session", ("subagent",)):
+            problems.append(f"--tree after on the same tree: exit {rc}, {out!r}, "
+                            f"{w.lines(sid)}, {err[-200:]!r}")
+        if "1 of them by Codex's subagent, read only as declared" not in status():
+            problems.append(f"work.py status does not count the subagent's pass: "
+                            f"{status()[-400:]!r}")
+        # A tree that changed: no pass, the files said, nothing undone.
+        rc, mark, _ = tree(codex, "before")
+        (w.root / "dal-sotto-agente.txt").write_text("x\n")
+        rc, out, err = tree(codex, "after", mark)
+        log = _witness_log(w, sid)
+        if rc != 1 or "dal-sotto-agente.txt" not in err or "does not count" not in err \
+                or "nothing has been undone" not in err \
+                or not (w.root / "dal-sotto-agente.txt").exists() \
+                or len(log.passes("session")) != 1 \
+                or sum(log.ended(x) for x in log.launches.values()) != 1:
+            problems.append(f"--tree after on a tree that changed: exit {rc}, {w.lines(sid)}, "
+                            f"{err[-300:]!r}")
+        # A mark unknown is no pass; one of another root, or no mark, refused.
+        rc, out, err = tree(codex, "after", "0123456789ab")
+        if rc != 1 or "does not count" not in err:
+            problems.append(f"--tree after with a mark unknown: exit {rc}, {err[-200:]!r}")
+        rc, mark, _ = tree(codex, "before")
+        other = w.tmp / "altro"
+        other.mkdir()
+        _git_in(other, "init", "-q")
+        for when, root, said in ((("after", mark), other, "not " + str(other)),
+                                 (("after", "../x"), None, "not a mark")):
+            rc, out, err = tree(codex, *when, root=root)
+            if rc != 2 or said not in err:
+                problems.append(f"--tree {' '.join(when)} refused: exit {rc}, {err[-200:]!r}")
+        # The state folder that cannot be written, as in `codex exec`: said, and on it goes.
+        blocked = w.tmp / "bloccato"
+        blocked.write_text("a file")
+        rc, mark, err = tree({**codex, "XDG_STATE_HOME": str(blocked)}, "before")
+        rc2, out, err2 = tree({**codex, "XDG_STATE_HOME": str(blocked)}, "after", mark)
+        if rc or rc2 or "witness keeps nothing" not in err or "witness keeps nothing" not in err2:
+            problems.append(f"--tree with a state folder it cannot write: exit {rc} and {rc2}, "
+                            f"{err[-200:]!r} {err2[-200:]!r}")
+        # Out of Codex: refused.
+        for what, signs, said in (("pi", {"PI_CODING_AGENT": "true", "PI_SESSION_ID": "p"},
+                                   "in Codex alone"),
+                                  ("Claude Code", {"CLAUDECODE": "1"}, "in Codex alone")):
+            rc, out, err = tree({**signs, "TMPDIR": str(keep)}, "before")
+            if rc != 2 or said not in err or out:
+                problems.append(f"--tree in {what}: exit {rc}, {err[-200:]!r}")
     return problems
 
 

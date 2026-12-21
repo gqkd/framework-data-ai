@@ -1,0 +1,11 @@
+{
+  "_about": "The input of Codex's Stop hook, as Codex 0.150.1 and 0.179.0 gave it to a hook of a plugin in the gates of 4.23.0 (G-1), reduced to the fields the witness reads: the session's and the turn's ids made up, no path, no model. The second Stop of a turn the hook sent back carries stop_hook_active true.",
+  "stop": {
+    "session_id": "00000000-0000-4000-8000-00000000c0de",
+    "turn_id": "00000000-0000-4000-8000-0000000071e0",
+    "hook_event_name": "Stop",
+    "permission_mode": "default",
+    "stop_hook_active": false,
+    "last_assistant_message": "Ho finito: il piano è pronto."
+  }
+}

@@ -123,7 +123,9 @@ repository. Five forms, each one call:
               organisation's alone, and of the person's the rules that deny or ask, the paths
               their sandbox denies reading and their model --, no MCP server, no claude.ai
               connector, no auto memory, none of the person's plugins, no `CLAUDE_*` variable
-              but those it needs, and the tools that reach outside the worktree or outlive the
+              but those it needs -- from the plugin's 4.23.0 none of the harness that launches
+              it either, `CODEX_*`, pi's, `AI_AGENT`, `FRAMEWORK_DATA_AI_HARNESS` --, and the
+              tools that reach outside the worktree or outlive the
               run and those of the web denied; the sandbox is the launch's, with the three keys
               recommended and the hosts the worktree's settings allow, does not approve a
               command by itself, and a first event that says it off, or the launch's settings
@@ -248,7 +250,10 @@ first call ahead; one the person cannot open is skipped, as the code session, th
 process, cannot open it either), Windows outside WSL, where asking whether a process runs
 ends it, and, from the plugin's 4.23.0, at the first call, `--launch` and `--resume`, a session
 whose harness the profile (`hooks/harness.py`) gives no launch -- pi, or a harness it does not
-recognise --, where `--status` answers all the same. A run is told from a process that took its
+recognise --, where `--status` answers all the same, a copy of the plugin without
+`.claude-plugin/plugin.json` or `hooks/hooks.json`, and, from Codex, an `approvals_reviewer` in
+Codex's `config.toml` that is not `user`, or a `config.toml` that does not read or that this
+Python, without `tomllib`, cannot read. A run is told from a process that took its
 number after a restart by its session, on its command line.
 `integrate` refuses an element whose last run is running or was never read -- read, since
 4.16.0, from the state beside the copy, never from a `fine` of the launch file; for a launch with

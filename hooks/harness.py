@@ -11,7 +11,7 @@ profile, never by the harness's name alone.
 
 HOW A HARNESS IS RECOGNISED.
 - By the signs a harness puts in the environment by itself:
-  - `CLAUDECODE=1`, Claude Code's, in its commands and its hooks (2.1.353);
+  - `CLAUDECODE=1`, Claude Code's, in its commands (2.1.353; its hooks not looked at);
   - `PI_CODING_AGENT=true`, or `AI_AGENT=pi`, pi's (1.5.2, documented). `AI_AGENT` is compared
     with its value, never read by its presence: Claude Code 2.1.353 sets
     `AI_AGENT=claude-code_<version>_agent`;
@@ -57,8 +57,9 @@ CAPABILITIES = ("lancio_codice", "critico", "testimone", "guardia", "gabbia", "m
                 "sessione", "cartella_sessione", "senza_finestra")
 
 # How each harness has each capability it has; one it lacks is not in its row. Codex's
-# `guardia` is measured as well, by the steps that read it: its hooks run only where the person
-# trusts them.
+# `guardia` and Claude Code's `gabbia` are measured as well, by the steps that read them: Codex's
+# hooks run only where the person trusts them, and Claude Code's sandbox only where its settings
+# turn it on -- the profile says what the harness can hold, not that it is held.
 HARNESSES: dict[str, dict[str, str]] = {
     "claude-code": {
         "lancio_codice": "`claude -p`, from the session",
