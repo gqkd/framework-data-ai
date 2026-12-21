@@ -742,9 +742,11 @@ HARNESS_ARGUMENT = "--harness"
 
 
 def declared(argv: list[str]) -> tuple[dict, str | None]:
-    """The environment the profile is read from, and the harness declared to the hook: the
-    argument `--harness <name>` (or `--harness=<name>`), the last where there are two. A
-    `FRAMEWORK_DATA_AI_HARNESS` the hook inherits -- from a shell of Codex, where the person
+    """The environment the hook reads, and whether a harness is declared to it, by the argument
+    `--harness <name>` (or `--harness=<name>`): the last name given, `None` where there is none --
+    used only to tell a hook with a declaration from one without; the profile reads the
+    declaration with `hook_declared`, where two names that differ are a harness it does not know.
+    A `FRAMEWORK_DATA_AI_HARNESS` the hook inherits -- from a shell of Codex, where the person
     sets it for Codex's commands -- is taken out: it would make Claude Code's hook another's."""
     env = {k: v for k, v in os.environ.items() if k != DECLARATION}
     given = None
@@ -753,13 +755,11 @@ def declared(argv: list[str]) -> tuple[dict, str | None]:
             given = argv[i + 1].strip()
         elif word.startswith(HARNESS_ARGUMENT + "="):
             given = word.split("=", 1)[1].strip()
-    if given:
-        env[DECLARATION] = given
     return env, given or None
 
 
 def harness_of(argv: list[str], given: dict):
-    """The environment, with the harness declared to the hook, and the profile of the harness
+    """The environment, with no declaration inherited, and the profile of the harness
     that runs it, told by the hook's file (`hooks/harness.py`, `detect_hook`; 4.23.0): Codex's
     and pi's declare theirs, by the argument alone (`declared`); Claude Code's none. Where
     `hooks/harness.py` does not load, a hook with no declaration is Claude Code's, as before; one

@@ -1,0 +1,14 @@
+{
+  "name": "framework-data-ai",
+  "version": "4.22.2",
+  "private": true,
+  "type": "module",
+  "pi": {
+    "skills": [
+      "./skills"
+    ],
+    "extensions": [
+      "./pi/framework.js"
+    ]
+  }
+}

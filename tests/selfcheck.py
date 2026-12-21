@@ -2831,6 +2831,8 @@ def _one_version():
         # From 4.23.0 Codex's manifest is a fourth corner, which no `claude plugin validate`
         # reads: Codex names its cache's folder after it.
         (".codex-plugin/plugin.json", lambda d: d["version"]),
+        # And pi's package, which pi reads from the root.
+        ("package.json", lambda d: d["version"]),
     ):
         declared = read(json.loads((ROOT / rel).read_text()))
         if declared != registry:
@@ -17617,6 +17619,433 @@ def _codex_adapter():
         inside = w.write(w.docs.path / "a.md", "codex", session="codex-json-patch")
         if run(("PreToolUse", "apply_patch"), inside)[0] != 0:
             problems.append("hooks/codex.json's guard stops a patch in the session's repository")
+    return problems
+
+
+# THE ADAPTER OF PI (4.23.0): `pi/framework.js` run by `node` with a fake `pi` that has `on`, as
+# the CI runners have `node`. The driver loads the extension from where pi reads it, under the
+# root's `package.json`, plays the steps of a scene on the handlers it registered -- the context
+# each step gives: the session's folder, an interface or none, the person's answer, pi's
+# arguments -- and prints what each handler returned and the event as it left it.
+_PI_DRIVER = r'''
+import { pathToFileURL } from "node:url";
+import { readFileSync } from "node:fs";
+const [extension, sceneFile] = process.argv.slice(2);
+const scene = JSON.parse(readFileSync(sceneFile, "utf8"));
+const handlers = {};
+const pi = { on(name, fn) { (handlers[name] ||= []).push(fn); } };
+(await import(pathToFileURL(extension).href)).default(pi);
+const out = { events: Object.keys(handlers).sort(), steps: [] };
+const argv = process.argv;
+for (const step of scene.steps) {
+  const asked = [];
+  process.argv = step.argv ?? argv.slice(0, 2);
+  const ctx = {
+    cwd: step.cwd ?? scene.cwd, hasUI: step.hasUI ?? true,
+    sessionManager: { getSessionId: () => scene.session },
+    ui: { confirm: async (title, message) => {
+      asked.push(message);
+      if (step.answer === "throw") throw new Error("no window");
+      return step.answer;
+    } },
+  };
+  if (step.cwdThrows) Object.defineProperty(ctx, "cwd", { get() { throw new Error("cwd gone"); } });
+  const event = step.event ?? {};
+  let result = null, error = null;
+  try {
+    for (const fn of handlers[step.on] ?? []) {
+      const r = await fn(event, ctx);
+      if (r !== undefined) result = r;
+    }
+  } catch (e) { error = String(e); }
+  out.steps.push({ result, event, asked, error });
+}
+process.argv = argv;
+process.stdout.write(JSON.stringify(out));
+'''
+
+# The fake `python3` first on the PATH of those checks: records how the extension runs a hook --
+# its arguments, its stdin, its folder, `FRAMEWORK_DATA_AI_ATTENDED` and the declaration in its
+# environment --, then plays the scene named for the script, or runs the real one.
+_FAKE_PYTHON3 = '''
+import json, os, signal, subprocess, sys
+from pathlib import Path
+argv = sys.argv[1:]
+stdin = sys.stdin.read()
+script = next((Path(a).name for a in argv if a.endswith(".py")), "")
+record = Path(os.environ["FINTO_PY_REGISTRO"])
+calls = json.loads(record.read_text()) if record.exists() else []
+calls.append({"argv": argv, "stdin": stdin, "cwd": os.getcwd(), "script": script,
+              "attended": os.environ.get("FRAMEWORK_DATA_AI_ATTENDED"),
+              "declared": os.environ.get("FRAMEWORK_DATA_AI_HARNESS")})
+record.write_text(json.dumps(calls))
+scene = json.loads(Path(os.environ["FINTO_PY_SCENA"]).read_text()).get(script)
+if scene is None:
+    r = subprocess.run([sys.executable, *argv], input=stdin, capture_output=True, text=True)
+    sys.stdout.write(r.stdout)
+    sys.stderr.write(r.stderr)
+    sys.exit(r.returncode)
+if scene.get("signal"):
+    os.kill(os.getpid(), signal.SIGKILL)
+sys.stdout.write(scene.get("stdout", ""))
+sys.stderr.write(scene.get("stderr", ""))
+sys.exit(int(scene.get("exit", 0)))
+'''
+_PI_EVENTS = ["agent_before_settle", "before_agent_start", "session_start", "tool_call"]
+
+
+class _PiWorld:
+    """The extension run by `node` in a guard's world: the fake `python3`, its record and scene."""
+
+    def __init__(self, tmp: Path, node: str):
+        self.tmp, self.node = tmp, node
+        self.w = _GuardWorld(tmp)
+        self.bin = tmp / "bin-pi"
+        self.bin.mkdir()
+        fake = self.bin / "python3"
+        fake.write_text(f"#!{sys.executable}\n" + _FAKE_PYTHON3)
+        fake.chmod(0o755)
+        self.driver = tmp / "driver.mjs"
+        self.driver.write_text(_PI_DRIVER)
+        self.record, self.scene = tmp / "py-calls.json", tmp / "py-scene.json"
+
+    def env(self, **extra) -> dict:
+        return {**self.w.base, "PATH": f"{self.bin}{os.pathsep}{os.environ.get('PATH', '')}",
+                "FINTO_PY_REGISTRO": str(self.record), "FINTO_PY_SCENA": str(self.scene),
+                **extra}
+
+    def calls(self) -> list[dict]:
+        return json.loads(self.record.read_text()) if self.record.exists() else []
+
+    def run(self, steps: list, scene: dict | None = None, env: dict | None = None,
+            session: str = "pi-s1", extension: Path | None = None) -> tuple[dict | None, str]:
+        self.scene.write_text(json.dumps(scene or {}))
+        self.record.unlink(missing_ok=True)
+        given = self.tmp / "pi-scene.json"
+        given.write_text(json.dumps({"steps": steps, "cwd": str(self.w.docs.path),
+                                     "session": session}))
+        try:
+            r = subprocess.run([self.node, str(self.driver),
+                                str(extension or ROOT / "pi" / "framework.js"), str(given)],
+                               capture_output=True, text=True, env=env or self.env(),
+                               timeout=180)
+        except (OSError, subprocess.SubprocessError) as e:
+            return None, f"{type(e).__name__}: {e}"
+        try:
+            return json.loads(r.stdout), r.stderr
+        except ValueError:
+            return None, (r.stderr + r.stdout)[-600:]
+
+
+def _pi_node() -> tuple[str | None, list[str]]:
+    """`node`, or why the checks of the extension cannot run: on the CI runners it is there."""
+    node = shutil.which("node")
+    if node:
+        return node, []
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        return None, ["node is not on the PATH of the CI runner: pi's extension was not run"]
+    print("       (node is not on the PATH here: pi's extension was not run)")
+    return None, []
+
+
+def _pi_write(path, tool: str = "write") -> dict:
+    return {"on": "tool_call", "event": {"toolName": tool, "input": {"path": str(path),
+                                                                      "content": "x"}}}
+
+
+@check("4.23.0: the adapter of pi -- package.json at the root names the plugin, private, a module, the skills of skills/ and the extension pi/framework.js, which imports nothing but node's own; run by node with a fake pi that has on, under that package.json and with no MODULE_TYPELESS_PACKAGE_JSON, it registers session_start, before_agent_start, tool_call and agent_before_settle; the start runs python3 -I hooks/session_start.py --harness pi with {source, cwd, session_id} on its stdin, FRAMEWORK_DATA_AI_ATTENDED=0 only with no interface (no hasUI, -p, json, rpc), no declaration inherited, and before_agent_start adds its text to the system prompt; write and edit run the guard with --harness pi on Claude Code's form, a write beside the repositories, in a ~ path outside, behind a leading @, in an allowed folder named with a no-break space that a plain space would move beside them, or naming no path is blocked, one in the repository or an allowed folder passes; the guard's stop, an exit 1, a signal, no python3 and an error of the extension itself on the way to the guard block; bash gets CLAUDE_PLUGIN_ROOT and FRAMEWORK_DATA_AI_HARNESS=pi in front of its command; a session about to settle while a critic.py it started runs is asked to go on once, as the witness says, and not on the turn it asked for")
+def _pi_adapter():
+    problems = []
+    claude = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    try:
+        package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
+        source = (ROOT / "pi" / "framework.js").read_text(encoding="utf-8")
+    except (OSError, ValueError) as e:
+        return [f"a file of pi's adapter does not read: {e}"]
+    want = {"name": claude["name"], "private": True, "type": "module",
+            "pi": {"skills": ["./skills"], "extensions": ["./pi/framework.js"]}}
+    for key, value in want.items():
+        if package.get(key) != value:
+            problems.append(f"package.json: {key} is {package.get(key)!r}, expected {value!r}")
+    for rel in ("./skills", "./pi/framework.js"):
+        if not (ROOT / rel).exists():
+            problems.append(f"package.json names {rel}, which is not there")
+    imported = re.findall(r"""^\s*import\b[^'"]*['"]([^'"]+)['"]""", source, re.M)
+    if not imported or any(not m.startswith("node:") for m in imported):
+        problems.append(f"pi/framework.js imports {imported}: anything but node's own modules "
+                        "keeps `node` from loading it without pi's package")
+    node, why = _pi_node()
+    if not node:
+        return problems + why
+    with tempfile.TemporaryDirectory() as tmp:
+        p = _PiWorld(Path(os.path.realpath(tmp)), node)
+        w, docs = p.w, p.w.docs.path
+        started = "framework-data-ai: the start of this check."
+        start = lambda **step: {"on": "session_start", "event": {"reason": "startup"}, **step}
+        out, err = p.run([
+            start(),
+            {"on": "before_agent_start", "event": {"systemPrompt": "BASE"}},
+            start(hasUI=False, event={"reason": "resume"}),
+            start(argv=["node", "pi", "--mode", "rpc"]),
+            start(argv=["node", "pi", "-p", "hello"]),
+            start(argv=["node", "pi", "--mode=json"])],
+            {"session_start.py": {"stdout": started + "\n"}},
+            env=p.env(FRAMEWORK_DATA_AI_HARNESS="codex", FRAMEWORK_DATA_AI_ATTENDED="1"))
+        if out is None or "MODULE_TYPELESS_PACKAGE_JSON" in err or "Warning" in err:
+            return problems + [f"node does not load pi/framework.js cleanly: {err[-400:]}"]
+        if out["events"] != _PI_EVENTS:
+            problems.append(f"the extension registers {out['events']}, expected {_PI_EVENTS}")
+        calls = p.calls()
+        hook = ["-I", str(ROOT / "hooks" / "session_start.py"), "--harness", "pi"]
+        if [c["argv"] for c in calls] != [hook] * 5 \
+                or [c["attended"] for c in calls] != [None, "0", "0", "0", "0"] \
+                or any(c["declared"] is not None or os.path.realpath(c["cwd"]) != str(docs)
+                       for c in calls) \
+                or json.loads(calls[0]["stdin"]) != {"source": "startup", "cwd": str(docs),
+                                                     "session_id": "pi-s1"} \
+                or json.loads(calls[1]["stdin"]).get("source") != "resume":
+            problems.append(f"the start under pi: {calls}")
+        prompt = out["steps"][1]["result"] or {}
+        if prompt.get("systemPrompt") != f"BASE\n\n{started}":
+            problems.append(f"before_agent_start returns {prompt!r}, expected the start's text "
+                            "after the system prompt")
+        # The guard, the real one, in the world's working folder.
+        home_outside = Path(w.base["HOME"]) / "a.md"
+        cases = [("a write beside the repositories", _pi_write(w.other / "a.md"), True),
+                 ("a write in the repository, relative", _pi_write("a.md"), False),
+                 ("an edit in the repository", _pi_write(docs / "b.md", "edit"), False),
+                 ("an edit beside the repositories", _pi_write(w.other / "b.md", "edit"), True),
+                 ("a write in ~ outside the working folder's repositories",
+                  _pi_write("~/" + home_outside.name), True),
+                 ("a write behind a leading @, beside the repositories",
+                  _pi_write("@" + str(w.other / "c.md")), True),
+                 ("a write naming no path",
+                  {"on": "tool_call", "event": {"toolName": "write", "input": {"content": "x"}}},
+                  True)]
+        out, err = p.run([c[1] for c in cases])
+        for (what, _, blocked), step in zip(cases, (out or {}).get("steps") or [{}] * len(cases)):
+            result = step.get("result") or {}
+            if bool(result.get("block")) != blocked or step.get("error") \
+                    or (blocked and not result.get("reason")):
+                problems.append(f"pi's guard on {what}: {result!r} {step.get('error')!r}, "
+                                f"expected {'a block with its reason' if blocked else 'nothing'}")
+        guards = [c for c in p.calls() if c["script"] == "guard.py"]
+        first = json.loads(guards[0]["stdin"]) if guards else {}
+        if not guards or any(c["argv"] != ["-I", str(ROOT / "hooks" / "guard.py"), "--harness",
+                                           "pi"] or c["declared"] is not None for c in guards) \
+                or first != {"hook_event_name": "PreToolUse", "tool_name": "Write",
+                             "tool_input": {"file_path": str(w.other / "a.md")},
+                             "cwd": str(docs), "session_id": "pi-s1"} \
+                or not any(json.loads(c["stdin"])["tool_name"] == "Edit" for c in guards):
+            problems.append(f"the guard is not run as Claude Code runs it: {guards[:2]}")
+        # A space pi may read as a plain one: a folder the person allows, named with a no-break
+        # space, is written; read with a plain space it is a folder beside the repositories.
+        spaced, plain = w.work / "con\u00a0spazio", w.work / "permessa"
+        for folder in (spaced, plain):
+            folder.mkdir()
+        out, err = p.run([_pi_write(spaced / "a.md"), _pi_write(plain / "a.md")],
+                         env=p.env(FRAMEWORK_DATA_AI_ALLOWED_DIRS=json.dumps(
+                             [str(spaced), str(plain)])))
+        got = [bool((s.get("result") or {}).get("block")) for s in (out or {}).get("steps") or []]
+        if got != [True, False]:
+            problems.append(f"pi's guard in an allowed folder named with a no-break space, and "
+                            f"in one with a plain name, blocks {got}, expected [True, False]: "
+                            f"{err[-200:]}")
+        # Every answer of the guard but its yes blocks.
+        inside = _pi_write("a.md")
+        for what, scene, env in (
+                ("its stop", {"guard.py": {"exit": 2, "stderr": "Stopped by the check."}}, None),
+                ("an exit 1", {"guard.py": {"exit": 1, "stderr": "Traceback: boom"}}, None),
+                ("a signal", {"guard.py": {"signal": True}}, None),
+                ("no python3", {}, p.env(PATH=str(p.tmp / "nowhere")))):
+            out, err = p.run([inside], scene, env=env)
+            result = ((out or {}).get("steps") or [{}])[0].get("result") or {}
+            if not result.get("block") or (what == "its stop"
+                                           and result.get("reason") != "Stopped by the check.") \
+                    or (what != "its stop" and "did not answer" not in result.get("reason", "")):
+                problems.append(f"pi's guard on {what} gives {result!r}, expected a block: "
+                                f"{err[-200:]}")
+        # An error of the extension itself on the way to the guard blocks too, caught by the
+        # extension rather than left to pi.
+        out, err = p.run([{**inside, "cwdThrows": True}])
+        step = ((out or {}).get("steps") or [{}])[0]
+        if not (step.get("result") or {}).get("block") or step.get("error"):
+            problems.append(f"pi's guard on an error of the extension itself gives {step!r}, "
+                            f"expected a block of the extension's own: {err[-200:]}")
+        out, err = p.run([start(), {"on": "before_agent_start",
+                                    "event": {"systemPrompt": "BASE"}}],
+                         env=p.env(PATH=str(p.tmp / "nowhere")))
+        steps = (out or {}).get("steps") or [{}, {}]
+        if any(s.get("error") or s.get("result") for s in steps):
+            problems.append(f"the start with no python3 does not leave the session as it was: "
+                            f"{steps}")
+        # Bash: the variables in front, read by the shell.
+        printing = "printf '%s|%s' \"$CLAUDE_PLUGIN_ROOT\" \"$FRAMEWORK_DATA_AI_HARNESS\""
+        out, err = p.run([{"on": "tool_call", "event": {"toolName": "bash",
+                                                        "input": {"command": printing}}}])
+        step = ((out or {}).get("steps") or [{}])[0]
+        command = ((step.get("event") or {}).get("input") or {}).get("command", "")
+        shell = subprocess.run(["sh", "-c", command], capture_output=True, text=True,
+                               env=_without_harness(os.environ), timeout=30) \
+            if command.endswith(printing) else None
+        if step.get("result") or shell is None or shell.stdout != f"{ROOT}|pi":
+            problems.append(f"bash under pi: {step!r}, the shell printing "
+                            f"{shell.stdout if shell else None!r}")
+        # Once, by the extension's own count too: a witness that would send back every time is
+        # heard on the first settle and not on the turn it asked for; one that fails, or says
+        # what does not read, lets the session settle.
+        settle = {"on": "agent_before_settle", "event": {"entries": []}}
+        sent = json.dumps({"decision": "block", "reason": "Wait for the critic."})
+        out, err = p.run([settle] * 3, {"witness.py": {"stdout": sent}})
+        went = [bool(((s.get("result") or {}).get("continue"))) for s in
+                (out or {}).get("steps") or []]
+        if went != [True, False, True]:
+            problems.append(f"a witness that always sends back makes the session go on at "
+                            f"{went}, expected [True, False, True]")
+        for what, scene in (("fails", {"exit": 1, "stdout": sent}),
+                            ("says what does not read", {"stdout": "{not json"})):
+            out, err = p.run([settle], {"witness.py": scene})
+            if ((out or {}).get("steps") or [{"result": "?"}])[0].get("result"):
+                problems.append(f"a witness that {what} keeps the session from settling: {out}")
+    # The witness: a critic.py of the session's that runs.
+    with tempfile.TemporaryDirectory() as tmp:
+        cw = _CriticWorld(Path(os.path.realpath(tmp)))
+        (cw.tmp / "pi").mkdir()
+        p = _PiWorld(cw.tmp / "pi", node)
+        sid = "pi-settle-1"
+        settle = {"on": "agent_before_settle", "event": {"entries": [{"type": "probe"}]}}
+        env = p.env(XDG_STATE_HOME=str(cw.state))
+        out, err = p.run([settle], env=env, session=sid)
+        if ((out or {}).get("steps") or [{}])[0].get("result"):
+            problems.append(f"a session with nothing running is asked to go on: {out}")
+        proc = cw.start({"PI_SESSION_ID": sid, "PI_CODING_AGENT": "true"},
+                        {"sleep": 120, "report": _CRITIC_REPORT})
+        try:
+            agent = ((cw.launched(sid, 1) or [{}])[0]).get("agent", "?")
+            out, err = p.run([settle, settle, settle], env=env, session=sid)
+            steps = (out or {}).get("steps") or [{}] * 3
+            asked = steps[0].get("result") or {}
+            entries = asked.get("entries") or []
+            if asked.get("continue") is not True or len(entries) != 2 \
+                    or entries[0] != {"type": "probe"} \
+                    or entries[1].get("type") != "custom_message" \
+                    or agent not in str(entries[1].get("content")):
+                problems.append(f"a session about to settle while critic.py runs is not asked "
+                                f"to go on: {asked!r} {err[-200:]}")
+            if steps[1].get("result") or steps[2].get("result"):
+                problems.append(f"the session is asked to go on more than once: {steps[1:]}")
+            witness = [c for c in p.calls() if c["script"] == "witness.py"]
+            if [json.loads(c["stdin"]).get("stop_hook_active") for c in witness] \
+                    != [False, True, False] \
+                    or any(c["argv"][-2:] != ["--harness", "pi"] for c in witness):
+                problems.append(f"the witness is not run as Claude Code's Stop: {witness}")
+        finally:
+            proc.terminate()
+            try:
+                proc.communicate(timeout=60)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+                proc.communicate()
+    return problems
+
+
+@check("4.23.0: the person's yes in pi (D3 A) -- the commands of pi/confirm.json, the one list that pi's extension and this check read: git's push, fetch and pull, gh, consult.py and the commands of work.py the recommended sandbox leaves to the person (open, join, list, sync, release, delegate, revoke) and reserve and renumber, which push a tag, in the forms the skills write them and continued on the next line with a backslash, each example of the file read alike by Python and by the extension, and none of the reads; asked with ctx.ui.confirm and run only on a yes that is true -- a no, a throw or another answer blocks --, blocked without asking where pi runs with no interface (no hasUI, -p, json, rpc); a command not listed is neither asked nor blocked; a list that does not read asks for every command")
+def _pi_confirm():
+    problems = []
+    try:
+        listed = json.loads((ROOT / "pi" / "confirm.json").read_text(encoding="utf-8"))
+        patterns = [(c["name"], re.compile(c["pattern"], re.I), c.get("examples") or [])
+                    for c in listed["commands"]]
+    except (OSError, ValueError, KeyError, TypeError, re.error) as e:
+        return [f"pi/confirm.json does not read: {e}"]
+    f, plug = '"$F', '"${CLAUDE_PLUGIN_ROOT}/skills'
+    asked = [
+        "git push origin work/a", "git -C ../docs push --tags", "cd docs && git push",
+        "git fetch origin", "git pull --ff-only", "gh pr merge 12 --squash", "gh api user",
+        f'python3 {plug}/consult/scripts/consult.py" --root . publish --team a',
+        f'python3 {f}/work.py" --root docs open --thread a --who "n"',
+        f'python3 {f}/work.py" --root docs join --from 3 --who "n"',
+        f'python3 {f}/work.py" --root docs join --drop a --who "n"',
+        f'python3 {plug}/audit/scripts/work.py" --root docs list',
+        f'python3 {f}/work.py" --root docs sync', f'python3 {f}/work.py" --root docs release',
+        f'python3 {f}/work.py" --root docs delegate --to b',
+        f'python3 {f}/work.py" --root docs revoke --from b',
+        f'python3 {f}/work.py" --root docs reserve DEC --who "n"',
+        f'python3 {f}/work.py" --root . renumber DEC-012 --who "n"',
+        # One command the shell reads across lines continued with a backslash.
+        "git -C docs \\\n  push origin work/a", "git -C docs \\\npush",
+        f'python3 {f}/work.py" --root docs \\\n  join --from 3 --who "n"',
+        f'python3 {f}/work.py" --root docs \\\njoin --from 3 --who "n"',
+        *(e for _, _, examples in patterns for e in examples)]
+    passed = [
+        "git status", "git diff HEAD", "git log --oneline -5", "ls gh-pages", "echo high",
+        f'python3 {f}/work.py" --root docs status --session s',
+        f'python3 {f}/work.py" --root docs doctor --who "n"',
+        f'python3 {f}/work.py" --root docs tracker join-review --who "n"',
+        f'python3 {f}/todo.py" --root docs', f'python3 {f}/exchange.py" code --status',
+        f'python3 {plug}/audit/scripts/validate.py" --root docs']
+    for command in asked:
+        if not any(rx.search(command) for _, rx, _ in patterns):
+            problems.append(f"pi/confirm.json does not list {command!r}")
+    for command in passed:
+        hit = [name for name, rx, _ in patterns if rx.search(command)]
+        if hit:
+            problems.append(f"pi/confirm.json asks for {command!r}, a command that is no one's "
+                            f"yes ({hit})")
+    node, why = _pi_node()
+    if not node:
+        return problems + why
+    bash = lambda command, **step: {"on": "tool_call", "event": {"toolName": "bash",
+                                                                 "input": {"command": command}},
+                                    **step}
+    with tempfile.TemporaryDirectory() as tmp:
+        p = _PiWorld(Path(os.path.realpath(tmp)), node)
+        commands = asked + passed
+        out, err = p.run([bash(c, answer=True) for c in commands])
+        steps = (out or {}).get("steps") or []
+        if len(steps) != len(commands):
+            return problems + [f"the extension on the commands: {err[-300:]}"]
+        for command, step in zip(commands, steps):
+            want = command in asked
+            got = step["event"]["input"]["command"]
+            if bool(step["asked"]) != want or step["result"] or not got.endswith(command) \
+                    or (want and command not in step["asked"][0]):
+                problems.append(f"pi's extension on {command!r} with the person's yes: asked "
+                                f"{step['asked']!r}, returned {step['result']!r}; Python's "
+                                f"reading of the file {'asks' if want else 'does not ask'}")
+        push = "git push origin work/a"
+        # (what, the step, whether the person is asked)
+        cases = [("a no", {"answer": False}, True), ("a throw", {"answer": "throw"}, True),
+                 ("an answer that is not true", {"answer": "yes"}, True),
+                 ("no interface", {"hasUI": False, "answer": True}, False),
+                 ("-p", {"argv": ["node", "pi", "-p", "go"], "answer": True}, False),
+                 ("--mode json", {"argv": ["node", "pi", "--mode", "json"], "answer": True},
+                  False),
+                 ("--mode rpc", {"argv": ["node", "pi", "--mode", "rpc"], "answer": True},
+                  False),
+                 ("--print", {"argv": ["node", "pi", "--print", "go"], "answer": True}, False),
+                 ("--mode=rpc", {"argv": ["node", "pi", "--mode=rpc"], "answer": True}, False)]
+        out, err = p.run([bash(push, **step) for _, step, _ in cases])
+        steps = (out or {}).get("steps") or [{}] * len(cases)
+        for (what, step, asks), got in zip(cases, steps):
+            result = got.get("result") or {}
+            if not result.get("block") or bool(got.get("asked")) != asks \
+                    or got.get("event", {}).get("input", {}).get("command") != push:
+                problems.append(f"`git push` in pi with {what}: {got!r}, expected a block"
+                                + ("" if asks else " with nobody asked"))
+        # A list that does not read: every command asked, and blocked with no interface.
+        copy = p.tmp / "copia"
+        (copy / "pi").mkdir(parents=True)
+        shutil.copy(ROOT / "package.json", copy / "package.json")
+        shutil.copy(ROOT / "pi" / "framework.js", copy / "pi" / "framework.js")
+        (copy / "pi" / "confirm.json").write_text("{not json")
+        out, err = p.run([bash("git status", answer=True), bash("ls", hasUI=False)],
+                         extension=copy / "pi" / "framework.js")
+        steps = (out or {}).get("steps") or [{}, {}]
+        if not steps[0].get("asked") or steps[0].get("result") \
+                or not (steps[1].get("result") or {}).get("block"):
+            problems.append(f"a confirm.json that does not read does not ask for every "
+                            f"command: {steps} {err[-200:]}")
     return problems
 
 

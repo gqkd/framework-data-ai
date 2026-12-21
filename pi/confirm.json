@@ -1,0 +1,46 @@
+{
+  "about": "The commands pi's extension, pi/framework.js, runs only on the person's yes, asked in pi's window and refused where pi runs with no interface -- -p, json, rpc -- (4.23.0, the answer D3 A): git's push, fetch and pull, gh, consult.py, the commands of work.py that the recommended sandbox of Claude Code leaves to the person (references/workstation.md, The Bash sandbox, recommended), and reserve and renumber, which push a tag. Each pattern is a regular expression matched on the text of the Bash command, anywhere in it and without regard to case, before the extension puts its variables in front: a rule against a mistake, which a command written another way goes round. tests/selfcheck.py reads this file too, the examples included.",
+  "commands": [
+    {
+      "name": "git push, fetch or pull",
+      "pattern": "\\bgit\\b(?:[^;&|\\n\\\\]|\\\\[\\s\\S])*?(?:\\s|\\\\\\n)(?:push|fetch|pull)\\b",
+      "examples": [
+        "git push origin work/a",
+        "git -C ../docs push --tags",
+        "cd docs && git fetch origin",
+        "git pull --ff-only"
+      ]
+    },
+    {
+      "name": "gh",
+      "pattern": "(?:^|[^\\w.-])gh(?![\\w.-])",
+      "examples": [
+        "gh pr merge 12 --squash",
+        "cd docs && gh pr view",
+        "/usr/bin/gh api user"
+      ]
+    },
+    {
+      "name": "consult.py",
+      "pattern": "consult\\.py",
+      "examples": [
+        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . publish"
+      ]
+    },
+    {
+      "name": "work.py open, join, list, sync, release, delegate, revoke, reserve or renumber",
+      "pattern": "work\\.py\\b(?:[^;&|\\n\\\\]|\\\\[\\s\\S])*?(?:[\\s'\"]|\\\\\\n)(?:open|join|list|sync|release|delegate|revoke|reserve|renumber)(?![\\w.-])",
+      "examples": [
+        "python3 \"$F/work.py\" --root docs open --thread a --who \"n\"",
+        "python3 \"$F/work.py\" --root docs join --from 3 --who \"n\"",
+        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/audit/scripts/work.py\" --root docs list",
+        "python3 \"$F/work.py\" --root docs sync",
+        "python3 \"$F/work.py\" --root docs release",
+        "python3 \"$F/work.py\" --root docs delegate --to b",
+        "python3 \"$F/work.py\" --root docs revoke --from b",
+        "python3 \"$F/work.py\" --root docs reserve DEC --who \"n\"",
+        "python3 \"$F/work.py\" --root . renumber DEC-012 --who \"n\""
+      ]
+    }
+  ]
+}
