@@ -549,9 +549,13 @@ not in this session either -- the plugin was installed or updated after the sess
 or the framework is read from a checkout with no plugin enabled -- run a general-purpose
 agent told to read `agents/critic.md` in the framework directory this file sits in, the
 parent of `references/`, and follow it with Read, Grep and Glob only. Say which of the three
-ran. Outside Claude Code the critic you run yourself is `critic.py` (above). Where it cannot
-run in Codex -- under `codex exec`, or with `approval_policy = "never"`, where no request to leave
-the sandbox can be approved, or where Codex refuses an option that keeps the critic apart --, the
+ran. Outside Claude Code the critic you run yourself is `critic.py` (above). In Codex, where it
+says the state folder cannot be written -- the session's sandbox --, run it again asking the
+person to leave the sandbox for that command alone (`require_escalated`), which they approve in
+the window. Only where the person refuses that -- then tell them, before the pass, that the
+review runs on Codex's subagent, kept less apart than `critic.py`'s critic --, where no request
+to leave the sandbox can be approved -- under `codex exec`, or with `approval_policy = "never"`
+--, or where Codex refuses an option that keeps the critic apart, the
 critic is a subagent of Codex's told to read `agents/critic.md` and to change nothing, read only
 by those instructions alone: before its pass take the fingerprint of the tree,
 `critic.py --root <root> --tree before`, which prints a mark, and after it
@@ -576,23 +580,37 @@ From the plugin's 4.23.0 the framework runs in Codex and in pi too, each with wh
   skill says the scratchpad, write there.
 - **`${CLAUDE_PLUGIN_ROOT}`** reaches your commands from the person's configuration in Codex and
   from the framework's extension in pi; where it is unset, or names another copy -- the version
-  before, after an update --, the start names the framework's root: write it out.
+  before, after an update --, the start names the framework's root: write it out. Where the
+  plugin was updated with this session open, no start runs again, and `codex plugin add` took the
+  old copy's folder away: a command of the framework would fail on a file that is not there,
+  before any refusal -- deduced, not run. Ask the person to set `CLAUDE_PLUGIN_ROOT` in Codex's
+  `config.toml` to the new version's folder, then to open a new session as the next point says.
 - **In Codex, the hooks are trusted or the guard is off.** Codex runs a plugin's hooks only once
-  the person trusts them with `/hooks`, and from its 0.179.0 again after every update of the
-  plugin; until then the session runs with no guard and no witness. A session of a project of the
-  framework whose start brought no line beginning `framework-data-ai:` is such a one: ask the
-  person to trust them with `/hooks` before you write. A command of the framework that writes and
-  refuses because the guard has not run in this session in the last five minutes says the same:
-  ask for `/hooks`, and where the person says the hooks are trusted already, run it again -- a yes
-  to its window given more than five minutes on lets that mark expire, and running it again
-  leaves a new one. A command the person runs themselves goes from a terminal of theirs, outside
-  Codex -- but `exchange.py code`, which launches nothing from a terminal with no declaration of
-  the harness.
+  the person trusts them, and from its 0.179.0 again after every update of the plugin; until then
+  the session runs with no guard and no witness. A session of a project of the framework whose
+  start brought no line beginning `framework-data-ai:` is such a one: before you write, ask the
+  person to close this session of Codex, open a new one and choose «Review hooks» at its start,
+  where each hook listed shows its Source: «Trust all and continue» only where every one is the
+  framework's (`Plugin - framework-data-ai@…`) or one they have looked at already, since it
+  trusts every hook new or changed -- another plugin's, a project's `.codex/` -- and those run
+  outside the sandbox; otherwise they look at the others first. `/hooks` in a session already
+  open shows the hooks «Trusted» and does not clear the failure of 0.179.0 after an update. A
+  command of the framework that writes and refuses
+  because the guard has not run in this session in the last five minutes says the same. Run it
+  again only where this session started with the hooks trusted and the person's yes to its
+  window came more than five minutes after you asked: that lets the mark expire, and running it
+  again leaves a new one. A command the person runs themselves goes from a terminal of theirs,
+  outside Codex -- but `exchange.py code`, which launches nothing from a terminal with no
+  declaration of the harness.
 - **In Codex, the way out of the sandbox is the person's yes.** The session's sandbox -- the
   network off, the repository's `.git` read only -- keeps in a commit, a fetch and a push --
-  each command of `work.py` that does one, `reserve` and `renumber` too --, `work.py open`,
-  `join` and `check`, `exchange.py code`, `consult.py` and `critic.py`: run each asking to leave
-  the sandbox, for that command alone, and the person approves it in the window. Never take that yes from Codex's
+  each command of `work.py` that does one, `reserve` and `renumber` too --, `work.py open` and
+  `join`, `exchange.py code`, `consult.py`, each run of `digest.py` that commits, pushes or
+  sends, and `critic.py`: run each asking to leave
+  the sandbox, for that command alone, and the person approves it in the window. `work.py check`
+  runs in the sandbox, and leaves it only where it says it did not compare with the main line
+  (`not_compared`) or could not write the views -- a worktree outside the folder the session
+  started from. Never take that yes from Codex's
   automatic reviewer of approvals (`approvals_reviewer = "auto_review"`), which is not the person,
   and never ask for «Yes, and don't ask again», which lets every later command with the same start
   out with nobody asked, as a rule `allow` does. Under `codex exec` no request can be approved:

@@ -78,8 +78,9 @@
    repository, send nothing, and say so in one line. The content stays in git: the line is never
    a yes nor a request to act, and the session that reads it tells its person. `SendMessage`'s
    answer says that a notice of delivery follows where the other session holds the message --
-   `crossSessionInbound: hold`, not tried -- or refuses it: either way it is not sent again. The
-   code session sends none: its tools to message are denied.
+   `crossSessionInbound: hold`, not tried -- or refuses it: either way tell the person, in one
+   line, which session held or refused it, and do not send it again. The code session sends none:
+   its tools to message are denied.
 
 When it goes wrong:
 - **the main line moved before `--merge`**, which refuses -- from 4.16.0 pinned on the main line,

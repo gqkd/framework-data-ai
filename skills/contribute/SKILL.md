@@ -190,8 +190,12 @@ files the brief says are generated, the return to the remote, the commit that co
 of the base and its push.
 
 In Codex, from the plugin's 4.23.0, what the sandbox keeps in -- a commit, a fetch, a push,
-`work.py open`, `join` and `check`, `exchange.py code`, `consult.py`, `critic.py` -- goes out on a request to leave it that the person
-approves in the window, never by Codex's automatic reviewer nor «don't ask again»; in pi, which
+`work.py open` and `join`, `exchange.py code`, `consult.py`, each run of `digest.py` that
+commits, pushes or sends, `critic.py` -- goes out on a request to leave it that the person
+approves in the window, never by Codex's automatic reviewer nor «don't ask again»; `work.py
+check` runs in the sandbox, and goes out only where it says it did not compare with the main
+line or could not write the views, in a worktree outside the folder the session started from; in
+pi, which
 has no sandbox, the framework's extension asks the person before a push (`references/preamble.md`,
 *Outside Claude Code*).
 

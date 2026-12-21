@@ -1694,8 +1694,15 @@ def cmd_check(p: Project, args) -> int:
     try:
         report = json.loads(r.stdout)
     except ValueError:
-        v.refuse(f"the validator gave no report (exit {r.returncode}): "
-                 f"{(r.stderr or '').strip()[-300:]}")
+        said, mine = (r.stderr or "").strip(), "framework-data-ai: "
+        # The validator's own refusal, as `v.refuse` prints it -- a view it could not write, in
+        # a folder a sandbox keeps read only (after the review of the final diff, 4.23.0) -- is
+        # said whole, with the command to run outside it; anything else by its end.
+        if r.returncode == 2 and said.startswith(mine) and "\n" not in said:
+            v.refuse(f"check: {said[len(mine):]}"
+                     + (f" The command: `work.py --root {p.root} check`."
+                        if "could not be written" in said else ""))
+        v.refuse(f"the validator gave no report (exit {r.returncode}): {said[-300:]}")
     found = report.get("findings", [])
     before, why = _findings_at(p, p.base) if has_base else (None, f"no {p.base} in this clone")
     seen = {(f.get("code"), f.get("path")) for f in before or []}
@@ -8903,6 +8910,14 @@ def _plugin_version(root: Path) -> str:
     return str(data.get("version") or "") if isinstance(data, dict) else ""
 
 
+# The window of Codex's trust, read before it is given (after the review of the final diff,
+# 4.23.0): «Trust all and continue» trusts every hook new or changed -- another plugin's, a
+# project's `.codex/` -- and they run outside the sandbox; «Review hooks» lists each with its
+# Source. As `SEE_HOOKS` of `hooks/harness.py` says it, which `doctor` may run without.
+TRUST_ONLY = ("«Trust all and continue» only where every hook listed is the framework's (Source "
+              "`Plugin - framework-data-ai@…`) or one they have looked at")
+
+
 def _record_lines(line, h, harness: str, session: str | None, ours: set[Path],
                   ran_now: bool | None) -> dict | None:
     """What the record of this session's start says of the framework's hooks, in Codex and in pi:
@@ -8920,15 +8935,17 @@ def _record_lines(line, h, harness: str, session: str | None, ours: set[Path],
                  "since (`/reload`) --, and no guard stands before pi's writes")
         elif ran_now:
             line(False, f"no record of this session's start ({path}): the framework's hooks did "
-                 "not run when it started, and run now, as the guard's mark says -- trusted with "
-                 "`/hooks` since --: the start's lines, the versions and the to-do, were not "
-                 "given; a new session has them", needed=False)
+                 "not run when it started, and run now, as the guard's mark says -- trusted "
+                 "since --: the start's lines, the versions and the to-do, were not given; a new "
+                 "session has them", needed=False)
         else:
             line(False, f"no record of this session's start ({path}): the framework's hooks did "
                  "not run when it started -- not trusted, or failing after an update of the "
                  "plugin until they are trusted again (Codex 0.179.0), or the plugin not enabled "
                  "then --, and the line beginning `framework-data-ai:` is missing from it: ask "
-                 "the person for `/hooks`, then a new session")
+                 "the person to close this session of Codex, open a new one and choose «Review "
+                 f"hooks» at its start, {TRUST_ONLY} -- `/hooks` in a session already open does "
+                 "not trust them again (Codex 0.179.0) --")
         return None
     root = _folder(record.get("plugin_root"))
     version = record.get("version") if isinstance(record.get("version"), str) else None
@@ -9104,10 +9121,18 @@ def _doctor_codex(line, framework: Path, pin: str, where: str, ours: set[Path], 
         return here
 
     # The session: its record of the start and the guard's mark, which say whether the hooks
-    # are trusted and run -- `[hooks.state]` does not.
+    # are trusted and run -- `[hooks.state]` does not. Read through the profile, `hooks/
+    # harness.py`: a copy of the scripts without it reads neither, says so and goes on, never a
+    # traceback (4.23.0) -- there the commands that write refuse in Codex (`validate.py`,
+    # `guard_mark_refusal`).
     thread = (env.get("CODEX_THREAD_ID") or "").strip() or None
     record, ran = None, False
-    if thread is None:
+    if h is None:
+        line(False, f"the profile of the harness, hooks/harness.py, does not load from "
+             f"{v.FRAMEWORK}: this session's start and the guard's mark are not read, and in "
+             "Codex the framework's commands that write refuse until it loads -- a whole copy "
+             "of the plugin, `codex plugin add` again")
+    elif thread is None:
         line(False, "no CODEX_THREAD_ID in this command's environment, the id Codex gives the "
              "commands of its sessions: no session whose start and guard can be read, and in "
              "Codex the framework's commands that write refuse. A command the person runs "
@@ -9129,9 +9154,11 @@ def _doctor_codex(line, framework: Path, pin: str, where: str, ours: set[Path], 
                  + ": its hooks did not run on this command -- "
                  + ("they ran at its start, so the plugin was updated since and Codex 0.179.0 "
                     "fails them until they are trusted again -- " if record else "")
-                 + "and the framework's commands that write refuse. Ask the person for `/hooks`; "
-                 "where they are trusted already, the next command the model runs leaves the "
-                 "mark")
+                 + "and the framework's commands that write refuse. Ask the person to close this "
+                 "session of Codex, open a new one and choose «Review hooks» at its start, "
+                 f"{TRUST_ONLY} -- `/hooks` in a session already open does not trust them again "
+                 "(Codex 0.179.0) --; where it started with them trusted and nothing was updated "
+                 "since, the next command the model runs leaves the mark")
     _version_line(line, record, framework, pin, where)
     if table is not None:
         plugins = get("plugins")
@@ -9195,14 +9222,16 @@ def _doctor_codex(line, framework: Path, pin: str, where: str, ours: set[Path], 
                    if named is None else
                    f"`shell_environment_policy.set` gives the commands `CLAUDE_PLUGIN_ROOT` = "
                    f"{named}, and {whose} is {root_of} -- after an update, the copy of the "
-                   "version before, whose scripts would run --")
+                   "version before, whose scripts would run, or, where `codex plugin add` took "
+                   "its folder away, no script --")
              + ("" if named == root_of else
                 f": set it to {root_of}, under `[shell_environment_policy]` of {path}, for the "
                 "next sessions -- the skills' commands name the framework by it"))
-        declared = given.get(h.DECLARATION) == "codex"
+        name = h.DECLARATION if h is not None else "FRAMEWORK_DATA_AI_HARNESS"
+        declared = given.get(name) == "codex"
         line(declared, f"`shell_environment_policy.set` "
              + ("declares" if declared else "does not declare")
-             + f" the harness, `{h.DECLARATION} = \"codex\"`: recommended beside Codex's own "
+             + f" the harness, `{name} = \"codex\"`: recommended beside Codex's own "
              "sign, `CODEX_THREAD_ID`, which Codex does not document", needed=False)
         if hooks_root is not None and hooks_root != framework.resolve():
             say(f"note  this command runs from {framework}, and the hooks of this session from "
@@ -9217,15 +9246,18 @@ def _doctor_codex(line, framework: Path, pin: str, where: str, ours: set[Path], 
     if unread:
         say("note  Codex's rules not read here, to be read by hand for a rule `allow`: "
             + "; ".join(unread))
-    # The review (the owner's D2, A).
+    # The review (the owner's D2, A): the subagent where the person refuses the way out too, and
+    # told them before its pass (after the review of the final diff, 4.23.0).
     never = isinstance(table, dict) and get("approval_policy") == "never"
     say("note  the review in Codex: `critic.py` runs the critic in a read-only sandbox of its "
-        "own, out of the session's on the person's yes; where it cannot -- under `codex exec`, "
-        "or with `approval_policy = \"never\"`, where no way out is approved"
-        + (", as here" if never else "") + " --, the critic is Codex's subagent, read only by "
-        "its instructions alone and held to the tree's fingerprint: less apart than in Claude "
-        "Code. Under `codex exec` the state folder is not written either, so the witness does "
-        "not hold the review: a pass rests on the session's word alone")
+        "own, out of the session's on the person's yes; where the person refuses that way out, "
+        "where none can be approved -- under `codex exec`, or with `approval_policy = "
+        "\"never\"`" + (", as here" if never else "") + " --, or where Codex refuses an option "
+        "that keeps the critic apart, the critic is Codex's subagent, read only by its "
+        "instructions alone and held to the tree's fingerprint: less apart than in Claude Code, "
+        "and the session tells the person so before its pass. Under `codex exec` the state "
+        "folder is not written either, so the witness does not hold the review: a pass rests on "
+        "the session's word alone")
 
 
 # PI (4.23.0). pi's folder, `PI_CODING_AGENT_DIR` -- `~/.pi/agent` without it --, and the packages
@@ -9356,7 +9388,9 @@ def cmd_doctor(p: Project, args) -> int:
     reading, profile = _reading(os.environ, h)
     if profile is None:
         say(f"note  the profile of the harness, hooks/harness.py, does not load from "
-            f"{v.FRAMEWORK}: the files read below are Claude Code's")
+            f"{v.FRAMEWORK}: the files read below are "
+            + ("Codex's, by its sign or its declaration" if reading == "codex"
+               else "Claude Code's"))
     else:
         say(f"note  the harness: {profile.nome}, told by {'; '.join(profile.come)}; its profile "
             + (f"lacks {', '.join(profile.manca)}" if profile.manca else "lacks nothing")

@@ -8400,6 +8400,22 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     index_written: list[str] = []
     index_stale: list[str] = []
     index_protected: list[str] = []
+
+    def write_view(path: Path, text: str, rel: str) -> None:
+        """A view written, or the run refused with which one and why -- its folder read only, as
+        a sandbox keeps one outside the folder its session started in (Codex's, after the review
+        of the final diff of 4.23.0) --, never a traceback; the views written before it said."""
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(text, encoding="utf-8")
+        except OSError as e:
+            refuse(f"the view {rel} could not be written ({e.strerror or e})"
+                   + (f"; written before it: {', '.join(index_written)}" if index_written
+                      else "")
+                   + ". Where a sandbox keeps this folder read only, run the command again "
+                     "outside it: approved to leave the sandbox, or in a terminal of the person's.")
+        index_written.append(rel)
+
     if args.emit_index:
         for path, text in build_indices(root, arts).items():
             rel = str(path.relative_to(root))
@@ -8416,9 +8432,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                 if not path.exists() or path.read_text(encoding="utf-8") != text:
                     index_stale.append(rel)
             else:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                path.write_text(text, encoding="utf-8")
-                index_written.append(rel)
+                write_view(path, text, rel)
 
         # Regions, not files. There is no refusal to make here and no `hand_maintained`
         # list: the markers are the opt in, and a document without them is left exactly as
@@ -8440,8 +8454,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             if args.check:
                 index_stale.append(rel)
             else:
-                path.write_text(rewritten, encoding="utf-8")
-                index_written.append(rel)
+                write_view(path, rewritten, rel)
 
     errors = [f for f in report.findings if f.level == "error"]
     warns = [f for f in report.findings if f.level == "warn"]

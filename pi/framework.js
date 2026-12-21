@@ -169,7 +169,9 @@ async function askThePerson(command, ctx) {
   }
   // pi's `confirm` offers "Yes" first, and its window starts on the first choice: an Enter
   // given by reflex pushed (G-13, pi 1.5.2, where `confirm` takes no other default). Its own
-  // window, `select`, with "No" first: only "Yes", picked, is a yes (4.23.0).
+  // window, `select`, with "No" first: only "Yes", picked, is a yes (4.23.0). That `select`
+  // starts on "No" here is tried on a fake pi alone, not yet in pi itself; any other answer, or
+  // no `select`, blocks.
   let yes = false;
   try {
     yes = (await ctx.ui.select("framework-data-ai: your yes\n"

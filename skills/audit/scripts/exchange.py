@@ -202,7 +202,7 @@ repository. Five forms, each one call:
               process gone, is read from its output. From the plugin's 4.23.0, in Codex where
               the guard has left no mark of the session in the last five minutes, the run is
               not closed, the brief not put back, the launch file not written, and what waits
-              for the guard (`/hooks`) is said; an alarm is kept in the state, as before.
+              for the guard is said; an alarm is kept in the state, as before.
 
 Each run ends on a stop, said in a few lines and written into the launch file, exit 0: `negata`
 (each action denied with the rule that would grant it, but a command holding `*`, a wildcard in
@@ -2811,7 +2811,8 @@ class Code:
         relative ones against `base`, and none that is, holds or is inside a place the code
         session never writes -- the main checkout of the code repository, where it is known, the
         documentation and each of its worktrees, the exchange, whose folder of the element it has
-        anyway, Claude Code's folder, the framework's state folder, the plugin's checkout --,
+        anyway, Claude Code's folder, Codex's -- `CODEX_HOME`, `~/.codex` without it, from the
+        plugin's 4.23.0 --, the framework's state folder, the plugin's checkout --,
         compared without regard to case, on the side of what is taken away. What was left out,
         each with why."""
         def folded(path: Path) -> str:
@@ -2832,6 +2833,10 @@ class Code:
                             "the folder stays allowed to the sessions the person opens"),
             (Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude"),
              "Claude Code's folder"),
+            # Codex's folder, its configuration, its rules and the copies of its plugins, which
+            # the code session's file tools would otherwise reach by a name other than `.codex`
+            # (4.23.0).
+            (codex_config(os.environ).parent, "Codex's folder"),
             (state_folder(), "the framework's state folder"),
             (v.FRAMEWORK, "the plugin's checkout")]
         closed = [(Path(os.path.realpath(c)), why) for c, why in closed]
@@ -6135,8 +6140,9 @@ class Code:
         for line in put_back:
             print(line)
         if waiting:
-            print("  waiting for the framework's guard (`/hooks`), since in Codex this call does "
-                  "none of it without its mark: " + "; ".join(waiting) + ".")
+            print("  waiting for the framework's guard (`work.py doctor` says why it has not "
+                  "run), since in Codex this call does none of it without its mark: "
+                  + "; ".join(waiting) + ".")
         for line in self.alarm_lines():
             print(line)
         return 0
@@ -6812,11 +6818,11 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
         reads_only = bool(args.status and v.guard_mark_refusal("`exchange.py code --status`"))
         if reads_only:
             print("In Codex the framework's guard has not run in this session in the last 5 "
-                  "minutes (`/hooks`), and this call reads: a run whose process has ended is not "
-                  "closed, a brief that is not its copy is not put back, the launch file is not "
-                  "written, and the copies of the briefs nothing will read again are not removed "
-                  "by this call. The next call of `code` that writes, once the guard has run, "
-                  "does it.", file=sys.stderr)
+                  "minutes (`work.py doctor` says why), and this call reads: a run whose process "
+                  "has ended is not closed, a brief that is not its copy is not put back, the "
+                  "launch file is not written, and the copies of the briefs nothing will read "
+                  "again are not removed by this call. The next call of `code` that writes, once "
+                  "the guard has run, does it.", file=sys.stderr)
         else:
             for line in sweep_copies(path, root):
                 print(line)

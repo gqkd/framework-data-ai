@@ -260,10 +260,19 @@ codex plugin add framework-data-ai@<marketplace>
 then, once, in `~/.codex/config.toml`, `approval_policy = "on-request"`, `sandbox_mode =
 "workspace-write"`, `shell_environment_policy.set = { FRAMEWORK_DATA_AI_HARNESS = "codex",
 CLAUDE_PLUGIN_ROOT = "<the plugin's folder>" }` and, from Codex 0.176, `[features]
-omit_skill_descriptions = false`; and in a new session `/hooks`, to trust the framework's hooks --
-again after every update, in Codex 0.179.0: until then it runs with no write guard. To update,
-`codex plugin marketplace upgrade <marketplace>`, `codex plugin add` again, `CLAUDE_PLUGIN_ROOT`
-set to the new version's folder, which Codex keeps one per version, a new session and `/hooks`.
+omit_skill_descriptions = false`; then a new session, choosing «Review hooks» at its start and
+«Trust all and continue» only where every hook listed is the framework's (Source `Plugin -
+framework-data-ai@…`) or one already looked at -- it trusts every hook new or changed, another
+plugin's too, and they run outside the sandbox --, to trust the framework's hooks -- again after
+every update, in Codex 0.179.0, always in a new session, since `/hooks` in one already open does
+not: until then it runs with no write guard. To update a marketplace added at a tag, as above,
+`codex plugin marketplace remove <marketplace>`, then `codex plugin marketplace add
+<owner>/framework-data-ai --ref v<N>` at the new tag -- an upgrade fetches the same tag again --;
+one that follows a branch, `codex plugin marketplace upgrade <marketplace>`; a checkout, the same
+checkout moved to the new tag; then `codex plugin add` again, `CLAUDE_PLUGIN_ROOT` set to the new
+version's folder -- Codex keeps one per version, and takes the old one away --, and a new session
+trusted at its start, the same way. The hook at the start of a session gives the road of the way
+it was installed.
 
 **pi** -- the documentation alone: from pi no code session is launched, since it has no sandbox
 around what it runs.

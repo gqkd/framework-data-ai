@@ -104,7 +104,7 @@ HARNESSES: dict[str, dict[str, str]] = {
     },
     "codex": {
         "lancio_codice": "`claude -p`, from the TUI, on the way out of the sandbox the person "
-                         "approves; never from `codex exec`",
+                         "approves; never from `codex exec` while its sandbox is on",
         "critico": "a `codex` process",
         "testimone": "`critic.py` and the `Stop` hook",
         "guardia": "the hooks, where the person trusts them",
@@ -303,11 +303,30 @@ def held_folder(path: Path | None) -> bool:
 MARKS = "guardia"
 MARK_WINDOW = 5 * 60            # seconds: a mark older than this says nothing
 MARK_SKEW = 5                   # seconds: a mark that much ahead of the clock still counts
+# What the refusal tells the session (the owner's answer after G-13, 4.23.0): in Codex 0.179.0
+# `/hooks` in a session already open shows the hooks «Trusted» and does not clear their failure
+# after an update; a new session trusted at its start does. Running the command again is the
+# remedy of one case alone, a yes that came after the mark expired (G-13, point 4). Its window,
+# «Hooks need review», is read first (after the review of the final diff, 4.23.0): «Trust all and
+# continue» trusts every hook new or changed -- another plugin's, a project's `.codex/` -- and
+# they run outside the sandbox; «Review hooks» lists each with its Source.
 SEE_HOOKS = ("Codex runs the framework's hooks only once the person trusts them, and asks again "
-             "after every update of the plugin. Ask the person to trust the framework's hooks "
-             "with `/hooks`; if they are trusted already, run the command again -- a yes given "
-             "more than 5 minutes after the command was asked lets the mark expire. A command "
-             "the person runs by hand goes in a normal terminal, outside Codex.")
+             "after every update of the plugin; `/hooks` in a session already open does not "
+             "trust them again (Codex 0.179.0). After an update of the plugin, or where this "
+             "session started without trusting them, ask the person to close this session of "
+             "Codex, open a new one and choose «Review hooks» at its start: «Trust all and "
+             "continue» only where every hook listed is the framework's (Source `Plugin - "
+             "framework-data-ai@…`) or one they have looked at. Run the "
+             "command again only where this session started with the hooks trusted and the "
+             "person's yes came more than 5 minutes after the command was asked, which lets the "
+             "mark expire. A command the person runs by hand goes in a normal terminal, outside "
+             "Codex -- but `exchange.py code`, which launches nothing from a terminal with no "
+             "declaration of the harness.")
+# Codex declared with no CODEX_THREAD_ID is a terminal or a script that exports the declaration,
+# not a session of Codex: a new session would not give it the variable it lacks (4.23.0).
+BY_HAND = ("A command the person runs by hand goes in a normal terminal, without the declaration "
+           "of Codex -- but `exchange.py code`, which launches nothing from a terminal with no "
+           "declaration of the harness.")
 
 
 def state_folder(env: Mapping[str, str] | None = None) -> Path:
@@ -439,7 +458,7 @@ def mark_refusal(env: Mapping[str, str], action: str, now: float | None = None) 
                 "CODEX_THREAD_ID, the variable Codex gives the commands of its sessions: there is "
                 "no session in which to look for the mark of the framework's guard, and in Codex "
                 "a command of the framework that writes runs only once the guard has run in its "
-                f"session. {SEE_HOOKS} Nothing was written.")
+                f"session. {BY_HAND} Nothing was written.")
     age = mark_age(thread, env, now)
     if age is not None and -MARK_SKEW <= age <= MARK_WINDOW:
         return None

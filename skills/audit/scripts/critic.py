@@ -68,8 +68,10 @@ of this command leaves its launch without an end; the launch of a `--tree before
 is refused.
 
 WHERE IT CANNOT RUN IN CODEX (the owner's D2, A). Out of Codex's sandbox `critic.py` runs on the
-request to leave it the person approves; in `codex exec` every such request is refused. There the
-critic is a subagent of Codex's, read only by its instructions alone, and `critic.py` holds its pass
+request to leave it the person approves; in `codex exec` every such request is refused. There, and
+where the person refuses it -- told first, in the TUI, that the review then runs on Codex's
+subagent, less isolated --, the critic is a subagent of Codex's, read only by its instructions
+alone, and `critic.py` holds its pass
 to the tree's fingerprint, inside the sandbox: `--tree before` takes it -- the same fingerprint --,
 keeps it in the temporary folder, which the sandbox lets write, never the state folder, and prints
 a mark; `--tree after <mark>` takes it again and compares: the same, exit 0, the pass counts;
@@ -79,8 +81,10 @@ of its own, `subagent` -- a subagent, read only as declared --: finished where t
 same, `failed` where it changed. Where the state folder cannot be written, as in `codex exec`, it
 says so and goes on: there is no witness, and a pass that counts says it rests on the session's
 word alone. The fallback is offered in two cases alone: the refusal before the launch where the
-state folder cannot be written, and an option Codex refuses before the model; on any other end
-the review did not run, and `critic.py` is run again or the person told.
+state folder cannot be written -- after the way out of the sandbox, asked of the person first and
+`critic.py` run again on it, refused, or where none can be approved --, and an option Codex
+refuses before the model; on any other end the review did not run, and `critic.py` is run again
+or the person told.
 
 WHAT IT PRINTS. With `--request`, the path of the report and how many objections of each class it
 holds, read from the `[class]` marks of the critic's fixed output; its form is not checked, as the
@@ -186,8 +190,17 @@ FALLBACK = ("Where critic.py cannot run in Codex, the critic is a subagent of Co
             "--root <repository>` before its pass, which prints a mark, and `critic.py --tree "
             "after <mark> --root <repository>` after it; where the tree changed the pass does not "
             "count until the person has looked.")
-OUT_OF_SANDBOX = (": in Codex critic.py runs out of the sandbox, on the request to leave it "
-                  "that the person approves. " + FALLBACK.rstrip("."))
+# The order, where the state folder cannot be written -- the session's sandbox, as in the TUI
+# (G-13, point 8: run out of it on the person's yes, the critic ran and the tree stayed the same):
+# first the way out, asked of the person, and critic.py again; the subagent only where the person
+# refuses it -- and then they are told, before its pass, that the review runs on the subagent, less
+# isolated (after the review of the final diff, 4.23.0) --, or where no way out can be approved.
+OUT_OF_SANDBOX = (": in Codex critic.py runs out of the sandbox. First run it again asking the "
+                  "person to leave the sandbox for this command alone (`require_escalated`), "
+                  "which they approve in the window; only where they refuse it -- then tell them, "
+                  "before the pass, that the review runs on Codex's subagent, less isolated --, "
+                  "or where no such request can be approved -- under `codex exec`, or with "
+                  "`approval_policy = \"never\"` --, the fallback. " + FALLBACK.rstrip("."))
 # An option Codex refuses before the model, read in the stderr of a run with no report: under
 # `--strict-config` a value or a field of `-c`, as seen -- on 0.150.1 «unknown configuration field
 # `bogus_key_g4` in -c/--config override» and «unknown variant `nonsense`, expected one of

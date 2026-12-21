@@ -4879,7 +4879,457 @@
 # A launch prepared before the plugin's 4.16.0 compares at a resume the sandbox's three keys
 # of the worktree's settings alone, not their whole text: a host written there between two
 # runs would be passed to the next.
-version: "4.22.2"
+#
+# 4.22.2 -> 4.23.0. The framework outside Claude Code. A session knows which harness it runs in --
+# Claude Code, Codex or pi -- and does what that one can hold; the same checkout is a plugin of
+# Codex's and a package of pi's. The code session stays Claude Code's, launched from Claude Code or
+# from the TUI of Codex, never from pi. pi is for the documentation, the contributors' too.
+#
+# THE PROFILE OF THE HARNESS. `hooks/harness.py`, the standard library alone, loaded by its path by
+# the hooks and the scripts and never registered as a module, gives a session's profile: its name,
+# how it was recognised, what it can and cannot do, its session's id. A harness is recognised by the
+# signs it puts in its commands -- `CLAUDECODE=1`, Claude Code's; `PI_CODING_AGENT`, or
+# `AI_AGENT=pi` compared by its value and never by its presence, pi's; `CODEX_THREAD_ID`, Codex's --
+# and by the person's declaration, `FRAMEWORK_DATA_AI_HARNESS` (`claude-code`, `codex`, `pi`), which
+# in Codex goes in `shell_environment_policy.set` of `config.toml` and which adds a harness, never
+# takes one away: pi declared `codex` stays pi. A hook is told by its file alone: `hooks/codex.json`
+# and pi's extension give `--harness codex` or `--harness pi` as an argument of the hook's command,
+# `hooks/hooks.json` gives none, and a hook never reads the declaration from what it inherits, which
+# would widen Claude Code's guard. With the signs of more than one harness the profile holds what
+# they all hold, under the name of the most prudent; with none, or a declaration it does not know,
+# it is `sconosciuto`, the most prudent. Nine capabilities -- `lancio_codice`, `critico`,
+# `testimone`, `guardia`, `gabbia`, `messaggi`, `sessione`, `cartella_sessione`, `senza_finestra`
+# --, and the framework decides on them, never on the name. A rule against a mistake, not a
+# boundary: whoever starts a process sets its environment, and the boundary stays the sandbox.
+#
+# THE LAUNCH. `exchange.py code` refuses the first call, `--launch` and `--resume` where the profile
+# has no launch -- pi, `sconosciuto` -- before reading anything, saying to launch from Claude Code
+# or Codex and not how to go round it; `--status` answers anywhere. From Codex the launch is
+# 4.22.2's, built by the same two functions and isolated as it is: `claude -p`, on the way out of
+# Codex's sandbox the person approves in its TUI, never from `codex exec` while its sandbox is on,
+# where every way out is refused; `bubblewrap` and `socat` are wanted from Codex too. From Codex
+# the first call, `--launch` and `--resume` also refuse where `approvals_reviewer` of `config.toml`
+# in `CODEX_HOME` (`~/.codex` without it), read with `tomllib`, is there and is not `user`, naming
+# the file, the key and the value: an automatic reviewer would approve the way out in the person's
+# place; a file that does not read as TOML, or a Python without `tomllib`, refuses and says why. In
+# every harness they refuse a
+# copy of the plugin without `.claude-plugin/plugin.json` or `hooks/hooks.json`, by which the code
+# session loads the plugin and its guard. The code session's environment, launched or resumed from
+# Claude Code or from Codex, loses the signs and the variables of the harness that launches it
+# (`HARNESS_ENV`, `HARNESS_PREFIXES`): every `CODEX_*`, `PI_CODING_AGENT`, `PI_SESSION_*`,
+# `PI_PROVIDER`, `PI_MODEL`, `PI_REASONING_LEVEL`, `AI_AGENT` and `FRAMEWORK_DATA_AI_HARNESS`;
+# `CLAUDE_KEPT` is unchanged. From Codex it is granted the folders of
+# `FRAMEWORK_DATA_AI_ALLOWED_DIRS` in place of the plugin's option; from either, none that is, holds
+# or is inside Codex's folder, `CODEX_HOME` or `~/.codex` without it, resolved, as none of Claude
+# Code's. So `AI_AGENT` LEAVES THE KNOWN ISSUES OF 4.22.2: the launch drops it whichever harness
+# launches; the `ANTHROPIC_*` that set no provider, and the other names that do not begin with
+# `CLAUDE_`, still pass as that note says.
+#
+# THE GUARD IN THREE DIALECTS. `hooks/guard.py` reads its input by its form. Claude Code's, as
+# before. Codex's `apply_patch`, the raw patch: every file it names is judged -- `*** Add File:`,
+# `*** Update File:`, `*** Delete File:`, `*** Move to:`, read wider than Codex reads them, relative
+# to the input's `cwd` or to a `cd <folder> &&` before a heredoc --, and the first stopped stops the
+# call; stopped whole, with 2, `*** Environment ID:`, `tool_target_is_remote`, a marker it does not
+# read, before the patch what is not the opening of a heredoc, after its end what is not its closing
+# word, and a patch with no path. pi's, which the extension writes in Claude Code's form. Where pi
+# is declared an input that does not read stops, and so does any error the guard did not expect,
+# with 2; elsewhere as before -- in Codex an exit other than 2 lets the patch through (G-9), as a
+# guard that fails does in Claude Code. Outside Claude Code: the session's folder,
+# `<tmp>/framework-data-ai-sessione-<harness>-<id>`, a folder of the person's and never a link, in
+# place of Claude Code's scratchpad, memory and plans; the folders of
+# `FRAMEWORK_DATA_AI_ALLOWED_DIRS` in place of the plugin's option; where the session started from
+# the input's `cwd`, never from a `CLAUDE_PROJECT_DIR` inherited. In every harness
+# `.agents/skills/`, and the whole of `.codex/` and `.pi/`, only in the session's repository and its
+# worktrees; the launched code session writes no `.codex`, `.agents`, `.pi` nor
+# `AGENTS.override.md`, at any depth, and the launch's inventory of the worktree counts them. Bash
+# is judged as before, for the launched code session alone: Codex's shell has its sandbox, pi's
+# none, and the texts say so.
+#
+# THE GUARD'S MARK IN CODEX. Codex 0.179.0 runs no hook of a plugin updated since the person last
+# trusted it, and the session goes on without a guard. So the guard run by Codex -- on
+# `apply_patch`, and on every command of the model, which it lets through unjudged -- leaves first a
+# mark for its session, `<state>/framework-data-ai/guardia/codex-<id>`, with the hour; a mark that
+# cannot be written skips no judgement. In Codex, after reading their arguments, the commands of the
+# framework that write refuse without a mark of their session (`CODEX_THREAD_ID`) from the last five
+# minutes: `work.py` but `list`, `status` and `doctor`; `exchange.py` but the form with no command,
+# `draft --list` and `code --status`; `attest.py` but `--list`; `migrate.py --adopt` and `--split
+# --apply`; `validate.py --emit-index` but with `--check`; `digest.py` but `--inventory`, `--check`
+# and `--plan-json`; `consult.py publish`, `register`, `close`, and `status` where the main line
+# declares a tracker. Codex declared with no `CODEX_THREAD_ID` refuses, sending a command run by
+# hand to a normal terminal without the declaration. Elsewhere the message says -- the
+# owner's choice after G-13 --, after an update of the plugin or where the session started without
+# trusting the hooks, to close the session of Codex, open a new one and choose «Review hooks» at its
+# start, «Trust all and continue» only where every hook listed is the framework's (Source `Plugin -
+# framework-data-ai@…`) or one the person has looked at -- it trusts every hook new or changed,
+# another plugin's or a project's `.codex/` too, and they run outside the sandbox --, since
+# `/hooks` in a session already open does not trust them again; to run
+# the command again only where the session started with the hooks trusted and the person's yes came
+# more than five minutes after the command was asked; and to give a command the person runs by hand
+# in a normal terminal, but `exchange.py code`, which launches nothing from a terminal with no
+# declaration of the harness. `work.py doctor` says the same, and `code --status` sends to it. `code
+# --status` with no mark reads: it closes no run, puts back no brief, writes nothing in the exchange
+# and removes no copy, and an alarm it finds it keeps in the state file alone. `critic.py` does not
+# refuse. In Claude Code and in pi there is no such check. A rule against a mistake too: it says the
+# guard is off, it does not stop whoever goes round it.
+#
+# THE START. `hooks/session_start.py` reads its harness from its file. Where the session starts:
+# `CLAUDE_PROJECT_DIR` in Claude Code, the input's `cwd` elsewhere. Who attends: Claude Code as
+# before; in pi the extension's `FRAMEWORK_DATA_AI_ATTENDED=0` with no interface; in Codex,
+# attended. `source`: Codex's as Claude Code's; pi's `reload`, `resume` and `fork` without asking,
+# the rest asking. Where the plugin comes from and how it is updated: in Codex from its cache's copy
+# and `[marketplaces.<mkt>]` of `config.toml` -- `codex plugin marketplace upgrade` for a
+# marketplace on git, the source added again at the tag where it is pinned to one, the same checkout
+# moved to the tag for a local one, then `codex plugin add`, `CLAUDE_PLUGIN_ROOT` of `set` moved to
+# the new version's folder, since `codex plugin add` takes the old one away, and a new session with
+# «Review hooks» at its start --; in pi from the packages of its `settings.json` -- `pi install` at
+# the tag, or a checkout read in place and `/reload`. A source is printed and kept with no user
+# part, query or fragment of its URL (`public_source`), and no file of credentials is read; in every
+# harness `git ls-remote` is given it so, and a token of the URL is never among the arguments of a
+# process: the user and the token of an http or https URL, decoded, go to git through a credential
+# helper of its environment -- `credential.helper` empty, which takes away those of git's
+# configuration, Git Credential Manager too, then, for the source's scheme and host alone, a
+# function of git's shell that prints two variables given to that git alone (`url_tags`, git 2.31
+# or later) --, a user with no password as `credential.<scheme>://<host>.username` from its
+# environment, the person's helpers asked for the password, as Azure DevOps's `<org>@` needs, an
+# ssh user with no password through `url.<source>.insteadOf`; a source whose URL
+# has a query or a fragment, a password outside http and https or a user part of another scheme
+# is not read, and the start says so.
+# The plugin's data: `CLAUDE_PLUGIN_DATA`; in Codex `PLUGIN_DATA`; in pi
+# `<state>/framework-data-ai/dati-plugin/`. In Codex and in pi, wherever the session starts and in
+# silence, the session's folder, created as the person's and touched at each start, those of the
+# same harness unused for seven days removed; and the start's record,
+# `<state>/framework-data-ai/avvii/<harness>-<id>.json`, which `doctor` and `status` read. In a
+# project of the framework, only the lines needed: the plugin's root in clear where the commands
+# lack it, with the line for `shell_environment_policy.set`; in Codex, the trust at the start of a
+# new session and the refusal without it. In Codex the text stays under the budget Codex gives a
+# hook's text, the to-do cut to one line where it would not fit.
+#
+# THE CRITIC OUTSIDE CLAUDE CODE. `skills/audit/scripts/critic.py --root <repository> --request
+# <file> [--session <id>]` runs a pass of `agents/critic.md` as a process of the session's harness,
+# with an empty context, and waits for it. In Codex `codex exec --strict-config --sandbox read-only
+# --ephemeral --ignore-rules --disable plugins --disable hooks --disable apps -c
+# web_search="disabled" -c 'mcp_servers={}' -c approval_policy="never" -c
+# developer_instructions=<critic.md as a JSON string>`, the request on its stdin: the read-only
+# sandbox is the guarantee, `--ignore-rules` because an `allow` rule runs a command outside it
+# (G-4), `--strict-config` stops before the model an option Codex does not know, and the person's
+# model and provider stay. In pi `pi -p --no-session --tools read,grep,find,ls --no-mcp -ne -ns -na
+# --append-system-prompt <file> -- <request>`, its stdin closed. In Claude Code it refuses and sends
+# to the subagent; in a harness it does not recognise it refuses and says the review did not run.
+# Its environment loses the names of `DROPPED_ENV` but the provider's, those of `DROPPED_PREFIXES`,
+# every `CLAUDE_*` and `CODEX_SANDBOX_NETWORK_DISABLED`, and keeps `CODEX_HOME`, the provider's keys
+# and the three `ANTHROPIC_*` of `PROVIDER_ENV`: the critic is not Claude Code, and `CLAUDE_KEPT` is
+# not its list; its copies of the three lists are held equal to `exchange.py`'s by the selfcheck.
+# Twenty minutes at most, then its process group is stopped. The report goes in
+# `<state>/framework-data-ai/revisioni/<session>/<n>.md`, its path and the counts by class printed;
+# exit 0 only with a report not empty. Closed on doubt: an error, no answer, the limit, a signal, an
+# option Codex refuses are no pass, nothing is run again and no option taken off. A critic that
+# wrote does not count: a fingerprint of the tree under `--root` -- `git status` and `git diff HEAD`
+# as `exchange.py` runs git, the size and the hour of each untracked file -- is taken before and
+# after; changed, the report is not used, the files are said, and the session stops until the person
+# has looked; nothing is undone. Outside Claude Code the session follows `agents/reviser.md` itself,
+# `critic.py` in place of the Agent tool, the same passes.
+#
+# THE WITNESS. `critic.py` writes its `launch` and `done` lines in the form `witness.Log` reads, and
+# a new event, `failed`, neither running nor a pass; `work.py status` reads them. Codex's `Stop`
+# runs `hooks/witness.py`, which sends back once a session closing with a `critic.py` started and
+# not finished, never on a turn with `stop_hook_active`, and prints `{}` otherwise; pi's extension
+# asks the same on `agent_before_settle`.
+#
+# THE FALLBACK IN CODEX (the owner's answer D2 A). Where `critic.py` says in Codex that its state
+# folder cannot be written -- the session's sandbox, as in the TUI --, the session first runs it
+# again asking the person to leave the sandbox for that command (`require_escalated`). The critic is
+# Codex's own subagent, read-only by its instructions alone, only where the person refuses that --
+# told then, before the pass, that the review runs on the subagent, less isolated --, where no way
+# out can be approved -- under `codex exec`, with `approval_policy = "never"` --, or on
+# an option Codex refuses before the model, read in the stderr before the session's header.
+# `critic.py --tree before` and `--tree after <mark>` hold its pass to the fingerprint of the tree,
+# inside the sandbox: equal, the pass counts, logged as `subagent`, a kind of its own; changed, the
+# files said, and the pass does not count until the person has looked. Any other failure: the review
+# did not run, and no fallback. In pi there is none. `doctor` says that on it the review is less
+# isolated than in Claude Code, and that under `codex exec` the witness does not hold it.
+#
+# THE ADAPTERS. Codex: `.codex-plugin/plugin.json`, with the plugin's name, description and author,
+# the registry's version, `skills` and `"hooks": "./hooks/codex.json"`, which replaces the discovery
+# of `hooks/hooks.json` and its matchers of Claude Code; `hooks/codex.json`, the guard on
+# `PreToolUse` of `apply_patch` and of `Bash`, the start on `SessionStart`, the witness on `Stop`,
+# each `python3 -I "${PLUGIN_ROOT}/hooks/<script>" --harness codex`; its marketplace,
+# `.agents/plugins/marketplace.json`. pi: `package.json` at the root, private, `"type": "module"`,
+# naming the skills and `pi/framework.js`, an extension in JavaScript that imports node's modules
+# alone. It runs the guard on `write` and `edit`, once for each reading pi could make of the path,
+# and lets the call through on exit 0 alone -- the guard's stop, any other exit, a signal, 30
+# seconds, no `python3`, an error of the extension itself block --; puts `CLAUDE_PLUGIN_ROOT` and
+# `FRAMEWORK_DATA_AI_HARNESS=pi` before each Bash command; adds the start's text to the system
+# prompt; runs the witness on `agent_before_settle`; and asks the person's yes (the owner's answer
+# D3 A), in a window where «No» comes first and Enter is a no, before the commands of
+# `pi/confirm.json` -- git's `push`, `fetch` and `pull`, `gh`, `consult.py`, each run of `digest.py`
+# that commits, pushes or sends, the commands of `work.py` the recommended sandbox of Claude Code
+# leaves to the person, and `reserve` and `renumber`, which push a tag --, refused without asking
+# where pi runs with no interface (`-p`, json, rpc). The registry's version is in four files besides
+# it -- the two of `.claude-plugin/`, `.codex-plugin/plugin.json` and `package.json` --, which
+# `_one_version` holds to it.
+#
+# THE FILES CODEX AND PI LOAD, IN THE PROJECT. From 4.23.0 pinned, or no version that reads
+# (`HARNESS_FILES_SINCE`): `AG004`, a warning, on each `AGENTS.override.md` of the documentation's
+# repository at any depth -- but one git ignores, and those in the folders the scan skips --, which
+# Codex and pi read in the place of its folder's `AGENTS.md` and Claude Code never reads: brought
+# into the root's `AGENTS.md`, or a file of `regole/` it names, and removed. The file is out of the
+# scan of typed documents, as `CLAUDE.md` is. The areas of a join: a folder `.codex`, `.agents` or
+# `.pi` at any depth everything, as `.claude`; an `AGENTS.override.md` the root, summed with its
+# path's, as `CLAUDE.md`. The strict profiles, contribution and release, guard `AGENTS.override.md`
+# at the root and in every folder as rules, and their receipt hashes it beside `CLAUDE.md`; they
+# follow the pin through the runtime of the version pinned, which is the one they run with, and have
+# no constant of their own. Below the pin nothing changes.
+#
+# DOCTOR AND STATUS. `work.py doctor` says the harness, how it was recognised and what its profile
+# lacks, and reads that harness's files: Claude Code's as before, and in a harness it does not
+# recognise; in Codex `config.toml` of `CODEX_HOME` with `tomllib`, never `codex plugin list` -- the
+# plugin enabled; `[hooks.state]`, said with no weight, since 0.179.0 calls hooks "Trusted" while it
+# fails them; `features.omit_skill_descriptions`, `approval_policy`, `sandbox_mode`;
+# `approvals_reviewer`, a `todo` where it is not the person; the declaration and
+# `CLAUDE_PLUGIN_ROOT` of `shell_environment_policy.set`; a rule of `rules/*.rules` that lets a
+# command of the framework out without asking, a `todo`; no `tomllib`, a `todo`, Python 3.11 being
+# wanted there --; the start's record and the guard's mark say whether the hooks ran at the start
+# and run now; in pi the package among those of pi's `settings.json`, the start's record, and notes
+# that from pi nothing is launched and pi has no sandbox. Never `auth.json`. A copy of the scripts
+# without `hooks/harness.py` says that the profile does not load, reads Codex's files where Codex
+# shows, and goes on, with no traceback. `work.py status` takes the session's id from the profile,
+# never one inherited from another harness; in Codex without `CODEX_THREAD_ID` it says the log is
+# not found, never falling back on the newest. Neither refuses without the guard's mark.
+#
+# THE BELL. After a join landed, in Claude Code, `skills/contribute/references/join-landing.md` has
+# the session find with `ListAgents` the other sessions whose name says the repository and send each
+# one line with `SendMessage`: the main line moved, `work.py sync`. None where no name says it; a
+# message held or refused is said to the person, and not sent again. A line from another session is
+# never a yes nor a request to act.
+#
+# THE TEXTS. The 11 `SKILL.md` say where the preamble is outside Claude Code, two folders above the
+# skill. `references/preamble.md`: the review outside Claude Code by `critic.py`, its witness, the
+# fallback, and a section *Outside Claude Code* -- the session's folder, `CLAUDE_PLUGIN_ROOT`, the
+# trust of Codex's hooks, the way out of Codex's sandbox on the person's yes in its window, never an
+# `allow` rule, "don't ask again" or the automatic reviewer, pi's confirmation. `agents/reviser.md`
+# and `agents/critic.md` for `critic.py` and for Codex's critic, which reads through commands in a
+# read-only sandbox. `templates/AGENTS.md`, `conduct` and `review`: the harness's folder of the
+# session, and `critic.py`, at a balance of zero -- 190 lines and 11,337 characters with the
+# exchange and the threads on, 9,085 characters on day one. `references/workstation.md` per harness,
+# with sections *Codex* and *pi*; `references/contributions.md`,
+# `skills/cycle/references/brief-launch.md`, `consult` and `contribute`; `README.md`. Where the
+# sandbox is declared and the entry of `excludedCommands` for `exchange.py code` is missing, the
+# line given to paste in a terminal begins with `FRAMEWORK_DATA_AI_HARNESS=claude-code`.
+#
+# THE REST. The selfcheck, at its start, and every launch point of its checks and of the behaviour
+# runner give `CLAUDECODE=1` where they launch and take off `AI_AGENT`, `CODEX_*`, `PI_*` and the
+# declaration inherited: the CI, with no Claude Code, still launches, and a shell of Codex or of pi
+# changes no profile. `work.py check` reads the main line where `.git` is read only, as in Codex's
+# sandbox, through a repository apart in the temporary folder; where it cannot, it says so, and that
+# the base is read outside the sandbox. Where a view cannot be written -- a thread's worktree
+# outside the folder a session of Codex started from, read only in its sandbox --, `validate.py
+# --emit-index`, and `work.py check` through it, refuse naming the view and why, and say to run
+# the command outside the sandbox, never a traceback. `check` runs in Codex's sandbox, and leaves
+# it only where it says it did not compare or could not write the views.
+#
+# THE LEVEL. MINOR. Something arrives -- two harnesses, a hook file and an extension, `critic.py`, a
+# warning `AG004` -- and what a green project sees changes from 4.23.0 pinned alone: `AG004`, where
+# the project has an `AGENTS.override.md`. The pin, `HARNESS_FILES_SINCE`, holds `AG004`, the scan,
+# the areas and the strict profiles, these by the runtime. Everything else follows the plugin at
+# every pin, as the guard does: the profile, the refusals of the launch and its environment, the
+# guard and its mark, the start, `critic.py`, the witness, `doctor` and `status`, `work.py check`
+# reading the main line in a repository apart and its JSON's `not_compared`, a view that cannot be
+# written refused with no traceback, the adapters, the bell and the texts. From 4.23.0 a token in
+# the URL of a marketplace's source is never among the arguments of a process, in every harness --
+# Claude Code's start gave it, written in the source, to `git ls-remote` before --: it goes to git
+# through a credential helper of its environment, a user with no password through git's
+# configuration from it, and a source whose URL has a query is not read.
+# In Claude Code
+# what a session meets is the guard keeping `.agents/skills/`, `.codex/` and `.pi/` to its
+# repository and its worktrees, the code session kept out of them and launched without `AI_AGENT`,
+# none of the person's allowed folders that is, holds or is inside Codex's granted to it, a copy of
+# the plugin without its two files refused at the launch, the harness said by `doctor`,
+# `not_compared` in the JSON of `check`, a source's token kept out of the arguments of every
+# process and a source with a query not read, and the texts. One thing refuses
+# more, at every pin: `exchange.py code`
+# run outside any harness -- a terminal, a script, a job of CI --, which is `sconosciuto`, refuses
+# the first call, `--launch` and `--resume`; `FRAMEWORK_DATA_AI_HARNESS=claude-code` before the
+# command, as in the line the texts give to paste in a terminal, undoes it.
+#
+# ADOPTION: each person updates the plugin first. In Claude Code as before; whoever works in Codex
+# or in pi installs it there from the release's tag (`README.md`, `references/workstation.md`,
+# sections *Codex* and *pi*), and in Codex sets `shell_environment_policy.set` and trusts the
+# framework's hooks at the start of a new session, with «Review hooks» and «Trust all and continue»
+# only where every hook listed is the framework's or one already looked at -- again after every
+# update, in Codex 0.179.0, `CLAUDE_PLUGIN_ROOT` of `set` moved first to the new version's folder,
+# and a marketplace added at a tag removed and added again at the new one --; there Python 3.11 or
+# later is wanted, since the launch from Codex and `doctor` read
+# `config.toml` with its `tomllib`. Whoever runs `exchange.py code` from a terminal writes
+# `FRAMEWORK_DATA_AI_HARNESS=claude-code` before it. Then `migrate.py --root <project>`: an `AG004`
+# is migration work, under NEW as `AG002` and `AG003`, its `AGENTS.override.md` brought into
+# `AGENTS.md` and removed, or annotated, before `--adopt` writes the number. `--adopt`, in the
+# additive mode on the branch of a join, rewrites the sections `conduct` and `review` of `AGENTS.md`
+# where they are the template's text with only the paths filled -- an edited one is left and named,
+# as before --, and a person rereads and attests `AGENTS.md`; in Codex `--adopt` wants the guard's
+# mark. Copies of `ci/` move their `ref:` or sha to `v4.23.0`.
+#
+# MEASURED. The gates ran on 2026-12-19, 20 and 21 in throwaway folders, each login made there by
+# the person and no credential copied or read, with Codex 0.150.1 and 0.179.0, pi 1.5.2 and Claude
+# Code 2.1.353. A plugin's hooks run in Codex's command line, every one under `exec` and
+# `PreToolUse` in the TUI too; `decision: block` at `Stop` has the turn go on, `{}` is taken, and
+# the manifest's hook file replaces the discovery; in 0.179.0, after an update, the hooks fail until
+# the person trusts them again (G-1). `apply_patch` reaches the hook as the raw patch with `cwd` and
+# `session_id`, no `Environment ID`, `tool_target_is_remote` from 0.179.0, and a command of the
+# model as `Bash` (G-2). `CODEX_THREAD_ID` of the commands is the hooks' `session_id`, under `exec`
+# (G-3). The critic with `--ignore-rules` does not write under an `allow` rule; `--strict-config`
+# stops an unknown field and a wrong value before the model; `--disable apps` takes away the 10 apps
+# 0.179.0 gives (G-4). Codex's cache is a whole copy (G-5). pi's adapter worked end to end on a
+# prototype (G-6). A `prompt` rule leaves the command in the sandbox; a way out approved in the TUI
+# leaves it and `claude -p` starts, tried from 0.179.0; under `codex exec` every way out is refused
+# (G-8). A hook that exits 1, times out or finds no interpreter lets a patch through, and 2 stops it
+# (G-9). A command of 15 minutes outlives the shell's tool under `exec` of 0.179.0 and in pi, and
+# 0.150.1 held 6 minutes (G-11). `ListAgents` finds another session by its name and `SendMessage`
+# delivers (G-12). G-14, on 2026-12-21, on the tree of the launch from Codex, before the guard's
+# mark: from the TUI of 0.179.0, its `shell_environment_policy` holding `set` alone, the profile was
+# `codex`, by `CODEX_THREAD_ID` and the declaration; `claude` started on a way out approved once;
+# under the launch's sandbox the host the code repository allows answered 200 and another was
+# refused by the sandbox's proxy, 403; a `git commit -F` in the worktree succeeded; a name of
+# `CLAUDE_KEPT` reached the command, and so did names holding `TOKEN`, `KEY` and `SECRET`, in and
+# out of Codex's sandbox. The first event's `sandbox_enabled` was not read -- the run's output is
+# removed at its stop --: a run not stopped at its start, `failIfUnavailable` and the proxy's
+# refusal stand for it. G-13, on 2026-12-21, in the TUI of 0.179.0, `on-request` and
+# `workspace-write`: trusted, the start's text reached the context as a developer's message the TUI
+# does not show, the start's record and the guard's mark were written, `CODEX_THREAD_ID` was the
+# hooks' `session_id`, and `work.py check` passed the mark; updated and not trusted, every hook
+# failed, «plugin contents changed; hook approval required», with no start, and `check` refused --
+# `/hooks` in the session open showed the hooks «Trusted», offered no trust and left the failure, a
+# hook turned off and on included; a new session, «Trust all and continue» at its start, cleared it
+# --; `PreToolUse` ran when a command was asked, before the window, so a yes after 5 minutes 48
+# seconds found the mark expired and refused, and the command asked again passed; a command given
+# with `!` carried `CODEX_THREAD_ID`, passed no `PreToolUse` and refused; `apply_patch` written
+# through the shell with a heredoc reached the guard, which stopped it -- as `apply_patch`, read
+# from the guard's message, the hook's input not kept --; the `Stop`
+# sent the session back once, and a critic of 15 minutes outlived the shell's tool, waited in one
+# call -- so `critic.py` is not split into `--start` and `--wait` --; `critic.py`, out of the
+# sandbox on the person's yes, gave its report, the tree the same, `codex exec --ephemeral` writing
+# nothing there and its header on stderr; under `codex exec` `--tree before` wrote its file in
+# `$TMPDIR` inside the sandbox and `--tree after` found the tree the same, the witness not written.
+# pi 1.5.2: in its TUI the start's record, a write outside stopped, `git push` asked and stopped on
+# «No» -- its `confirm` had «Yes» first, which the window of «No» first replaced --, `pi -p` blocked
+# it without asking; the start's text in the system prompt, seen by a probe of `before_agent_start`.
+# On 2026-12-21, with `codex sandbox -P :workspace` of 0.179.0 and no model: `work.py check` on a
+# thread's worktree, from the worktree, wrote its view and compared with the main line -- the one
+# warning the branch brought said new, the main line's not --; from the main checkout it could
+# not write the view, and gave a traceback's end, now a refusal that names it. No behaviour case
+# ran with the models of Codex or pi: those runs are deferred.
+#
+# DEFERRED. The launch of the code session with `codex exec`; a code session from pi, only in a
+# container and only if the owner asks; behaviour runs with Codex's and pi's models; the reviser as
+# a process or a subagent in Codex and in pi, which would keep the session's context clean; the bell
+# in Codex (`codex queue`) and in pi; pi's tool `powershell`, and Windows outside WSL.
+#
+# KNOWN ISSUES. A resume started from the other harness restarts with that harness's copy of the
+# plugin: only where Claude Code and Codex hold two versions of it on one machine, and only the
+# worktree is touched, which git brings back. Codex's folder, which the launch keeps out of the
+# folders it grants the code session, is the one the launching process sees, `CODEX_HOME` or
+# `~/.codex` without it: a folder given to Codex alone, through an alias or a wrapper, stays unknown
+# to a launch from Claude Code and is granted if the person's allowed folders name it -- only where
+# Codex's folder is moved that way and named among them. In Codex 0.179.0 `/hooks` in a session
+# already open does not clear the failure of the hooks after an update, and shows them «Trusted»:
+# the owner chose a new session trusted at its start, «Review hooks» before «Trust all and
+# continue», which costs a restart of Codex for each update of the plugin, and the texts say so.
+# Neither Codex's model nor pi's quotes the start's text, and that they act on it is not shown:
+# the defence that holds where the hooks are off is the refusal of the commands that write, not
+# the start's missing line. A command the person gives with
+# `!` in Codex's TUI leaves no mark and, of the framework and writing, refuses, unless a command of
+# the model left one in the last five minutes: the person's commands go in a normal terminal. A mark
+# of the guard less than five minutes old outlives hooks that failed after an update with the
+# session open, for those minutes. In Codex 0.150.1 the trust is per entry of the hook file: a
+# version that changes the entry of `apply_patch` alone leaves it to trust again while the entry of
+# `Bash` still writes the mark. An `XDG_STATE_HOME` that differs between a hook and a command makes
+# every command that writes refuse, until the configuration is corrected; one the model chooses can
+# forge a mark -- a rule against a mistake, the boundary the sandbox. `approvals_reviewer` set by a
+# profile of Codex or by `-c` on its command line, or changed after Codex started, is not read;
+# whether 0.179.0 reads a project's `.codex/config.toml` too, which its documentation gives to
+# trusted projects alone, was not tried, and `doctor` does not read it. A Claude Code started from a
+# shell of Codex inherits `CODEX_THREAD_ID`: its commands take Codex's profile and that thread's id,
+# so the guard's mark, the witness and `status` are the thread's above, and its commands that write
+# refuse unless that thread's guard ran in the last five minutes; started from a normal terminal it
+# is Claude Code alone. A declaration misspelt, `Codex` or `claude`, makes the profile `sconosciuto`
+# even beside `CLAUDECODE=1`, and the refusal does not say why; `doctor` says how the harness was
+# recognised, and correcting the variable undoes it. In Codex's sandbox `join` and the comparison of
+# `migrate.py` do not read the base, `.git` being read only, and say so. pi's list of confirmations
+# is wider than the owner's answer D3 A, which named `git push`, `gh`, the commands the recommended
+# sandbox leaves to the person and `consult.py`: git's `fetch` and `pull`, `work.py reserve` and
+# `renumber`, each run of `digest.py` that commits, pushes or sends -- more asked, on the prudent
+# side. The bell knows the repository only by the name of its folder or its path in a row of
+# `ListAgents`, which a session's name does not usually say: it often tells nobody, and two folders
+# of the same name on one machine tell a session of the other one. From `codex exec` with Codex's
+# sandbox off (`danger-full-access`) the launch of a code session starts without the person's yes,
+# as every command of that session does. `consult.py publish` and `register` run `digest.py
+# --wait-add` and `--wait-resolve` as children that look for the mark again: five minutes running
+# out between them leave the site published and the wait unwritten, until `publish` is run again. A
+# line of context of an Update that begins as `***Word:` stops the patch, on the safe side. `AG004`,
+# the scan and the strict profiles compare the file's name exactly: on a disk that does not tell
+# case apart, as macOS's usually, Codex and pi also open an `Agents.Override.md` which `AG004` does
+# not say, the scan reads as a document and the strict gate does not watch -- both harnesses
+# document one spelling; removing the file undoes it. `AG004` does not look in the folders the scan
+# skips -- the corpus, hidden folders, `templates/`, `references/`, `_filoni/` --: an override there
+# is read only by a session of Codex or pi opened in that folder. A `SIGKILL` to `critic.py` --
+# `SIGINT`, `SIGTERM` and `SIGHUP` are taken -- leaves its `launch` open, running for `status`
+# forever, and the critic alive in its own process group, past the twenty minutes, which may write
+# `<n>.md` with no `done`; the `Stop` sends back once only. A signal, or stdout closed, between the
+# line `done` and the exit gives exit 1 with `done` and the report: the window of one print. The
+# fingerprint of the tree leaves out the files git ignores and what lies outside `--root` -- the
+# plan or the diff under review in the session's temporary folder --: a critic, or a subagent
+# against its instructions, that writes there is not seen. An `XDG_STATE_HOME` inside `--root` fails
+# every review, since the report changes the tree. The files `framework-data-ai-impronta-*.json` of
+# a `--tree before` with no `after` stay in the temporary folder, small, since the cleaning sweeps
+# folders alone. The counts by class read the marks in English and in Italian alone. Under `codex
+# exec` the subagent's pass rests on the session's word, which the witness does not hold. The
+# fallback opens on the refusals seen, "unknown configuration field" and "unknown variant"; "unknown
+# field" and "unexpected argument" were not seen in a run, and the session's header on stderr is
+# read from the strings of 0.179.0. A git older than 2.31 is given a source without its user part
+# alone: a private source's tags do not read, and the start says the latest release could not be
+# read. A source `https://<token>@<host>/...` gives git the token as the user, from its
+# environment, and the person's helpers are asked for a password, the token on their stdin: where
+# none gives one, the tags of a private source do not read, as before 4.23.0, and the start says
+# the latest release could not be read; `https://<user>:<token>@...` is read. A private source with
+# no password in its URL is read with the credential helpers of the person's configuration, as
+# before, and Git Credential Manager from Windows may open a window there under WSL. A checkout
+# read in place -- Claude Code's, a local marketplace of Codex's, pi's -- is read on the remote its
+# configuration names, as written: a token in that remote's URL reaches `git remote-https` among
+# its arguments (seen with git 2.53), as at every `git fetch` the person runs there. The repository
+# apart in which `check` reads the main
+# line in Codex's sandbox (`_checkout_apart`) reads its own configuration, not the repository's:
+# with `core.autocrlf`, `core.eol` or a filter in `.git/config`, a warning of the main line can
+# count as new there, or be missed -- rare, those keys usually sit in the global configuration,
+# which it reads; with LFS and the network off `read-tree` fails and `check` says so --; the
+# summary's reader takes it, right outside the sandbox. `doctor` reads a rule of `rules/*.rules`
+# with no `decision` as `allow`, on the prudent side: Codex's default was not tried. In pi
+# `status` without `PI_SESSION_ID` falls back on the newest log, which Codex never does. A critic
+# over 6 minutes in
+# Codex before 0.179.0 was not tried, 0.150.1 being no longer installed.
+#
+# NOT TRIED, besides those above: the TUI of Codex 0.150.1, which is no longer installed,
+# `CODEX_THREAD_ID` against `session_id` there among it; whether `pi --no-session` writes nothing in
+# the working folder; whether pi with `-na` still loads `AGENTS.md`; pi's real window with «No»
+# first, tried on a fake pi alone; a command with `!` once the session has started, where a fresh
+# mark of the model's would let it through; what the automatic reviewer does with a request of the
+# critic, which fixes `approval_policy="never"`; whether `--strict-config` stops a name of a feature
+# Codex does not know in `--disable`; where Codex keeps "don't ask again", whether it is an `allow`,
+# and whether `doctor`, which reads `rules/*.rules` alone, sees it; `claude -p` from Codex 0.150.1;
+# a message of the bell to a session that holds it, which is said and not sent again; a message to
+# the code session by its id rather than its name; the skills' commands with `CLAUDE_PLUGIN_ROOT` of
+# `set` on a folder `codex plugin add` took away, which would fail with «can't open file», deduced
+# from the folder gone and not run; `work.py check` reading the main line in a repository apart
+# inside Codex's sandbox -- that it compared there was seen under `codex sandbox`, by which road
+# deduced -- and from a command of the model in the TUI, G-13 having run on a tree before it; a
+# new session trusted at its start after one that went on with
+# «Continue without trusting», G-13 having left that window with Esc; the roads of the update the
+# texts give -- `codex plugin marketplace upgrade` of a marketplace on git, one added at a tag
+# removed and added again at the new one, the same checkout moved to the tag --, G-13 having
+# changed the marketplace's `source` in `config.toml` by hand; the window «Hooks need review» with a
+# hook beside the framework's, G-13 having listed the framework's alone. The start's credential
+# helper, and a user with no password, against a real server over https: seen with git 2.53 on a
+# helper for https standing in for git's, which asks `git credential fill` as git's own does, and
+# with `git credential fill`; the shell's `printf` a builtin seen in dash and bash alone.
+version: "4.23.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

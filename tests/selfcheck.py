@@ -16645,7 +16645,7 @@ def _timeless(text: str) -> str:
     return _HOUR.sub("<hour>", text)
 
 
-@check("4.23.0: the guard's mark in Codex -- the guard, declared Codex by --harness codex, writes first the mark of its session with the hour and lets the model's commands through, judging none; a mark it cannot write never skips the judgement; none in Claude Code nor in pi --; each command of the framework that writes refuses in Codex without a mark of its session from the last 5 minutes, saying /hooks, to run it again and the normal terminal, and a read passes as in Claude Code; Codex declared with no CODEX_THREAD_ID refuses; an old mark, another session's or one ahead of the clock does not count; Claude Code and pi have no such check")
+@check("4.23.0: the guard's mark in Codex -- the guard, declared Codex by --harness codex, writes first the mark of its session with the hour and lets the model's commands through, judging none; a mark it cannot write never skips the judgement; none in Claude Code nor in pi --; each command of the framework that writes refuses in Codex without a mark of its session from the last 5 minutes, saying a new session with «Review hooks» at its start and «Trust all and continue» only where every hook listed is the framework's -- /hooks in a session already open not enough --, to run it again only for a yes that came after the mark expired, and the normal terminal, and a read passes as in Claude Code; Codex declared with no CODEX_THREAD_ID refuses; an old mark, another session's or one ahead of the clock does not count; Claude Code and pi have no such check")
 def _guard_mark_in_codex():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -16795,11 +16795,18 @@ def _guard_mark_in_codex():
             shown = f"{script.name} {' '.join(a for a in args if not a.startswith(str(w.tmp)))}"
             got = run(script, args, codex)
             refused = said_no_mark in got.stderr
-            if writes and (not refused or got.returncode == 0 or "/hooks" not in got.stderr
-                           or "run the command again" not in got.stderr
-                           or "normal terminal" not in got.stderr):
-                problems.append(f"in Codex with no mark `{shown}` does not refuse saying /hooks, "
-                                f"to run it again and the normal terminal: exit {got.returncode}, "
+            flat = " ".join(got.stderr.split())
+            if writes and (not refused or got.returncode == 0
+                           or "open a new one and choose «Review hooks» at its start" not in flat
+                           or "«Trust all and continue» only where every hook listed is the "
+                              "framework's" not in flat
+                           or "`/hooks` in a session already open does not" not in flat
+                           or "if they are trusted already" in flat
+                           or "normal terminal" not in flat):
+                problems.append(f"in Codex with no mark `{shown}` does not refuse saying a new "
+                                f"session trusted at its start after «Review hooks», `/hooks` "
+                                f"not enough, and the "
+                                f"normal terminal: exit {got.returncode}, "
                                 f"{' '.join(got.stderr.split())[-300:]}")
             if not writes:
                 there = run(script, args, claude)
@@ -16972,7 +16979,7 @@ def _hook_declaration_is_the_argument():
     return problems
 
 
-@check("4.23.0: in Codex without the guard's mark, exchange.py code --status writes nothing outside the person's state folder -- on a launch whose last run was left open, its process ended, and whose brief was changed, it closes no run, puts back no brief, writes nothing in the exchange nor, with no alarm, in the state folder, says what waits for the guard (/hooks) and that the copies are not removed; an alarm it finds it says and keeps in the state, as before, the exchange untouched; with the mark, as in Claude Code, the run closed from its output, the brief put back, the alarm kept")
+@check("4.23.0: in Codex without the guard's mark, exchange.py code --status writes nothing outside the person's state folder -- on a launch whose last run was left open, its process ended, and whose brief was changed, it closes no run, puts back no brief, writes nothing in the exchange nor, with no alarm, in the state folder, says what waits for the guard, sending to work.py doctor for why, and that the copies are not removed; an alarm it finds it says and keeps in the state, as before, the exchange untouched; with the mark, as in Claude Code, the run closed from its output, the brief put back, the alarm kept")
 def _code_status_without_mark_reads():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -17013,7 +17020,8 @@ def _code_status_without_mark_reads():
             problems.append(f"in Codex without the mark, --status writes: exit {r.returncode}, "
                             f"changed {changed}, {r.stdout[-300:]!r} {r.stderr[-300:]!r}")
         said = " ".join(r.stdout.split())
-        if "waiting for the framework's guard (`/hooks`)" not in said \
+        if "waiting for the framework's guard (`work.py doctor` says why it has not run)" \
+                not in said \
                 or "closing the last run" not in said or "putting back the brief" not in said \
                 or "last stop: `None`" in said or "read again from its output" in said \
                 or "are not removed by this call" not in r.stderr:
@@ -17189,7 +17197,7 @@ def _released_tags(tmp: Path, name: str, tag: str) -> _Repo:
     return checkout
 
 
-@check("4.23.0: the start of a session in Codex, on the inputs Codex gave its SessionStart hook, declared by the argument of its hook's command, --harness codex or --harness=codex: it starts at the input's cwd, never at a CLAUDE_PROJECT_DIR it inherits; it counts as attended whatever CLAUDE_CODE_SESSION_ATTENDED it inherits, asks at startup or with no source and not on a resume, a /clear, a compaction or a fork; the latest release is read where Codex's marketplace takes the plugin from -- a git source, the remote of a local checkout -- and kept in Codex's data folder of the plugin, with Codex's roads (an upgrade, a marketplace added at a tag added again, the checkout moved, then codex plugin add, a new session and /hooks) and never Claude Code's; of a source's URL never its user part, its query nor its fragment, neither said nor kept; the root in clear with the line for shell_environment_policy.set where config.toml does not set it, names the copy of another version or does not declare Codex, nothing where it does, and one line where config.toml does not read or Python has no tomllib, read from Codex's config.toml as exchange.py reads it; the session's folder; the record of the start with the version, the hour and where it started; both left in silence where the session starts outside a project, the record with no project; the trust of the hooks with /hooks")
+@check("4.23.0: the start of a session in Codex, on the inputs Codex gave its SessionStart hook, declared by the argument of its hook's command, --harness codex or --harness=codex: it starts at the input's cwd, never at a CLAUDE_PROJECT_DIR it inherits; it counts as attended whatever CLAUDE_CODE_SESSION_ATTENDED it inherits, asks at startup or with no source and not on a resume, a /clear, a compaction or a fork; the latest release is read where Codex's marketplace takes the plugin from -- a git source, the remote of a local checkout -- and kept in Codex's data folder of the plugin, with Codex's roads (an upgrade, a marketplace added at a tag added again, the checkout moved, then codex plugin add, CLAUDE_PLUGIN_ROOT of set moved to the new folder, and a new session trusted at its start) and never Claude Code's; of a source's URL never its user part, its query nor its fragment, neither said nor kept; the root in clear with the line for shell_environment_policy.set where config.toml does not set it, names the copy of another version or does not declare Codex, nothing where it does, and one line where config.toml does not read or Python has no tomllib, read from Codex's config.toml as exchange.py reads it; the session's folder; the record of the start with the version, the hour and where it started; both left in silence where the session starts outside a project, the record with no project; the trust of the hooks at the start of a new session, /hooks in a session already open not enough")
 def _start_in_codex():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -17222,7 +17230,9 @@ def _start_in_codex():
             wanted = ("no `tomllib`", "the latest release is unknown (where the plugin comes "
                       "from does not say)", f"Where a skill writes `${{CLAUDE_PLUGIN_ROOT}}`, use "
                       f"{place}", f"CLAUDE_PLUGIN_ROOT = {json.dumps(str(place))}",
-                      f"{w.folder('codex', _CODEX_SESSION)}", "trusts them with `/hooks`")
+                      f"{w.folder('codex', _CODEX_SESSION)}",
+                      "chooses «Review hooks» at its start, «Trust all and continue» only "
+                      "where every hook listed is the framework's")
             if rc or any(s not in out for s in wanted) \
                     or (w.record("codex", _CODEX_SESSION) or {}).get("version") != w.mine:
                 problems.append(f"Codex on a Python with no tomllib: exit {rc}, {out[:600]!r}")
@@ -17238,12 +17248,22 @@ def _start_in_codex():
                           "older than the latest release", "Before anything else, tell the person",
                           f"`codex plugin marketplace upgrade {market}`",
                           f"`codex plugin add framework-data-ai@{market}`",
+                          "then sets `CLAUDE_PLUGIN_ROOT` in `shell_environment_policy.set`",
                           f"the framework's root is {place}",
                           f"CLAUDE_PLUGIN_ROOT = {json.dumps(str(place))}",
                           'FRAMEWORK_DATA_AI_HARNESS = "codex"',
                           f"this session's folder, for its temporary files, is "
                           f"{w.folder('codex', _CODEX_SESSION)}",
-                          "run only once the person trusts them with `/hooks`")
+                          "run only once the person trusts them, and Codex 0.179.0",
+                          # The start's line and the road, each: the same words in both.
+                          "After an update the person closes the session, opens a new one and "
+                          "chooses «Review hooks» at its start, «Trust all and continue» only "
+                          "where every hook listed is the framework's (Source `Plugin - "
+                          "framework-data-ai@…`)",
+                          "closes this session of Codex, opens a new one and chooses «Review "
+                          "hooks» at its start, «Trust all and continue» only where every hook "
+                          "listed is the framework's",
+                          "`/hooks` in a session already open does not trust them again")
                 missing = [s for s in wanted if s not in out]
                 if rc or missing or any(s in out for s in ("/reload-plugins", "claude plugin",
                                                            "Nobody attends")):
@@ -17353,10 +17373,10 @@ def _start_in_codex():
         if f"`codex plugin marketplace remove {market}`" not in out \
                 or "`codex plugin marketplace add acme/framework-data-ai --ref v99.0.0`" not in out:
             problems.append(f"Codex, a marketplace added at a tag: {out[:600]!r}")
-        # A source whose URL has a user part, a query and a fragment, each with a token: none
-        # shown, none kept -- the latest release read from what the data folder keeps under the
-        # source without them, so that nothing reaches the network.
-        secret = "https://u:tok-finto@host.example/o/r.git?k=tok-finto#tok-finto"
+        # A source whose URL has a user part with a token: not shown, not kept -- the latest
+        # release read from what the data folder keeps under the source without it, so that
+        # nothing reaches the network.
+        secret = "https://u:tok-finto@host.example/o/r.git"
         public = "https://host.example/o/r.git"
         tokened = w.codex_home / "plugins" / "data" / "framework-data-ai-tok-mkt"
         w.kept(tokened, public, "99.0.0")
@@ -17375,6 +17395,22 @@ def _start_in_codex():
                     or any(s not in out for s in said) or json.loads(kept).get("source") != public:
                 problems.append(f"Codex, a source with a token in its URL "
                                 f"({ref.strip() or 'no ref'}): {out[:600]!r}, kept {kept!r}")
+        # A query or a fragment, which may carry a token (4.23.0, after the review of the final
+        # diff): not read, and said so -- not the answer kept under the source without them --,
+        # nothing written in the data folder.
+        before = (tokened / "latest-release.json").read_text()
+        for queried in (f"{public}?k=tok-finto", f"{public}#tok-finto"):
+            config.write_text(f'[marketplaces.tok-mkt]\nsource_type = "git"\n'
+                              f'source = {json.dumps(queried)}\n')
+            rc, out = w.run(tok, payload, {**env, "PLUGIN_DATA": str(tokened),
+                                           "CLAUDE_PLUGIN_DATA": str(tokened)}, _AS_CODEX)
+            kept = (tokened / "latest-release.json").read_text()
+            if "tok-finto" in out or kept != before or " ".join(
+                    f"the latest release is unknown ({w.hook.UNREAD_QUERY})".split()) \
+                    not in " ".join(out.split()):
+                problems.append(f"Codex, a source with a query or a fragment: {out[:600]!r}, "
+                                f"kept {kept!r}")
+        secret = f"{secret}?k=tok-finto#tok-finto"
         for given, shown in ((secret, public), ("ssh://git@host.example/o/r.git",
                                                 "ssh://host.example/o/r.git"),
                              ("git@host.example:o/r.git", "host.example:o/r.git"),
@@ -17569,7 +17605,7 @@ def _start_across_harnesses():
         rc, out = w.run(cut, {**start, "cwd": str(additive.path)}, w.base, _AS_CODEX)
         if rc or len(out.rstrip("\n")) > w.hook.CODEX_BUDGET or "The to-do is cut here" not in out \
                 or long.splitlines()[0] not in out or last in out \
-                or "trusts them with `/hooks`" not in out:
+                or "chooses «Review hooks» at its start" not in out:
             problems.append(f"Codex's budget: {len(out)} characters, at most "
                             f"{w.hook.CODEX_BUDGET}: {out[-400:]!r}")
         for harness, given, extra, args in (
@@ -18745,9 +18781,11 @@ def _work_check_read_only_git():
                             f"to read it outside a sandbox: {said!r} {said_out[-500:]!r} "
                             f"{data.get('not_compared')!r}")
         # The real thing: every folder of git's read only, as the sandbox mounts it. Root writes
-        # through any permission, and the case is the one above.
+        # through any permission, and without `os.geteuid` the permissions are not POSIX's: the
+        # half is said not run, as this file says a half it could not run.
         if getattr(os, "geteuid", lambda: 0)() == 0:
-            return problems
+            return problems + ["NOT RUN, the half with git's folders read only: as root, or where "
+                               "`os.geteuid` is missing, a folder's mode does not keep git out"]
         common = Path(_g(a, "rev-parse", "--path-format=absolute",
                          "--git-common-dir").stdout.strip())
         folders = [common, *(d for d in common.rglob("*") if d.is_dir())]
@@ -35683,6 +35721,10 @@ def _doctor_in_codex():
             f"ok    the plugin whose hooks ran at this session's start is {REGISTRY['version']}",
             "ok    no rule `allow` in Codex's rules takes a command of the framework",
             "less apart than in Claude Code", "the witness does not hold the review",
+            # After the review of the final diff: the person's refusal of the way out is a case of
+            # the fallback, and they are told before the subagent's pass.
+            "where the person refuses that way out",
+            "and the session tells the person so before its pass",
             "ok    `claude`, the command line of Claude Code, is on the PATH",
             *(reads_config if has_toml else ["todo  this Python", "has no `tomllib`"])]
         missing = [x for x in everything if x not in out]
@@ -35718,8 +35760,8 @@ def _doctor_in_codex():
             ("the approvals never asked", lambda: configure(
                 _DOCTOR_CODEX_CONFIG.format(reviewer="", set=good_set).replace(
                     '"on-request"', '"never"')), 0,
-             ['note  `approval_policy = "never"`', 'with `approval_policy = "never"`, where no '
-              "way out is approved, as here --"]),
+             ['note  `approval_policy = "never"`', 'with `approval_policy = "never"`, as here '
+              "--, or where Codex refuses an option"]),
             ("no sandbox", lambda: configure(_DOCTOR_CODEX_CONFIG.format(
                 reviewer="", set=good_set).replace('"workspace-write"', '"danger-full-access"')),
              0, ['note  `sandbox_mode = "danger-full-access"`', "the person's whole access"]),
@@ -35780,13 +35822,18 @@ def _doctor_in_codex():
             ("a record and no mark", unmarked, 1,
              ["ok    the framework's hooks ran at this session's start",
               "todo  the framework's guard has left no mark in this session in the last 5 "
-              "minutes", "they ran at its start, so the plugin was updated since"]),
+              "minutes", "they ran at its start, so the plugin was updated since",
+              "Ask the person to close this session of Codex, open a new one and choose «Review "
+              "hooks» at its start, «Trust all and continue» only where every hook listed is the "
+              "framework's", "`/hooks` in a session already open does not trust them again"]),
             ("a mark and no record", lambda: record.unlink(), 0,
              [f"note  no record of this session's start ({record})", "and run now, as the "
               "guard's mark says", "ok    the framework's guard ran"]),
             ("no record and no mark", lambda: (record.unlink(), unmarked()), 1,
              [f"todo  no record of this session's start ({record})",
-              "ask the person for `/hooks`", "todo  the framework's guard has left no mark"]),
+              "ask the person to close this session of Codex, open a new one and choose «Review "
+              "hooks» at its start, «Trust all and continue» only where every hook listed is the "
+              "framework's", "todo  the framework's guard has left no mark"]),
             ("a mark six minutes old", lambda: marked(360), 1,
              ["todo  the framework's guard has left no mark in this session in the last 5 "
               "minutes (the last, 36"]),
@@ -36089,6 +36136,696 @@ def _status_by_harness():
             if rc or says not in out or never in out or "Traceback" in out:
                 problems.append(f"status, {name}: exit {rc}, {says!r} expected, {never!r} not: "
                                 f"{out[-700:]!r}")
+    return problems
+
+
+# ── 4.23.0 · after G-13 (the owner's answer of 22/12) ─────────────────────────────────────────
+# In Codex 0.179.0 `/hooks` in a session already open shows the hooks «Trusted» and does not clear
+# their failure after an update of the plugin; a new session, «Trust all and continue» at its
+# start, does. What the framework tells the person says that, and runs a command again only for a
+# yes that came after the guard's mark expired. Beside it: the order of `critic.py`'s way out
+# before the subagent, `doctor` without the profile, Codex's folder kept from the code session.
+_AFTER_G13_NEVER = ("if they are trusted already", "where they are trusted run it again",
+                    "ask for `/hooks`", "ask the person for `/hooks`", "trust them with `/hooks`",
+                    "trusts them with `/hooks`", "a new session and `/hooks`",
+                    "trust the hooks again with `/hooks`")
+
+
+def _after_g13_flat(text: str) -> str:
+    return " ".join(text.split())
+
+
+@check("4.23.0: after G-13 -- in Codex the refusal of a command that writes without the guard's mark sends to a new session with «Review hooks» at its start and «Trust all and continue» only where every hook listed is the framework's, says that /hooks in a session already open does not trust the hooks again, runs the command again only where the session started trusted and the yes came after the mark expired, and the normal terminal; the start's road after an update moves CLAUDE_PLUGIN_ROOT of set to the new folder before that new session, from a marketplace on git and from a checkout; no text of the plugin -- the preamble, workstation.md, the README, the skills, the hooks and the scripts -- says «/hooks, and if trusted already run it again» any more")
+def _after_g13_a_new_session():
+    problems = []
+    h = _load(ROOT / "hooks" / "harness.py", "harness_after_g13")
+    with tempfile.TemporaryDirectory() as tmp:
+        state = {"XDG_STATE_HOME": tmp}
+        # Codex declared with no thread is a terminal that exports the declaration, not a session
+        # of Codex: a new session is not its remedy, the normal terminal without it is.
+        for what, env, wanted in (
+                ("Codex's thread, no mark", {**state, "CODEX_THREAD_ID": "019b-g13"},
+                 ("close this session of Codex, open a new one and choose «Review hooks» at "
+                  "its start: «Trust all and continue» only where every hook listed is the "
+                  "framework's (Source `Plugin - framework-data-ai@…`) or one they have looked "
+                  "at", "`/hooks` in a session already open does not trust them again", "Run the command again only where this session started "
+                  "with the hooks trusted and the person's yes came more than 5 minutes "
+                  "after the command was asked", "normal terminal",
+                  "but `exchange.py code`, which launches nothing from a terminal",
+                  "Nothing was written.")),
+                ("Codex declared, no thread", {**state, "FRAMEWORK_DATA_AI_HARNESS": "codex"},
+                 ("no CODEX_THREAD_ID", "normal terminal, without the declaration of Codex",
+                  "but `exchange.py code`, which launches nothing from a terminal",
+                  "Nothing was written."))):
+            said = _after_g13_flat(h.mark_refusal(env, "`work.py open`") or "")
+            missing = [s for s in wanted if s not in said]
+            if what.startswith("Codex declared") and "open a new one" in said:
+                missing.append("not a new session of Codex, which gives no CODEX_THREAD_ID here")
+            # Running it again is never the remedy alone: each time it is said, it is the case
+            # of the yes that came late.
+            again = [m.start() for m in re.finditer(r"(?i)run the command again", said)]
+            loose = [said[i:i + 60] for i in again
+                     if not said[i:].lower().startswith("run the command again only where")]
+            if missing or loose or any(s in said for s in _AFTER_G13_NEVER):
+                problems.append(f"the refusal in Codex, {what}: missing {missing}, running it "
+                                f"again with no condition {loose}: {said[-500:]!r}")
+    s = _load(ROOT / "hooks" / "session_start.py", "session_start_after_g13")
+    for kind, wanted in (("git", ("`codex plugin marketplace upgrade mkt`",)),
+                         ("unknown", ("moves the checkout to v9.9.9",))):
+        road = _after_g13_flat(s.codex_road(kind, "mkt", {}, (9, 9, 9)))
+        wanted = (*wanted, "`codex plugin add framework-data-ai@mkt`",
+                  "sets `CLAUDE_PLUGIN_ROOT` in `shell_environment_policy.set`",
+                  "since `codex plugin add` takes the old one away",
+                  "closes this session of Codex, opens a new one and chooses «Review hooks» at "
+                  "its start, «Trust all and continue» only where every hook listed is the "
+                  "framework's", "`/hooks` in a session already open does not give it")
+        missing = [x for x in wanted if x not in road]
+        if missing or road.find("CLAUDE_PLUGIN_ROOT") > road.find("opens a new one"):
+            problems.append(f"Codex's road from {kind}: missing {missing}, or the root set after "
+                            f"the new session: {road!r}")
+    # Every text of the plugin, swept: none says the old remedy.
+    texts = [ROOT / "README.md", *sorted((ROOT / "references").glob("*.md")),
+             *sorted((ROOT / "skills").rglob("*.md")), *sorted((ROOT / "agents").glob("*.md")),
+             *sorted((ROOT / "hooks").glob("*.py")), *sorted((ROOT / "skills").rglob("*.py")),
+             ROOT / "pi" / "framework.js", ROOT / "templates" / "AGENTS.md"]
+    for path in texts:
+        if not path.is_file():
+            continue
+        flat = _after_g13_flat(path.read_text(encoding="utf-8"))
+        # A Python text joins its strings: the quotes and the spaces between them go. Compared
+        # without regard to case: a sentence that begins with it is the same remedy.
+        flat = re.sub(r'" "', "", re.sub(r'"\s+"', '" "', flat)).lower()
+        old = [x for x in _AFTER_G13_NEVER if x.lower() in flat]
+        if old:
+            problems.append(f"{path.relative_to(ROOT)} still says {old}")
+    for rel, wanted in (
+            ("references/preamble.md", ("ask the person to close this session of Codex, open a "
+                                        "new one and choose «Review hooks» at its start",
+                                        "«Trust all and continue» only where every one is the "
+                                        "framework's (`Plugin - framework-data-ai@…`)",
+                                        "`/hooks` in a session already open shows the hooks "
+                                        "«Trusted»", "Run it again only where this session "
+                                        "started with the hooks trusted")),
+            ("references/workstation.md", ("close the session of Codex, open a new one and choose "
+                                           "«Review hooks» at its start, before working",
+                                           "choose it only where every hook listed is the "
+                                           "framework's (`Plugin - framework-data-ai@…`)",
+                                           "`/hooks` in a session already open does not trust them "
+                                           "again", "run the command again only where the session "
+                                           "started with the hooks trusted")),
+            ("README.md", ("choosing «Review hooks» at its start and «Trust all and continue» "
+                           "only where every hook listed is the framework's",
+                           "`/hooks` in one already open does not"))):
+        flat = _after_g13_flat((ROOT / rel).read_text(encoding="utf-8"))
+        missing = [x for x in wanted if x not in flat]
+        if missing:
+            problems.append(f"{rel} does not say {missing}")
+    return problems
+
+
+@check("4.23.0: after G-13 -- where critic.py says in Codex that its state folder cannot be written, the session first runs it again asking the person to leave the sandbox (require_escalated); Codex's subagent only where the person refuses it, where no way out can be approved -- codex exec, approval_policy never -- or on an option Codex refuses: in critic.py's message, the preamble and workstation.md, in that order")
+def _after_g13_the_way_out_first():
+    problems = []
+    c = _load(ROOT / "skills" / "audit" / "scripts" / "critic.py", "critic_after_g13")
+    preamble = _after_g13_flat((ROOT / "references" / "preamble.md").read_text(encoding="utf-8"))
+    station = _after_g13_flat((ROOT / "references" / "workstation.md").read_text(encoding="utf-8"))
+    for what, text, first, then in (
+            ("critic.py's message", _after_g13_flat(c.OUT_OF_SANDBOX),
+             "`require_escalated`", "--tree before"),
+            ("the preamble", preamble, "run it again asking the person to leave the sandbox for "
+             "that command alone (`require_escalated`)", "the critic is a subagent of Codex's"),
+            ("workstation.md", station, "the session runs it again asking to leave the sandbox "
+             "(`require_escalated`)", "the critic is a subagent of Codex's")):
+        where, after = text.find(first), text.find(then)
+        if where < 0 or after < 0 or after < where:
+            problems.append(f"{what}: the way out asked of the person ({where}) does not come "
+                            f"before the subagent ({after})")
+    said = _after_g13_flat(c.OUT_OF_SANDBOX)
+    for x in ("only where they refuse it", "under `codex exec`", 'approval_policy = "never"'):
+        if x not in said:
+            problems.append(f"critic.py's message where the state folder cannot be written does "
+                            f"not say {x!r}: {said!r}")
+    # After the review of the final diff: where the person refuses the way out, the session tells
+    # them, before the subagent's pass, that the review runs there, less isolated (D2 A).
+    for what, text, first in (
+            ("critic.py's message", said, "then tell them, before the pass, that the review runs "
+             "on Codex's subagent, less isolated"),
+            ("the preamble", preamble, "then tell them, before the pass, that the review runs on "
+             "Codex's subagent, kept less apart"),
+            ("workstation.md", station, "the session telling them first that the review then runs "
+             "on Codex's subagent, less isolated")):
+        refuse, told = text.find("refuses that" if what != "critic.py's message"
+                                 else "only where they refuse it"), text.find(first)
+        if told < 0 or refuse < 0 or told < refuse:
+            problems.append(f"{what}: the person who refuses the way out is not told before the "
+                            f"subagent's pass that the review runs there, less isolated")
+    return problems
+
+
+@check("4.23.0: after G-13 -- work.py doctor in Codex from a copy of the scripts whose hooks/harness.py does not load gives no traceback: it says the profile does not load, that the session's start and the guard's mark are not read and the commands that write refuse, reads Codex's config.toml and goes on")
+def _after_g13_doctor_without_the_profile():
+    problems = []
+    # The profile not loading, as in a copy of the scripts without `hooks/harness.py`: its file
+    # refused to every loader of the process.
+    prelude = ("import importlib.util as _u\n"
+               "_spec = _u.spec_from_file_location\n"
+               "def _no_profile(name, location=None, *a, **k):\n"
+               "    if str(location).replace('\\\\', '/').endswith('hooks/harness.py'):\n"
+               "        raise FileNotFoundError(location)\n"
+               "    return _spec(name, location, *a, **k)\n"
+               "_u.spec_from_file_location = _no_profile\n")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _DoctorWorld(Path(os.path.realpath(tmp)))
+        (w.codex / "config.toml").write_text(_DOCTOR_CODEX_CONFIG.format(
+            reviewer="", set=f'FRAMEWORK_DATA_AI_HARNESS = "codex", CLAUDE_PLUGIN_ROOT = '
+                             f'{json.dumps(str(ROOT))}'))
+        for what, signs in (("Codex's thread", {"CODEX_THREAD_ID": _DOCTOR_THREAD,
+                                                "CODEX_HOME": str(w.codex)}),
+                            ("Codex declared", {"FRAMEWORK_DATA_AI_HARNESS": "codex",
+                                                "CODEX_HOME": str(w.codex)})):
+            rc, out = w.run(signs, prelude=prelude)
+            wanted = ("the profile of the harness, hooks/harness.py, does not load from",
+                      "the files read below are Codex's",
+                      "this session's start and the guard's mark are not read",
+                      "in Codex the framework's commands that write refuse until it loads",
+                      f"note  Codex's configuration is read from {w.codex / 'config.toml'}",
+                      'declares the harness, `FRAMEWORK_DATA_AI_HARNESS = "codex"`')
+            missing = [x for x in wanted if x not in out]
+            if rc not in (0, 1) or "Traceback" in out or missing:
+                problems.append(f"doctor in Codex with no profile, {what}: exit {rc}, missing "
+                                f"{missing}: {out[-900:]!r}")
+            if w.codex_calls():
+                problems.append(f"doctor in Codex with no profile ran `codex`: {w.codex_calls()}")
+    return problems
+
+
+@check("4.23.0: after G-13 -- the launch grants the code session none of the person's folders that is, holds or is inside Codex's folder, CODEX_HOME or ~/.codex without it, resolved -- a link to it, a CODEX_HOME given by a link, a folder that holds one named otherwise -- and says why; another folder it grants")
+def _after_g13_codex_folder_not_granted():
+    problems = []
+    x = _load(EXCHANGE, "exchange_after_g13")
+    names = ("CODEX_HOME", "HOME", "CLAUDE_CONFIG_DIR", "XDG_STATE_HOME")
+    saved = {k: os.environ.get(k) for k in names}
+    kept_dirs = x._person_allowed_dirs
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(os.path.realpath(tmp))
+        docs, holder, free = t / "projects" / "docs", t / "holder", t / "free"
+        codex = holder / "cfg-codex"                 # Codex's folder, named otherwise than .codex
+        home = t / "home"
+        for d in (docs, codex / "rules", free, home / ".codex", home / "work"):
+            d.mkdir(parents=True)
+        (t / "link-to-codex").symlink_to(codex)
+        fake = types.SimpleNamespace(root=docs, exchange=t / "projects" / "_scambio")
+        try:
+            os.environ.update(HOME=str(home), CLAUDE_CONFIG_DIR=str(t / "claude"),
+                              XDG_STATE_HOME=str(t / "state"))
+            for what, codex_home, given, left in (
+                    ("Codex's folder", str(codex), [str(codex)], True),
+                    ("a folder inside it", str(codex), [str(codex / "rules")], True),
+                    ("a folder that holds it", str(codex), [str(holder)], True),
+                    ("a link to it", str(codex), [str(t / "link-to-codex")], True),
+                    ("CODEX_HOME given by a link", str(t / "link-to-codex"), [str(codex)], True),
+                    ("~/.codex, no CODEX_HOME", None, [str(home / ".codex")], True),
+                    ("another folder", str(codex), [str(free)], False),
+                    ("another folder, no CODEX_HOME", None, [str(home / "work")], False)):
+                if codex_home is None:
+                    os.environ.pop("CODEX_HOME", None)
+                else:
+                    os.environ["CODEX_HOME"] = codex_home
+                x._person_allowed_dirs = lambda env=None, given=given: list(given)
+                granted, out = x.Code.granted_dirs(fake, t / "projects")
+                if left and (granted or not any("Codex's folder" in o for o in out)) \
+                        or not left and (out or len(granted) != 1):
+                    problems.append(f"{what}: granted {granted}, left out {out}")
+        finally:
+            x._person_allowed_dirs = kept_dirs
+            for k, value in saved.items():
+                if value is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = value
+    return problems
+
+
+@check("4.23.0: after G-13 -- the texts: join-landing.md tells the person of a bell's message held or refused and does not send it again; workstation.md says Enter is a no in pi's window, «No» first, and the update from a local checkout -- upgrade for a marketplace on git alone, `marketplace add` of another folder refused, the same checkout moved to the tag, codex plugin add taking the old folder away and CLAUDE_PLUGIN_ROOT set before the new session")
+def _after_g13_the_texts():
+    problems = []
+    landing = _after_g13_flat((ROOT / "skills" / "contribute" / "references"
+                               / "join-landing.md").read_text(encoding="utf-8"))
+    station = _after_g13_flat((ROOT / "references" / "workstation.md").read_text(encoding="utf-8"))
+    for rel, flat, wanted in (
+            ("join-landing.md", landing, ("either way tell the person, in one line, which session "
+                                          "held or refused it, and do not send it again",)),
+            ("workstation.md", station, (
+                "asked in pi's window, where «No» comes first and is chosen by Enter",
+                "`upgrade` holds for a marketplace on git alone",
+                "«already added from a different source»",
+                "the same checkout moved to the new tag",
+                "`codex plugin add` of a new version takes the old version's folder away",
+                "before the next session, set `CLAUDE_PLUGIN_ROOT`",
+                "fail with «can't open file»",
+                "the exchange, Claude Code's folder, Codex's folder"))):
+        missing = [x for x in wanted if x not in flat]
+        if missing:
+            problems.append(f"{rel} does not say {missing}")
+    update = station[station.find("**Updating.**"):station.find("**The hooks.**")]
+    if not (0 <= update.find("set `CLAUDE_PLUGIN_ROOT`") < update.find("open a new one")):
+        problems.append("workstation.md does not set CLAUDE_PLUGIN_ROOT before the new session")
+    return problems
+
+
+# ── 4.23.0 · after the review of the final diff ───────────────────────────────────────────────
+# «Trust all and continue» trusts every hook new or changed, another plugin's or a project's too,
+# and they run outside the sandbox: the texts send to «Review hooks» first. No token of a source
+# among the arguments of the git the start runs. `check` runs in Codex's sandbox and says why
+# where it cannot write a view, with no traceback. The roads of an update from a tag.
+def _final_review_texts() -> list[Path]:
+    return [ROOT / "README.md", *sorted((ROOT / "references").glob("*.md")),
+            *sorted((ROOT / "skills").rglob("*.md")), *sorted((ROOT / "agents").glob("*.md")),
+            *sorted((ROOT / "hooks").glob("*.py")), *sorted((ROOT / "skills").rglob("*.py")),
+            ROOT / "pi" / "framework.js", ROOT / "templates" / "AGENTS.md"]
+
+
+@check("4.23.0: after the review of the final diff -- wherever a text of the plugin -- the README, the references, the skills, the agents, the hooks, the scripts, pi's extension, the template of AGENTS.md -- says «Trust all and continue», it says «Review hooks» beside it, the window where each hook shows its Source, which the person reads first")
+def _final_review_hooks_first():
+    problems, said = [], 0
+    for path in _final_review_texts():
+        if not path.is_file():
+            continue
+        flat = _after_g13_flat(path.read_text(encoding="utf-8"))
+        flat = re.sub(r'" "', "", re.sub(r'"\s+"', '" "', flat))
+        for m in re.finditer("«Trust all and continue»", flat):
+            said += 1
+            near = flat[max(0, m.start() - 300):m.end() + 300]
+            if "«Review hooks»" not in near:
+                problems.append(f"{path.relative_to(ROOT)}: «Trust all and continue» with no "
+                                f"«Review hooks» beside it: …{flat[max(0, m.start() - 120):m.end() + 60]}…")
+    if said < 8:
+        problems.append(f"«Trust all and continue» found {said} times in the plugin's texts: the "
+                        "sweep is not reading them")
+    return problems
+
+
+@check("4.23.0: after the review of the final diff -- the token of a source's URL never among the arguments of a process: the start reads the tags of an http or https source with a user part with `git ls-remote` given the source without it, and git takes a user and a token, decoded, through a credential helper of its environment -- credential.helper empty, then a function of git's shell for the source's scheme and host that prints two variables given to that git alone --, a user with no password as credential.<scheme>://<host>.username, the person's helpers kept, numbered after the GIT_CONFIG_* the environment holds, from Claude Code's marketplace and from Codex's; ssh's user with no password through url.<source>.insteadOf; a query or a fragment, a password outside http and https, a user part of another scheme, a line break in the user part: not read, said so, no git run, nothing kept; a source with nothing to hide adds nothing")
+def _final_review_no_token_in_any_argument():
+    problems = []
+    s = _load(ROOT / "hooks" / "session_start.py", "session_start_no_token")
+    public = "https://host.example/o/r.git"
+    helper = (("credential.helper", ""),
+              ("credential.https://host.example.helper", s.CREDENTIAL_HELPER))
+    for given, wanted, secret in (
+            ("https://u:tok-finto@host.example/o/r.git", helper, ("u", "tok-finto")),
+            ("https://u:@host.example/o/r.git", helper, ("u", "")),
+            ("https://u%2Bx:tok-finto%21@host.example/o/r.git", helper, ("u+x", "tok-finto!")),
+            ("http://u:tok-finto@host.example:8080/o/r.git",
+             (("credential.helper", ""),
+              ("credential.http://host.example:8080.helper", s.CREDENTIAL_HELPER)),
+             ("u", "tok-finto"))):
+        tags = s.url_tags(given)
+        if tags.why or tags.call[-1] != s.public_source(given) or tags.key != given \
+                or tags.config != wanted \
+                or tags.secret != ((s.GIT_USER, secret[0]), (s.GIT_TOKEN, secret[1])) \
+                or "tok-finto" in " ".join(tags.call) + repr(tags.config):
+            problems.append(f"url_tags of {given!r}: {tags}")
+    # A user with no password -- a name, or a token -- goes to git's configuration from its
+    # environment alone, the person's helpers kept to give the password.
+    for given, name in (("https://tok-finto@host.example/o/r.git", "tok-finto"),
+                        ("https://acme@host.example/o/r.git", "acme"),
+                        ("https://o%40x@host.example:8443/o/r.git", "o@x")):
+        tags = s.url_tags(given)
+        host = "host.example:8443" if ":8443" in given else "host.example"
+        if tags.why or tags.secret or tags.call[-1] != s.public_source(given) \
+                or tags.config != ((f"credential.https://{host}.username", name),) \
+                or "tok-finto" in " ".join(tags.call):
+            problems.append(f"url_tags of the user with no password {given!r}: {tags}")
+    for given, wanted in (("ssh://git@host.example/o/r.git", "ssh://host.example/o/r.git"),
+                          ("git@host.example:o/r.git", "host.example:o/r.git")):
+        tags = s.url_tags(given)
+        if tags.why or tags.call[-1] != wanted or tags.secret \
+                or tags.config != ((f"url.{given}.insteadOf", wanted),):
+            problems.append(f"url_tags of the ssh source {given!r}: {tags}")
+    for given, why in ((f"{public}?k=tok-finto", s.UNREAD_QUERY),
+                       (f"https://u:tok-finto@host.example/o/r.git#x", s.UNREAD_QUERY),
+                       ("ssh://git@host.example/o/r.git?tok-finto", s.UNREAD_QUERY),
+                       ("git@host.example:o/r.git#tok-finto", s.UNREAD_QUERY),
+                       ("ssh://git:tok-finto@host.example/o/r.git", s.UNREAD_USER),
+                       ("git:tok-finto@host.example:o/r.git", s.UNREAD_USER),
+                       ("ftp://tok-finto@host.example/o/r.git", s.UNREAD_USER),
+                       ("https://u:tok%0Afinto@host.example/o/r.git", s.UNREAD_BREAK),
+                       ("https://u%00:tok-finto@host.example/o/r.git", s.UNREAD_BREAK)):
+        tags = s.url_tags(given)
+        if tags.why != why or tags.call or tags.config or tags.secret:
+            problems.append(f"url_tags of {given!r}, not to be read: {tags}")
+    plain = s.url_tags(public)
+    if plain.why or plain.config or plain.secret or plain.call[-1] != public:
+        problems.append(f"url_tags of a source with nothing to hide: {plain}")
+    for env, wanted in (({}, {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "k",
+                              "GIT_CONFIG_VALUE_0": "v"}),
+                        ({"GIT_CONFIG_COUNT": "2"}, {"GIT_CONFIG_COUNT": "3",
+                                                     "GIT_CONFIG_KEY_2": "k",
+                                                     "GIT_CONFIG_VALUE_2": "v"}),
+                        ({"GIT_CONFIG_COUNT": "x"}, {"GIT_CONFIG_COUNT": "1",
+                                                     "GIT_CONFIG_KEY_0": "k",
+                                                     "GIT_CONFIG_VALUE_0": "v"})):
+        if s.config_env(env, (("k", "v"),)) != wanted:
+            problems.append(f"config_env after {env}: {s.config_env(env, (('k', 'v'),))}")
+    names = ("PATH", "CLAUDE_PLUGIN_DATA", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0",
+             "GIT_CONFIG_VALUE_0")
+    saved = {k: os.environ.get(k) for k in names}
+    secret = "https://u:tok-finto@host.example/o/r.git"
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(os.path.realpath(tmp))
+        # A git that keeps its arguments, the configuration its environment gives and the two
+        # variables of the helper, and lists one release for `ls-remote`: nothing reaches the
+        # network.
+        fake, log = tmp / "fake-git", tmp / "fake-git.jsonl"
+        fake.mkdir()
+        (fake / "git").write_text(
+            f"#!{sys.executable}\nimport json, os, sys\n"
+            f"with open({str(log)!r}, 'a') as f:\n"
+            "    f.write(json.dumps({'argv': sys.argv[1:], 'config': {k: v for k, v in "
+            "os.environ.items() if k.startswith('GIT_CONFIG_')}, 'given': [os.environ.get(k) "
+            f"for k in {[s.GIT_USER, s.GIT_TOKEN]!r}]}}) + '\\n')\n"
+            "if 'ls-remote' in sys.argv:\n"
+            "    print('0' * 40 + '\\trefs/tags/v99.0.0')\n"
+            "    sys.exit(0)\n"
+            "sys.exit(1)\n")
+        (fake / "git").chmod(0o755)
+        here = tmp / "plugin"
+        here.mkdir()
+
+        def calls() -> list[dict]:
+            return [json.loads(line) for line in log.read_text().splitlines()] \
+                if log.exists() else []
+        try:
+            os.environ["PATH"] = f"{fake}{os.pathsep}{saved['PATH'] or ''}"
+            # One entry the person's environment holds already: kept, ours after it.
+            os.environ.update(GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.quotepath",
+                              GIT_CONFIG_VALUE_0="false")
+            for what, read in (
+                    ("Claude Code's marketplace on git", lambda url, data: s.latest_release(
+                        "remote", {"source": {"source": "git", "url": url}}, here)),
+                    ("Codex's marketplace on git", lambda url, data: s.codex_release(
+                        "git", {"source": url}, {"PLUGIN_DATA": str(data)}))):
+                log.unlink(missing_ok=True)
+                data = tmp / f"data-{len(what)}"
+                os.environ["CLAUDE_PLUGIN_DATA"] = str(data)
+                got = read(secret, data)
+                listed = [c for c in calls() if "ls-remote" in c["argv"]]
+                if got[0] != (99, 0, 0) or len(listed) != 1 \
+                        or any("tok-finto" in " ".join(c["argv"]) for c in calls()) \
+                        or listed[0]["argv"][-1] != public \
+                        or listed[0]["given"] != ["u", "tok-finto"] \
+                        or listed[0]["config"] != {
+                            "GIT_CONFIG_COUNT": "3",
+                            "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "false",
+                            "GIT_CONFIG_KEY_1": "credential.helper", "GIT_CONFIG_VALUE_1": "",
+                            "GIT_CONFIG_KEY_2": "credential.https://host.example.helper",
+                            "GIT_CONFIG_VALUE_2": s.CREDENTIAL_HELPER}:
+                    problems.append(f"{what}: read {got}, git called {calls()}")
+                # A query: not read, said why, no git run, nothing kept -- not even the answer
+                # kept under the source without it.
+                log.unlink(missing_ok=True)
+                kept = (data / "latest-release.json").read_text()
+                got = read(f"{public}?k=tok-finto", data)
+                if got != (None, s.UNREAD_QUERY) or calls() \
+                        or (data / "latest-release.json").read_text() != kept:
+                    problems.append(f"{what}, a source with a query: read {got}, git called "
+                                    f"{calls()}")
+                # A user with no password: the user in the configuration alone, no reset, no
+                # helper of the start's.
+                log.unlink(missing_ok=True)
+                data = tmp / f"data-user-{len(what)}"
+                os.environ["CLAUDE_PLUGIN_DATA"] = str(data)
+                got = read("https://utente-finto@host.example/o/r.git", data)
+                listed = [c for c in calls() if "ls-remote" in c["argv"]]
+                if got[0] != (99, 0, 0) or len(listed) != 1 \
+                        or any("utente-finto" in " ".join(c["argv"]) for c in calls()) \
+                        or listed[0]["argv"][-1] != public \
+                        or listed[0]["given"] != [None, None] \
+                        or listed[0]["config"] != {
+                            "GIT_CONFIG_COUNT": "2",
+                            "GIT_CONFIG_KEY_0": "core.quotepath", "GIT_CONFIG_VALUE_0": "false",
+                            "GIT_CONFIG_KEY_1": "credential.https://host.example.username",
+                            "GIT_CONFIG_VALUE_1": "utente-finto"}:
+                    problems.append(f"{what}, a user with no password: read {got}, git called "
+                                    f"{calls()}")
+            # pi's git source names a host, an owner and a repository alone: nothing added.
+            log.unlink(missing_ok=True)
+            got = s.pi_release("git", {"host": "host.example", "owner": "o", "repo": "r"}, here,
+                               {"XDG_STATE_HOME": str(tmp / "state")})
+            if got[0] != (99, 0, 0) or [c["config"].get("GIT_CONFIG_COUNT") for c in calls()] \
+                    != ["1"]:
+                problems.append(f"pi's git source: read {got}, git called {calls()}")
+        finally:
+            for k, value in saved.items():
+                if value is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = value
+    return problems
+
+
+@check("4.23.0: after the review of the final diff -- with a real git, a source's token reaches git's helper for https through the credential helper of the start and never among the arguments of a process: a git-remote-https standing in for git's own, whose arguments hold the source without its user part, is given the user and the token by `git credential fill`, the person's own helper never asked, GIT_TRACE showing no token in the arguments of git, of the helper for https or of the shell of the credential helper; `git credential fill` with the environment the start gives git and the source as ls-remote is given it answers the user and the token, and nothing for another host; a user with no password goes to git's configuration from its environment, the person's helper asked for the password and the tags read, the user among no process's arguments; an ssh source's user reaches ssh, its tags read through url.<source>.insteadOf")
+def _final_review_token_through_a_credential_helper():
+    problems = []
+    s = _load(ROOT / "hooks" / "session_start.py", "session_start_credential_helper")
+    version = re.search(r"(\d+)\.(\d+)", subprocess.run(
+        ["git", "--version"], capture_output=True, text=True).stdout or "")
+    if os.name == "nt" or not version or tuple(map(int, version.groups())) < (2, 31):
+        return ["NOT RUN: Windows, where the helpers that stand in for git's are no scripts, or "
+                "a git before 2.31, which reads no GIT_CONFIG_COUNT"]
+    secret = "https://u:tok-finto@host.example/o/r.git"
+    public = "https://host.example/o/r.git"
+    tags = s.url_tags(secret)
+    names = ("CLAUDE_PLUGIN_DATA", "GIT_CONFIG_COUNT", "GIT_CONFIG_KEY_0", "GIT_CONFIG_VALUE_0",
+             "GIT_EXEC_PATH", "GIT_TRACE", "GIT_SSH_COMMAND", "GIT_SSH_VARIANT")
+    saved = {k: os.environ.get(k) for k in names}
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(os.path.realpath(tmp))
+        here = tmp / "plugin"
+        here.mkdir()
+        # The person's own credential helper, in the configuration their environment gives
+        # git, which gives a password: never to be asked for a source with a user and a token,
+        # asked for one with a user alone.
+        asked = tmp / "person-helper-asked"
+        person = {"GIT_CONFIG_COUNT": "1", "GIT_CONFIG_KEY_0": "credential.helper",
+                  "GIT_CONFIG_VALUE_0": f"!f() {{ echo asked >> '{asked}'; test \"$1\" = get "
+                                        "&& echo password=pw-della-persona; }; f"}
+        # git's helper for https stood in for, in a folder given as GIT_EXEC_PATH: it keeps its
+        # arguments, asks `git credential fill` for the URL it is given, as git's own does, and
+        # lists one release.
+        execs, log, trace = tmp / "exec", tmp / "remote-https.jsonl", tmp / "trace"
+        execs.mkdir()
+        (execs / "git-remote-https").write_text(
+            f"#!{sys.executable}\nimport json, subprocess, sys\n"
+            "got = subprocess.run(['git', 'credential', 'fill'], input=f'url={sys.argv[2]}\\n\\n',"
+            " capture_output=True, text=True)\n"
+            f"with open({str(log)!r}, 'a') as f:\n"
+            "    f.write(json.dumps({'argv': sys.argv[1:], 'fill': got.stdout}) + '\\n')\n"
+            "for line in sys.stdin:\n"
+            "    line = line.strip()\n"
+            "    if line == 'capabilities':\n"
+            "        sys.stdout.write('fetch\\n\\n')\n"
+            "    elif line.startswith('list'):\n"
+            "        sys.stdout.write('0' * 40 + ' refs/tags/v99.0.0\\n\\n')\n"
+            "    else:\n"
+            "        break\n"
+            "    sys.stdout.flush()\n")
+        (execs / "git-remote-https").chmod(0o755)
+        try:
+            os.environ.update(person, CLAUDE_PLUGIN_DATA=str(tmp / "data"),
+                              GIT_EXEC_PATH=str(execs), GIT_TRACE=str(trace))
+            got = s.latest_release("remote", {"source": {"source": "git", "url": secret}}, here)
+        finally:
+            for k in ("GIT_EXEC_PATH", "GIT_TRACE"):
+                os.environ.pop(k, None)
+        helped = [json.loads(line) for line in log.read_text().splitlines()] \
+            if log.exists() else []
+        traced = trace.read_text() if trace.exists() else ""
+        if got[0] != (99, 0, 0) or len(helped) != 1 or helped[0]["argv"] != [public, public] \
+                or "username=u\npassword=tok-finto\n" not in helped[0]["fill"]:
+            problems.append(f"git's helper for https stood in for: read {got}, it was called "
+                            f"{helped}")
+        if "tok-finto" in traced or "ls-remote" not in traced or "remote-https" not in traced \
+                or f'"${s.GIT_TOKEN}"' not in traced:
+            problems.append(f"GIT_TRACE of the start's git, its helper for https and the shell "
+                            f"of its credential helper: {traced[-1500:]!r}")
+        # `git credential fill` with the environment the start gives git, on the source as
+        # `ls-remote` is given it: the user and the token; nothing for another host.
+        env = s.git_env(None, tags.config, tags.secret)
+        filled = subprocess.run(["git", "credential", "fill"], input=f"url={tags.call[-1]}\n\n",
+                                capture_output=True, text=True, env=env, cwd=tmp)
+        other = subprocess.run(["git", "credential", "fill"],
+                               input="url=https://other.example/o/r.git\n\n",
+                               capture_output=True, text=True, env=env, cwd=tmp)
+        if filled.returncode or "username=u\npassword=tok-finto\n" not in filled.stdout \
+                or other.returncode == 0 or "tok-finto" in other.stdout + other.stderr:
+            problems.append(f"git credential fill with the start's environment: {filled.stdout!r}"
+                            f" {filled.stderr[-200:]!r}; for another host {other.stdout!r} "
+                            f"{other.stderr[-200:]!r}")
+        if asked.exists():
+            problems.append("the person's own credential helper was asked for the source of the "
+                            "start")
+        # A user with no password, as Azure DevOps gives `org@dev.azure.com`: the user to git's
+        # configuration from its environment, the person's helper asked and giving the password,
+        # the tags read; the user among no process's arguments.
+        user = "https://utente-finto@host.example/o/r.git"
+        log.unlink(missing_ok=True)
+        trace.unlink(missing_ok=True)
+        try:
+            os.environ.update(CLAUDE_PLUGIN_DATA=str(tmp / "data-user"), GIT_EXEC_PATH=str(execs),
+                              GIT_TRACE=str(trace))
+            got = s.latest_release("remote", {"source": {"source": "git", "url": user}}, here)
+        finally:
+            for k in ("GIT_EXEC_PATH", "GIT_TRACE"):
+                os.environ.pop(k, None)
+        helped = [json.loads(line) for line in log.read_text().splitlines()] \
+            if log.exists() else []
+        traced = trace.read_text() if trace.exists() else ""
+        if got[0] != (99, 0, 0) or len(helped) != 1 or helped[0]["argv"] != [public, public] \
+                or "username=utente-finto\npassword=pw-della-persona\n" not in helped[0]["fill"] \
+                or not asked.exists() or "utente-finto" in traced or "ls-remote" not in traced:
+            problems.append(f"a user with no password: read {got}, the helper for https called "
+                            f"{helped}, the person's helper asked: {asked.exists()}, "
+                            f"GIT_TRACE {traced[-800:]!r}")
+        asked.unlink(missing_ok=True)
+        filled = subprocess.run(["git", "credential", "fill"], input=f"url={public}\n\n",
+                                capture_output=True, text=True, cwd=tmp,
+                                env=s.git_env(None, s.url_tags(user).config))
+        if filled.returncode or not asked.exists() \
+                or "username=utente-finto\npassword=pw-della-persona\n" not in filled.stdout:
+            problems.append(f"git credential fill with the start's environment, a user with no "
+                            f"password: {filled.stdout!r} {filled.stderr[-200:]!r}")
+        # ssh: the source's user reaches ssh, which is given no password, the tags read for
+        # real from a bare repository through the rewrite -- ssh stood in for by a script that
+        # keeps its arguments and runs upload-pack here.
+        seed = _Repo(tmp / "seed")
+        seed.write("a.md", "a\n")
+        seed.commit("a", "2026-06-01T09:00:00+02:00")
+        seed.git("tag", "v98.2.0")
+        bare = tmp / "r.git"
+        _g(tmp, "init", "-q", "--bare", str(bare))
+        seed.git("push", "-q", str(bare), "HEAD:refs/heads/main", "--tags")
+        ssh, ssh_log = tmp / "fake-ssh", tmp / "fake-ssh.jsonl"
+        ssh.write_text(
+            f"#!{sys.executable}\nimport json, os, shlex, sys\n"
+            f"with open({str(ssh_log)!r}, 'a') as f:\n"
+            "    f.write(json.dumps(sys.argv[1:]) + '\\n')\n"
+            "cmd = shlex.split(sys.argv[-1])\n"
+            "os.execvp('git', ['git', cmd[0].replace('git-', ''), *cmd[1:]])\n")
+        ssh.chmod(0o755)
+        try:
+            os.environ.update(CLAUDE_PLUGIN_DATA=str(tmp / "data-ssh"), GIT_SSH_COMMAND=str(ssh),
+                              GIT_SSH_VARIANT="ssh")
+            got = s.latest_release("remote", {"source": {"source": "git", "url":
+                                                         f"ssh://git@host.example{bare}"}}, here)
+        finally:
+            for k, value in saved.items():
+                if value is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = value
+        argv = [json.loads(line) for line in ssh_log.read_text().splitlines()] \
+            if ssh_log.exists() else []
+        if got[0] != (98, 2, 0) or not argv or "git@host.example" not in argv[0]:
+            problems.append(f"an ssh source with a user: read {got}, ssh given {argv}")
+    return problems
+
+
+@check("4.23.0: after the review of the final diff -- where a view cannot be written, as in a thread's worktree outside the folder a session of Codex started from, read only in its sandbox, validate.py --emit-index and work.py check refuse with 2, naming the view and why, saying to run the command outside the sandbox -- check giving its own line --, the JSON's stdout empty, never a traceback")
+def _final_review_check_views_unwritten():
+    problems = []
+    if getattr(os, "geteuid", lambda: 0)() == 0:
+        return ["NOT RUN: as root, or where `os.geteuid` is missing, a file's mode does not keep "
+                "a write out"]
+    with tempfile.TemporaryDirectory() as tmp:
+        _, a, _ = _work_origin(Path(tmp))
+        rc, out = _work(a, "open", "--who", "Owner", "--branch", "od-001", "OD-001")
+        tree = a.parent / "docs--od-001"
+        if rc or not tree.is_dir():
+            return [f"the branch to check could not be opened (exit {rc}): {out[-200:]}"]
+        # The area's register changed: the root's union, a view, is to be written again.
+        area = tree / "platform" / "OPEN.md"
+        area.write_text(area.read_text(encoding="utf-8").replace(
+            "cost_to_reverse: low", "cost_to_reverse: high"), encoding="utf-8")
+        view = tree / "OPEN.md"
+        mode = view.stat().st_mode
+        view.chmod(0o444)
+        try:
+            plain = subprocess.run([sys.executable, str(VALIDATE), "--root", str(tree),
+                                    "--emit-index"], capture_output=True, text=True,
+                                   env={**os.environ, **_WORK_ENV})
+            ran = {"check": _work(tree, "check"),
+                   "validate.py": (plain.returncode, plain.stdout + plain.stderr)}
+            listed = subprocess.run([sys.executable, str(WORK), "--root", str(tree), "check",
+                                     "--json"], capture_output=True, text=True,
+                                    env={**os.environ, **_WORK_ENV})
+        finally:
+            view.chmod(mode)
+        for what, (rc, said) in ran.items():
+            flat = " ".join(said.split())
+            wanted = ["the view OPEN.md could not be written (",
+                      "run the command again outside it: approved to leave the sandbox, or in a "
+                      "terminal of the person's"]
+            if what == "check":
+                wanted.append(f"The command: `work.py --root {tree.resolve()} check`.")
+            missing = [x for x in wanted if x not in flat]
+            if rc != 2 or missing or "Traceback" in said:
+                problems.append(f"{what} where a view cannot be written: exit {rc}, missing "
+                                f"{missing}: {said[-500:]!r}")
+        if listed.returncode != 2 or listed.stdout or "Traceback" in listed.stderr \
+                or "could not be written" not in listed.stderr:
+            problems.append(f"check --json where a view cannot be written: exit "
+                            f"{listed.returncode}, stdout {listed.stdout[:100]!r}, "
+                            f"{listed.stderr[-300:]!r}")
+    return problems
+
+
+@check("4.23.0: after the review of the final diff -- the texts: in Codex `check` is not among what goes out of the sandbox -- the preamble, workstation.md, contribute -- and each says it runs in it and goes out only where it did not compare with the main line or could not write the views; the README and workstation.md update a marketplace added at a tag by removing it and adding it at the new tag, `upgrade` for one that follows a branch, as the start's road does")
+def _final_review_the_texts():
+    problems = []
+    read = lambda rel: _after_g13_flat((ROOT / rel).read_text(encoding="utf-8"))  # noqa: E731
+    preamble, station = read("references/preamble.md"), read("references/workstation.md")
+    contribute, readme = read("skills/contribute/SKILL.md"), read("README.md")
+    sandbox = station[station.find("**The sandbox.**"):station.find("**The critic.**")]
+    for what, text, never, wanted in (
+            ("the preamble", preamble, ("`join` and `check`",),
+             ("`work.py check` runs in the sandbox, and leaves it only where it says it did not "
+              "compare with the main line (`not_compared`) or could not write the views",)),
+            ("workstation.md, The sandbox", sandbox, ("`check` (the shared `.git`)",),
+             ("`work.py check` runs inside it", "did not compare with the main line "
+              "(`not_compared` in its JSON) or could not write the views")),
+            ("contribute", contribute, ("`join` and `check`",),
+             ("`work.py check` runs in the sandbox, and goes out only where it says it did not "
+              "compare with the main line or could not write the views",))):
+        found = [x for x in never if x in text]
+        missing = [x for x in wanted if x not in text]
+        if found or missing:
+            problems.append(f"{what}: `check` among what goes out of the sandbox {found}, or "
+                            f"not said to run in it {missing}")
+    update = station[station.find("**Updating.**"):station.find("**The hooks.**")]
+    for what, text, wanted in (
+            ("README.md", readme, ("To update a marketplace added at a tag, as above, `codex "
+                                   "plugin marketplace remove <marketplace>`, then `codex plugin "
+                                   "marketplace add <owner>/framework-data-ai --ref v<N>` at the "
+                                   "new tag", "one that follows a branch, `codex plugin "
+                                   "marketplace upgrade <marketplace>`")),
+            ("workstation.md, Updating", update, (
+                "From a marketplace on git added at a tag, as above, `codex plugin marketplace "
+                "remove <marketplace>`, then `codex plugin marketplace add "
+                "<owner>/framework-data-ai --ref v<N>` at the new tag",
+                "from one that follows a branch, `codex plugin marketplace upgrade "
+                "<marketplace>`"))):
+        missing = [x for x in wanted if x not in text]
+        if missing:
+            problems.append(f"{what} does not give the road of a marketplace added at a tag: "
+                            f"{missing}")
+    s = _load(ROOT / "hooks" / "session_start.py", "session_start_final_roads")
+    road = _after_g13_flat(s.codex_road("git", "mkt", {"source": "acme/framework-data-ai",
+                                                       "ref": "v4.0.0"}, (9, 9, 9)))
+    if "`codex plugin marketplace remove mkt`" not in road \
+            or "`codex plugin marketplace add acme/framework-data-ai --ref v9.9.9`" not in road:
+        problems.append(f"the start's road for a marketplace added at a tag: {road!r}")
     return problems
 
 
@@ -38924,6 +39661,70 @@ def _agents_md_short():
                             f"AG001 under over_cap {[f['code'] for f in out.get('over_cap', [])]}"
                             f", under NEW {[f['code'] for f in out.get('new', [])]}, problems "
                             f"{out.get('problems')}, framework.yaml {declared!r}")
+    return problems
+
+
+@check("4.23.0: a project whose AGENTS.md is the copy of the template of the version before this "
+       "one, its paths filled and nothing edited, is brought to this one's by --adopt: each section "
+       "of the framework whose text changed since -- conduct and review, at 4.23.0 -- is planned "
+       "as an update, one new is added, the others are planned nothing, and the file written is "
+       "the copy of this template; one of the changed sections edited by the project is left")
+def _adopts_the_template_of_the_version_before():
+    # The note of each version says what `--adopt` rewrites in `AGENTS.md`; the checks above
+    # build their copies from the templates of 4.6.0 and 4.18.2, so nothing held the copy most
+    # projects have, the one of the version before, to the promise. Read from the registry's
+    # history and the tags, never a number written here: the next version is held as this one.
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_previous_template")
+    previous = _previous_version()
+    if previous is None:
+        return ["NOT RUN: no version before this one in the registry's history"]
+    sha, why = mig.commit_declaring(previous, ROOT)
+    shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{sha}:{mig.TEMPLATE_REL}"],
+                           capture_output=True, text=True) if sha else None
+    if shown is None or shown.returncode or not shown.stdout:
+        return [f"NOT RUN: the template of {previous} does not read here ({why})"]
+    template = (ROOT / mig.TEMPLATE_REL).read_text(encoding="utf-8")
+    was_text = {s["id"]: s["text"] for s in mig.sections(shown.stdout) if s["id"]}
+    now_text = {s["id"]: s["text"] for s in mig.sections(template) if s["id"]}
+    # Changed as `section_plan` reads a change: the words a project's copy gets, so that a text
+    # only wrapped again, or a blockquote to whoever fills the template, is no change.
+    words = lambda text: mig._flat(mig.render(text, None))
+    want = {sid: "update" for sid, text in now_text.items()
+            if sid in was_text and words(was_text[sid]) != words(text)}
+    want.update({sid: "add" for sid in now_text if sid not in was_text})
+    on = {"exchange", "additive"}
+    fill = {"FRAMEWORK_PATH": ROOT.as_posix(), "EXCHANGE_PATH": "../_scambio"}
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp) / "p"
+        (root / ".framework").mkdir(parents=True)
+        (root / ".framework" / "sessions.yaml").write_text("exchange: ../_scambio\n",
+                                                            encoding="utf-8")
+        (root / ".framework" / "work.yaml").write_text("mode: additive\n", encoding="utf-8")
+        (root / "framework.yaml").write_text(f'framework_version: "{previous}"\n',
+                                             encoding="utf-8")
+        was = _agents_copy(mig, shown.stdout, on, fill)
+        (root / "AGENTS.md").write_text(was, encoding="utf-8")
+        plan = mig.section_plan(root, ROOT, None)
+        did = {e["id"]: e["action"] for e in plan["sections"]}
+        if did != want:
+            problems.append(f"a copy of the template of {previous} is planned as {did}, expected "
+                            f"{want}: the sections whose text changed brought to this version's, "
+                            "a new one added, nothing else")
+        after, _ = mig.apply_sections(was, plan)
+        if " ".join(after.split()) != " ".join(_agents_copy(mig, template, on, fill).split()):
+            problems.append(f"a copy of the template of {previous}, adopted, is not the copy of "
+                            "this template: what --adopt writes is not what the note promises")
+        # Edited by the project, a changed section is the project's: left, and named.
+        for sid in sorted(set(want) & set(was_text))[:1]:
+            mine = mig.render(was_text[sid], fill)
+            edited = was.replace(mine, mine + "\n\nOur own line, which no template has.", 1)
+            (root / "AGENTS.md").write_text(edited, encoding="utf-8")
+            left = {e["id"]: e for e in mig.section_plan(root, ROOT, None)["sections"]}
+            if edited == was or left.get(sid, {}).get("action") != "left":
+                problems.append(f"the section {sid} of a copy of {previous}, edited by the "
+                                f"project, is planned as {left.get(sid, {}).get('action')}, "
+                                "expected left")
     return problems
 
 

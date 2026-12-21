@@ -157,8 +157,9 @@ The code session `exchange.py code` launches, from the plugin's 4.16.0, it holds
 started, from what the launch gives it alone: beside its mark, the launch puts in its
 environment its worktree, its folder in the exchange and the person's `allowed_dirs` it grants,
 absolute, without those that are, hold or sit inside the main checkout of the code repository, the
-documentation or one of its worktrees, the exchange, Claude Code's folder, the framework's state
-folder or the plugin's checkout -- the launch names those it leaves out. With Write, Edit and
+documentation or one of its worktrees, the exchange, Claude Code's folder, Codex's folder --
+`CODEX_HOME`, `~/.codex` without it, from the plugin's 4.23.0 --, the framework's state folder or
+the plugin's checkout -- the launch names those it leaves out. With Write, Edit and
 NotebookEdit that session writes there and in its scratchpad, and nowhere else: not Claude Code's
 memory nor its plans -- what it would keep goes in the evidence of its delivery --, not the main
 checkout of the code repository, not a file a link brings into its worktree, which is read and
@@ -185,7 +186,11 @@ the framework's, read from the files as the write guard reads them, and never in
 context, from 4.12.0, three versions: the plugin's, from its `plugin.json`; the latest release,
 the highest `v<x>.<y>.<z>` tag where the plugin comes from, read with `git ls-remote --tags`, with
 no terminal and git's and ssh's prompts turned off -- a credential helper of another system, as
-Git Credential Manager from Windows under WSL, may still open a window for a private source --,
+Git Credential Manager from Windows under WSL, may still open a window for a private source with
+no password in its URL; from the plugin's 4.23.0 the user and the token of an http or https
+source's URL go to git through a credential helper of the start's own, and a user with no password
+through git's configuration from its environment, never among the arguments of a process; a
+source whose URL has a query or a fragment is not read --,
 from the plugin's 4.16.0 with no hook and no fsmonitor, as every git the hook runs itself, and,
 given a URL, in the data folder, git climbing to no repository above it, so that no repository's
 configuration says what it runs; at most once a day whether the read succeeds or not, the day and the last answer kept in the plugin's
@@ -624,7 +629,7 @@ session's, from the plugin's 4.22.2, is the launch's.
 From the plugin's 4.23.0 the framework runs in Codex: its skills, the write guard, the start, the
 witness, the critic and, from the TUI, the launch of a code session. Tried with Codex 0.150.1
 and 0.179.0 on Linux under WSL2. What it does not have: messages between sessions, so no bell
-after a join, and the launch from `codex exec`.
+after a join, and the launch from `codex exec` while Codex's sandbox is on.
 
 **Installing.** As a plugin of Codex's, from a release's tag -- `codex plugin marketplace add
 <owner>/framework-data-ai --ref v<N>`, or `codex plugin marketplace add <checkout>` for a checkout
@@ -656,16 +661,30 @@ about ten thousand characters, which no model tried cut. `approvals_reviewer` st
 `allowed_dirs` in Claude Code -- are in `FRAMEWORK_DATA_AI_ALLOWED_DIRS`, exported by the shell
 profile Codex starts from, read as the plugin's option of Claude Code is.
 
-**Updating.** `codex plugin marketplace upgrade <marketplace>`, from a checkout the checkout at
-the new tag first, then `codex plugin add framework-data-ai@<marketplace>` and a new session; the
+**Updating.** From a marketplace on git added at a tag, as above, `codex plugin marketplace remove
+<marketplace>`, then `codex plugin marketplace add <owner>/framework-data-ai --ref v<N>` at the
+new tag: an upgrade fetches the same tag again -- read so, not tried --; from one that follows a
+branch, `codex plugin marketplace upgrade <marketplace>`. From a checkout, the same checkout moved
+to the new tag -- `upgrade` holds for a marketplace on git alone, and `codex plugin marketplace
+add` of another folder refuses, «already added from a different source» --; then, either way,
+`codex plugin add framework-data-ai@<marketplace>`. The start of a session behind the latest
+release gives the road of the way it was installed. The
 cache keeps a folder per version, so a checkout moved to another commit of the same version is
-taken again only by a new `codex plugin add`. Set `CLAUDE_PLUGIN_ROOT` in `config.toml` to the
-folder of the version added: left on the old one, the skills' commands would run the old
-version's scripts under the new version's hooks, or nothing where that folder is gone. **Then open the TUI and trust the hooks again with `/hooks`, before working**:
-Codex 0.179.0, after every update of the plugin, fails each of its hooks -- «plugin contents
-changed; hook approval required» -- until the person trusts them again, and the session goes on
-with no guard, no start and no witness; the start's line missing is the sign, and the framework's
-commands that write refuse (below). Codex 0.150.1 asks the trust once per hook, kept in
+taken again only by a new `codex plugin add`; and `codex plugin add` of a new version takes the
+old version's folder away (0.179.0). So, before the next session, set `CLAUDE_PLUGIN_ROOT` in
+`config.toml` to the folder of the version added: left on the old one, the skills' commands would
+fail with «can't open file», or run the old version's scripts where its folder is still there. **Then
+close the session of Codex, open a new one and choose «Review hooks» at its start, before
+working**: the window, «Hooks need review», lists each hook new or changed with its Source, and
+«Trust all and continue» trusts them all -- another plugin's, a project's `.codex/` -- and they run
+outside the sandbox; choose it only where every hook listed is the framework's (`Plugin -
+framework-data-ai@…`) or one already looked at, and otherwise look at the others first. Codex
+0.179.0, after every update of the plugin, fails each of its hooks --
+«plugin contents changed; hook approval required» -- until the person trusts them again, and the
+session goes on with no guard, no start and no witness; the start's line missing is the sign, and
+the framework's commands that write refuse (below). `/hooks` in a session already open does not
+trust them again: it shows them «Trusted», offers no trust, and the failure stays, a hook turned
+off and on again included (G-13); a new session asks at its start. Codex 0.150.1 asks the trust once per hook, kept in
 `config.toml` under `[hooks.state."…"]` by a hash that covers neither the scripts nor the version:
 an update that leaves `hooks/codex.json` as it was does not ask again, and `/hooks` does not show
 a script that changed.
@@ -683,8 +702,10 @@ fails -- `python3` missing, a timeout, an error other than its stop -- lets the 
 in Claude Code: only its stop, exit 2, stops it. The guard does not judge Bash: Codex's sandbox
 holds it. The session's own folder, which the guard lets it write as Claude Code's scratchpad, is
 `framework-data-ai-sessione-codex-<id>` in the temporary folder, which the start makes, and a
-later start of Codex removes once unused for seven days. The `Stop` and the start of a plugin's hooks were seen under `codex exec`, not
-yet in the TUI; the start's text stays under the ~2,500 tokens Codex gives it.
+later start of Codex removes once unused for seven days. The `Stop` and the start of a plugin's
+hooks run under `codex exec` and in the TUI of 0.179.0; the start's text stays under the ~2,500
+tokens Codex gives it, which the model reads and does not quote: the refusal of the commands that
+write, not the start's line, is what holds where the hooks are off.
 
 **The mark, and the commands that write.** In Codex every command of the framework that writes
 outside the person's state folder or sends anything out -- `work.py` but for `list`, `status` and
@@ -696,9 +717,16 @@ launch file, keeps an alarm in the state as before, and says what waits; `attest
 `CODEX_THREAD_ID`, of the last five minutes, and without it refuses before writing. The reads
 pass -- `todo.py`, the validator, `exchange.py` with no command, `draft --list` and what `code
 --status` reads, `attest.py --list`, `digest.py --inventory`, `--check` and `--plan-json` --, and
-so does `critic.py`, which writes only the witness's log. On a refusal trust the hooks with
-`/hooks`, and where they are trusted run it again -- a yes given to its window more than five
-minutes on lets the mark expire. A command that has the declaration and no `CODEX_THREAD_ID` has
+so does `critic.py`, which writes only the witness's log. On a refusal, after an update of the
+plugin or in a session started without trusting the hooks, close the session, open a new one and
+choose «Review hooks» at its start, then «Trust all and continue» only where every hook listed is
+the framework's or one already looked at (*Updating*); run the command again only where the
+session started
+with the hooks trusted and the yes to its window came more than five minutes after it was asked,
+which lets the mark expire -- the guard runs when the command is asked, before the window. A
+command the person gives with `!` in the TUI carries `CODEX_THREAD_ID` and does not pass the guard,
+so it leaves no mark, and one of the framework that writes refuses there unless a command of the
+model left a fresh one. A command that has the declaration and no `CODEX_THREAD_ID` has
 no session to look in, and refuses too: one the person runs themselves goes from a normal
 terminal -- but `exchange.py code`, which launches nothing from a terminal with no declaration of
 the harness. It is a rule against a mistake, not a boundary: it
@@ -706,9 +734,13 @@ says the guard is off, and the boundary stays the sandbox.
 
 **The sandbox.** `workspace-write` keeps `.git`, `.codex` and `.agents` read only and the network
 off, so a commit, a fetch and a push -- each command of `work.py` that does one, `reserve` and
-`renumber` too --, `work.py open` and `join` (the worktree beside the repository), `check` (the
-shared `.git`), `exchange.py code`, `consult.py` and `critic.py` go out of it on a request to leave the sandbox the session makes and
-the person approves in the window -- the equivalent, here, of `excludedCommands`. Never a rule
+`renumber` too --, `work.py open` and `join` (the worktree beside the repository),
+`exchange.py code`, `consult.py`, each run of `digest.py` that commits, pushes or
+sends, and `critic.py` go out of it on a request to leave the sandbox the session makes and
+the person approves in the window -- the equivalent, here, of `excludedCommands`. `work.py check`
+runs inside it, the main line read in a repository apart where `.git` is read only, and goes out
+only where it says it did not compare with the main line (`not_compared` in its JSON) or could not
+write the views: a worktree outside the folder the session started from. Never a rule
 `allow` in `rules/*.rules`, which runs a command outside the sandbox without asking; never «Yes,
 and don't ask again» in the window, which keeps that yes for every later command with the same
 start -- read so, not tried --; never the automatic reviewer of approvals Codex 0.179.0 offers,
@@ -727,11 +759,15 @@ model and provider: the read-only sandbox keeps it from writing; `--ignore-rules
 `allow` from letting a command out; `--disable apps` takes away the apps Codex 0.179.0 gives even
 with no MCP server, which act outside the sandbox; `--strict-config` stops an option Codex does not
 know before the model. Twenty minutes at most. Codex 0.150.1 waits for a long command by polling
-it, a turn of the model each time; 0.179.0 waited fifteen minutes in one call under `codex exec`,
-and a long one in the TUI was not tried. Where it cannot run -- under `codex exec`, with
-`approval_policy = "never"`, or on an option refused --, the critic is a subagent of Codex's, read
-only by its instructions alone, held to the tree's fingerprint before and after its pass
-(`references/preamble.md`, the review): kept less apart than in Claude Code. Codex 0.179.0 leaves
+it, a turn of the model each time; 0.179.0 waited fifteen minutes in one call, under `codex exec`
+and in the TUI. In the TUI it runs out of the sandbox on the person's yes: where it says the state
+folder cannot be written, the session runs it again asking to leave the sandbox
+(`require_escalated`). Only where the person refuses that -- the session telling them first that
+the review then runs on Codex's subagent, less isolated --, where no way out can be approved --
+under `codex exec`, with `approval_policy = "never"` --, or on an option refused, the critic is a
+subagent of Codex's, read only by its instructions alone, held to the tree's fingerprint before
+and after its pass (`references/preamble.md`, the review): kept less apart than in Claude Code.
+Codex 0.179.0 leaves
 its `app-server` daemon running after a session; it does not change the critic's sandbox.
 
 **The launch** of a code session, from the TUI alone: each call of `exchange.py code` goes out of
@@ -767,7 +803,9 @@ json, rpc --, so that nobody is asked; the witness before the session settles; a
 confirmation before `git push`, `fetch` and `pull`, `gh`, `consult.py`, each run of `digest.py`
 that commits, pushes or sends -- all but `--inventory`, `--check` and `--plan-json` --, `work.py
 reserve` and `renumber`, which push a tag, and the commands the recommended sandbox of Claude Code
-leaves to the person (*The Bash sandbox, recommended*, above), asked in pi's window and blocked
+leaves to the person (*The Bash sandbox, recommended*, above), asked in pi's window, where «No»
+comes first and is chosen by Enter -- tried on a fake pi alone, not yet in pi itself; only «Yes»
+chosen lets the command through --, and blocked
 in `pi -p`, json and rpc, where nobody answers -- a list matched on the command's text,
 `pi/confirm.json`, read by the extension and by a check. The session's own folder is
 `framework-data-ai-sessione-pi-<id>` in the temporary folder, and the folders the guard lets it
@@ -876,4 +914,6 @@ working in one is for the agent to know and for this rule to hold, not for the g
 - From a session in the documentation repository, ask the agent to write a file in the
   parent folder: the guard stops it, and its message names what it may write. In Codex the same
   patch stops; where it does not, and the session started with no line beginning
-  `framework-data-ai:`, the hooks are not trusted: `/hooks`.
+  `framework-data-ai:`, the hooks are not trusted: a new session, «Review hooks» at its start and
+  «Trust all and continue» only where every hook listed is the framework's or one already looked
+  at (*Codex*, *Updating*).

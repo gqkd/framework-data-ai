@@ -45,8 +45,8 @@ are needed: the framework's root in clear where the commands are not given `CLAU
 every update, Codex's cache having a folder for each version, with the line to put there --; the
 session's folder (`hooks/harness.py`, `session_folder`), created, and the folders of the same
 harness last used more than seven days before taken away, only the person's own, never a link;
-in Codex, the trust of the hooks with `/hooks`, which Codex 0.179.0 asks again after every
-update. The session's folder, and in Codex and in pi the record of the start (`hooks/harness.py`,
+in Codex, the trust of the hooks, which Codex 0.179.0 asks again after every update and gives
+only at the start of a new session (G-13). The session's folder, and in Codex and in pi the record of the start (`hooks/harness.py`,
 `start_record_path`), which `work.py doctor` and `status` read, it leaves wherever the session
 started, a project of the framework or not, saying nothing outside one: the write guard lets the
 session write its folder wherever it works, and `doctor` tells a session whose hooks did not run
@@ -59,11 +59,17 @@ The three versions. The plugin's is its `plugin.json`. The latest release is the
 day -- the day it was tried and the last answer kept in `CLAUDE_PLUGIN_DATA`, and nothing read
 where there is no such folder -- with a short time limit, no terminal, and git's and ssh's prompts
 turned off; a credential helper that is another system's program, as Git Credential Manager from
-Windows under WSL, does not see those variables and may still open a window for a private source.
-When it cannot be read it says so and uses the last answer kept. From 4.16.0 the git the hook
-runs itself has no hook, fsmonitor or `ext` protocol (`SAFE_GIT`, as `exchange.py` runs it), and
-`ls-remote` with a URL in the data folder, made first, git climbing to no repository above it, so
-that no repository's configuration says what it runs; `todo.py` runs its own. The mode and the pin
+Windows under WSL, does not see those variables and may still open a window for a private source
+with no password in its URL. When it cannot be read it says so and uses the last answer kept.
+From 4.16.0 the git the hook runs itself has no hook, fsmonitor or `ext` protocol (`SAFE_GIT`, as
+`exchange.py` runs it), and `ls-remote` with a URL in the data folder, made first, git climbing to
+no repository above it, so that no repository's configuration says what it runs; `todo.py` runs
+its own. From 4.23.0 a token in the URL of the source is never among the arguments of a process:
+`ls-remote` is given the source without its user part, and git the user and the token of an http
+or https URL through a credential helper of its environment, which takes the place of those of
+its configuration, a user with no token through its configuration from its environment, the
+person's helpers asked for the password; a source whose URL has a query or a fragment is not read,
+and the start says so (`url_tags`). The mode and the pin
 are read as the to-do reads them: the main line's `.framework/work.yaml` and, in the mode, its
 `framework.yaml` -- `origin/main`, or `main` where there is none --; the checkout's where the main
 line does not read, and the checkout's pin outside the mode. A plugin older than the latest
@@ -115,6 +121,8 @@ import time
 import types
 from datetime import date, datetime, timezone
 from pathlib import Path
+from typing import NamedTuple
+from urllib.parse import unquote
 
 PLUGIN = "framework-data-ai"
 MODE = re.compile(r"^mode:[ \t]*['\"]?additive['\"]?[ \t]*(?:#.*)?$", re.M)
@@ -330,15 +338,30 @@ def installed(here: Path) -> tuple[str, str, dict]:
     return "unknown", "", {}
 
 
-def quiet(call: list[str], outside: Path | None = None) -> str:
+def git_env(outside: Path | None = None, config: tuple[tuple[str, str], ...] = (),
+            secret: tuple[tuple[str, str], ...] = ()) -> dict[str, str]:
+    """The environment `quiet` runs git with: the prompts of `QUIET` turned off; `outside`, git
+    climbing to no repository above its parent; `config`, the keys and values git takes through
+    its environment, and `secret`, the variables the credential helper of `url_tags` reads, given
+    to that git alone (4.23.0)."""
+    env = {**os.environ, **QUIET}
+    if outside is not None:
+        env["GIT_CEILING_DIRECTORIES"] = str(outside.parent)
+    env.update(config_env(env, config))
+    env.update(secret)
+    return env
+
+
+def quiet(call: list[str], outside: Path | None = None,
+          config: tuple[tuple[str, str], ...] = (),
+          secret: tuple[tuple[str, str], ...] = ()) -> str:
     """What `call` writes, run with no terminal and the prompts of `QUIET` turned off, its whole
     process group stopped at the time limit; `""` where it fails. `outside`: the folder it runs
     in, and git climbs to no repository above it -- a call that names no repository of its own
     reads no repository's configuration, whose `url.*.insteadOf`, `core.sshCommand` or
-    `protocol.*.allow` would run a command (4.16.0)."""
-    env = {**os.environ, **QUIET}
-    if outside is not None:
-        env["GIT_CEILING_DIRECTORIES"] = str(outside.parent)
+    `protocol.*.allow` would run a command (4.16.0). `config` and `secret`: what git is given
+    through its environment (4.23.0, `url_tags`, `git_env`)."""
+    env = git_env(outside, config, secret)
     with subprocess.Popen(call, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                           stderr=subprocess.DEVNULL, text=True, start_new_session=True,
                           cwd=outside, env=env) as p:
@@ -361,24 +384,23 @@ def latest_release(kind: str, record: dict, here: Path) -> tuple[tuple[int, ...]
     if kind == "folder" or (kind == "inline" and (here / ".git").exists()):
         # The checkout the plugin's own files are the top of, read on its remote: its tags move
         # only after a pull.
-        call, key = ["git", *SAFE_GIT, "-C", str(here), "ls-remote", "--tags"], str(here)
+        tags = Tags(["git", *SAFE_GIT, "-C", str(here), "ls-remote", "--tags"], str(here))
     elif kind == "remote" and source.get("source") == "github" and source.get("repo"):
-        url = f"https://github.com/{source['repo']}.git"
-        call, key = ["git", *SAFE_GIT, "ls-remote", "--tags", url], url
+        tags = url_tags(f"https://github.com/{source['repo']}.git")
     # Not tried: how `known_marketplaces.json` writes a git URL the documentation does not say,
     # and a record of another shape reads as "does not say".
     elif kind == "remote" and source.get("source") == "git" and source.get("url"):
-        call, key = ["git", *SAFE_GIT, "ls-remote", "--tags", str(source["url"])], \
-            str(source["url"])
+        tags = url_tags(str(source["url"]))
     else:
         return None, "where the plugin comes from does not say"
-    return released(call, key, os.environ.get("CLAUDE_PLUGIN_DATA"))
+    return released(tags, os.environ.get("CLAUDE_PLUGIN_DATA"))
 
 
 # A marketplace's source as the start prints it and keeps it (4.23.0): of a URL its scheme, host
 # and path alone -- never its user part, which may carry a token (`user:token@`), nor a query or a
 # fragment --; of git's `user@host:path`, `host:path`; a folder, or `owner/repo`, as it is. The
-# call that reads the tags takes the source as it is written: only what is shown and kept loses it.
+# call that reads the tags takes it so too, and git the user part from its environment, a source
+# with a query or a fragment not read (`url_tags`).
 URL_SOURCE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)([^?#]*)")
 SCP_SOURCE = re.compile(r"[^@/\s]+@([^:/\s]+):(.*)")
 
@@ -393,14 +415,117 @@ def public_source(source: object) -> str:
     return f"{m.group(1)}:{m.group(2)}" if m else s
 
 
-def released(call: list[str], key: str, data: str | os.PathLike | None
-             ) -> tuple[tuple[int, ...] | None, str]:
-    """The highest release `call` lists, read at most once a day for `key` and kept in `data`,
-    the plugin's data folder of its harness; nothing read where there is none. `key` is kept as
-    `public_source` shows it (4.23.0)."""
+# NO TOKEN AMONG THE ARGUMENTS OF A PROCESS (after the review of the final diff, 4.23.0). The
+# arguments of a process are read by any process of the machine, its environment by its own user
+# alone; and the URL git works on, rewritten by `url.<source>.insteadOf` or not, its helper for
+# https, `git remote-https`, receives among its arguments (seen with git 2.53). So `ls-remote` is
+# given the source as `public_source` shows it, and:
+# - http or https with `user:token@`: the user and the token, decoded from the URL's
+#   percent-encoding, go to git through a credential helper of its environment --
+#   `credential.helper` empty first, which takes away the helpers of git's configuration, Git
+#   Credential Manager too, which under WSL opened a window; then, for the source's scheme and
+#   host alone, so that a redirection to another host is not given them, a function of git's
+#   shell that prints the two variables `GIT_USER` and `GIT_TOKEN` at `get`, set for that git
+#   alone. Neither the function nor any argument of any process holds the token, `printf` being
+#   a builtin of the shell git runs a helper with (seen in dash and bash);
+# - http or https with `user@` and no password, as Azure DevOps gives `org@dev.azure.com`: the
+#   user, decoded, goes to git as `credential.<scheme>://<host>.username` from its environment
+#   alone, and the helpers of the person's configuration are asked for the password, as they were
+#   before: a name that is a token is in git's environment and on its helpers' stdin, never among
+#   any process's arguments. A value with a line break or a NUL, which git refuses in a URL, is
+#   not read;
+# - ssh's `user@host:path` and `ssh://user@host/...` with no password: git takes the source as
+#   written through `url.<source>.insteadOf <shown>`, and ssh is given `user@host`, a user of ssh
+#   being no secret;
+# - a query or a fragment, of any scheme, which may carry a token that any rewriting would put
+#   among `remote-https`'s arguments, a user part with a password, or one of any other scheme:
+#   not read, and the start says why.
+# The keys go in `GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>` and `GIT_CONFIG_VALUE_<n>`, numbered after
+# those the environment holds already, which git 2.31 brought: an older git reads the source
+# without its user part, a private repository's tags do not read, and the start says the latest
+# release could not be read, as where `ls-remote` fails. A checkout read in place with `-C` gives
+# git no URL: the remote its configuration names is read as written (a known issue of the note).
+GIT_USER = "FRAMEWORK_DATA_AI_GIT_USERNAME"
+GIT_TOKEN = "FRAMEWORK_DATA_AI_GIT_PASSWORD"
+CREDENTIAL_HELPER = ("!f() { test \"$1\" = get && printf 'username=%s\\npassword=%s\\n' "
+                     f"\"${GIT_USER}\" \"${GIT_TOKEN}\"; }}; f")
+SSH_SCHEMES = ("ssh", "git+ssh", "ssh+git")
+UNREAD_QUERY = ("it is not read for a source whose URL has a query or a fragment, which may carry "
+                "a token")
+UNREAD_USER = ("it is not read for a source whose URL has a password outside http and https, or "
+               "a user part outside them and ssh")
+UNREAD_BREAK = "it is not read for a source whose URL has a line break or a NUL in its user part"
+
+
+class Tags(NamedTuple):
+    """How the start reads the tags of a source: the call, the key the answer is kept under, the
+    configuration git takes through its environment, the variables it takes there besides -- a
+    source's user and token --, and why the source is not read, `""` where it is (4.23.0)."""
+    call: list
+    key: str
+    config: tuple = ()
+    secret: tuple = ()
+    why: str = ""
+
+
+def url_tags(url: str) -> Tags:
+    """How the tags of `url` are read: `ls-remote` given the source as `public_source` shows it,
+    and what git takes through its environment, nothing where there is nothing to hide; or why
+    they are not read."""
+    s = url.strip()
+    shown = public_source(s)
+    if re.search(r"[?#]", s):
+        return Tags([], url, why=UNREAD_QUERY)
+    call = ["git", *SAFE_GIT, "ls-remote", "--tags", shown]
+    if shown == s:
+        return Tags(call, url)
+    m = URL_SOURCE.match(s)
+    if m:
+        scheme = m.group(1).lower()
+        user, _, host = m.group(2).rpartition("@")
+    else:                               # `user@host:path`, as `SCP_SOURCE` reads it
+        scheme, (user, _, host) = "ssh", s.partition("@")
+    name, colon, token = user.partition(":")
+    if scheme in ("http", "https"):
+        name, token = unquote(name), unquote(token)
+        if re.search(r"[\0\r\n]", name + token):
+            return Tags([], url, why=UNREAD_BREAK)
+        if not colon:
+            return Tags(call, url, ((f"credential.{scheme}://{host}.username", name),))
+        return Tags(call, url, (("credential.helper", ""),
+                                (f"credential.{scheme}://{host}.helper", CREDENTIAL_HELPER)),
+                    ((GIT_USER, name), (GIT_TOKEN, token)))
+    if scheme in SSH_SCHEMES and not colon:
+        return Tags(call, url, ((f"url.{s}.insteadOf", shown),))
+    return Tags([], url, why=UNREAD_USER)
+
+
+def config_env(env: dict[str, str], config: tuple[tuple[str, str], ...]) -> dict[str, str]:
+    """`config` as git reads it from its environment, after the entries `env` holds: a count
+    that does not read as a number of entries is git's to refuse, and is replaced."""
+    if not config:
+        return {}
+    try:
+        n = max(0, int(env.get("GIT_CONFIG_COUNT") or 0))
+    except ValueError:
+        n = 0
+    out = {"GIT_CONFIG_COUNT": str(n + len(config))}
+    for i, (name, value) in enumerate(config, n):
+        out[f"GIT_CONFIG_KEY_{i}"], out[f"GIT_CONFIG_VALUE_{i}"] = name, value
+    return out
+
+
+def released(tags: Tags, data: str | os.PathLike | None) -> tuple[tuple[int, ...] | None, str]:
+    """The highest release `tags.call` lists, read at most once a day for `tags.key` and kept in
+    `data`, the plugin's data folder of its harness; nothing read where there is none, nor for a
+    source `url_tags` does not read, whose answer kept is not said either. The key is kept as
+    `public_source` shows it (4.23.0); `tags.config` and `tags.secret` are given to git through
+    its environment (`url_tags`)."""
+    if tags.why:
+        return None, tags.why
     if not data:
         return None, "no data folder to keep it in, so it is not read"
-    key = public_source(key)
+    call, key = tags.call, public_source(tags.key)
     kept_at = Path(data) / KEPT
     try:
         kept = json.loads(kept_at.read_text(encoding="utf-8"))
@@ -415,7 +540,8 @@ def released(call: list[str], key: str, data: str | os.PathLike | None
         named = "-C" in call
         try:
             Path(data).mkdir(parents=True, exist_ok=True)
-            out = quiet(call, None if named else Path(data).resolve())
+            out = quiet(call, None if named else Path(data).resolve(), tags.config,
+                        tags.secret)
             found = sorted({tuple(map(int, m)) for m in RELEASE.findall(out)})
         except (OSError, UnicodeError, subprocess.SubprocessError):
             found = []
@@ -560,8 +686,19 @@ def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str,
 # `shell_environment_policy.set` -- and where the copy of the plugin sits: never a file of
 # credentials. A key a profile of Codex's, or `-c` on its command line, sets is not read.
 CODEX_CONFIG = "config.toml"
-TRUST_AGAIN = ("then starts a new session and, before working, trusts the framework's hooks again "
-               "with `/hooks`, which Codex 0.179.0 asks after every update of the plugin")
+# After an update (the owner's answer after G-13, 4.23.0): `codex plugin add` of a new version takes
+# the old one's folder away, so `CLAUDE_PLUGIN_ROOT` of `set` goes to the new folder before the
+# new session -- left on the old one, the skills' commands fail with «can't open file» --; and
+# the trust is given at the start of a new session, since `/hooks` in a session already open
+# does not clear the failure of Codex 0.179.0: after «Review hooks», «Trust all and continue»
+# trusting every hook new or changed, another plugin's or a project's too (`SEE_HOOKS`).
+TRUST_AGAIN = ("then sets `CLAUDE_PLUGIN_ROOT` in `shell_environment_policy.set` of Codex's "
+               "`config.toml` to the new version's folder, since `codex plugin add` takes the old "
+               "one away, closes this session of Codex, opens a new one and chooses «Review "
+               "hooks» at its start, «Trust all and continue» only where every hook listed is the "
+               "framework's (Source `Plugin - framework-data-ai@…`) or one they have looked at: "
+               "Codex 0.179.0 asks the trust of the framework's hooks again after every update, "
+               "and `/hooks` in a session already open does not give it")
 
 
 def codex_home(env) -> Path:
@@ -629,13 +766,13 @@ def codex_release(kind: str, record: dict, env) -> tuple[tuple[int, ...] | None,
     source = record.get("source") if isinstance(record.get("source"), str) else ""
     url = git_url(source) if kind == "git" else None
     if url:
-        call, key = ["git", *SAFE_GIT, "ls-remote", "--tags", url], url
+        tags = url_tags(url)
     elif kind == "local" and Path(source).is_absolute() and (Path(source) / ".git").exists():
         place = str(Path(source).resolve())
-        call, key = ["git", *SAFE_GIT, "-C", place, "ls-remote", "--tags"], place
+        tags = Tags(["git", *SAFE_GIT, "-C", place, "ls-remote", "--tags"], place)
     else:
         return None, "where the plugin comes from does not say"
-    return released(call, key, env.get("PLUGIN_DATA") or env.get("CLAUDE_PLUGIN_DATA"))
+    return released(tags, env.get("PLUGIN_DATA") or env.get("CLAUDE_PLUGIN_DATA"))
 
 
 def codex_road(kind: str, market: str, record: dict, latest: tuple[int, ...] | None,
@@ -718,13 +855,12 @@ def pi_origin(here: Path, env) -> tuple[str, dict]:
 
 def pi_release(kind: str, record: dict, here: Path, env) -> tuple[tuple[int, ...] | None, str]:
     if kind == "folder" and (here / ".git").exists():
-        call, key = ["git", *SAFE_GIT, "-C", str(here), "ls-remote", "--tags"], str(here)
+        tags = Tags(["git", *SAFE_GIT, "-C", str(here), "ls-remote", "--tags"], str(here))
     elif kind == "git":
-        url = f"https://{record['host']}/{record['owner']}/{record['repo']}.git"
-        call, key = ["git", *SAFE_GIT, "ls-remote", "--tags", url], url
+        tags = url_tags(f"https://{record['host']}/{record['owner']}/{record['repo']}.git")
     else:
         return None, "where the plugin comes from does not say"
-    return released(call, key, _harness().state_folder(env) / "dati-plugin")
+    return released(tags, _harness().state_folder(env) / "dati-plugin")
 
 
 def pi_road(kind: str, record: dict, here: Path, latest: tuple[int, ...] | None) -> str:
@@ -932,7 +1068,8 @@ def codex_root_line(here: Path, env) -> str | None:
         wrong.append("no `CLAUDE_PLUGIN_ROOT`")
     elif not right:
         wrong.append(f"`CLAUDE_PLUGIN_ROOT` naming {root[:200]}, another folder -- after an "
-                     "update, the copy of the version before, whose scripts would run --")
+                     "update, the copy of the version before, whose scripts would run, or, "
+                     "where `codex plugin add` took its folder away, no script --")
     if declared != "codex":
         wrong.append(f"no `{h.DECLARATION} = \"codex\"`")
     if not wrong:
@@ -982,10 +1119,14 @@ def harness_lines(here: Path, profile, env, left: tuple[list[str], str]) -> list
     lines.append(left[1])
     if profile.nome == "codex":
         lines.append(f"{PLUGIN}: in Codex the framework's hooks -- this start, its write guard, "
-                     "its witness -- run only once the person trusts them with `/hooks`, and "
-                     "Codex 0.179.0 asks it again after every update of the plugin: until then "
-                     "they do not run, a session starts without this line, and the framework's "
-                     "commands that write refuse, saying `/hooks`.")
+                     "its witness -- run only once the person trusts them, and Codex 0.179.0 "
+                     "asks it again after every update of the plugin: until then they do not "
+                     "run, a session starts without this line, and the framework's commands that "
+                     "write refuse. After an update the person closes the session, opens a new "
+                     "one and chooses «Review hooks» at its start, «Trust all and continue» only "
+                     "where every hook listed is the framework's (Source `Plugin - "
+                     "framework-data-ai@…`) or one they have looked at: `/hooks` in a session "
+                     "already open does not trust them again.")
     return lines
 
 
