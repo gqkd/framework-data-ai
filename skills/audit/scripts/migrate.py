@@ -94,6 +94,9 @@ ADOPT_CLEARS = ("FW001", "FW002", "FW003", "FW004", "FW005")
 # Each is a real entry to close or correct, one finding per entry, and cheap where the repair is
 # whole; where it was partial, closing it wants a reading against the code -- what is left -- that
 # an adoption must not wait for.
+# `AG004`, from 4.23.0, an `AGENTS.override.md` that Codex and pi read in the place of a folder's
+# `AGENTS.md`, is not here: one file to bring into `AGENTS.md` or remove, the project's own text,
+# NEW as `AG002` and `AG003`.
 OVER_CAP = ("AG001", "REG019", "REG020", "TBL001", "REG022", "REG023")
 
 # `AN003` names the finding it is about in square brackets at the head of its message.

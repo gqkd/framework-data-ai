@@ -2412,6 +2412,22 @@ checks:
       instruction file in a folder above the repository. A warning and not a stop: the documents are no less
       true, and a stop would halt every validation over a file of a tool. `migrate.py` files it
       under NEW, as `AG002`. Below 4.22.0 pinned, nothing is said.
+  AG004:
+    level: warn
+    title: an AGENTS.override.md, which Codex and pi read in the place of AGENTS.md and Claude Code never reads
+    prevents: >
+      The sessions of two harnesses on one project running under two sets of rules, with nothing
+      to say so. Codex and pi read `AGENTS.override.md`, in any folder that has one, in the
+      place of that folder's `AGENTS.md`; Claude Code does not read it at all. From 4.23.0
+      pinned, or no version that reads, said on each `AGENTS.override.md` of the repository, at
+      any depth, but one git ignores: a person's file would make the finding one machine's, as
+      `CLAUDE.local.md` would for `AG003`. The repair is to bring what it says into the root's
+      `AGENTS.md`, or a file of `regole/` it names, and remove it, or to remove it where it holds
+      nothing of its own. From the same pin the
+      file is out of the scan of typed documents, as `CLAUDE.md` is, so that it is no `FM001` on
+      top of the warning; the strict profiles guard it as they guard `AGENTS.md`. A warning and
+      not a stop, as `AG003`. `migrate.py` files it under NEW, as `AG002` and `AG003`. Below
+      4.23.0 pinned, nothing is said.
 
   # ── TABLES ─────────────────────────────────────────────────────────────────
   TBL001:

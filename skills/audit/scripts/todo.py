@@ -816,7 +816,8 @@ def forecast_why(root: Path, r: dict, name: str, side, codes=None, arts_at=None)
     hotfix's parking branch, whose code comes in merged already. `arts_at`, the artifacts of a
     commit (`r["arts_at"]` where not given). By the table the main line pins (`r["config_area"]`,
     `v.CONFIG_AREA_SINCE`): what is under `.framework/` and `.github/` the configuration from it, but
-    `work.yaml` and the root's annotations, everything below and where the to-do did not read it."""
+    `work.yaml` and the root's annotations, everything below and where the to-do did not read it;
+    the later tables as `v.area_table` says them."""
     t = (r.get("open") or {}).get(name) or {"ref": f"refs/remotes/{r.get('remote', 'origin')}/{name}"}
     config = int(r.get("config_area") or 0)
     head = t["ref"]

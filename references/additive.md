@@ -881,13 +881,17 @@ An act held by product is held on its areas: what it writes, each path a value. 
 what is under `products/<p>/`, by the folder, and under `_meta/corpus/<p>/`, but the product's
 `product.index.yaml`, a view; `piattaforma`, what is under `platform/`; `radice`, every other file
 of the root -- `OPEN.md` only where it changes outside the region the generator writes, `AGENTS.md`
-outside the framework's sections --; `codice:<id>`, a code repository whose merge request a join
+outside the framework's sections --, and from 4.23.0 pinned on the main line, or no version that
+reads, an `AGENTS.override.md` wherever it is, with its folder's area; `codice:<id>`, a code
+repository whose merge request a join
 merges; `configurazione`, from 4.20.0 pinned on the main line, or no version that reads, what is
 under `.framework/` and `.github/` but `.framework/work.yaml`, the root's annotations,
 `.framework/expected-findings.yaml`, and the root's `.framework/contribution-policy.json`; `tutto`,
 `framework.yaml`, those three files, below 4.20.0
 pinned the rest of `.framework/` and `.github/`, the framework's sections of
-`AGENTS.md`, a `.claude` folder or a `.mcp.json` at any depth, a merge request of a repository
+`AGENTS.md`, a `.claude` folder or a `.mcp.json` at any depth -- from 4.23.0 pinned, or no
+version that reads, a `.codex`, `.agents` or `.pi` folder too, whose hooks, rules and extensions run in Codex and pi --, a merge
+request of a repository
 nobody declares and whatever does not read. A decision and an initiative count also for the products
 their `products:` binds -- `[all]`, `scope: platform` or none named, every product and the platform;
 `[none]`, the root --; the generated views, `decisions/INDEX.md`, `TRACEABILITY.md` and the

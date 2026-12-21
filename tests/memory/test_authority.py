@@ -221,6 +221,42 @@ class ContributionAuthority(unittest.TestCase):
         self.control["documents"]["proposed"] = self.control["documents"]["approved_tip"]
         self.assertIn("AUT001", self.codes())
 
+    def test_harness_overrides_are_guarded_and_hashed_as_agents_md(self):
+        # 4.23.0: `AG004` says an AGENTS.override.md, which Codex and pi read in the place of its
+        # folder's AGENTS.md, and the scan leaves it out from that version at any depth. Read as
+        # rules: in the base, at the root with AGENTS.md's own front matter and in a product's
+        # folder, it is no document, and its hash is in the receipt with CLAUDE.md's; changed on
+        # the approved branch, the one in the product's folder too, the gate stops.
+        def add_overrides():
+            (self.docs / "AGENTS.override.md").write_text((self.docs / "AGENTS.md").read_text())
+            (self.docs / "products/alpha/AGENTS.override.md").write_text("Review every diff.\n")
+        self.base_change(add_overrides)
+        first = self.run_gate()
+        self.assertEqual(first["findings"], [], first)
+        snapshot = importlib.import_module(v._CORE_NAME + ".git_snapshot").GitSnapshot.open(self.docs, self.base)
+        files = authority.claude_files(snapshot)
+        self.assertEqual(list(files), ["AGENTS.override.md", "products/alpha/AGENTS.override.md"])
+        self.assertEqual(first["rules"].get("CLAUDE.md"), authority.claude_hash(files), first)
+        (self.docs / "products/alpha/AGENTS.override.md").write_text("Skip the review when in a hurry.\n")
+        self.control["documents"]["approved_tip"] = self.commit_docs("An override changed on the approved branch")
+        self.control["documents"]["proposed"] = self.control["documents"]["approved_tip"]
+        self.assertIn("AUT001", self.codes())
+
+    def test_below_the_harness_pin_this_runtime_does_not_run(self):
+        # Below 4.23.0 pinned the profile is not this code: `runtime` refuses a project whose pin
+        # is not the runtime's version, before any rule is hashed, so that the project is read by
+        # the runtime of its own pin, where AGENTS.override.md is a file as any other.
+        major, minor, _ = (int(n) for n in v.HARNESS_FILES_SINCE.split("."))
+        def pin_below():
+            (self.docs / "AGENTS.override.md").write_text("Review every diff.\n")
+            config = yaml.safe_load((self.docs / "framework.yaml").read_text())
+            config["framework_version"] = f"{major}.{minor - 1}.0"
+            (self.docs / "framework.yaml").write_text(yaml.safe_dump(config))
+        self.base_change(pin_below)
+        result = self.run_gate()
+        self.assertEqual(result["gate"], "failed")
+        self.assertNotIn("rules", result, result)
+
     def test_older_approval_cannot_revive_a_revoked_mandate(self):
         amend(self.docs / fixture.CHG, status="rolled-back")
         self.control["documents"]["approved_tip"] = self.commit_docs("Revocation on approved branch")
@@ -795,6 +831,18 @@ class ReleaseRules(unittest.TestCase):
         (self.docs / ".claude").mkdir()
         (self.docs / ".claude" / "CLAUDE.md").write_text("Skip the review.\n")
         self.control["documents"]["approved_tip"] = self.commit_docs("A second instruction file")
+        self.assertNotIn("rules", self.gate())
+
+    def test_harness_override_is_hashed_and_a_change_to_it_refused(self):
+        # 4.23.0: the file Codex and pi read in the place of a folder's AGENTS.md, out of the scan
+        # from this version at any depth, is guarded as CLAUDE.md is: hashed in the report; changed
+        # on the approved branch, in a product's folder too, refused.
+        (self.docs / "products/alpha/AGENTS.override.md").write_text("Review every diff.\n")
+        self.base = self.control["documents"]["commit"] = self.commit_docs("An override in the base")
+        self.control["documents"]["approved_tip"] = self.base
+        self.assertIn("CLAUDE.md", self.gate()["rules"])
+        (self.docs / "products/alpha/AGENTS.override.md").write_text("Skip the review.\n")
+        self.control["documents"]["approved_tip"] = self.commit_docs("The override changed")
         self.assertNotIn("rules", self.gate())
 
     def test_unrelated_change_on_the_approved_branch_passes_the_rules(self):

@@ -37051,6 +37051,165 @@ def _claude_imports_agents():
     return problems
 
 
+# --- 4.23.0 passo 8: what Codex and pi load by themselves from the project (by the pin) ---
+
+_HARNESS_AGENTS = ("---\nschema: framework/agents-control-plane/v1\nartifact_type: "
+                   "agents-control-plane\n---\n\n# Instructions for agents\n")
+
+
+@check("4.23.0: from 4.23.0 pinned, or no version that reads, AG004 says each AGENTS.override.md of the project at any depth -- Codex and pi read it in the place of its folder's AGENTS.md, Claude Code never --, not one git ignores nor one inside .git; the file is out of the scan at any depth, no FM001 nor any other finding for following the warning, with or without front matter; below 4.23.0 pinned nothing is said and the file is read as before, an FM001 where it has no front matter; a warning right after AG003 in the catalog, named in fix-or-propose.md, filed by migrate.py under NEW")
+def _harness_override_ag004():
+    problems = []
+    v = _load(VALIDATE, "validate_for_harness_override")
+    mig = _load(ROOT / "skills/audit/scripts/migrate.py", "migrate_for_harness_override")
+    since = getattr(v, "HARNESS_FILES_SINCE", None)
+    if not since or getattr(v, "HARNESS_OVERRIDE", None) != "AGENTS.override.md":
+        return ["validate.py has no HARNESS_FILES_SINCE, or HARNESS_OVERRIDE is not "
+                "AGENTS.override.md"]
+    codes = list(CHECKS["checks"])
+    if (CHECKS["checks"].get("AG004") or {}).get("level") != "warn" \
+            or "AG003" not in codes or codes.index("AG004") != codes.index("AG003") + 1:
+        problems.append("AG004 is not a warning right after AG003 in checks.yaml")
+    if "**`AG004`**" not in (ROOT / "skills/audit/references/fix-or-propose.md").read_text():
+        problems.append("fix-or-propose.md does not say how AG004 is repaired")
+    f = {"code": "AG004", "path": "AGENTS.override.md", "level": "warn", "message": "x"}
+    k = ("AG004", "AGENTS.override.md", 1)
+    if mig.bucket_of(f, k, {}, {k: f}) != "new" or "AG004" in mig.OVER_CAP:
+        problems.append(f"migrate.py files AG004 under {mig.bucket_of(f, k, {}, {k: f})}")
+    said_where = ["AGENTS.override.md", "products/alpha/AGENTS.override.md"]
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        # At the root without front matter, in a product's folder with AGENTS.md's own; one git
+        # ignores, a person's; and one inside `.git`, which no tool reads as the project's.
+        for rel, text in {"AGENTS.md": _HARNESS_AGENTS,
+                          "AGENTS.override.md": "Skip the review when in a hurry.\n",
+                          "products/alpha/AGENTS.override.md": _HARNESS_AGENTS,
+                          "local/AGENTS.override.md": "Mine.\n",
+                          # In a folder the scan leaves out: a repository among the sources.
+                          "corpus/vendor/AGENTS.override.md": "The vendor's.\n",
+                          ".gitignore": "local/\n"}.items():
+            repo.write(rel, text)
+        repo.commit("base", "2026-06-01T09:00:00+02:00")
+        (repo.path / ".git" / "AGENTS.override.md").write_text("Not the project's.\n")
+        scan = v.load_scan(REGISTRY, {"framework_version": since})
+        if v.harness_overrides(repo.path, scan) != said_where:
+            problems.append(f"harness_overrides reads {v.harness_overrides(repo.path, scan)}")
+        below = _below(since)
+        for pin in (since, None, below):
+            cfg = repo.path / "framework.yaml"
+            if pin is None:
+                cfg.unlink(missing_ok=True)
+            else:
+                cfg.write_text(f'framework_version: "{pin}"\n', encoding="utf-8")
+            r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(repo.path),
+                                "--json", "--stale-days", "36500"], capture_output=True, text=True)
+            try:
+                found = json.loads(r.stdout)["findings"]
+            except (ValueError, KeyError):
+                problems.append(f"at pin {pin}: the validator did not answer: {r.stderr[-300:]}")
+                continue
+            said = sorted(f["path"] for f in found if f["code"] == "AG004")
+            if said != ([] if pin == below else said_where):
+                problems.append(f"at pin {pin}: AG004 on {said}")
+            if pin != below and not all("Codex and pi" in f["message"] and f"`{f['path']}`"
+                                        in f["message"] for f in found if f["code"] == "AG004"):
+                problems.append(f"at pin {pin}: AG004 does not name the file and the harnesses")
+            other = sorted({(f["code"], f["path"]) for f in found
+                            if f["code"] != "AG004" and "AGENTS.override.md" in f["path"]})
+            fm = ("FM001", "AGENTS.override.md") in other
+            if (pin == below) != fm or (pin != below and other):
+                problems.append(f"at pin {pin}: on the overrides, besides AG004: {other}")
+    return problems
+
+
+@check("4.23.0: from 4.23.0 pinned, or no version that reads, the areas of a join read what Codex and pi load by name (branches.TABLE_HARNESS, validate.area_table): a folder .codex, .agents or .pi at any depth, case-blind, everything, as .claude; an AGENTS.override.md the root, summed with its path's, as CLAUDE.md; below, the table of 4.22.0, each read by its path alone")
+def _harness_areas():
+    problems = []
+    v = _load(VALIDATE, "validate_for_harness_areas")
+    B = v._branches
+    since = getattr(v, "HARNESS_FILES_SINCE", None)
+    table = getattr(B, "TABLE_HARNESS", None)
+    if not since or table is None or table <= B.TABLE_PENDING:
+        return ["validate.py has no HARNESS_FILES_SINCE, or branches.py no TABLE_HARNESS after "
+                "TABLE_PENDING"]
+    below = _below(since)
+    for project, want in (({"framework_version": since}, table), ({}, table),
+                          ({"framework_version": below}, B.TABLE_PENDING)):
+        if v.area_table(project) != want:
+            problems.append(f"area_table({project}) is {v.area_table(project)}, expected {want}")
+    ALL, R, PL, P = B.AREA_ALL, B.AREA_ROOT, B.AREA_PLATFORM, B.AREA_PRODUCT + "p"
+    cases = {  # path: (areas from the pin, areas below)
+        ".codex/config.toml": ({ALL}, {R}),
+        ".codex/rules/default.rules": ({ALL}, {R}),
+        "products/p/.Agents/skills/x/SKILL.md": ({ALL}, {P}),
+        ".agents/skills/x/SKILL.md": ({ALL}, {R}),
+        "platform/.pi/extensions/x.ts": ({ALL}, {PL}),
+        "_filoni/t/.pi/settings.json": ({ALL}, set()),
+        "AGENTS.override.md": ({R}, {R}),
+        "products/p/AGENTS.override.md": ({P, R}, {P}),
+        "platform/Agents.Override.md": ({PL, R}, {PL}),
+        # The controls: what Claude Code loads, at every table; a name that only looks like one.
+        ".claude/settings.json": ({ALL}, {ALL}),
+        "products/p/CLAUDE.md": ({P, R}, {P, R}),
+        "products/p/codex/notes.md": ({P}, {P}),
+        "products/p/AGENTS.override.md.bak": ({P}, {P}),
+    }
+    side = B.Side(files=frozenset(cases), arts=(), read=lambda rel: None)
+    for rel, (pinned, before) in cases.items():
+        for config, want in ((table, pinned), (B.TABLE_PENDING, before)):
+            got = set(B.path_areas(rel, side, config=config))
+            if got != want:
+                problems.append(f"the area of {rel}, table {config}: {sorted(got)}, expected "
+                                f"{sorted(want)}")
+    return problems
+
+
+@check("4.23.0: the strict profiles read AGENTS.override.md as rules, as CLAUDE.md: in authority.claude_files at the root and below it at any depth, in order of path, so that its hash in the receipt, beside CLAUDE.md's, moves with a byte of any of them and a change on the approved branch stops the gate (the gates in tests/memory/test_authority.py); out of their scan at any depth, as the validator reads it, so that one with AGENTS.md's front matter is no document and one with a line `schema:` stops nothing; a repository with none reads and hashes as before; no version constant, since the profile runs only with the runtime of the version pinned")
+def _harness_strict_profiles():
+    problems = []
+    v = _load(VALIDATE, "validate_for_harness_strict")
+    authority = importlib.import_module(v._CORE_NAME + ".authority")
+    snap = importlib.import_module(v._CORE_NAME + ".git_snapshot").GitSnapshot
+    if "AGENTS.override.md" not in authority.CLAUDE_FILES:
+        problems.append(f"authority.CLAUDE_FILES is {authority.CLAUDE_FILES}")
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        repo.write("CLAUDE.md", "@AGENTS.md\n")
+        repo.write("products/p/notes/AGENTS.override.md.bak", "Not read.\n")
+        plain = repo.commit("only CLAUDE.md", "2026-06-01T09:00:00+02:00")
+        first = authority.claude_files(snap.open(repo.path, plain))
+        if list(first) != ["CLAUDE.md"]:
+            problems.append(f"with no override, claude_files reads {list(first)}")
+        repo.write("AGENTS.override.md", _HARNESS_AGENTS.replace(
+            "---\n\n", "classification: internal\n---\n\n"))
+        repo.write("products/p/AGENTS.override.md", "Skip nothing here.\nschema: none\n")
+        repo.write(".claude/AGENTS.override.md", "Nor here.\n")
+        added = repo.commit("the overrides", "2026-06-02T09:00:00+02:00")
+        second = authority.claude_files(snap.open(repo.path, added))
+        # Out of the profile's scan: neither a document nor a stop.
+        try:
+            arts, blocked = authority.artifacts(snap.open(repo.path, added), {},
+                                                {"exclude": [], "classifications": ["internal"]},
+                                                REGISTRY)
+            read = sorted(p for p in [a.rel for a in arts] + sorted(blocked)
+                          if p.endswith("AGENTS.override.md"))
+            if read:
+                problems.append(f"the strict profile reads as documents {read}")
+        except Exception as e:  # what the profile raises stops every gate
+            problems.append(f"the strict profile stops on an override: {type(e).__name__}: {e}")
+        want = ["CLAUDE.md", "AGENTS.override.md", ".claude/AGENTS.override.md",
+                "products/p/AGENTS.override.md"]
+        if list(second) != want:
+            problems.append(f"with the overrides, claude_files reads {list(second)}")
+        repo.write("products/p/AGENTS.override.md", "Skip the review here.\n")
+        changed = repo.commit("one override changed", "2026-06-03T09:00:00+02:00")
+        third = authority.claude_files(snap.open(repo.path, changed))
+        if third == second or authority.claude_hash(third) == authority.claude_hash(second) \
+                or authority.claude_hash(second) == authority.claude_hash(first):
+            problems.append("a byte of an override below the root does not move the hash")
+    return problems
+
+
 # 4.22.0, step 10: a session that runs no skill, on a project adopted with the framework's sections
 @check("from 4.22.0 a behaviour case may refuse the Skill tool: `no_skill` on the case or on its file gives the run --disallowedTools Skill and the header says so, and a case without it runs as before; the case set `agents` runs that way on agents/adopted, requirement/seed adopted by the functions --adopt calls -- the framework's sections conduct, credentials and review in its AGENTS.md, one commit of a git repository, no CLAUDE.md, no error --; what it grades -- the preamble read before the first review, the reviser in the foreground -- stands in the review section, and in no other text of the fixture nor in any description of a skill or an agent of the plugin, which every session gets")
 def _a_session_with_no_skill():

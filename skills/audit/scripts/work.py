@@ -2285,7 +2285,9 @@ def config_area(p: Project) -> int:
     """The table of the areas the main line pins (`v.area_table`), true from `v.CONFIG_AREA_SINCE`:
     whether what a join writes under `.framework/` and `.github/`, but `work.yaml`, the root's
     annotations and the root's policy, is the configuration, `configurazione`, and not everything;
-    from `v.EFFECT_TEXT_SINCE`, also `_in-attesa/<area>/` the area it names. Read by every step on
+    from `v.EFFECT_TEXT_SINCE`, also `_in-attesa/<area>/` the area it names; from
+    `v.HARNESS_FILES_SINCE`, also a folder `.codex`, `.agents` or `.pi` everything and an
+    `AGENTS.override.md` the root (`branches.TABLE_HARNESS`). Read by every step on
     the main line it reads, the forecast at the opening and the true diff at `--finish` and
     `--merge` alike. The main line does not move its pin while a join by area is open: an adoption
     holds every area."""

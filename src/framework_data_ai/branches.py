@@ -1095,8 +1095,10 @@ AREA_CODE = "codice:"             # followed by the repository's id, `repository
 # The table a reader of the areas reads, by the pin it is said, passed as `config`: 0 (or False)
 # the table of 4.16.0; 1 (or True), from 4.20.0 pinned, the configuration an area of its own; 2,
 # from 4.22.0 pinned (`validate.EFFECT_TEXT_SINCE`, `validate.area_table`), the effects a join left
-# waiting in `_in-attesa/<area>/` the area their folder names (`pending_folder`), not the root's.
-TABLE_CONFIG, TABLE_PENDING = 1, 2
+# waiting in `_in-attesa/<area>/` the area their folder names (`pending_folder`), not the root's; 3,
+# from 4.23.0 pinned (`validate.HARNESS_FILES_SINCE`), what Codex and pi load by name the areas
+# `.claude` and `CLAUDE.md` have (`HARNESS_FOLDERS`, `HARNESS_TEXTS`).
+TABLE_CONFIG, TABLE_PENDING, TABLE_HARNESS = 1, 2, 3
 
 # The value of `products:` that says every product, including those that do not exist yet; and
 # the one that says none, an entry whose subject is the repository itself. Defined here and
@@ -1127,6 +1129,14 @@ BOUND_TYPES = frozenset({"decision-record", "problem-statement", "hypothesis", "
 CLAUDE_FOLDER = ".claude"
 CLAUDE_CONFIG = ".mcp.json"
 CLAUDE_TEXTS = ("claude.md", "claude.local.md")
+# What Codex and pi load by name from a checkout, from 4.23.0 pinned (`TABLE_HARNESS`): a folder
+# `.codex`, `.agents` or `.pi`, at any depth, runs commands -- a hook, a rule that lets a command
+# out, an extension, a skill -- in the sessions of every product, and gives everything, as
+# `.claude` does; an `AGENTS.override.md`, read in the place of its folder's `AGENTS.md`, the
+# root, summed with its path's, as `CLAUDE.md`. Compared case-blind, as those are. Below, each is
+# read by its path alone, as before.
+HARNESS_FOLDERS = frozenset({".codex", ".agents", ".pi"})
+HARNESS_TEXTS = ("agents.override.md",)
 # A merge request on GitHub, the one forge `join` calls: its link names the host, the repository
 # and the number. Taken by `work.py`.
 GITHUB_PR = re.compile(r"https://([^/\s]+)/([^/\s]+)/([^/\s]+)/pull/(\d+)/?")
@@ -1464,15 +1474,18 @@ def _one(rel: str, side: Side, both: _Both, blocks: bool = True,
          config: bool = False) -> set[str]:
     """The areas of a path, relative to the documentation's folder, on one tree: what holds on
     any path, then the table of §2 (`_by_path`), summed. A folder `.claude` or a `.mcp.json` at
-    any depth everything; a `CLAUDE.md` or `CLAUDE.local.md` the root; a decision or a document
-    of an initiative, by its type, the areas of its fields (`_bound`). `config`, the table from
-    4.20.0 pinned (`AREA_CONFIG`)."""
+    any depth everything; a `CLAUDE.md` or `CLAUDE.local.md` the root; from `TABLE_HARNESS` a
+    folder `.codex`, `.agents` or `.pi` at any depth everything, an `AGENTS.override.md` the root;
+    a decision or a document of an initiative, by its type, the areas of its fields (`_bound`).
+    `config`, the table by the pin (`TABLE_CONFIG` and after)."""
     folded = [s.casefold() for s in rel.split("/")]
-    if CLAUDE_FOLDER in folded or folded[-1] == CLAUDE_CONFIG:
+    harness = int(config) >= TABLE_HARNESS
+    if CLAUDE_FOLDER in folded or folded[-1] == CLAUDE_CONFIG \
+            or (harness and not HARNESS_FOLDERS.isdisjoint(folded)):
         return {AREA_ALL}
     art = side.art(rel)
     out = _bound(art, both) if art is not None and art.type in BOUND_TYPES else set()
-    if folded[-1] in CLAUDE_TEXTS:
+    if folded[-1] in CLAUDE_TEXTS or (harness and folded[-1] in HARNESS_TEXTS):
         out.add(AREA_ROOT)
     return out | _by_path(rel, side, both, blocks, config)
 

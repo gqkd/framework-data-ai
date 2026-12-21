@@ -454,6 +454,23 @@ RULES_FOLDER_SINCE = "4.20.0"
 CLAUDE_IMPORT_SINCE = "4.22.0"
 CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
 CLAUDE_IMPORT_HOPS = 4
+# FROM 4.23.0 WHAT CODEX AND PI LOAD BY THEMSELVES FROM THE PROJECT IS READ AS RULES
+# (`HARNESS_FILES_SINCE`, `AG004`). Codex and pi read `AGENTS.override.md`, in any folder that has
+# one, in the place of that folder's `AGENTS.md`; Claude Code never reads it. One project would then
+# hold two sets of rules, each harness's sessions running under one, and nothing would say so. Where
+# the project pins this version or a later one, or no version that reads: `AG004`, a warning on each
+# `AGENTS.override.md` of the repository, at any depth, but one git ignores -- a person's file,
+# which would make the finding one machine's, as `CLAUDE.local.md` is left out of `AG003`
+# (`check_harness_overrides`); the file out of the scan of typed documents at any depth, as
+# `CLAUDE.md` is at the root (`load_scan`); and the areas of a join (`area_table`,
+# `branches.TABLE_HARNESS`): `.codex/`, `.agents/` and `.pi/` at any depth everything, as `.claude`
+# is, since they run commands -- hooks, rules, extensions -- in the sessions of every product, and
+# `AGENTS.override.md` the root, as `CLAUDE.md` is. The name as Codex and pi look it up, as `AG003`
+# reads `CLAUDE.md`. The strict profiles guard it as they guard `AGENTS.md`
+# (`authority.claude_files`), with the runtime of the version pinned, as they always run. Below,
+# nothing is said, the file is read as any other and the table is the one of 4.22.0.
+HARNESS_FILES_SINCE = "4.23.0"
+HARNESS_OVERRIDE = "AGENTS.override.md"
 # FROM 4.22.0 AN OPEN REGISTER IS KEPT SHORT, AND WHAT MAKES IT GROW IS SAID
 # (`SHORT_REGISTERS_SINCE`).
 # The register is the file a session reads before deciding anything, and it grew in two places
@@ -534,10 +551,13 @@ EFFECT_TEXT_SINCE = "4.22.0"
 
 
 def area_table(project: dict) -> int:
-    """The table of the areas a project's pin reads (`branches.TABLE_CONFIG`, `TABLE_PENDING`),
-    passed to its readers as `config`: from `EFFECT_TEXT_SINCE` the folders of `_in-attesa/` the
-    areas they name, from `CONFIG_AREA_SINCE` the configuration an area of its own, below the
-    table of 4.16.0."""
+    """The table of the areas a project's pin reads (`branches.TABLE_CONFIG`, `TABLE_PENDING`,
+    `TABLE_HARNESS`), passed to its readers as `config`: from `HARNESS_FILES_SINCE` the folders
+    Codex and pi load everything and their `AGENTS.override.md` the root, from
+    `EFFECT_TEXT_SINCE` the folders of `_in-attesa/` the areas they name, from
+    `CONFIG_AREA_SINCE` the configuration an area of its own, below the table of 4.16.0."""
+    if rules_hold(project, HARNESS_FILES_SINCE):
+        return _branches.TABLE_HARNESS
     if rules_hold(project, EFFECT_TEXT_SINCE):
         return _branches.TABLE_PENDING
     return _branches.TABLE_CONFIG if rules_hold(project, CONFIG_AREA_SINCE) else 0
@@ -1402,7 +1422,8 @@ def load_scan(registry: dict, project: dict) -> dict:
     """The scan of `artifacts.load_scan`, and from `RULES_FOLDER_SINCE` pinned, or no version that
     reads, `regole/` at the root out of it (`skip_root`): the rules a project moved out of
     `AGENTS.md`, plain text; from `CLAUDE_IMPORT_SINCE`, `CLAUDE.md` at the root too; from
-    `EFFECT_TEXT_SINCE`, `_in-attesa/` too, the effects a join left waiting. Every script of the
+    `EFFECT_TEXT_SINCE`, `_in-attesa/` too, the effects a join left waiting; from
+    `HARNESS_FILES_SINCE`, `AGENTS.override.md` at any depth. Every script of the
     framework reads the scan through here -- the to-do, `work.py`, the exchange, the digest,
     `migrate.py` --, so that they read one tree."""
     scan = _artifacts.load_scan(registry, project)
@@ -1417,6 +1438,11 @@ def load_scan(registry: dict, project: dict) -> dict:
     # From `EFFECT_TEXT_SINCE` the effects a join left waiting, plain text as `_filoni/` is.
     if rules_hold(project, EFFECT_TEXT_SINCE):
         scan["skip_root"] = frozenset({*scan.get("skip_root", ()), _effects.PENDING})
+    # From `HARNESS_FILES_SINCE` the file Codex and pi read in the place of a folder's `AGENTS.md`,
+    # at any depth (`skip_files` is a name wherever it is): `AG004` asks to remove it, and read as
+    # a document it would be an `FM001`, an error, on top of the warning.
+    if rules_hold(project, HARNESS_FILES_SINCE):
+        scan["skip_files"] = {*scan["skip_files"], HARNESS_OVERRIDE}
     return scan
 
 
@@ -5999,6 +6025,39 @@ def check_claude_import(root: Path, report: Report, project: dict) -> None:
                    "`@../AGENTS.md` from `.claude/` --, or remove it if it holds nothing of its own.")
 
 
+def harness_overrides(root: Path, scan: dict | None = None) -> list[str]:
+    """Every `HARNESS_OVERRIDE` under `root`, relative to it, in order: at any depth, never inside
+    a `.git` folder, and not one git ignores -- asked of git only where there is one to ask, so
+    that a project with none pays no process. Given the scan (`load_scan`), not in a folder it
+    leaves out either: the corpus holds the sources of a product, a repository among them, whose
+    override is that repository's, and the tree the framework reads is one."""
+    found = []
+    for folder, dirs, files in os.walk(root):
+        here = Path(folder).relative_to(root).parts
+        dirs[:] = sorted(d for d in dirs if d != ".git" and not (
+            scan is not None
+            and ((scan["skip_hidden"] and d.startswith("."))
+                 or _artifacts.skipped_dir((*here, d), scan["skip_dirs"]))))
+        if HARNESS_OVERRIDE in files:
+            found.append((Path(folder) / HARNESS_OVERRIDE).relative_to(root).as_posix())
+    ignored = _artifacts.git_ignored(root, found) if found else set()
+    return sorted(p for p in found if p not in ignored)
+
+
+def check_harness_overrides(root: Path, report: Report, project: dict, scan: dict) -> None:
+    """`AG004`: each `AGENTS.override.md` of the project, from `HARNESS_FILES_SINCE` pinned. Codex
+    and pi read it in the place of its folder's `AGENTS.md`, and Claude Code does not read it."""
+    if not rules_hold(project, HARNESS_FILES_SINCE):
+        return
+    for rel in harness_overrides(root, scan):
+        report.add("AG004", rel,
+                   f"`{rel}`: Codex and pi read it in the place of the `AGENTS.md` of its folder, "
+                   "and Claude Code never reads it: the sessions of one harness run under rules "
+                   "the other's do not have, and nothing says so. Bring what it says into "
+                   "the root's `AGENTS.md`, or a file of `regole/` it names, and remove it, or "
+                   "remove it if it holds nothing of its own.")
+
+
 def check_framework_pin(project: dict, report: Report) -> None:
     """A repository that pins a commit, against the commit it is being checked by.
 
@@ -8213,6 +8272,7 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
             check_agents_cap(root, report, project)
             check_agents_pointers(root, report, project, registry, exchange_declared[1])
             check_claude_import(root, report, project)
+            check_harness_overrides(root, report, project, load_scan(registry, project))
             check_open_register(arts, report, project)
             check_short_registers(arts, repo, report, project, datetime.now().astimezone(),
                                   on_branch)

@@ -81,8 +81,14 @@ def artifact(tree, path):
 
 
 def artifacts(tree, project, policy, registry, *, include_generated=False):
-    # `regole/` at the root is plain text, not a document (4.20.0), as the validator reads it.
-    scan = {**load_scan(registry, project), "skip_root": frozenset({RULES_FOLDER})}
+    # `regole/` at the root is plain text, not a document (4.20.0), as the validator reads it; and
+    # from 4.23.0 `AGENTS.override.md` at any depth, as the validator reads it from that pin: read
+    # here as a document, one carrying `AGENTS.md`'s front matter was one more control plane, and
+    # one with a line `schema:` stopped every gate. It is guarded as rules (`claude_files`), and a
+    # change to it is judged against the mandate's paths as any changed path is.
+    base = load_scan(registry, project)
+    scan = {**base, "skip_root": frozenset({RULES_FOLDER}),
+            "skip_files": {*base["skip_files"], HARNESS_OVERRIDE}}
     result, blocked, size = [], set(), 0
     for path in sorted(tree.entries):
         if not document_selected(Path(path), scan):
@@ -226,14 +232,23 @@ def project_rules(snapshot):
 # `AGENTS.md` only through them (`AG003`), so they are rules as `AGENTS.md` is. Out of the scan,
 # as `CLAUDE.md` at the root is from 4.22.0 and `.claude/` always was, they would be out of every
 # guard: a change to one on the approved branch stops a gate, and the receipt hashes them.
-CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md")
+# From 4.23.0 the file Codex and pi read in the place of a folder's `AGENTS.md` too (`AG004`), out
+# of the scan from that version at any depth: at the root here, and in any other folder by its name
+# (`HARNESS_OVERRIDE`), since those two read it in any folder that has one. No version constant, as
+# nowhere in this profile: it runs only with the runtime of the version pinned (`runtime`), so that
+# a project below 4.23.0 is read by the code of its own pin. A repository with none hashes as
+# before.
+HARNESS_OVERRIDE = "AGENTS.override.md"
+CLAUDE_FILES = ("CLAUDE.md", ".claude/CLAUDE.md", HARNESS_OVERRIDE)
 
 
 def claude_files(snapshot):
-    """Path to (mode, bytes) of each of `CLAUDE_FILES` the snapshot has, in order: a link -- to
-    `AGENTS.md`, say -- is its target's path, read as git stores it, and counts as a file does."""
+    """Path to (mode, bytes) of each of `CLAUDE_FILES` the snapshot has, in order, then of each
+    `HARNESS_OVERRIDE` below the root, in order of path: a link -- to `AGENTS.md`, say -- is its
+    target's path, read as git stores it, and counts as a file does."""
     found = {}
-    for path in CLAUDE_FILES:
+    deeper = sorted(p for p in snapshot.entries if p.endswith("/" + HARNESS_OVERRIDE))
+    for path in (*CLAUDE_FILES, *deeper):
         entry = snapshot.entries.get(path)
         if entry:
             found[path] = (entry[0], git(snapshot.root, "cat-file", "blob", entry[2], limit=MAX_FILE))

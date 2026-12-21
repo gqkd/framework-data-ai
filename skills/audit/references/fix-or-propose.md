@@ -115,6 +115,10 @@ Propose a diff and wait for everything else. In particular:
   `AGENTS.md`, so Claude Code reads it in its place and no session loads the
   rules. Adding the line `@AGENTS.md` -- `@../AGENTS.md` from `.claude/` -- changes nothing the
   file says, and is a repair; removing a file that holds instructions of its own is the person's.
+- **`AG004`**, from 4.23.0 pinned: an `AGENTS.override.md`, which Codex and pi read in the place
+  of the `AGENTS.md` of its folder and Claude Code never reads. Whichever way it goes changes the
+  rules of some sessions: propose bringing what it says into the root's `AGENTS.md`, or a
+  file of `regole/` it names, and removing it, or removing it where it holds nothing of its own, and never move or remove it on your own.
 - **`FM004`**, a field still holding the template's placeholder. Almost always a scaffold
   that was never finished, and almost never something you can fill by reading: `owners`
   is the one field in the front matter that commits a person other than you, and the
