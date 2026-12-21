@@ -2828,6 +2828,9 @@ def _one_version():
     for rel, read in (
         (".claude-plugin/plugin.json", lambda d: d["version"]),
         (".claude-plugin/marketplace.json", lambda d: d["plugins"][0]["version"]),
+        # From 4.23.0 Codex's manifest is a fourth corner, which no `claude plugin validate`
+        # reads: Codex names its cache's folder after it.
+        (".codex-plugin/plugin.json", lambda d: d["version"]),
     ):
         declared = read(json.loads((ROOT / rel).read_text()))
         if declared != registry:
@@ -17515,6 +17518,105 @@ def _start_across_harnesses():
             rc, out = w.run(cut, given, {**w.base, **extra}, args)
             if last not in out or "The to-do is cut here" in out:
                 problems.append(f"{harness}: the to-do cut: {out[-300:]!r}")
+    return problems
+
+
+# THE ADAPTER OF CODEX (4.23.0): the three files Codex reads -- its manifest, the hooks the
+# manifest names and its marketplace --, in the shapes G-1 tried with Codex 0.150.1 and 0.179.0.
+_CODEX_HOOKS = {("PreToolUse", "apply_patch"): "guard.py", ("PreToolUse", "Bash"): "guard.py",
+                ("SessionStart", None): "session_start.py", ("Stop", None): "witness.py"}
+
+
+@check("4.23.0: the adapter of Codex -- .codex-plugin/plugin.json names the plugin, its description and its author as .claude-plugin/plugin.json does, the skills of skills/ and the hooks of hooks/codex.json, which exist; hooks/codex.json runs the guard on PreToolUse of apply_patch and of Bash, the start on SessionStart and the witness on Stop, and nothing else -- none of Claude Code's matchers --, each command python3 -I \"${PLUGIN_ROOT}/hooks/<script>\" --harness codex, a script that exists, no NAME=value form, which wants a shell, and a timeout; run as Codex runs them, ${PLUGIN_ROOT} expanded and no shell, the guard on a command of the model leaves the session's mark and lets it through, and on a patch beside the repositories stops it with 2, the declaration in the argument alone; Codex's marketplace, .agents/plugins/marketplace.json, names the plugin from the root as a local source, with policy.installation AVAILABLE, policy.authentication ON_INSTALL and a category")
+def _codex_adapter():
+    problems = []
+    claude = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    try:
+        manifest = json.loads((ROOT / ".codex-plugin" / "plugin.json").read_text(encoding="utf-8"))
+        hooks = json.loads((ROOT / "hooks" / "codex.json").read_text(encoding="utf-8"))
+        market = json.loads((ROOT / ".agents" / "plugins" / "marketplace.json")
+                            .read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        return [f"a file of Codex's adapter does not read: {e}"]
+    # The manifest: without it Codex 0.150.1 installs the plugin from `.claude-plugin/` and finds
+    # `hooks/hooks.json`, whose matchers are Claude Code's (G-1).
+    for key in ("name", "description", "author"):
+        if manifest.get(key) != claude.get(key):
+            problems.append(f".codex-plugin/plugin.json: {key} is {manifest.get(key)!r}, "
+                            f"Claude Code's {claude.get(key)!r}")
+    for key, want in (("skills", "./skills/"), ("hooks", "./hooks/codex.json")):
+        if manifest.get(key) != want or not (ROOT / want).exists():
+            problems.append(f".codex-plugin/plugin.json: {key} is {manifest.get(key)!r}, "
+                            f"expected {want!r}, which exists")
+    # The hooks: four entries, each the script as Codex runs it, the harness in the argument.
+    seen: dict = {}
+    for event, entries in (hooks.get("hooks") or {}).items():
+        for entry in entries or []:
+            for hook in entry.get("hooks") or []:
+                seen.setdefault((event, entry.get("matcher")), []).append(hook)
+    if set(seen) != set(_CODEX_HOOKS) or any(len(v) != 1 for v in seen.values()):
+        problems.append(f"hooks/codex.json runs {sorted(seen, key=str)}, expected one hook on "
+                        f"each of {sorted(_CODEX_HOOKS, key=str)}")
+    commands = {}
+    for key, script in _CODEX_HOOKS.items():
+        for hook in seen.get(key, []):
+            words = shlex.split(str(hook.get("command", "")))
+            want = ["python3", "-I", f"${{PLUGIN_ROOT}}/hooks/{script}", "--harness", "codex"]
+            if words != want or hook.get("type") != "command" \
+                    or not isinstance(hook.get("timeout"), int) or hook["timeout"] <= 0 \
+                    or not (ROOT / "hooks" / script).is_file():
+                problems.append(f"hooks/codex.json on {key}: {hook!r}, expected the command "
+                                f"{shlex.join(want)} with a timeout, of a script that exists")
+            commands[key] = words
+    if not market.get("name") or not isinstance(market.get("plugins"), list) \
+            or len(market["plugins"]) != 1:
+        problems.append(f".agents/plugins/marketplace.json: {market!r}, expected a name and "
+                        "one plugin")
+    else:
+        entry = market["plugins"][0]
+        policy = entry.get("policy") or {}
+        if entry.get("name") != claude.get("name") \
+                or entry.get("source") != {"source": "local", "path": "./"} \
+                or policy.get("installation") != "AVAILABLE" \
+                or policy.get("authentication") != "ON_INSTALL" \
+                or not isinstance(entry.get("category"), str) or not entry["category"].strip():
+            problems.append(f".agents/plugins/marketplace.json: {entry!r}, expected the plugin "
+                            "from ./ as a local source, policy AVAILABLE and ON_INSTALL, and a "
+                            "category")
+    # The two guards run as Codex runs them: `${PLUGIN_ROOT}` expanded before the launch (G-1),
+    # with no shell, and nothing in the environment that declares a harness.
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+
+        def run(key, payload) -> tuple[int, str]:
+            words = commands.get(key) or ["python3", "-I", f"{ROOT}/hooks/guard.py"]
+            argv = [sys.executable if x == "python3" else x.replace("${PLUGIN_ROOT}", str(ROOT))
+                    for x in words]
+            try:
+                r = subprocess.run(argv, input=json.dumps(payload), capture_output=True,
+                                   text=True, env={**w.base, "PLUGIN_ROOT": str(ROOT),
+                                                   "CLAUDE_PLUGIN_ROOT": str(ROOT)}, timeout=60)
+            except (OSError, subprocess.SubprocessError) as e:
+                return -1, f"{type(e).__name__}: {e}"
+            return r.returncode, " ".join(r.stderr.split())
+
+        state = {"XDG_STATE_HOME": str(w.state)}
+        command = {**_filled(_CODEX_INPUTS["0.179.0 command"], project=w.docs.path),
+                   "session_id": "codex-json-bash"}
+        got, said = run(("PreToolUse", "Bash"), command)
+        age = w.harness.mark_age("codex-json-bash", state)
+        if got != 0 or age is None:
+            problems.append(f"hooks/codex.json's guard on Bash exits {got}, the mark's age "
+                            f"{age}, expected 0 and the mark of the session: {said[-200:]}")
+        outside = w.write(w.other / "a.md", "codex", session="codex-json-patch")
+        got, said = run(("PreToolUse", "apply_patch"), outside)
+        if got != 2 or "write guard" not in said \
+                or w.harness.mark_age("codex-json-patch", state) is None:
+            problems.append(f"hooks/codex.json's guard on a patch beside the repositories exits "
+                            f"{got}, expected 2 and the mark: {said[-200:]}")
+        inside = w.write(w.docs.path / "a.md", "codex", session="codex-json-patch")
+        if run(("PreToolUse", "apply_patch"), inside)[0] != 0:
+            problems.append("hooks/codex.json's guard stops a patch in the session's repository")
     return problems
 
 
