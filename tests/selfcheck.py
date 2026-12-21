@@ -9166,6 +9166,22 @@ def _git_in(cwd: Path, *args: str, env: dict | None = None) -> subprocess.Comple
     return subprocess.run(["git", "-C", str(cwd), *args], capture_output=True, text=True, env=e)
 
 
+# THE HARNESS OF THE CHECKS OF `code` (4.23.0). From the plugin's 4.23.0 `exchange.py code`
+# prepares and launches only where the profile of the harness (`hooks/harness.py`) holds the
+# launch, and the checks stand in for a documentation session in Claude Code wherever they run:
+# in CI, where no Claude Code is, every launch would be refused, and from a shell of pi or of
+# Codex the profile would be that harness's. So the environment every check gives `code` is
+# Claude Code's: `CLAUDECODE=1`, and none of the signs or the declaration of another harness
+# this process inherited. What a check adds after it stays; a check that wants a harness says it.
+def _claude_code_env(env: dict) -> dict:
+    """`env` as a session of Claude Code gives it to a command, for the checks of `code`."""
+    kept = {k: v for k, v in env.items()
+            if k not in ("AI_AGENT", "FRAMEWORK_DATA_AI_HARNESS")
+            and not k.startswith(("CODEX_", "PI_"))}
+    kept["CLAUDECODE"] = "1"
+    return kept
+
+
 class _CodeWorld:
     """A documentation pinned at 4.13.0 beside its exchange, a code repository beside both with a
     bare remote, and a fake `claude` that records each call and plays the scene it is given."""
@@ -9211,13 +9227,14 @@ class _CodeWorld:
             patched: str | None = None) -> subprocess.CompletedProcess:
         scene_file = self.tmp / "scena.json"
         scene_file.write_text(json.dumps(scene or {}))
-        e = dict(os.environ, FRAMEWORK_DATA_AI_CLAUDE=str(self.fake),
+        e = _claude_code_env(os.environ)
+        e.update(FRAMEWORK_DATA_AI_CLAUDE=str(self.fake),
                  FINTO_REGISTRO=str(self.record), FINTO_SCENA=str(scene_file),
                  XDG_STATE_HOME=str(self.tmp / "state"), GIT_CONFIG_GLOBAL=os.devnull,
                  GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t", GIT_AUTHOR_EMAIL="t@example.com",
                  GIT_COMMITTER_NAME="t", GIT_COMMITTER_EMAIL="t@example.com",
                  ANTHROPIC_API_KEY="sk-not-to-pass", ANTHROPIC_AUTH_TOKEN="not-to-pass",
-                 CLAUDECODE="1", CLAUDE_PROJECT_DIR=str(self.docs.path),
+                 CLAUDE_PROJECT_DIR=str(self.docs.path),
                  # The documentation session's own, as Claude Code gives them to what it starts
                  # (4.16.1): none reaches the code session. Set here whatever the environment
                  # of the checks holds, a session's or none.
@@ -9233,7 +9250,9 @@ class _CodeWorld:
                  # there would refuse every launch here. The organisation's file, at its fixed
                  # path, is read, as wherever `code` runs: a provider there refuses here too.
                  CLAUDE_CONFIG_DIR=str(self.config))
+        # A variable given as `None` is taken out: `code` run in another harness (4.23.0).
         e.update(env or {})
+        e = {k: v for k, v in e.items() if v is not None}
         # `patched`: Python run before `exchange.py`'s main, with the module as `x` -- a plugin
         # of before, simulated.
         head = [sys.executable, str(EXCHANGE)] if patched is None else [
@@ -9242,6 +9261,245 @@ class _CodeWorld:
             "sys.exit(x.main())"]
         return subprocess.run([*head, "--root", str(root or self.docs.path), "code", ident,
                                *args], capture_output=True, text=True, env=e)
+
+
+# THE PROFILE OF THE HARNESS (4.23.0), `hooks/harness.py`: which harness a session runs in, read
+# from the signs the harness puts in the environment by itself and from the declaration, and what
+# the framework may do there. The table of the capabilities, stated here as what the profile
+# must say: a capability that moves is a decision, not a refactoring.
+_HARNESS = ROOT / "hooks" / "harness.py"
+_HARNESS_CAPABILITIES = {
+    "claude-code": {"lancio_codice", "critico", "testimone", "guardia", "gabbia", "messaggi",
+                    "sessione", "cartella_sessione", "senza_finestra"},
+    "codex": {"lancio_codice", "critico", "testimone", "guardia", "gabbia", "sessione",
+              "cartella_sessione"},
+    "pi": {"critico", "testimone", "guardia", "sessione", "cartella_sessione", "senza_finestra"},
+    "sconosciuto": {"cartella_sessione"},
+}
+
+
+@check("4.23.0: the profile of the harness reads Claude Code from CLAUDECODE=1, pi from PI_CODING_AGENT or AI_AGENT=pi -- never from AI_AGENT=claude-code_... --, Codex from CODEX_THREAD_ID, and the declaration FRAMEWORK_DATA_AI_HARNESS where no sign tells; with the signs of more than one harness it holds what they all have, under the most prudent name; a declaration never takes pi away; no sign and no declaration, or a declaration it does not know, is sconosciuto, the most prudent; the session's id from the hook's input or the harness's variable; the standard library alone, loaded by its path")
+def _harness_profile():
+    problems = []
+    # Loaded as the hooks and the scripts load it: by its path, never registered as a module.
+    spec = importlib.util.spec_from_file_location("harness_unregistered", _HARNESS)
+    h = importlib.util.module_from_spec(spec)
+    try:
+        spec.loader.exec_module(h)
+    except Exception as e:          # noqa: BLE001
+        return [f"hooks/harness.py does not load by its path alone: {e!r}"]
+    imported = set()
+    for node in ast.walk(ast.parse(_HARNESS.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Import):
+            imported |= {a.name.split(".")[0] for a in node.names}
+        elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
+            imported.add(node.module.split(".")[0])
+    if imported - set(sys.stdlib_module_names) - {"__future__"}:
+        problems.append(f"hooks/harness.py imports "
+                        f"{sorted(imported - set(sys.stdlib_module_names) - {'__future__'})}, "
+                        "not the standard library alone")
+    if set(h.CAPABILITIES) != set().union(*_HARNESS_CAPABILITIES.values()) \
+            or len(h.CAPABILITIES) != 9:
+        problems.append(f"the capabilities are {h.CAPABILITIES}, not the nine of the table")
+    agent = "claude-code_2.1.353_agent"
+    thread = "019b0000-0000-7000-8000-000000000001"
+    both = lambda *names: set.intersection(*(_HARNESS_CAPABILITIES[n] for n in names))  # noqa: E731
+    cases = [
+        # what, environment, hook input, name, capabilities, session id
+        ("no sign, no declaration", {}, None, "sconosciuto", _HARNESS_CAPABILITIES["sconosciuto"],
+         None),
+        ("Claude Code", {"CLAUDECODE": "1", "AI_AGENT": agent,
+                         "CLAUDE_CODE_SESSION_ID": "cc-1"}, None, "claude-code",
+         _HARNESS_CAPABILITIES["claude-code"], "cc-1"),
+        ("Claude Code in a hook", {"CLAUDECODE": "1", "CLAUDE_CODE_SESSION_ID": "cc-1"},
+         {"session_id": "hook-1"}, "claude-code", _HARNESS_CAPABILITIES["claude-code"],
+         "hook-1"),
+        ("CLAUDECODE not 1", {"CLAUDECODE": "0"}, None, "sconosciuto",
+         _HARNESS_CAPABILITIES["sconosciuto"], None),
+        ("AI_AGENT=claude-code_... alone", {"AI_AGENT": agent}, None, "sconosciuto",
+         _HARNESS_CAPABILITIES["sconosciuto"], None),
+        ("pi by PI_CODING_AGENT", {"PI_CODING_AGENT": "true", "PI_SESSION_ID": "pi-1"}, None,
+         "pi", _HARNESS_CAPABILITIES["pi"], "pi-1"),
+        ("pi by AI_AGENT", {"AI_AGENT": "pi"}, None, "pi", _HARNESS_CAPABILITIES["pi"], None),
+        # A sign that takes capabilities away is read widely: pi's variable set to anything but
+        # empty, `0` or `false`, and its name in the shape Claude Code gives its own.
+        ("pi by AI_AGENT=pi_<version>", {"AI_AGENT": "pi_1.10.0"}, None, "pi",
+         _HARNESS_CAPABILITIES["pi"], None),
+        ("pi by PI_CODING_AGENT=1", {"PI_CODING_AGENT": "1"}, None, "pi",
+         _HARNESS_CAPABILITIES["pi"], None),
+        ("PI_CODING_AGENT=0", {"PI_CODING_AGENT": "0"}, None, "sconosciuto",
+         _HARNESS_CAPABILITIES["sconosciuto"], None),
+        ("PI_CODING_AGENT=false", {"PI_CODING_AGENT": "false"}, None, "sconosciuto",
+         _HARNESS_CAPABILITIES["sconosciuto"], None),
+        ("Codex in a command", {"CODEX_THREAD_ID": thread}, None, "codex",
+         _HARNESS_CAPABILITIES["codex"], thread),
+        ("Codex in a hook, declared", {"FRAMEWORK_DATA_AI_HARNESS": "codex"},
+         {"session_id": thread}, "codex", _HARNESS_CAPABILITIES["codex"], thread),
+        ("Codex declared, no id", {"FRAMEWORK_DATA_AI_HARNESS": "codex"}, None, "codex",
+         _HARNESS_CAPABILITIES["codex"], None),
+        ("pi declared", {"FRAMEWORK_DATA_AI_HARNESS": "pi"}, None, "pi",
+         _HARNESS_CAPABILITIES["pi"], None),
+        ("Claude Code declared", {"FRAMEWORK_DATA_AI_HARNESS": "claude-code"}, None,
+         "claude-code", _HARNESS_CAPABILITIES["claude-code"], None),
+        ("a declaration it does not know", {"FRAMEWORK_DATA_AI_HARNESS": "altro"}, None,
+         "sconosciuto", _HARNESS_CAPABILITIES["sconosciuto"], None),
+        ("a declaration it does not know, beside Claude Code",
+         {"CLAUDECODE": "1", "FRAMEWORK_DATA_AI_HARNESS": "altro"}, None, "sconosciuto",
+         _HARNESS_CAPABILITIES["sconosciuto"], None),
+        ("an empty declaration", {"FRAMEWORK_DATA_AI_HARNESS": " "}, None, "sconosciuto",
+         _HARNESS_CAPABILITIES["sconosciuto"], None),
+        ("an empty declaration, beside Claude Code",
+         {"CLAUDECODE": "1", "FRAMEWORK_DATA_AI_HARNESS": ""}, None, "claude-code",
+         _HARNESS_CAPABILITIES["claude-code"], None),
+        # A `codex` started from a shell of Claude Code inherits its signs.
+        ("Codex from Claude Code", {"CLAUDECODE": "1", "AI_AGENT": agent,
+                                    "CODEX_THREAD_ID": thread}, None, "codex",
+         both("claude-code", "codex"), thread),
+        ("pi from Claude Code", {"CLAUDECODE": "1", "AI_AGENT": "pi"}, None, "pi",
+         both("claude-code", "pi"), None),
+        ("pi from Codex", {"CODEX_THREAD_ID": thread, "PI_CODING_AGENT": "true"}, None, "pi",
+         both("codex", "pi"), None),
+        ("pi declared codex", {"PI_CODING_AGENT": "true", "FRAMEWORK_DATA_AI_HARNESS": "codex"},
+         None, "pi", both("codex", "pi"), None),
+        ("pi declared claude-code", {"AI_AGENT": "pi", "FRAMEWORK_DATA_AI_HARNESS": "claude-code"},
+         None, "pi", _HARNESS_CAPABILITIES["pi"], None),
+        ("Claude Code declared codex", {"CLAUDECODE": "1", "FRAMEWORK_DATA_AI_HARNESS": "codex"},
+         None, "codex", both("claude-code", "codex"), None),
+        ("Claude Code declared pi", {"CLAUDECODE": "1", "FRAMEWORK_DATA_AI_HARNESS": "pi"},
+         None, "pi", both("claude-code", "pi"), None),
+        ("a hook input that is not an object", {"CLAUDECODE": "1",
+                                                 "CLAUDE_CODE_SESSION_ID": "cc-1"},
+         ["x"], "claude-code", _HARNESS_CAPABILITIES["claude-code"], "cc-1"),
+        ("a session_id that is not a string", {"CODEX_THREAD_ID": thread},
+         {"session_id": 7}, "codex", _HARNESS_CAPABILITIES["codex"], thread),
+    ]
+    for what, env, payload, name, held, session in cases:
+        try:
+            p = h.detect(env, payload)
+        except Exception as e:      # noqa: BLE001
+            problems.append(f"{what}: detect raised {e!r}")
+            continue
+        missing = tuple(c for c in h.CAPABILITIES if c not in held)
+        if (p.nome, set(p.capacita), p.manca, p.id_sessione) != (name, held, missing, session) \
+                or not p.come:
+            problems.append(f"{what}: {p.nome}, {sorted(p.capacita)}, lacking {p.manca}, session "
+                            f"{p.id_sessione!r}, recognised by {p.come}; want {name}, "
+                            f"{sorted(held)}, session {session!r}")
+    # The environment the checks of `code` give it is Claude Code's alone, whatever harness this
+    # process runs in: each sign and the declaration taken out.
+    inherited = {"CLAUDECODE": "1", "AI_AGENT": "pi", "PI_CODING_AGENT": "true",
+                 "PI_SESSION_ID": "pi-1", "CODEX_THREAD_ID": thread,
+                 "FRAMEWORK_DATA_AI_HARNESS": "pi"}
+    for name in ("", *inherited):
+        env = _claude_code_env({k: v for k, v in inherited.items() if k != name})
+        p = h.detect(env)
+        if p.nome != "claude-code" or set(p.capacita) != _HARNESS_CAPABILITIES["claude-code"]:
+            problems.append(f"the checks' environment of `code`, from one with "
+                            f"{sorted(k for k in inherited if k != name)}, reads as {p.nome}: "
+                            f"{p.come}")
+    # Neither pi, with no sandbox of its own, nor a harness not recognised launches: held by
+    # name as well.
+    for name in ("pi", "sconosciuto"):
+        if "lancio_codice" in h.HARNESSES.get(name, {"lancio_codice": 1}):
+            problems.append(f"{name} is given the launch of a code session")
+    try:
+        h.detect({}).ha("lancio")
+        problems.append("a capability that is none reads as a silent no")
+    except ValueError:
+        pass
+    return problems
+
+
+@check("4.23.0: exchange.py code prepares, launches and resumes only where the profile of the harness holds the launch: in pi -- by its own signs, from a shell of Claude Code, declared codex -- and in a harness not recognised the first call, --launch and --resume are refused before anything is read, claude never called, the worktree and the launch file untouched, the message naming Claude Code and Codex and no way round it; --status answers there; Codex, by its sign alone, is not refused by the profile; a profile that does not load refuses")
+def _harness_refuses_the_launch():
+    problems = []
+    refusal = "only from a session of Claude Code or of Codex"
+    hints = ("export", "FRAMEWORK_DATA_AI_HARNESS", "CLAUDECODE", "PI_CODING_AGENT", "AI_AGENT",
+             "CODEX_THREAD_ID", "=1")
+    elsewhere = {
+        "pi": {"CLAUDECODE": None, "PI_CODING_AGENT": "true", "AI_AGENT": "pi",
+               "PI_SESSION_ID": "pi-1"},
+        "pi from a shell of Claude Code": {"AI_AGENT": "pi"},
+        "pi declared codex": {"CLAUDECODE": None, "PI_CODING_AGENT": "true",
+                              "FRAMEWORK_DATA_AI_HARNESS": "codex"},
+        "a harness not recognised": {"CLAUDECODE": None},
+    }
+
+    def refused(what: str, form: str, r: subprocess.CompletedProcess, calls: int,
+                launch: str | None) -> None:
+        if r.returncode != 2 or refusal not in r.stderr or "Claude Code" not in r.stderr \
+                or "Codex" not in r.stderr:
+            problems.append(f"{form} in {what}: exit {r.returncode}, not the profile's refusal: "
+                            f"{r.stderr[-300:]!r}")
+        elif any(hint in r.stderr for hint in hints):
+            problems.append(f"{form} in {what}: the refusal says a way round it: "
+                            f"{r.stderr[-300:]!r}")
+        if len(w.calls()) != calls:
+            problems.append(f"{form} in {what}: claude was called")
+        now = (w.folder / "sessione-codice.json").read_text() \
+            if (w.folder / "sessione-codice.json").is_file() else None
+        if now != launch:
+            problems.append(f"{form} in {what}: the launch file changed")
+
+    def answers(what: str) -> None:
+        r = w.run("--status", env=elsewhere[what])
+        if r.returncode or refusal in r.stderr:
+            problems.append(f"--status in {what}: exit {r.returncode}, {r.stderr[-300:]!r}")
+
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        for what, env in elsewhere.items():
+            r = w.run("--repo", str(w.code), env=env)
+            refused(what, "the first call", r, 0, None)
+            if w.tree.exists():
+                problems.append(f"the first call in {what}: the worktree was prepared")
+        # Before anything is read: a documentation that is not there is not reached.
+        r = w.run("--launch", env=elsewhere["pi"], root=w.tmp / "non-c-e")
+        if r.returncode != 2 or refusal not in r.stderr:
+            problems.append(f"--launch in pi on a --root that is not there: not the profile's "
+                            f"refusal first: {r.stderr[-300:]!r}")
+        # Prepared from Claude Code, launched and stopped on a question: a launch and a resume
+        # that would go on are refused elsewhere, by the profile and nothing else.
+        r = w.run("--repo", str(w.code))
+        if r.returncode or not w.tree.is_dir():
+            return problems + [f"the first call from Claude Code: exit {r.returncode}, "
+                               f"{r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        launch = w.folder / "sessione-codice.json"
+        before = launch.read_text() if launch.is_file() else None
+        # A plugin whose profile does not load -- a copy without `hooks/harness.py` -- refuses,
+        # from Claude Code too.
+        r = w.run("--launch", scene={"answer": "x"},
+                  patched=f"x.v.FRAMEWORK = x.Path({str(w.tmp / 'senza-plugin')!r})")
+        if r.returncode != 2 or "does not load" not in r.stderr or w.calls() \
+                or (launch.read_text() if launch.is_file() else None) != before:
+            problems.append(f"--launch with a profile that does not load: exit {r.returncode}, "
+                            f"{len(w.calls())} call(s), {r.stderr[-300:]!r}")
+        for what, env in elsewhere.items():
+            refused(what, "--launch", w.run("--launch", env=env, scene={"answer": "x"}), 0,
+                    before)
+        r = w.run("--launch", scene={"answer": "I need the commit."})
+        if r.returncode or len(w.calls()) != 1 or "I need the commit." not in r.stdout:
+            return problems + [f"the launch from Claude Code: exit {r.returncode}, "
+                               f"{len(w.calls())} call(s), {r.stdout[-300:]!r} "
+                               f"{r.stderr[-300:]!r}"]
+        before = launch.read_text()
+        for what, env in elsewhere.items():
+            refused(what, "--resume", w.run("--resume", env=env, scene={"answer": "x"}), 1,
+                    before)
+            answers(what)
+        r = w.run("--resume", scene={"answer": "next"})
+        if r.returncode or len(w.calls()) != 2:
+            problems.append(f"the resume from Claude Code after the refusals: exit "
+                            f"{r.returncode}, {len(w.calls())} call(s), {r.stderr[-300:]!r}")
+        # Codex, by its sign alone, with no CLAUDECODE: the profile holds the launch.
+        codex = {"CLAUDECODE": None, "CODEX_THREAD_ID": "019b0000-0000-7000-8000-000000000002"}
+        for form in (("--status",), ("--resume",), ("--repo", str(w.code))):
+            r = w.run(*form, env=codex, scene={"answer": "done"})
+            if refusal in r.stderr:
+                problems.append(f"{form[0]} in Codex is refused by the profile: "
+                                f"{r.stderr[-300:]!r}")
+    return problems
 
 
 @check("exchange.py code prepares, launches and resumes the code session: the worktree, the links and risorse.md, the options passed, each stop said and written, a fetch -- from the plugin's 4.22.2 the launch denies it -- and an agent web-fetch said with no rule, the rule approved for the rest of the launch and no other, the answer, values withheld, the output removed, and the brief's Commands granted as they were at the launch")
@@ -9926,7 +10184,7 @@ def _code_refuses():
         scene = w.tmp / "lunga.json"
         release = w.tmp / "finisci"
         scene.write_text(json.dumps({"until": str(release)}))
-        env = dict(os.environ, FRAMEWORK_DATA_AI_CLAUDE=str(w.fake),
+        env = dict(_claude_code_env(os.environ), FRAMEWORK_DATA_AI_CLAUDE=str(w.fake),
                    FINTO_REGISTRO=str(w.record), FINTO_SCENA=str(scene),
                    XDG_STATE_HOME=str(w.tmp / "state"), CLAUDE_CONFIG_DIR=str(w.config))
         slow = subprocess.Popen([sys.executable, str(EXCHANGE), "--root", str(w.docs.path),
@@ -11107,7 +11365,8 @@ def _code_env(w: _CodeWorld, scene: dict) -> dict:
     """The environment `w.run` gives `code`, for a launch run in the background."""
     scene_file = w.tmp / f"scena-{len(w.calls())}-{time.time_ns()}.json"
     scene_file.write_text(json.dumps(scene))
-    return dict(os.environ, FRAMEWORK_DATA_AI_CLAUDE=str(w.fake), FINTO_REGISTRO=str(w.record),
+    return dict(_claude_code_env(os.environ), FRAMEWORK_DATA_AI_CLAUDE=str(w.fake),
+                FINTO_REGISTRO=str(w.record),
                 FINTO_SCENA=str(scene_file), XDG_STATE_HOME=str(w.tmp / "state"),
                 GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_AUTHOR_NAME="t",
                 GIT_AUTHOR_EMAIL="t@example.com", GIT_COMMITTER_NAME="t",
@@ -13159,7 +13418,7 @@ def _integrate_decides_on_the_state():
         scene = w.tmp / "lunga.json"
         release = w.tmp / "finisci"
         scene.write_text(json.dumps({"until": str(release)}))
-        env = dict(os.environ, FRAMEWORK_DATA_AI_CLAUDE=str(w.fake),
+        env = dict(_claude_code_env(os.environ), FRAMEWORK_DATA_AI_CLAUDE=str(w.fake),
                    FINTO_REGISTRO=str(w.record), FINTO_SCENA=str(scene), XDG_STATE_HOME=home,
                    CLAUDE_CONFIG_DIR=str(w.config))
         slow = subprocess.Popen([sys.executable, str(EXCHANGE), "--root", str(w.docs.path),
@@ -33213,7 +33472,7 @@ def _contribute_launch_fixture():
         fake.parent.mkdir()
         fake.write_text("#!/bin/sh\nexit 0\n")
         fake.chmod(0o755)
-        env = {**os.environ, **_WORK_ENV, "FRAMEWORK_DATA_AI_CLAUDE": str(fake),
+        env = {**_claude_code_env(os.environ), **_WORK_ENV, "FRAMEWORK_DATA_AI_CLAUDE": str(fake),
                "XDG_STATE_HOME": str(Path(tmp) / "state")}
         r = subprocess.run([sys.executable, str(WORK), "--root", str(project), "open",
                             "--who", "luca", "--thread", "atlas-chg-001"], capture_output=True,

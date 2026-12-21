@@ -626,7 +626,14 @@ def scene_delivery(tmp: Path, cwd: Path, env: dict, folder: Path) -> None:
     for name in ("bwrap", "socat"):
         (boxed / name).write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
         (boxed / name).chmod(0o755)
-    env = {**env, **LUCA, CLAUDE_VAR: str(fake),
+    # luca's documentation session, which the scene stands in for, is Claude Code's: from the
+    # plugin's 4.23.0 `exchange.py code` prepares and launches only where the profile of the
+    # harness holds the launch (`hooks/harness.py`). So `CLAUDECODE=1`, which a run's environment
+    # leaves out for `claude -p`, and none of the signs or the declaration of another harness the
+    # runner inherited.
+    env = {k: v for k, v in env.items() if k not in ("AI_AGENT", "FRAMEWORK_DATA_AI_HARNESS")
+           and not k.startswith(("CODEX_", "PI_"))}
+    env = {**env, **LUCA, CLAUDE_VAR: str(fake), "CLAUDECODE": "1",
            "PATH": f"{boxed}{os.pathsep}{env.get('PATH', os.environ.get('PATH', ''))}"}
 
     def step(what: str, *cmd: str, where: Path | None = None) -> str:

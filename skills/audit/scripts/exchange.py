@@ -245,9 +245,11 @@ that fails short of a conflict (aborted, nothing else changed), at the first cal
 the worktree's -- whose `env` sets a provider, an address, a key or a token, or that sets an
 `apiKeyHelper`, or that opens and does not read (each said with its file and line, and by the
 first call ahead; one the person cannot open is skipped, as the code session, the person's
-process, cannot open it either), and Windows outside WSL, where asking whether a process runs
-ends it. A run is told from a process that took its number after a restart by its session, on
-its command line.
+process, cannot open it either), Windows outside WSL, where asking whether a process runs
+ends it, and, from the plugin's 4.23.0, at the first call, `--launch` and `--resume`, a session
+whose harness the profile (`hooks/harness.py`) gives no launch -- pi, or a harness it does not
+recognise --, where `--status` answers all the same. A run is told from a process that took its
+number after a restart by its session, on its command line.
 `integrate` refuses an element whose last run is running or was never read -- read, since
 4.16.0, from the state beside the copy, never from a `fine` of the launch file; for a launch with
 no state, from its process alone, which must have gone --, one whose state keeps an alarm, and a
@@ -1892,6 +1894,44 @@ def _guard():
     guard = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(guard)
     return guard
+
+
+# THE HARNESS THAT LAUNCHES (the plugin's 4.23.0). The code session is Claude Code, launched with
+# `claude -p` from a session of Claude Code or of Codex, the harnesses with a sandbox of their own
+# around what they run; never from pi, which has none, nor from a harness the profile does not
+# recognise, which is given the most prudent profile (`hooks/harness.py`). At the first call,
+# `--launch` and `--resume`; `--status`, which launches nothing, answers in every harness: a
+# session in pi may ask how a launch made from Claude Code on the same machine stands. A rule
+# against a mistake, not a boundary: whoever runs the command sets its environment.
+def _harness():
+    """The profile of the harness, `hooks/harness.py`, loaded from this checkout of the plugin,
+    as the hooks load it: standard library alone, never from `sys.path`."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("framework_data_ai_harness",
+                                                  v.FRAMEWORK / "hooks" / "harness.py")
+    harness = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(harness)
+    return harness
+
+
+def refuse_where_no_launch(env) -> None:
+    """Refuse, before anything is read or prepared, where the profile of the harness of `env`
+    does not hold the launch of a code session; a profile that does not load refuses too."""
+    try:
+        profile = _harness().detect(env)
+    except (OSError, ImportError, SyntaxError) as e:
+        v.refuse(f"the profile of the harness, hooks/harness.py, does not load from "
+                 f"{v.FRAMEWORK} ({e}): which harness this session runs in is not known, and "
+                 "nothing is prepared or launched.")
+    if profile.ha("lancio_codice"):
+        return
+    why = {"pi": "this session runs in pi, which has no sandbox of its own around what it runs",
+           "sconosciuto": "this session runs in a harness the framework does not recognise, "
+                          "which is given the most prudent profile, with no launch"
+           }.get(profile.nome, f"this session runs in {profile.nome}, whose profile has no launch")
+    v.refuse("`code` prepares and launches a code session only from a session of Claude Code or "
+             f"of Codex: {why}. Launch it from a session of Claude Code or of Codex; `--status` "
+             "says how a launch stands from here too. Nothing is prepared or launched.")
 
 
 def spelled(commands: dict, rules: list[str] = ()) -> list[tuple[str, str]]:
@@ -6553,6 +6593,8 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
         v.refuse("`code` launches and watches the code session with POSIX process calls, which "
                  "Windows outside WSL does not have: there, asking whether a process runs ends "
                  "it. Run it under WSL, Linux or macOS; nothing is launched.")
+    if args.command == "code" and (args.repo or args.launch or args.resume):
+        refuse_where_no_launch(os.environ)
 
     root = args.root.resolve()
     if not root.is_dir():
