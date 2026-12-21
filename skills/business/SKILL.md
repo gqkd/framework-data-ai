@@ -15,7 +15,8 @@ description: >
 
 # business
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first.
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first.
 
 This skill writes for the people who steer, fund, enable, adopt or sell the product, not for
 the people implementing it. Produce a decision-ready weekly update: enough product context to

@@ -15,7 +15,8 @@ description: >
 
 # audit
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first.
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first.
 
 The validator is a script, and it runs the same way here and in CI: one implementation,
 two entry points. What this skill adds is not more checking, it is the judgment about what

@@ -1917,6 +1917,47 @@ def refuse(message: str) -> None:
     sys.exit(2)
 
 
+# THE GUARD'S MARK IN CODEX (the plugin's 4.23.0). Codex 0.179.0 runs no hook of a plugin updated
+# since the person last trusted its hooks, and the session goes on without the write guard. So in
+# Codex a command of the framework that writes -- each says which of its actions, once it has
+# read its arguments -- refuses where the guard has left no mark of its session in the last five
+# minutes (`hooks/harness.py`, `mark_refusal`). Claude Code and pi have no such check. A rule
+# against a mistake: it says the guard is off, it does not stop whoever goes round it.
+_HARNESS_PROFILE: list = []
+
+
+def guard_mark_refusal(action: str, env=None) -> str | None:
+    """Why `action`, a command of the framework that writes, refuses here; `None` where it may
+    write. Where the profile of the harness does not load from this checkout, a session that shows
+    Codex -- its variable, or its declaration -- refuses, and any other goes on: a copy of the
+    scripts without the hooks is no reason to stop a session of Claude Code."""
+    env = os.environ if env is None else env
+    try:
+        if not _HARNESS_PROFILE:
+            spec = importlib.util.spec_from_file_location("framework_data_ai_harness",
+                                                          FRAMEWORK / "hooks" / "harness.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            _HARNESS_PROFILE.append(module)
+        harness = _HARNESS_PROFILE[0]
+    except Exception as e:      # noqa: BLE001 -- a checkout without it, or one it cannot read
+        if (env.get("CODEX_THREAD_ID") or "").strip() \
+                or (env.get("FRAMEWORK_DATA_AI_HARNESS") or "").strip() == "codex":
+            return (f"{action} writes, and the profile of the harness, hooks/harness.py, does not "
+                    f"load from {FRAMEWORK} ({type(e).__name__}: {e}): in Codex a command that "
+                    "writes looks there for the mark of the framework's guard. Nothing was "
+                    "written.")
+        return None
+    return harness.mark_refusal(env, action)
+
+
+def refuse_without_guard_mark(action: str, env=None) -> None:
+    """`refuse` with `guard_mark_refusal`'s reason, where there is one."""
+    why = guard_mark_refusal(action, env)
+    if why:
+        refuse(why)
+
+
 # WHAT A PROCESS KEEPS OF THE HISTORY, ACROSS VALIDATOR RUNS (4.22.1). `work.py` runs the
 # validator in its own process (`run`), twenty times in a join of ten threads, and each run asked
 # git again what the last one had: the line of `last_review` of each document blamed, the commit
@@ -8121,6 +8162,12 @@ def main(argv: list[str] | None = None, prog: str | None = None) -> int:
                          "the project will be told once it adopts is seen before; `FW001` still "
                          "compares the version declared")
     args = ap.parse_args(argv)
+    # In Codex, the views written want the guard's mark of the session (the plugin's 4.23.0):
+    # `--emit-index` but with `--check`, which writes nothing. Only the command the session runs
+    # -- `argv` not given --, never the runs `work.py` makes in its own process (`run`), which
+    # its own command was held to at its start.
+    if argv is None and args.emit_index and not args.check:
+        refuse_without_guard_mark("`validate.py --emit-index`")
     if args.rules_version is not None:
         if semver(args.rules_version) is None:
             ap.error(f"--rules-version {args.rules_version!r}: not three numbers")

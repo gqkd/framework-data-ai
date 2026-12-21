@@ -42,6 +42,14 @@ from pathlib import Path
 import yaml
 from jsonschema import Draft202012Validator
 
+# The checks run as in CI, wherever they are started (4.23.0): from a shell of Codex or of pi
+# they would inherit the signs and the declaration of that harness -- the commands that write
+# would refuse for want of the guard's mark, and the guard's checks would leave marks in the
+# person's own state folder. Each check that wants a harness sets its signs itself.
+for _name in [n for n in os.environ if n.startswith(("CODEX_", "PI_"))
+              or n in ("AI_AGENT", "FRAMEWORK_DATA_AI_HARNESS")]:
+    del os.environ[_name]
+
 ROOT = Path(__file__).resolve().parents[1]
 REGISTRY = yaml.safe_load((ROOT / "schemas" / "artifact-types.yaml").read_text())
 CHECKS = yaml.safe_load((ROOT / "skills" / "audit" / "checks.yaml").read_text())
@@ -9268,6 +9276,13 @@ class _CodeWorld:
         # A variable given as `None` is taken out: `code` run in another harness (4.23.0).
         e.update(env or {})
         e = {k: v for k, v in e.items() if v is not None}
+        # A command of the model in Codex comes after its guard has left the mark of the session
+        # (4.23.0, `hooks/codex.json` on `Bash`): left here as the guard leaves it, unless the
+        # call asks for none (`FINTO_SENZA_SEGNO`), so that `code` from Codex reaches its own
+        # refusals and its launch.
+        if e.get("FRAMEWORK_DATA_AI_HARNESS") == "codex" and e.get("CODEX_THREAD_ID") \
+                and not e.pop("FINTO_SENZA_SEGNO", None):
+            _load(_HARNESS, "harness_code_world_mark").leave_mark(e["CODEX_THREAD_ID"], e)
         # `patched`: Python run before `exchange.py`'s main, with the module as `x` -- a plugin
         # of before, simulated.
         head = [sys.executable, str(EXCHANGE)] if patched is None else [
@@ -15110,7 +15125,7 @@ def _critic_env_problems(call: dict, what: str, also: set) -> list[str]:
     return problems
 
 
-@check("4.23.0: critic.py in Codex runs `codex exec` with --strict-config, the read-only sandbox, --ephemeral, --ignore-rules, plugins, hooks and apps off, no web search, no MCP server, the approval policy fixed at never, the body of agents/critic.md as developer instructions in a JSON string TOML reads as the same text, -C the root and the report in -o of the session's folder in the state folder, the request on stdin, never --ignore-user-config; the critic's environment without CLAUDECODE, any CLAUDE_*, the messages, the tracker's key or Codex's mark of a sandbox, with CODEX_HOME, the provider's keys and the three ANTHROPIC_* kept, its copies of DROPPED_ENV, PROVIDER_ENV and DROPPED_PREFIXES those of exchange.py; the report's path and its objections by class printed, exit 0, a pass finished for the witness; an error, no answer, a run past its limit -- its process group stopped -- or critic.py stopped by a signal is no pass, run once and never again, no report left, a `failed` line the witness reads as neither running nor finished; a resumption that found nothing is a pass; a critic that adds a file, changes one -- by its diff alone where it had changed already -- or makes a commit under the root does not count -- its report not used, the files said, nothing undone --, held to a fingerprint of the tree its git takes with SAFE_GIT, the copy of exchange.py's, no fsmonitor run and no GIT_* of the session's; a root out of git refused before anything runs; in Claude Code it refuses and sends to the subagent; with no session id, or one that is no plain name, it refuses; the limit shortened only by the checks' variable where a fake is named, never lengthened; the standard library and the two hooks alone")
+@check("4.23.0: critic.py in Codex runs `codex exec` with --strict-config, the read-only sandbox, --ephemeral, --ignore-rules, plugins, hooks and apps off, no web search, no MCP server, the approval policy fixed at never, the body of agents/critic.md as developer instructions in a JSON string TOML reads as the same text, -C the root and the report in -o of the session's folder in the state folder, the request on stdin, never --ignore-user-config; the critic's environment without CLAUDECODE, any CLAUDE_*, the messages, the tracker's key or Codex's mark of a sandbox, with CODEX_HOME, the provider's keys and the three ANTHROPIC_* kept, its copies of DROPPED_ENV, PROVIDER_ENV and DROPPED_PREFIXES those of exchange.py; the report's path and its objections by class printed, exit 0, a pass finished for the witness; an error, no answer, a run past its limit -- its process group stopped -- or critic.py stopped by a signal is no pass, run once and never again, no report left, a `failed` line the witness reads as neither running nor finished; the subagent's fallback offered in two cases alone, the state folder that cannot be written and an option Codex refuses before the model -- read in the stderr of a run with no report, before the header of its session, never in what the critic's commands printed --, any other end sending to critic.py again or to the person; a resumption that found nothing is a pass; a critic that adds a file, changes one -- by its diff alone where it had changed already -- or makes a commit under the root does not count -- its report not used, the files said, nothing undone --, held to a fingerprint of the tree its git takes with SAFE_GIT, the copy of exchange.py's, no fsmonitor run and no GIT_* of the session's; a root out of git refused before anything runs; in Claude Code it refuses and sends to the subagent; with no session id, one that is no plain name, or a --session that is not the id the harness gives, it refuses; the limit shortened only by the checks' variable where a fake is named, never lengthened; the standard library and the two hooks alone")
 def _critic_in_codex():
     problems = []
     imported = set()
@@ -15206,23 +15221,55 @@ def _critic_in_codex():
             problems.append(f"the witness does not read one pass finished: {w.lines(sid)}")
         # What fails is no pass, runs once and leaves no report: an option Codex refuses, as
         # `--strict-config` refuses it before the model, a critic that answers nothing.
-        for n, (what, scene, said) in enumerate((
+        # The subagent's fallback is offered on an option Codex refuses before the model alone
+        # (D2): on any other end, critic.py again or the person told.
+        for n, (what, scene, said, fallback) in enumerate((
                 ("an option refused", {"exit": 1, "stderr": "Error loading config.toml: unknown "
                                        "configuration field `x` in -c/--config override"},
-                 "unknown configuration field"),
-                ("no answer", {}, "answered nothing")), 2):
+                 "refused an option before the model", True),
+                ("no answer", {}, "answered nothing", False),
+                ("another error", {"exit": 1, "stderr": "stream error: connection reset"},
+                 "connection reset", False),
+                # What the critic's commands printed, after the header of the session, is no
+                # option refused.
+                ("an error after the model", {"exit": 1, "stderr": (
+                    "OpenAI Codex v0.0.0 (research preview)\n--------\nworkdir: .\n--------\n"
+                    "exec\ngrep -n REFUSED_OPTION critic.py\nunknown variant `x`\n"
+                    "stream error: connection reset")}, "connection reset", False),
+                # The other forms of an option refused: as 0.179.0 said it, serde's short one,
+                # clap's for a flag a Codex does not know.
+                ("a value refused", {"exit": 1, "stderr": (
+                    "Error loading config.toml: unknown variant `nevr`, expected one of "
+                    "`untrusted`, `on-failure`, `on-request`, `granular`, `never`\n"
+                    "in `approval_policy`")}, "refused an option before the model", True),
+                ("a field refused", {"exit": 1, "stderr": "unknown field `x`, expected one of `y`"},
+                 "refused an option before the model", True),
+                ("a flag refused", {"exit": 1, "stderr": (
+                    "error: unexpected argument '--ignore-rules' found\n\nUsage: codex exec")},
+                 "refused an option before the model", True)), 2):
             before = len(w.calls())
             r = w.run(codex, scene)
             log = _witness_log(w, sid)
             ended = [a for a in log.launches.values() if log.ended(a)]
             if r.returncode != 1 or "did not run" not in r.stderr or said not in r.stderr \
-                    or len(w.calls()) != before + 1:
+                    or len(w.calls()) != before + 1 \
+                    or ("--tree before" in r.stderr) != fallback \
+                    or ("Run critic.py again" in r.stderr) == fallback \
+                    or ("fallback is not for this end" in r.stderr) == fallback:
                 problems.append(f"critic.py on {what}: exit {r.returncode}, "
-                                f"{len(w.calls()) - before} run(s), {r.stderr[-300:]!r}")
+                                f"{len(w.calls()) - before} run(s), the fallback "
+                                f"{'not ' if fallback else ''}offered, {r.stderr[-300:]!r}")
             if (report.parent / f"{n}.md").exists() or len(ended) != n - 1 \
                     or len(log.passes("session")) != 1 or log.running("session", ("critic",)):
                 problems.append(f"critic.py on {what}: a report left, or the witness reads it "
                                 f"as a pass or running: {w.lines(sid)[-2:]}")
+        # A `codex` that does not start: the review did not run, and no fallback.
+        r = w.run({**codex, "FRAMEWORK_DATA_AI_CODEX": str(w.tmp / "nessun-codex")}, {})
+        if r.returncode != 1 or "could not be started" not in r.stderr \
+                or "--tree before" in r.stderr or "Run critic.py again" not in r.stderr \
+                or [x.get("why") for x in w.lines(sid)][-1:] != ["start"]:
+            problems.append(f"critic.py with a codex that does not start: exit {r.returncode}, "
+                            f"{w.lines(sid)[-1:]}, {r.stderr[-300:]!r}")
         # A number is never taken twice: the output a failed run named is still there.
         kept = report.parent / "2.uscita.txt"
         if not kept.exists() or "unknown configuration field" not in kept.read_text() \
@@ -15284,7 +15331,7 @@ def _critic_in_codex():
         time.sleep(5)
         why = [x.get("why") for x in w.lines(sid) if x.get("e") == "failed"]
         if r.returncode != 1 or "limit" not in r.stderr or took > 20 or late.exists() \
-                or why[-1:] != ["limit"]:
+                or why[-1:] != ["limit"] or "--tree" in r.stderr:
             problems.append(f"a critic past its limit: exit {r.returncode} in {took:.0f}s, a "
                             f"late write {'made' if late.exists() else 'not made'}, {why}, "
                             f"{r.stderr[-300:]!r}")
@@ -15302,7 +15349,7 @@ def _critic_in_codex():
         time.sleep(5)
         why = [x.get("why") for x in w.lines(sid) if x.get("e") == "failed"]
         if proc.returncode != 1 or "signal" not in err or late.exists() \
-                or why[-1:] != ["interrupted"]:
+                or why[-1:] != ["interrupted"] or "--tree" in err:
             problems.append(f"critic.py stopped by a signal: exit {proc.returncode}, a late "
                             f"write {'made' if late.exists() else 'not made'}, {why}, "
                             f"{err[-300:]!r}")
@@ -15314,7 +15361,7 @@ def _critic_in_codex():
         r = w.run({**codex, "XDG_STATE_HOME": str(blocked)}, {"report": "x"})
         if r.returncode != 2 or "cannot be written" not in r.stderr \
                 or "out of the sandbox" not in r.stderr or "did not run" not in r.stderr \
-                or len(w.calls()) != before:
+                or "--tree before" not in r.stderr or len(w.calls()) != before:
             problems.append(f"critic.py with a state folder it cannot write: exit {r.returncode}, "
                             f"{r.stderr[-300:]!r}")
         # Refused before anything is launched or written: in Claude Code, with no session id,
@@ -15337,7 +15384,7 @@ def _critic_in_codex():
     return problems
 
 
-@check("4.23.0: critic.py in pi runs `pi -p` with no session kept, the read tools alone, no MCP, no extension, no skill, no project file trusted, the body of agents/critic.md appended from a file taken away after, AGENTS.md read (no -nc), the request as its one message after --, and its stdin closed -- a pi that reads its stdin until it closes is not left waiting, whatever stdin critic.py has --; the report from its stdout, the environment as in Codex, PI_CODING_AGENT_DIR kept; a critic that writes under the root does not count, and a root out of git is refused, as in Codex; a request longer than one argument is refused before anything runs; in a harness the framework does not recognise it refuses, and says the review did not run")
+@check("4.23.0: critic.py in pi runs `pi -p` with no session kept, the read tools alone, no MCP, no extension, no skill, no project file trusted, the body of agents/critic.md appended from a file taken away after, AGENTS.md read (no -nc), the request as its one message after --, and its stdin closed -- a pi that reads its stdin until it closes is not left waiting, whatever stdin critic.py has --; the report from its stdout, the environment as in Codex, PI_CODING_AGENT_DIR kept; a critic that writes under the root does not count, and a root out of git is refused, as in Codex; a pi that fails sends to critic.py again or to the person, and names no fallback, whatever its stderr; a request longer than one argument is refused before anything runs; in a harness the framework does not recognise it refuses, and says the review did not run")
 def _critic_in_pi():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -15386,6 +15433,12 @@ def _critic_in_pi():
                 or sorted(f.name for f in report.parent.glob("*.md")) != ["1.md"]:
             problems.append(f"a critic that writes in pi: exit {r.returncode}, {ends[-1:]}, "
                             f"{r.stderr[-300:]!r}")
+        # A pi that fails: the review did not run, and there is no fallback to name, whatever its
+        # stderr says.
+        r = w.run(pi, {"exit": 1, "stderr": "unknown variant `x`"})
+        if r.returncode != 1 or "Run critic.py again" not in r.stderr or "--tree" in r.stderr \
+                or "fallback" in r.stderr:
+            problems.append(f"a pi that fails: exit {r.returncode}, {r.stderr[-300:]!r}")
         plain = w.tmp / "non-repository"
         plain.mkdir()
         before = len(w.calls())
@@ -15414,7 +15467,7 @@ def _critic_in_pi():
     return problems
 
 
-@check("4.23.0: the witness in Codex, run as hooks/codex.json runs it -- FRAMEWORK_DATA_AI_HARNESS=codex python3 -I hooks/witness.py -- on Codex's Stop: a session that ends while a critic.py it started runs is sent back once, never on the turn a Stop hook continues (stop_hook_active), and with nothing to say -- no log, a critic.py finished or failed, an input it cannot read -- it prints {} and exits 0; without the declaration it says nothing, as in Claude Code; work.py status says a critic.py running, a pass of it finished, and one that ended with no report")
+@check("4.23.0: the witness in Codex, run as hooks/codex.json runs it -- python3 -I hooks/witness.py --harness codex -- on Codex's Stop: a session that ends while a critic.py it started runs is sent back once, never on the turn a Stop hook continues (stop_hook_active), and with nothing to say -- no log, a critic.py finished or failed, an input it cannot read -- it prints {} and exits 0; without the declaration it says nothing, as in Claude Code; work.py status says a critic.py running, a pass of it finished, and one that ended with no report")
 def _critic_witness_in_codex():
     problems = []
     witness = ROOT / "hooks" / "witness.py"
@@ -15426,12 +15479,11 @@ def _critic_witness_in_codex():
         docs = _Repo(w.tmp / "repo")
         docs.commit("base", "2026-06-01T09:00:00+02:00")
         hook_env = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": str(w.state),
-                    "HOME": str(w.tmp), "PLUGIN_ROOT": str(ROOT), "CLAUDE_PLUGIN_ROOT": str(ROOT),
-                    "FRAMEWORK_DATA_AI_HARNESS": "codex"}
+                    "HOME": str(w.tmp), "PLUGIN_ROOT": str(ROOT), "CLAUDE_PLUGIN_ROOT": str(ROOT)}
 
-        def feed(raw=None, env=hook_env, **over):
+        def feed(raw=None, env=hook_env, args=("--harness", "codex"), **over):
             payload = raw if raw is not None else json.dumps({**stop, **over})
-            r = subprocess.run([sys.executable, "-I", str(witness)], input=payload,
+            r = subprocess.run([sys.executable, "-I", str(witness), *args], input=payload,
                                capture_output=True, text=True, env=env, timeout=30)
             return r.returncode, r.stdout.strip(), r.stderr
 
@@ -15487,9 +15539,8 @@ def _critic_witness_in_codex():
             problems.append(f"work.py status on critic.py: {running[-300:]!r} {finished[-300:]!r} "
                             f"{failed[-400:]!r}")
         # Without the declaration, Claude Code's hooks: nothing said, as before.
-        claude = {k: v for k, v in hook_env.items() if k != "FRAMEWORK_DATA_AI_HARNESS"}
         for what, args in (("nothing to say", {}), ("an input it cannot read", {"raw": "x"})):
-            got = feed(env=claude, **args)[:2]
+            got = feed(args=(), **args)[:2]
             if got != (0, ""):
                 problems.append(f"the witness in Claude Code on {what}: {got}, expected nothing")
     return problems
@@ -15579,7 +15630,7 @@ def _critic_keeps_and_stops():
     return problems
 
 
-@check("4.23.0: where critic.py cannot run in Codex, Codex's own subagent is held to the tree's fingerprint: critic.py --tree before --root R takes it, keeps its digests in the temporary folder -- never the state folder --, prints a mark and writes in the witness a pass of a kind of its own, subagent, running; --tree after <mark> --root R takes it again: the same, exit 0, a pass finished; changed, exit 1, the files said, the pass not counted until the person has looked, nothing undone, `failed` in the witness; a mark unknown is no pass, a mark of another root or not a mark refused; where the state folder cannot be written it says so and goes on; out of Codex refused; work.py status counts the subagent's passes; FALLBACK says the two forms")
+@check("4.23.0: where critic.py cannot run in Codex, Codex's own subagent is held to the tree's fingerprint: critic.py --tree before --root R takes it, keeps its digests in the temporary folder -- never the state folder --, prints a mark and writes in the witness a pass of a kind of its own, subagent, running; --tree after <mark> --root R takes it again: the same, exit 0, a pass finished; changed, exit 1, the files said, the pass not counted until the person has looked, nothing undone, `failed` in the witness; a tree that cannot be fingerprinted again, its repository or its folder gone, changed, `failed` in the witness; a mark unknown is no pass, `failed` in the witness; a mark of another root or of another session, not a mark, no session id, one that is no plain name, or a --session that is not the harness's id refused, nothing written; the temporary folder inside the tree under review refused, and why; no temporary folder, a file that cannot be made, a disk full refused with no traceback and no file left half written; a pass not ended is running for work.py status, and the Stop in Codex sends the session back naming --tree after and its mark; where the state folder cannot be written it says so and goes on, and a pass that counts says it rests on the session's word, the witness not keeping it; out of Codex refused; work.py status counts the subagent's passes and says one that ended on a tree that changed; FALLBACK says the two forms")
 def _critic_tree_for_codex_subagent():
     problems = []
     c = _load(CRITIC_PY, "critic_for_the_tree")
@@ -15594,9 +15645,9 @@ def _critic_tree_for_codex_subagent():
         docs = _Repo(w.tmp / "repo")
         docs.commit("base", "2026-06-01T09:00:00+02:00")
 
-        def tree(signs, *when, root=None):
+        def tree(signs, *when, root=None, extra=()):
             r = subprocess.run([sys.executable, str(CRITIC_PY), "--tree", *when, "--root",
-                                str(root or w.root)], capture_output=True, text=True,
+                                str(root or w.root), *extra], capture_output=True, text=True,
                                env=w.env(signs), stdin=subprocess.DEVNULL, timeout=60)
             return r.returncode, r.stdout.strip(), r.stderr
 
@@ -15606,7 +15657,10 @@ def _critic_tree_for_codex_subagent():
                                env={**os.environ, **_WORK_ENV, "XDG_STATE_HOME": str(w.state)})
             return r.stdout + r.stderr
 
-        # The same tree: a pass finished.
+        # The same tree: a pass finished. A change not committed, so that the diff the
+        # fingerprint reads has a text that the kept file must not hold.
+        (w.root / "piano.md").write_text("# Piano\n1. Aggiungere una riga.\n"
+                                         "2. RIGA-NON-COMMESSA.\n")
         rc, mark, err = tree(codex, "before")
         kept = keep / f"{c.TREE_FILE}{mark}.json"
         log = _witness_log(w, sid)
@@ -15616,7 +15670,7 @@ def _critic_tree_for_codex_subagent():
                 or any(f.name.startswith(c.TREE_FILE) for f in w.state.rglob("*")):
             problems.append(f"--tree before: exit {rc}, mark {mark!r}, kept "
                             f"{kept.is_file()}, {w.lines(sid)}, {err[-200:]!r}")
-        if kept.is_file() and "Aggiungere una riga" in kept.read_text():
+        if kept.is_file() and "RIGA-NON-COMMESSA" in kept.read_text():
             problems.append("--tree before keeps the text of the tree, not its digests")
         rc, out, err = tree(codex, "after", mark)
         log = _witness_log(w, sid)
@@ -15639,27 +15693,150 @@ def _critic_tree_for_codex_subagent():
                 or sum(log.ended(x) for x in log.launches.values()) != 1:
             problems.append(f"--tree after on a tree that changed: exit {rc}, {w.lines(sid)}, "
                             f"{err[-300:]!r}")
-        # A mark unknown is no pass; one of another root, or no mark, refused.
+        if not re.search(r"ended with no report: 1 pass\(es\) of the critic -- critic\.py --tree "
+                         r"critic-subagent-[0-9a-f]{12}, wrote", status()):
+            problems.append(f"work.py status does not say the subagent's pass that ended on a "
+                            f"tree that changed: {status()[-400:]!r}")
+        # A mark unknown is no pass, `failed` in the witness; one of another root, of another
+        # session, or no mark, refused, and so is a `--session` that is not the harness's id.
         rc, out, err = tree(codex, "after", "0123456789ab")
-        if rc != 1 or "does not count" not in err:
-            problems.append(f"--tree after with a mark unknown: exit {rc}, {err[-200:]!r}")
+        if rc != 1 or "does not count" not in err \
+                or not any(x.get("e") == "failed" and x.get("why") == "lost"
+                           and x.get("agent") == "critic-subagent-0123456789ab"
+                           for x in w.lines(sid)):
+            problems.append(f"--tree after with a mark unknown: exit {rc}, {w.lines(sid)[-1:]}, "
+                            f"{err[-200:]!r}")
         rc, mark, _ = tree(codex, "before")
         other = w.tmp / "altro"
         other.mkdir()
         _git_in(other, "init", "-q")
-        for when, root, said in ((("after", mark), other, "not " + str(other)),
-                                 (("after", "../x"), None, "not a mark")):
-            rc, out, err = tree(codex, *when, root=root)
-            if rc != 2 or said not in err:
-                problems.append(f"--tree {' '.join(when)} refused: exit {rc}, {err[-200:]!r}")
-        # The state folder that cannot be written, as in `codex exec`: said, and on it goes.
+        elsewhere = {**codex, "CODEX_THREAD_ID": "s-altra"}
+        lines, marks = len(w.lines(sid)), sorted(keep.iterdir())
+        for when, root, signs, extra, said in (
+                (("after", mark), other, codex, (), "not " + str(other)),
+                (("after", "../x"), None, codex, (), "not a mark"),
+                (("after", mark), None, elsewhere, (), "not in this one"),
+                (("before",), None, codex, ("--session", "s-altra"), "is not this session's id"),
+                # With no session id, or one that is no plain name, as a run of the critic.
+                (("before",), None, {"FRAMEWORK_DATA_AI_HARNESS": "codex", "TMPDIR": str(keep)},
+                 (), "no id of this session"),
+                (("before",), None, {"FRAMEWORK_DATA_AI_HARNESS": "codex", "TMPDIR": str(keep)},
+                 ("--session", "../x"), "not a plain name"),
+                (("after", mark), None, {"FRAMEWORK_DATA_AI_HARNESS": "codex", "TMPDIR": str(keep)},
+                 (), "no id of this session"),
+                (("after", mark), None, {"FRAMEWORK_DATA_AI_HARNESS": "codex", "TMPDIR": str(keep)},
+                 ("--session", "../x"), "not a plain name")):
+            rc, out, err = tree(signs, *when, root=root, extra=extra)
+            if rc != 2 or said not in err or out:
+                problems.append(f"--tree {' '.join(when)} {' '.join(extra)} refused: exit {rc}, "
+                                f"{out!r}, {err[-200:]!r}")
+        # Refused, it wrote nothing: no line in a log, the mark still to be ended, no mark more.
+        if len(w.lines(sid)) != lines or w.lines("s-altra") or sorted(keep.iterdir()) != marks:
+            problems.append(f"a --tree refused wrote something: {w.lines(sid)[lines:]}, "
+                            f"{w.lines('s-altra')}, {sorted(keep.iterdir())}")
+        # The `before` above, never ended: running for `status`, and the Stop of the session in
+        # Codex sends it back, naming the `--tree after` that ends the pass.
+        if not re.search(r"the critic as Codex's subagent \(critic\.py --tree\) running for",
+                         status()):
+            problems.append(f"work.py status does not say the subagent's pass running: "
+                            f"{status()[-400:]!r}")
+        stop = json.loads((ROOT / "tests" / "fixtures" / "witness" / "codex-stop.json")
+                          .read_text(encoding="utf-8"))["stop"]
+        r = subprocess.run([sys.executable, "-I", str(ROOT / "hooks" / "witness.py"),
+                            "--harness", "codex"],
+                           input=json.dumps({**stop, "session_id": sid}), capture_output=True,
+                           text=True, timeout=30,
+                           env={"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": str(w.state),
+                                "HOME": str(w.tmp)})
+        said = json.loads(r.stdout) if r.stdout.strip().startswith("{") else {}
+        reason = str(said.get("reason", ""))
+        if r.returncode or said.get("decision") != "block" \
+                or f"subagent critic-subagent-{mark}" not in reason \
+                or "--tree after <mark>" not in reason or f"mark {mark}." not in reason:
+            problems.append(f"the Stop in Codex on a subagent's pass not ended: {r.returncode} "
+                            f"{r.stdout[-300:]!r}")
+        # The state folder that cannot be written, as in `codex exec`: said, and on it goes; the
+        # pass that counts rests on the session's word, and says so.
         blocked = w.tmp / "bloccato"
         blocked.write_text("a file")
         rc, mark, err = tree({**codex, "XDG_STATE_HOME": str(blocked)}, "before")
         rc2, out, err2 = tree({**codex, "XDG_STATE_HOME": str(blocked)}, "after", mark)
-        if rc or rc2 or "witness keeps nothing" not in err or "witness keeps nothing" not in err2:
+        if rc or rc2 or "witness keeps nothing" not in err or "witness keeps nothing" not in err2 \
+                or "rests on this session's word alone" not in out \
+                or "the witness does not keep it" not in out:
             problems.append(f"--tree with a state folder it cannot write: exit {rc} and {rc2}, "
-                            f"{err[-200:]!r} {err2[-200:]!r}")
+                            f"{out!r} {err[-200:]!r} {err2[-200:]!r}")
+        # A tree that cannot be fingerprinted again -- its repository gone, or its folder -- is a
+        # tree that changed, `failed` in the witness, as for a run of the critic.
+        for what, gone in (("its repository taken away", lambda d: (d / ".git").rename(
+                               d.parent / f"{d.name}-git")),
+                           ("its folder taken away", shutil.rmtree)):
+            again = w.tmp / f"albero-{len(w.lines(sid))}"
+            again.mkdir()
+            _git_in(again, "init", "-q", "-b", "main")
+            (again / "a.md").write_text("a\n")
+            _git_in(again, "add", "-A")
+            _git_in(again, "commit", "-qm", "base")
+            rc, mark, _ = tree(codex, "before", root=again)
+            gone(again)
+            rc2, out, err = tree(codex, "after", mark, root=again)
+            last = w.lines(sid)[-1:]
+            if rc or rc2 != 1 or "does not count" not in err \
+                    or [(x.get("e"), x.get("why"), x.get("agent")) for x in last] \
+                    != [("failed", "wrote", f"critic-subagent-{mark}")]:
+                problems.append(f"--tree after with {what}: exit {rc} and {rc2}, {last}, "
+                                f"{err[-200:]!r}")
+        # The temporary folder inside the tree under review -- `tempfile`'s fallback on the
+        # current folder --: refused, and why, with no file written in the tree.
+        inside = w.root / "tmp-dentro"
+        inside.mkdir()
+        rc, out, err = tree({**codex, "TMPDIR": str(inside)}, "before")
+        if rc != 2 or "inside the tree under review" not in err or any(inside.iterdir()):
+            problems.append(f"--tree before with the temporary folder inside the tree: exit {rc},"
+                            f" {sorted(inside.iterdir())}, {err[-200:]!r}")
+        shutil.rmtree(inside)
+        # No temporary folder, or a file that cannot be written there: refused, no traceback.
+        args = c.parse(["--tree", "before", "--root", str(w.root)])
+        env = w.env(codex)
+        stuck = "abcabcabcabc"
+        (keep / f"{c.TREE_FILE}{stuck}.json").mkdir()
+        real = (c.tempfile, c.secrets, c.json)
+        full = "abcdefabcdef"
+
+        def nowhere():
+            raise FileNotFoundError("No usable temporary directory found")
+
+        def no_space(*_, **__):
+            raise OSError(28, "No space left on device")
+
+        state = os.environ.get("XDG_STATE_HOME")
+        os.environ["XDG_STATE_HOME"] = str(w.state)
+        for what, temporary, secret, writer, said in (
+                ("no temporary folder", nowhere, real[1], real[2], "no temporary folder"),
+                ("a file that cannot be made", lambda: str(keep),
+                 types.SimpleNamespace(token_hex=lambda n: stuck), real[2], "cannot be kept"),
+                ("a disk full", lambda: str(keep), types.SimpleNamespace(token_hex=lambda n: full),
+                 types.SimpleNamespace(dump=no_space, dumps=json.dumps, loads=json.loads),
+                 "cannot be kept")):
+            c.tempfile, c.secrets, c.json = (types.SimpleNamespace(gettempdir=temporary), secret,
+                                             writer)
+            try:
+                c.tree(args, env)
+                got = "nothing raised"
+            except c.Refused as e:
+                got = "" if said in str(e) else f"refused otherwise: {e}"
+            except Exception as e:      # noqa: BLE001 -- what a traceback would show
+                got = f"{type(e).__name__}: {e}"
+            finally:
+                c.tempfile, c.secrets, c.json = real
+            if got:
+                problems.append(f"--tree before with {what}: {got}")
+        if state is None:
+            os.environ.pop("XDG_STATE_HOME", None)
+        else:
+            os.environ["XDG_STATE_HOME"] = state
+        if (keep / f"{c.TREE_FILE}{full}.json").exists():
+            problems.append("--tree before on a disk full leaves a fingerprint's file half written")
         # Out of Codex: refused.
         for what, signs, said in (("pi", {"PI_CODING_AGENT": "true", "PI_SESSION_ID": "p"},
                                    "in Codex alone"),
@@ -15921,6 +16098,977 @@ def _the_guard_reads_the_shape_from_files():
     return problems
 
 
+
+
+# THE GUARD IN THREE DIALECTS, AND ITS MARK IN CODEX (4.23.0). The inputs Codex gave the
+# framework's hooks in the gates (G-1, G-2: Codex 0.150.1 and 0.179.0), reduced to the fields the
+# guard reads: the machine's paths put under `{project}`, the ids made up. 0.150.1's model writes
+# absolute paths, and its update put the move after the hunk -- a patch Codex then refused, which
+# the hook had first --; 0.179.0's writes relative ones, and adds `tool_target_is_remote`. The
+# model's commands come as `Bash`.
+_CODEX_SESSION = "019b0000-0000-7000-8000-0000000000c0"
+_CODEX_INPUTS = {
+    "0.150.1 add": {
+        "hook_event_name": "PreToolUse", "permission_mode": "bypassPermissions",
+        "session_id": _CODEX_SESSION, "cwd": "{project}", "tool_name": "apply_patch",
+        "tool_input": {"command": "*** Begin Patch\n*** Add File: {project}/a.txt\n+uno\n"
+                                  "*** End Patch"}},
+    "0.150.1 update and move": {
+        "hook_event_name": "PreToolUse", "permission_mode": "bypassPermissions",
+        "session_id": _CODEX_SESSION, "cwd": "{project}", "tool_name": "apply_patch",
+        "tool_input": {"command": "*** Begin Patch\n*** Update File: {project}/a.txt\n@@\n-uno\n"
+                                  "+due\n*** Move to: {project}/b.txt\n*** End Patch"}},
+    "0.150.1 delete": {
+        "hook_event_name": "PreToolUse", "permission_mode": "bypassPermissions",
+        "session_id": _CODEX_SESSION, "cwd": "{project}", "tool_name": "apply_patch",
+        "tool_input": {"command": "*** Begin Patch\n*** Delete File: {project}/b.txt\n"
+                                  "*** End Patch"}},
+    "0.179.0 add": {
+        "hook_event_name": "PreToolUse", "permission_mode": "default",
+        "session_id": _CODEX_SESSION, "cwd": "{project}", "tool_name": "apply_patch",
+        "tool_target_is_remote": False,
+        "tool_input": {"command": "*** Begin Patch\n*** Add File: a.txt\n+uno\n*** End Patch"}},
+    "0.179.0 update and move": {
+        "hook_event_name": "PreToolUse", "permission_mode": "default",
+        "session_id": _CODEX_SESSION, "cwd": "{project}", "tool_name": "apply_patch",
+        "tool_target_is_remote": False,
+        "tool_input": {"command": "*** Begin Patch\n*** Update File: a.txt\n*** Move to: b.txt\n"
+                                  "@@\n-uno\n+due\n*** End Patch"}},
+    "0.179.0 delete": {
+        "hook_event_name": "PreToolUse", "permission_mode": "default",
+        "session_id": _CODEX_SESSION, "cwd": "{project}", "tool_name": "apply_patch",
+        "tool_target_is_remote": False,
+        "tool_input": {"command": "*** Begin Patch\n*** Delete File: b.txt\n*** End Patch"}},
+    "0.179.0 command": {
+        "hook_event_name": "PreToolUse", "permission_mode": "default",
+        "session_id": _CODEX_SESSION, "cwd": "{project}", "tool_name": "Bash",
+        "tool_input": {"command": "sh -c 'env | cut -d= -f1 | sort'"}},
+}
+
+
+def _filled(value, **places):
+    """A fixture with its placeholders put back: `{project}` and the others given."""
+    if isinstance(value, str):
+        for name, place in places.items():
+            value = value.replace("{" + name + "}", str(place))
+        return value
+    if isinstance(value, dict):
+        return {k: _filled(v, **places) for k, v in value.items()}
+    if isinstance(value, list):
+        return [_filled(v, **places) for v in value]
+    return value
+
+
+def _harness_free(env) -> dict:
+    """`env` without the signs and the declaration of any harness, the folders the person allows,
+    where the session started, nor a launched code session's mark: a check then sets the harness
+    it runs as (4.23.0)."""
+    return {k: v for k, v in env.items()
+            if k not in ("CLAUDECODE", "AI_AGENT", "FRAMEWORK_DATA_AI_HARNESS",
+                         "FRAMEWORK_DATA_AI_ALLOWED_DIRS", "CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS",
+                         "CLAUDE_PROJECT_DIR", "CLAUDE_CODE_TMPDIR")
+            and not k.startswith(("CODEX_", "PI_", "FRAMEWORK_DATA_AI_TRANCHE"))}
+
+
+class _GuardWorld:
+    """A working folder -- a documentation with `.framework/`, a code repository and a folder
+    beside them --, a folder elsewhere, the state and the temporary folders, and the guard run on
+    an input, as a harness runs it."""
+
+    def __init__(self, tmp: Path):
+        self.tmp = tmp
+        self.work = tmp / "work"
+        self.docs, self.code = _Repo(self.work / "docs"), _Repo(self.work / "code")
+        for r in (self.docs, self.code):
+            r.commit("start", "2026-01-01T10:00:00")
+        (self.docs.path / ".framework").mkdir()
+        self.other = self.work / "other"
+        self.elsewhere = tmp / "elsewhere"
+        self.state, self.temp, self.home = tmp / "state", tmp / "temp", tmp / "home"
+        for d in (self.other, self.elsewhere, self.temp, self.home):
+            d.mkdir(parents=True)
+        self.base = {**_harness_free(os.environ), "XDG_STATE_HOME": str(self.state),
+                     "TMPDIR": str(self.temp), "HOME": str(self.home),
+                     "CLAUDE_CONFIG_DIR": str(tmp / "config")}
+        self.harness = _load(ROOT / "hooks" / "harness.py", "harness_guard_world")
+
+    # The harness a hook's file declares, as the argument of the hook's command (4.23.0): kept in
+    # the environments the checks build under a key no variable has, so that it goes along with
+    # them, and given by `run` as `--harness <name>` -- never as `FRAMEWORK_DATA_AI_HARNESS`,
+    # which a hook does not read.
+    ARGUMENT = "--harness"
+
+    def env(self, harness: str | None, **extra) -> dict:
+        """The guard's environment in a harness, as its hook's file gives it: Claude Code's
+        `hooks/hooks.json` declares nothing -- its hooks are not shown to carry `CLAUDECODE`, and
+        the guard runs here without it --, Codex's hook file and pi's extension declare theirs,
+        as the argument of the command, pi's with its sign too."""
+        signs = {"claude-code": {},
+                 "codex": {self.ARGUMENT: "codex"},
+                 "pi": {self.ARGUMENT: "pi", "PI_CODING_AGENT": "true"},
+                 None: {}}[harness]
+        return {**self.base, **signs, **extra}
+
+    def run(self, payload, env: dict, args: tuple = (),
+            script: Path | None = None) -> tuple[int, str]:
+        env = dict(env)
+        declared = env.pop(self.ARGUMENT, None)
+        if declared is not None:
+            args = (*args, self.ARGUMENT, declared)
+        r = subprocess.run([sys.executable, "-I", str(script or ROOT / "hooks" / "guard.py"),
+                            *args],
+                           input=payload if isinstance(payload, str) else json.dumps(payload),
+                           capture_output=True, text=True, env=env)
+        return r.returncode, " ".join(r.stderr.split())
+
+    def patch(self, *lines: str, cwd: Path | None = None, session: str = _CODEX_SESSION,
+              **extra) -> dict:
+        """An input of Codex's `apply_patch`, as the fixtures have it."""
+        return {**_filled(_CODEX_INPUTS["0.179.0 add"], project=cwd or self.docs.path),
+                "session_id": session, "tool_input": {"command": "\n".join(lines)}, **extra}
+
+    def write(self, path: Path, harness: str | None, session: str = "s1", **extra) -> dict:
+        """The input of a write in a harness's own form: Codex's a patch adding the file,
+        Claude Code's and pi's a Write -- pi's extension writes Claude Code's form."""
+        if harness == "codex":
+            return self.patch("*** Begin Patch", f"*** Add File: {path}", "+x", "*** End Patch",
+                              session=session, **extra)
+        return {"tool_name": "Write", "tool_input": {"file_path": str(path)},
+                "cwd": str(self.docs.path), "session_id": session, **extra}
+
+
+@check("4.23.0: the write guard reads Codex's apply_patch on the inputs Codex gave its hooks -- Add, Update, Move to and Delete, relative to the input's cwd or absolute, inside the heredoc too, a cd before it moving the relative ones --, judges every file the patch names and stops the whole call on the first one stopped, a patch Codex would then refuse judged as the others; a patch with *** Environment ID:, an input with tool_target_is_remote, a marker it does not read, text before or after the patch it does not read and a patch with no path stop it, and a call whose tool_input it cannot read -- a command that is no text, a tool_input that is a list, a Write whose tool_input is text -- stops it with 2, never 1")
+def _guard_reads_codex_patches():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+        docs, other = w.docs.path, w.other
+        codex = w.env("codex")
+        begin, end = "*** Begin Patch", "*** End Patch"
+
+        def fixture(name: str, **changes) -> dict:
+            data = _filled(_CODEX_INPUTS[name], project=docs)
+            data.update(changes)
+            return data
+
+        moved_out = fixture("0.179.0 update and move")
+        moved_out["tool_input"] = {"command": moved_out["tool_input"]["command"].replace(
+            "*** Move to: b.txt", "*** Move to: ../other/b.txt")}
+        moved_out_abs = fixture("0.150.1 update and move")
+        moved_out_abs["tool_input"] = {"command": moved_out_abs["tool_input"]["command"].replace(
+            f"*** Move to: {docs}/b.txt", f"*** Move to: {other}/b.txt")}
+        add = ["*** Add File: a.txt", "+uno"]
+        cases = [
+            *((f"the gates' {name}", fixture(name), 0) for name in _CODEX_INPUTS
+              if name != "0.179.0 command"),
+            ("an update whose move goes outside, relative", moved_out, 2),
+            ("an update whose move goes outside, absolute, in 0.150.1's order", moved_out_abs, 2),
+            ("two files, both in the repository", w.patch(begin, *add, "*** Add File: sub/c.txt",
+                                                          "+x", end), 0),
+            ("two files, one outside", w.patch(begin, *add, "*** Add File: ../other/c.txt", "+x",
+                                               end), 2),
+            ("one outside, then one in the repository", w.patch(
+                begin, f"*** Delete File: {other}/c.txt", *add, end), 2),
+            ("the heredoc", w.patch("apply_patch <<'EOF'", begin, *add, end, "EOF"), 0),
+            ("the heredoc alone", w.patch('<<"EOF"', begin, *add, end, "EOF"), 0),
+            ("the heredoc, a file outside", w.patch("apply_patch <<EOF", begin,
+                                                    "*** Add File: ../other/c.txt", "+x", end,
+                                                    "EOF"), 2),
+            ("a cd into the repository before the heredoc", w.patch(
+                "cd sub && apply_patch <<'EOF'", begin, *add, end, "EOF"), 0),
+            ("a cd outside before the heredoc", w.patch(
+                "cd ../other && apply_patch <<'EOF'", begin, *add, end, "EOF"), 2),
+            ("a shell the guard does not read before the patch", w.patch(
+                "bash -lc \"apply_patch <<'EOF'", begin, *add, end, "EOF\""), 2),
+            ("a command after the patch", w.patch("apply_patch <<'EOF'", begin, *add, end, "EOF",
+                                                  "rm -f a.txt"), 2),
+            ("a second patch after the first", w.patch(begin, *add, end, begin,
+                                                       "*** Add File: c.txt", "+x", end), 2),
+            ("*** Environment ID:", w.patch(begin, "*** Environment ID: remote-1", *add, end), 2),
+            ("tool_target_is_remote: true", w.patch(begin, *add, end,
+                                                    tool_target_is_remote=True), 2),
+            ("tool_target_is_remote not false", w.patch(begin, *add, end,
+                                                        tool_target_is_remote="true"), 2),
+            ("a marker the guard does not read", w.patch(begin, "*** Copy File: a.txt", end), 2),
+            ("a marker in other case and spacing", w.patch(begin, "  ***  add file :  ../other/c",
+                                                           "+x", end), 2),
+            ("`~` read both ways", w.patch(begin, "*** Add File: ~/c.txt", "+x", end), 2),
+            # Codex splits the patch at `\n` alone: a `\r` or a break of Unicode's inside a path
+            # is part of it, and the path climbs out.
+            ("a `\\r` inside a path", w.patch(begin, "*** Add File: a.txt\r/../../other/c.txt",
+                                              "+x", end), 2),
+            ("a line separator inside a path", w.patch(begin, "*** Add File: a.txt\u2028/../../"
+                                                       "other/c.txt", "+x", end), 2),
+            ("the lines of a patch ended with \\r\\n", w.patch(begin + "\r", *(
+                line + "\r" for line in add), end + "\r"), 0),
+            ("a patch with no path", w.patch(begin, end), 2),
+            ("no patch at all", w.patch("hello"), 2),
+            ("the patch in a list", {**w.patch(), "tool_input": {
+                "command": ["apply_patch", f"{begin}\n*** Add File: {other}/c.txt\n+x\n{end}"]}},
+             2),
+            ("a command that is no text", {**w.patch(), "tool_input": {"command": 5}}, 2),
+            ("an input that is a list", {**w.patch(), "tool_input": [f"{begin}\n*** Add File: "
+                                                                     f"{other}/c.txt\n+x\n{end}"]},
+             2),
+            ("a Write whose input is text", {"tool_name": "Write", "tool_input": "x",
+                                             "cwd": str(docs)}, 2),
+        ]
+        for what, payload, want in cases:
+            got, said = w.run(payload, codex)
+            if got != want:
+                problems.append(f"the guard in Codex exits {got} on {what}, expected {want}: "
+                                f"{said[-240:]}")
+            elif got == 2 and "ask the person" not in said:
+                problems.append(f"the guard stops {what} without saying to ask the person: "
+                                f"{said[-240:]}")
+        for what, payload, said_in in (
+                ("*** Environment ID:", w.patch(begin, "*** Environment ID: x", *add, end),
+                 "another environment"),
+                ("tool_target_is_remote", w.patch(begin, *add, end, tool_target_is_remote=True),
+                 "another environment"),
+                ("a patch with no path", w.patch(begin, end), "found no path")):
+            if said_in not in w.run(payload, codex)[1]:
+                problems.append(f"the guard's stop on {what} does not say `{said_in}`")
+        # Outside the working folder, as before: not the framework's to fence.
+        far = w.patch(begin, f"*** Add File: {w.elsewhere}/x", "+x", end, cwd=w.elsewhere)
+        if w.run(far, codex)[0] != 0:
+            problems.append("the guard in Codex stops a patch of a session outside the working "
+                            "folder")
+    return problems
+
+
+@check("4.23.0: the write guard and pi -- the input pi's extension writes, in Claude Code's form, judged as Claude Code's; an input it cannot read, empty or not JSON, stops the call with 2 where pi is declared, by --harness pi, and passes as before anywhere else, pi's sign inherited by a hook of Claude Code's too; under pi neither Claude Code's scratchpad nor its memory is named or written")
+def _guard_and_pi():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+        pi = w.env("pi")
+        folder = w.temp / "framework-data-ai-sessione-pi-p1"
+        folder.mkdir()
+        scratch = w.tmp / "scratch"
+        scratch.mkdir()
+        for what, payload, want in (
+                ("a Write in its repository", w.write(w.docs.path / "a.md", "pi", "p1"), 0),
+                ("an Edit in its repository", {**w.write(w.docs.path / "a.md", "pi", "p1"),
+                                                "tool_name": "Edit"}, 0),
+                ("a Write in its folder of the session", w.write(folder / "n.md", "pi", "p1"), 0),
+                ("a Write beside the repositories", w.write(w.other / "a.md", "pi", "p1"), 2),
+                ("a Write in the scratchpad Claude Code would give",
+                 w.write(scratch / "a.md", "pi", "p1", scratchpad_dir=str(scratch)), 2),
+                ("a Write in Claude Code's memory of the project", w.write(
+                    w.tmp / "config" / "projects" / re.sub(r"[^A-Za-z0-9]", "-",
+                                                            str(w.docs.path)) / "memory" / "m.md",
+                    "pi", "p1"), 2)):
+            got, said = w.run(payload, pi)
+            if got != want:
+                problems.append(f"the guard under pi exits {got} on {what}, expected {want}: "
+                                f"{said[-240:]}")
+            elif got == 2 and any(s in said for s in ("scratchpad", "Claude Code",
+                                                      "memory of this project")):
+                problems.append(f"the guard under pi names Claude Code's folders: {said[-300:]}")
+        for what, text, env, args, want in (
+                ("empty, pi declared by its hook's file", "", pi, (), 2),
+                ("empty, --harness pi", "", w.base, ("--harness", "pi"), 2),
+                ("empty, --harness=pi", "", w.base, ("--harness=pi",), 2),
+                # A hook with no declaration is Claude Code's, whatever it inherits.
+                ("empty, pi's sign inherited, no declaration", "",
+                 {**w.base, "PI_CODING_AGENT": "true", "AI_AGENT": "pi"}, (), 0),
+                ("not JSON, under pi", "{not json", pi, (), 2),
+                ("a JSON list, under pi", "[]", pi, (), 2),
+                ("empty, no harness", "", w.base, (), 0),
+                ("empty, in Claude Code", "", w.env("claude-code"), (), 0),
+                ("empty, in Codex", "", w.env("codex"), (), 0)):
+            got, said = w.run(text, env, args)
+            if got != want:
+                problems.append(f"the guard exits {got} on an input {what}, expected {want}: "
+                                f"{said[-200:]}")
+    return problems
+
+
+@check("4.23.0: the harness of a hook is told by its file -- no declaration is Claude Code's hooks.json, with no CLAUDECODE and whatever CODEX_THREAD_ID or pi's signs it inherits, and its guard does as before --; what each harness keeps for the session -- Claude Code's scratchpad, memory and plans in Claude Code alone, anywhere else the framework's folder of the session, only as a folder of the person's and never a link, nor another session's; the folders of FRAMEWORK_DATA_AI_ALLOWED_DIRS outside Claude Code and of the plugin's option in it, the launch from Codex granting the code session those of the variable; the input's cwd outside Claude Code, not a CLAUDE_PROJECT_DIR inherited --; .agents/skills, .codex and .pi only in the session's repository and its worktrees, in every harness; the launched code session writes no .codex, .agents, .pi nor AGENTS.override.md, at any depth, and the inventory of its worktree counts them, one taken before 4.23.0 compared without them")
+def _guard_harness_folders():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+        docs, other = w.docs.path, w.other
+        allowed = json.dumps([str(other)])
+        allow = {"claude-code": {"CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": allowed},
+                 "codex": {"FRAMEWORK_DATA_AI_ALLOWED_DIRS": allowed},
+                 "pi": {"FRAMEWORK_DATA_AI_ALLOWED_DIRS": allowed}}
+        # Skills, configuration and extensions a harness loads, in a folder allowed, and in the
+        # session's own repository.
+        for harness in ("claude-code", "codex", "pi"):
+            env = w.env(harness, **allow[harness])
+            for rel, want_there in ((".agents/skills/x/SKILL.md", 2), (".codex/config.toml", 2),
+                                    (".Codex/rules/r.rules", 2), (".pi/extensions/x.js", 2),
+                                    ("sub/.pi/settings.json", 2), (".claude/skills/x/SKILL.md", 2),
+                                    (".agents/plugins/marketplace.json", 0), ("plain.md", 0)):
+                for where, want in ((other, want_there), (docs, 0)):
+                    got, said = w.run(w.write(where / rel, harness), env)
+                    if got != want:
+                        problems.append(f"the guard in {harness} exits {got} on {rel} in "
+                                        f"{where.name}, expected {want}: {said[-200:]}")
+        # The folders the person allows: of the variable outside Claude Code, of the option in it.
+        for harness, extra, want in (
+                ("codex", {"FRAMEWORK_DATA_AI_ALLOWED_DIRS": allowed}, 0),
+                ("codex", {"CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": allowed}, 2),
+                ("pi", {"FRAMEWORK_DATA_AI_ALLOWED_DIRS": allowed}, 0),
+                ("pi", {"CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": allowed}, 2),
+                ("claude-code", {"CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": allowed}, 0),
+                ("claude-code", {"FRAMEWORK_DATA_AI_ALLOWED_DIRS": allowed}, 2)):
+            got, _ = w.run(w.write(other / "a.md", harness), w.env(harness, **extra))
+            if got != want:
+                problems.append(f"the guard in {harness} with {sorted(extra)} exits {got} on a "
+                                f"folder allowed, expected {want}")
+        # The folder of the session, outside Claude Code: its own, a folder, the person's.
+        mine = w.temp / "framework-data-ai-sessione-codex-c1"
+        theirs = w.temp / "framework-data-ai-sessione-codex-c2"
+        linked = w.temp / "framework-data-ai-sessione-codex-c3"
+        pi_folder = w.temp / "framework-data-ai-sessione-pi-p1"
+        # A hook's harness, by its file -- the argument of its command --: what the guard reads.
+        thread = "019b0000-0000-7000-8000-0000000000d1"
+        for what, env, declared, payload, name, session in (
+                ("no declaration", {}, None, None, "claude-code", None),
+                ("no declaration, CLAUDECODE", {"CLAUDECODE": "1"}, None, None, "claude-code",
+                 None),
+                ("no declaration, Codex's thread inherited", {"CODEX_THREAD_ID": thread}, None,
+                 None, "claude-code", None),
+                ("no declaration, pi's signs inherited", {"PI_CODING_AGENT": "true",
+                                                          "AI_AGENT": "pi"}, None, None,
+                 "claude-code", None),
+                ("Codex declared, from a shell of Claude Code", {"CLAUDECODE": "1"}, "codex",
+                 {"session_id": thread}, "codex", thread),
+                ("pi declared", {}, "pi", {"session_id": "p1"}, "pi", "p1"),
+                ("a declaration it does not know", {}, "altro", {"session_id": "u1"},
+                 "sconosciuto", "u1")):
+            got = w.harness.detect_hook(env, payload, declared)
+            if (got.nome, got.id_sessione) != (name, session):
+                problems.append(f"the hook's harness, {what}, reads {got.nome} {got.id_sessione}, "
+                                f"not {name} {session}")
+        # Claude Code's hook, with no CLAUDECODE and whatever it inherits: as before.
+        scratch = w.tmp / "scratch"
+        scratch.mkdir()
+        memory = w.tmp / "config" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(docs)) / "memory"
+        for inherited in ({}, {"CODEX_THREAD_ID": thread}, {"PI_CODING_AGENT": "true",
+                                                            "AI_AGENT": "pi"}):
+            env = w.env("claude-code", **inherited)
+            for what, payload, extra, want in (
+                    ("its scratchpad", w.write(scratch / "a.md", "claude-code",
+                                               scratchpad_dir=str(scratch)), {}, 0),
+                    ("its project's memory", w.write(memory / "m.md", "claude-code"), {}, 0),
+                    ("a folder of the option", w.write(other / "a.md", "claude-code"),
+                     {"CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": allowed}, 0),
+                    ("a folder of FRAMEWORK_DATA_AI_ALLOWED_DIRS", w.write(other / "a.md",
+                                                                          "claude-code"),
+                     {"FRAMEWORK_DATA_AI_ALLOWED_DIRS": allowed}, 2),
+                    ("a write beside, started outside the working folder", w.write(
+                        other / "a.md", "claude-code"),
+                     {"CLAUDE_PROJECT_DIR": str(w.elsewhere)}, 0)):
+                got, said = w.run(payload, {**env, **extra})
+                if got != want:
+                    problems.append(f"Claude Code's guard, inheriting {sorted(inherited)}, exits "
+                                    f"{got} on {what}, expected {want}: {said[-200:]}")
+        # A guard whose profile does not load: Claude Code's hook does as before, a declared
+        # harness's stops in the working folder.
+        alone = w.tmp / "plugin" / "hooks"
+        alone.mkdir(parents=True)
+        shutil.copy(ROOT / "hooks" / "guard.py", alone / "guard.py")
+        for what, payload, env, want in (
+                ("its scratchpad", w.write(scratch / "a.md", "claude-code",
+                                           scratchpad_dir=str(scratch)), w.env("claude-code"), 0),
+                ("a write beside", w.write(other / "a.md", "claude-code"), w.env("claude-code"),
+                 2),
+                ("Codex's patch in its repository", w.write(docs / "a.md", "codex"),
+                 w.env("codex"), 2)):
+            got, said = w.run(payload, env, script=alone / "guard.py")
+            if got != want:
+                problems.append(f"with no hooks/harness.py the guard exits {got} on "
+                                f"{what}, expected {want}: {said[-200:]}")
+        # The person's folders the launch grants the code session: from Codex, those of
+        # FRAMEWORK_DATA_AI_ALLOWED_DIRS, read as the guard reads them; from Claude Code, the
+        # plugin's option in the person's settings, as before.
+        x = _load(EXCHANGE, "exchange_allowed_dirs")
+        settings = w.tmp / "config-allowed"
+        settings.mkdir()
+        (settings / "settings.json").write_text(json.dumps({"pluginConfigs": {
+            "framework-data-ai@mkt": {"options": {"allowed_dirs": ["/from-the-option"]}}}}))
+        listed = {"CLAUDE_CONFIG_DIR": str(settings),
+                  "FRAMEWORK_DATA_AI_ALLOWED_DIRS": json.dumps(["/from-the-variable"])}
+        for what, env, want in (
+                ("Claude Code", {**listed, "CLAUDECODE": "1"}, ["/from-the-option"]),
+                ("Codex", {**listed, "CODEX_THREAD_ID": thread}, ["/from-the-variable"]),
+                ("Codex, one per line", {**listed, "CODEX_THREAD_ID": thread,
+                                         "FRAMEWORK_DATA_AI_ALLOWED_DIRS": "/one\n/two"},
+                 ["/one", "/two"]),
+                ("Codex, no variable", {"CLAUDE_CONFIG_DIR": str(settings),
+                                        "CODEX_THREAD_ID": thread}, [])):
+            got = x._person_allowed_dirs(env)
+            if got != want:
+                problems.append(f"the launch from {what} grants the person's folders {got}, not "
+                                f"{want}")
+        unknown = w.temp / "framework-data-ai-sessione-sconosciuto-u1"
+        for d in (mine, theirs, pi_folder, unknown):
+            d.mkdir()
+        linked.symlink_to(other)
+        for what, payload, env, want in (
+                ("its folder, in Codex", w.write(mine / "n.md", "codex", "c1"), w.env("codex"), 0),
+                ("another session's folder", w.write(theirs / "n.md", "codex", "c1"),
+                 w.env("codex"), 2),
+                ("its folder, a link put in its place", w.write(linked / "n.md", "codex", "c3"),
+                 w.env("codex"), 2),
+                ("its folder, not created", w.write(w.temp / "framework-data-ai-sessione-codex-c4"
+                                                    / "n.md", "codex", "c4"), w.env("codex"), 2),
+                ("its folder, under pi", w.write(pi_folder / "n.md", "pi", "p1"), w.env("pi"), 0),
+                ("its folder, in a harness not recognised", w.write(unknown / "n.md", None, "u1"),
+                 w.env(None, **{w.ARGUMENT: "altro"}), 0),
+                ("a folder of Codex's sessions, in Claude Code", w.write(mine / "n.md",
+                                                                          "claude-code", "c1"),
+                 w.env("claude-code"), 2),
+                # A `codex` started from a shell of Claude Code is Codex's session: Claude Code's
+                # scratchpad is not its own.
+                ("Claude Code's scratchpad, Codex from Claude Code", w.write(
+                    w.tmp / "scratch" / "a.md", "codex", "c1", scratchpad_dir=str(w.tmp / "scratch")),
+                 w.env("codex", CLAUDECODE="1"), 2),
+                ("its folder, Codex from Claude Code", w.write(mine / "n.md", "codex", "c1"),
+                 w.env("codex", CLAUDECODE="1"), 0)):
+            got, said = w.run(payload, env)
+            if got != want:
+                problems.append(f"the guard exits {got} on {what}, expected {want}: "
+                                f"{said[-200:]}")
+        got, said = w.run(w.write(other / "a.md", "codex", "c4"), w.env("codex"))
+        if got != 2 or "which the start of the session creates" not in said \
+                or any(s in said for s in ("scratchpad", "Claude Code", "memory of this")):
+            problems.append(f"the guard's stop outside Claude Code does not say the session's "
+                            f"folder alone, or names Claude Code's: {said[-400:]}")
+        # Where the session started: outside Claude Code the input's cwd, never a
+        # CLAUDE_PROJECT_DIR inherited from a shell of Claude Code; in Claude Code, as before.
+        inherited = {"CLAUDE_PROJECT_DIR": str(w.elsewhere)}
+        for harness, want in (("codex", 2), ("pi", 2), ("claude-code", 0)):
+            got, _ = w.run(w.write(other / "a.md", harness), w.env(harness, **inherited))
+            if got != want:
+                problems.append(f"the guard in {harness}, with a CLAUDE_PROJECT_DIR outside the "
+                                f"working folder, exits {got} on a write beside the "
+                                f"repositories, expected {want}")
+        # The launched code session: never what Codex and pi load, at any depth, in any case.
+        tree = w.work / "code-chg-002"
+        w.code.git("worktree", "add", "-q", str(tree))
+        element = w.work / "_scambio" / "in-arrivo" / "CHG-002"
+        element.mkdir(parents=True)
+        launched = {**w.env("claude-code"), "CLAUDE_PROJECT_DIR": str(tree),
+                    "FRAMEWORK_DATA_AI_TRANCHE": "3f2a0000-1-0123456789abcdef",
+                    "FRAMEWORK_DATA_AI_TRANCHE_COPIA": str(tree),
+                    "FRAMEWORK_DATA_AI_TRANCHE_SCAMBIO": str(element)}
+        for rel, want in ((".codex/config.toml", 2), ("sub/.agents/skills/x/SKILL.md", 2),
+                          (".agents/plugins/marketplace.json", 2), (".pi/settings.json", 2),
+                          (".PI/x", 2), ("AGENTS.override.md", 2), ("sub/agents.OVERRIDE.md", 2),
+                          ("src/main.py", 0)):
+            got, said = w.run({"tool_name": "Write", "tool_input": {"file_path": str(tree / rel)}},
+                              launched)
+            if got != want or (want == 2 and "`.codex`" not in said):
+                problems.append(f"the launched code session's guard exits {got} on {rel}, "
+                                f"expected {want}: {said[-200:]}")
+        # The names the guard and the inventory hold alike, and the hook's argument the profile's.
+        guard = _load(ROOT / "hooks" / "guard.py", "guard_harness_folders")
+        x = _load(EXCHANGE, "exchange_harness_folders")
+        if tuple(x.CLAUDE_FILES) != tuple(guard.CLAUDE_FILES) \
+                or tuple(x.HARNESS_FOLDERS) != tuple(guard.HARNESS_FOLDERS) \
+                or guard.HARNESS_ARGUMENT != w.harness.HOOK_ARGUMENT:
+            problems.append("the guard, the inventory of exchange.py and the profile name the "
+                            "files, the folders or the hook's argument otherwise")
+        # The inventory of the worktree counts them, and sees a change between two runs; one
+        # taken before 4.23.0, which did not, reads none of them as written since.
+        for rel in (".codex/config.toml", ".agents/skills/x/SKILL.md", ".pi/settings.json",
+                    "sub/AGENTS.override.md", ".claude/rules/r.md", ".venv/lib/x.py",
+                    "src/main.py"):
+            (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tree / rel).write_text("one\n")
+        taken = x.take_inventory(tree)
+        counted = set(taken.get("file") or {})
+        want = {".codex/config.toml", ".agents/skills/x/SKILL.md", ".pi/settings.json",
+                "sub/AGENTS.override.md", ".claude/rules/r.md"}
+        if counted != want or x.INVENTORY_FOLDERS not in taken:
+            problems.append(f"the inventory counts {sorted(counted)}, not {sorted(want)}, or "
+                            "holds no list of the folders it visited")
+        for rel in (".codex/config.toml", "sub/AGENTS.override.md"):
+            (tree / rel).write_text("two\n")
+            if not any(rel in line for line in x.inventory_changes(taken, x.take_inventory(tree),
+                                                                    tree)):
+                problems.append(f"a change of {rel} between two runs is not seen")
+            (tree / rel).write_text("one\n")
+        before = {"testi": taken["testi"], "file": {".claude/rules/r.md":
+                                                    taken["file"][".claude/rules/r.md"]}}
+        if x.inventory_changes(before, x.take_inventory(tree), tree):
+            problems.append("an inventory taken before 4.23.0 reads the files of .codex, .agents, "
+                            ".pi and AGENTS.override.md as written since")
+        (tree / ".claude/rules/r.md").write_text("two\n")
+        if not x.inventory_changes(before, x.take_inventory(tree), tree):
+            problems.append("an inventory taken before 4.23.0 no longer sees a change of .claude")
+    return problems
+
+
+# An hour a read prints -- `work.py status` says when it read, to the minute --, put aside where two
+# runs a moment apart are compared: they may stand on either side of a minute (4.23.0).
+_HOUR = re.compile(r"\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?")
+
+
+def _timeless(text: str) -> str:
+    return _HOUR.sub("<hour>", text)
+
+
+@check("4.23.0: the guard's mark in Codex -- the guard, declared Codex by --harness codex, writes first the mark of its session with the hour and lets the model's commands through, judging none; a mark it cannot write never skips the judgement; none in Claude Code nor in pi --; each command of the framework that writes refuses in Codex without a mark of its session from the last 5 minutes, saying /hooks, to run it again and the normal terminal, and a read passes as in Claude Code; Codex declared with no CODEX_THREAD_ID refuses; an old mark, another session's or one ahead of the clock does not count; Claude Code and pi have no such check")
+def _guard_mark_in_codex():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+        h = w.harness
+        marks = w.state / "framework-data-ai" / "guardia"
+        command = _filled(_CODEX_INPUTS["0.179.0 command"], project=w.docs.path)
+        # On the model's command: the mark, and through, whatever the command.
+        for what, payload, args, session in (
+                ("declared by its hook's file", command, (), _CODEX_SESSION),
+                ("declared by --harness codex", {**command, "session_id": "s-arg"},
+                 ("--harness", "codex"), "s-arg"),
+                ("declared by --harness=codex", {**command, "session_id": "s-arg2"},
+                 ("--harness=codex",), "s-arg2"),
+                ("on a command a launched code session would be stopped on",
+                 {**command, "session_id": "s-out",
+                  "tool_input": {"command": "git log -1 --output=/tmp/x"}}, (), "s-out")):
+            env = w.env("codex") if not args else w.base
+            started = time.time()
+            got, said = w.run(payload, env, args)
+            age = h.mark_age(session, {"XDG_STATE_HOME": str(w.state)})
+            if got != 0 or age is None or not -1 <= age <= time.time() - started + 1:
+                problems.append(f"the guard on Codex's command, {what}, exits {got} and leaves "
+                                f"a mark {age} seconds old: {said[-200:]}")
+        if h.mark_age("s-apply", {"XDG_STATE_HOME": str(w.state)}) is not None:
+            problems.append("a mark is there before the guard ran")
+        w.run(w.patch("*** Begin Patch", "*** Add File: a.txt", "+x", "*** End Patch",
+                      session="s-apply"), w.env("codex"))
+        if h.mark_age("s-apply", {"XDG_STATE_HOME": str(w.state)}) is None:
+            problems.append("the guard on apply_patch leaves no mark")
+        # None in Claude Code nor in pi, nor for an id that is no plain name.
+        def kept() -> list[str]:
+            return sorted(p.name for p in marks.iterdir()) if marks.is_dir() else []
+        before = kept()
+        for env in (w.env("claude-code"), w.env("pi"), w.base,
+                    w.env("claude-code", CODEX_THREAD_ID=_CODEX_SESSION)):
+            w.run({**command, "session_id": "s-other"}, env)
+        w.run({**command, "session_id": "../escape"}, w.env("codex"))
+        if kept() != before:
+            problems.append(f"a mark is left outside Codex, or for an id that is no plain name: "
+                            f"{kept()}")
+        # A mark that cannot be written: the guard judges all the same.
+        blocked = {**w.env("codex"), "XDG_STATE_HOME": str(w.tmp / "a-file")}
+        (w.tmp / "a-file").write_text("not a folder\n")
+        for what, payload, want in (
+                ("a patch beside the repositories", w.patch(
+                    "*** Begin Patch", "*** Add File: ../other/x", "+x", "*** End Patch"), 2),
+                ("a patch in the repository", w.patch(
+                    "*** Begin Patch", "*** Add File: x", "+x", "*** End Patch"), 0),
+                ("a command", command, 0)):
+            got, said = w.run(payload, blocked)
+            if got != want:
+                problems.append(f"with no mark it can write, the guard exits {got} on {what}, "
+                                f"expected {want}: {said[-200:]}")
+
+        # The check itself, at the edges of its window.
+        thread = "019b0000-0000-7000-8000-00000000beef"
+        state = {"XDG_STATE_HOME": str(w.tmp / "edges")}
+        in_codex = {**state, "CODEX_THREAD_ID": thread}
+        now = time.time()
+        h.leave_mark(thread, state, now=now)
+        h.leave_mark("019b-other", state, now=now)
+        for what, env, at, refuses in (
+                ("a mark of 299 seconds", in_codex, now + 299, False),
+                ("a mark of 301 seconds", in_codex, now + 301, True),
+                ("a mark of 10 seconds ahead of the clock", in_codex, now - 10, True),
+                ("another session's mark", {**state, "CODEX_THREAD_ID": "019b-third"}, now, True),
+                ("Codex declared, with no CODEX_THREAD_ID",
+                 {**state, "FRAMEWORK_DATA_AI_HARNESS": "codex"}, now, True),
+                ("Codex from a shell of Claude Code", {**in_codex, "CLAUDECODE": "1",
+                                                       "CODEX_THREAD_ID": "019b-third"}, now, True),
+                ("Claude Code", {**state, "CLAUDECODE": "1"}, now, False),
+                ("pi, with a CODEX_THREAD_ID inherited", {**state, "PI_CODING_AGENT": "true",
+                                                          "CODEX_THREAD_ID": "019b-third"},
+                 now, False),
+                ("no harness", state, now, False)):
+            why = h.mark_refusal(env, "`work.py open`", now=at)
+            if bool(why) != refuses:
+                problems.append(f"the check of the mark {'passes' if why is None else 'refuses'} "
+                                f"on {what}: {why}")
+        (w.tmp / "edges" / "framework-data-ai" / "guardia" / f"codex-{thread}").write_text("x\n")
+        if h.mark_refusal(in_codex, "x", now=now) is None:
+            problems.append("a mark that does not read counts")
+
+        # The commands of the framework that write, and their reads, in Codex.
+        docs = w.docs
+        docs.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        (w.work / "_scambio" / "in-arrivo").mkdir(parents=True)
+        docs.commit("the exchange", "2026-01-02T10:00:00")
+        tracked = _Repo(w.tmp / "tracked")
+        tracked.write(".framework/work.yaml", "mode: additive\npeople: [anna]\n"
+                      "tracker:\n  url: https://tracker.example.com/mcp\n")
+        tracked.commit("a tracker", "2026-01-02T10:00:00")
+        draft = w.tmp / "draft.md"
+        draft.write_text("x\n")
+        migrate = ROOT / "skills" / "audit" / "scripts" / "migrate.py"
+        consult = ROOT / "skills" / "consult" / "scripts" / "consult.py"
+        rnd = ["--team", "t", "--product", "atlas", "--id", "r1"]
+        root = ["--root", str(docs.path)]
+        commands = [
+            # script, its arguments, whether it writes, whether it runs again with a mark
+            (WORK, [*root, "open", "OD-001", "--who", "anna"], True, True),
+            (WORK, [*root, "check"], True, False),
+            (WORK, [*root, "list"], False, False),
+            (WORK, [*root, "status"], False, False),
+            (WORK, [*root, "doctor"], False, False),
+            (EXCHANGE, [*root, "integrate", "CHG-001"], True, True),
+            (EXCHANGE, [*root, "draft", "CHG-001", "--save", str(draft)], True, False),
+            (EXCHANGE, [*root, "code", "CHG-001", "--brief", str(draft)], True, False),
+            (EXCHANGE, root, False, False),
+            (EXCHANGE, [*root, "draft", "CHG-001", "--list"], False, False),
+            (EXCHANGE, [*root, "code", "CHG-001", "--status"], False, False),
+            (ATTEST, [*root, "--clear"], True, True),
+            (ATTEST, [*root, "--list"], False, False),
+            (migrate, [*root, "--adopt"], True, False),
+            (migrate, [*root, "--split", "--apply"], True, True),
+            (migrate, [*root, "--split"], False, False),
+            (VALIDATE, [*root, "--emit-index"], True, True),
+            (VALIDATE, [*root, "--emit-index", "--check"], False, False),
+            (DIGEST, [*root, "--baseline"], True, False),
+            (DIGEST, [*root, "--plan-send"], True, True),
+            (DIGEST, [*root, "--inventory"], False, False),
+            (DIGEST, [*root, "--check"], False, False),
+            (DIGEST, [*root, "--plan-json"], False, False),
+            (consult, [*root, "publish", *rnd], True, True),
+            (consult, [*root, "register", *rnd], True, False),
+            (consult, [*root, "close", *rnd, "--issue", "3"], True, False),
+            (consult, ["--root", str(tracked.path), "status", *rnd], True, False),
+            (consult, [*root, "status", *rnd], False, False),
+            (consult, [*root, "publish", *rnd, "--line"], False, False),
+            (consult, [*root, "show", *rnd], False, False),
+        ]
+        runner = {**w.base, **_WORK_ENV, "GIT_CONFIG_GLOBAL": os.devnull,
+                  "GIT_CONFIG_NOSYSTEM": "1"}
+        # One state folder for both, where the mark is looked for: what a read prints of it is
+        # the same.
+        codex = {**runner, "CODEX_THREAD_ID": thread, "FRAMEWORK_DATA_AI_HARNESS": "codex",
+                 "XDG_STATE_HOME": str(w.tmp / "codex-state")}
+        claude = {**runner, "CLAUDECODE": "1", "XDG_STATE_HOME": str(w.tmp / "codex-state")}
+        said_no_mark = "no mark of the guard"
+
+        def run(script: Path, args: list[str], env: dict) -> subprocess.CompletedProcess:
+            return subprocess.run([sys.executable, str(script), *args], capture_output=True,
+                                  text=True, env=env, cwd=w.tmp, timeout=300)
+
+        for script, args, writes, again in commands:
+            shown = f"{script.name} {' '.join(a for a in args if not a.startswith(str(w.tmp)))}"
+            got = run(script, args, codex)
+            refused = said_no_mark in got.stderr
+            if writes and (not refused or got.returncode == 0 or "/hooks" not in got.stderr
+                           or "run the command again" not in got.stderr
+                           or "normal terminal" not in got.stderr):
+                problems.append(f"in Codex with no mark `{shown}` does not refuse saying /hooks, "
+                                f"to run it again and the normal terminal: exit {got.returncode}, "
+                                f"{' '.join(got.stderr.split())[-300:]}")
+            if not writes:
+                there = run(script, args, claude)
+                if refused or (got.returncode, _timeless(got.stdout)) \
+                        != (there.returncode, _timeless(there.stdout)):
+                    problems.append(f"in Codex with no mark the read `{shown}` does not run as in "
+                                    f"Claude Code: exit {got.returncode} against "
+                                    f"{there.returncode}, {' '.join(got.stderr.split())[-200:]}")
+            if again:
+                h.leave_mark(thread, {"XDG_STATE_HOME": str(w.tmp / "codex-state")})
+                marked = run(script, args, codex)
+                if said_no_mark in marked.stderr:
+                    problems.append(f"in Codex with a fresh mark `{shown}` refuses all the same")
+                (w.tmp / "codex-state" / "framework-data-ai" / "guardia" /
+                 f"codex-{thread}").unlink()
+        # The removal of the copies in `code --status`, a write, waits for a call that may write.
+        got = run(EXCHANGE, [*root, "code", "CHG-001", "--status"], codex)
+        if "are not removed by this call" not in got.stderr:
+            problems.append("in Codex with no mark `exchange.py code --status` does not say the "
+                            "copies wait")
+        # The validator `work.py` runs in its own process (`validate.run`), its command held to the
+        # mark at its start, is never held again: a long join would refuse half-written.
+        inside_run = subprocess.run([sys.executable, "-c", (
+            "import importlib.util, sys\n"
+            f"spec = importlib.util.spec_from_file_location('validate_in_run', {str(VALIDATE)!r})\n"
+            "v = importlib.util.module_from_spec(spec); sys.modules['validate_in_run'] = v\n"
+            "spec.loader.exec_module(v)\n"
+            f"code, _ = v.run(['--root', {str(docs.path)!r}, '--emit-index', '--json'], "
+            "stderr=sys.stderr)\n"
+            "print(code)")], capture_output=True, text=True, env=codex, timeout=300)
+        if said_no_mark in inside_run.stderr or inside_run.stdout.strip() not in ("0", "1"):
+            problems.append(f"the validator run in work.py's process with --emit-index refuses "
+                            f"in Codex with no mark: {' '.join(inside_run.stderr.split())[-200:]}")
+        # Where the profile does not load from the checkout, a session that shows Codex refuses,
+        # any other goes on.
+        loose = _load(VALIDATE, "validate_without_profile")
+        loose.FRAMEWORK, loose._HARNESS_PROFILE[:] = w.tmp / "no-plugin", []
+        for what, env, refuses in (("Codex's thread", {"CODEX_THREAD_ID": thread}, True),
+                                   ("Codex declared", {"FRAMEWORK_DATA_AI_HARNESS": "codex"}, True),
+                                   ("Claude Code", {"CLAUDECODE": "1"}, False),
+                                   ("no harness", {}, False)):
+            why = loose.guard_mark_refusal("`work.py open`", env)
+            if bool(why) != refuses or (why and "does not load" not in why):
+                problems.append(f"with no profile to load, the check {'refuses' if why else 'passes'} "
+                                f"on {what}: {why}")
+        # Declared only, an old mark, another session's: each refuses; Claude Code and pi do not.
+        h.leave_mark(thread, {"XDG_STATE_HOME": str(w.tmp / "old")}, now=time.time() - 360)
+        h.leave_mark("019b-another", {"XDG_STATE_HOME": str(w.tmp / "another")})
+        opening = [*root, "open", "OD-001", "--who", "anna"]
+        for what, env, refuses in (
+                ("Codex declared, no CODEX_THREAD_ID",
+                 {**runner, "FRAMEWORK_DATA_AI_HARNESS": "codex"}, True),
+                ("a mark of 6 minutes", {**codex, "XDG_STATE_HOME": str(w.tmp / "old")}, True),
+                ("another session's mark", {**codex, "XDG_STATE_HOME": str(w.tmp / "another")},
+                 True),
+                ("Claude Code", claude, False),
+                ("pi", {**runner, "PI_CODING_AGENT": "true", "FRAMEWORK_DATA_AI_HARNESS": "pi"},
+                 False),
+                ("pi, with a CODEX_THREAD_ID inherited",
+                 {**runner, "PI_CODING_AGENT": "true", "CODEX_THREAD_ID": thread}, False)):
+            got = run(WORK, opening, env)
+            if (said_no_mark in got.stderr or "no CODEX_THREAD_ID" in got.stderr) != refuses:
+                problems.append(f"`work.py open` {'refuses' if not refuses else 'runs'} on "
+                                f"{what}: {' '.join(got.stderr.split())[-200:]}")
+            if what.startswith("Codex declared") and "normal terminal" not in got.stderr:
+                problems.append("Codex declared with no CODEX_THREAD_ID does not say the normal "
+                                "terminal")
+    return problems
+
+
+@check("4.23.0: in a hook the declaration of the harness is the argument of its command alone, --harness <name> or --harness=<name>, never a FRAMEWORK_DATA_AI_HARNESS it inherits -- a hook of Claude Code's with codex, pi or a name it does not know in its environment does exactly as before: where the session started from CLAUDE_PROJECT_DIR, the folders of the plugin's option and not of FRAMEWORK_DATA_AI_ALLOWED_DIRS, Claude Code's scratchpad and memory, no mark of the guard, an input it cannot read let through; the witness prints nothing, not Codex's {}; the guard reads the argument as the profile does")
+def _hook_declaration_is_the_argument():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+        docs, other = w.docs.path, w.other
+        h = w.harness
+        guard = _load(ROOT / "hooks" / "guard.py", "guard_hook_declaration")
+        thread = "019b0000-0000-7000-8000-0000000000e1"
+        # The profile of a hook: the variable inherited is never read; the argument is.
+        for what, env, declared, name in (
+                ("codex inherited", {"FRAMEWORK_DATA_AI_HARNESS": "codex"}, None, "claude-code"),
+                ("pi inherited", {"FRAMEWORK_DATA_AI_HARNESS": "pi"}, None, "claude-code"),
+                ("a name it does not know inherited", {"FRAMEWORK_DATA_AI_HARNESS": "altro"}, None,
+                 "claude-code"),
+                ("codex inherited with Codex's thread", {"FRAMEWORK_DATA_AI_HARNESS": "codex",
+                                                         "CODEX_THREAD_ID": thread}, None,
+                 "claude-code"),
+                ("pi inherited, codex given", {"FRAMEWORK_DATA_AI_HARNESS": "pi"}, "codex",
+                 "codex"),
+                ("codex inherited, pi given", {"FRAMEWORK_DATA_AI_HARNESS": "codex"}, "pi", "pi")):
+            got = h.detect_hook(env, {"session_id": "s1"}, declared)
+            if got.nome != name:
+                problems.append(f"the hook's profile, {what}, reads {got.nome}, not {name}")
+        # The guard reads its argument as the profile does, before the profile loads.
+        for argv in ([], ["--harness", "codex"], ["--harness=pi"], ["--harness", " codex "],
+                     ["--harness", "codex", "--harness", "pi"], ["--harness", "codex",
+                                                                 "--harness=codex"],
+                     ["--harness"], ["--harness", ""], ["--harness="], ["-x", "--harness", "pi"]):
+            ours, theirs = guard.declared(argv), h.hook_declared(argv)
+            if (ours[0], set(ours[1])) != (theirs[0], set(theirs[1])):
+                problems.append(f"the guard reads {argv} as {ours}, the profile as {theirs}")
+        if h.hook_declared(["--harness", "codex", "--harness", "pi"])[0] in h.HARNESSES:
+            problems.append("two declarations that differ read as a harness the profile knows")
+        # The guard of Claude Code's hook, with a declaration inherited: as before.
+        allowed = json.dumps([str(other)])
+        scratch = w.tmp / "scratch"
+        scratch.mkdir()
+        memory = w.tmp / "config" / "projects" / re.sub(r"[^A-Za-z0-9]", "-", str(docs)) / "memory"
+        for inherited in ({"FRAMEWORK_DATA_AI_HARNESS": "codex"},
+                          {"FRAMEWORK_DATA_AI_HARNESS": "pi"},
+                          {"FRAMEWORK_DATA_AI_HARNESS": "altro"},
+                          {"FRAMEWORK_DATA_AI_HARNESS": "codex", "CODEX_THREAD_ID": thread}):
+            env = w.env("claude-code", **inherited)
+            for what, payload, extra, want in (
+                    ("its scratchpad", w.write(scratch / "a.md", "claude-code",
+                                               scratchpad_dir=str(scratch)), {}, 0),
+                    ("its project's memory", w.write(memory / "m.md", "claude-code"), {}, 0),
+                    ("a folder of the option", w.write(other / "a.md", "claude-code"),
+                     {"CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS": allowed}, 0),
+                    ("a folder of FRAMEWORK_DATA_AI_ALLOWED_DIRS", w.write(other / "a.md",
+                                                                          "claude-code"),
+                     {"FRAMEWORK_DATA_AI_ALLOWED_DIRS": allowed}, 2),
+                    ("a write beside, started outside the working folder", w.write(
+                        other / "a.md", "claude-code"),
+                     {"CLAUDE_PROJECT_DIR": str(w.elsewhere)}, 0),
+                    ("an input it cannot read", "{not json", {}, 0),
+                    ("an empty input", "", {}, 0)):
+                got, said = w.run(payload, {**env, **extra})
+                if got != want:
+                    problems.append(f"Claude Code's guard, inheriting {inherited}, exits {got} on "
+                                    f"{what}, expected {want}: {said[-200:]}")
+        # No mark of the guard where Codex is only inherited; one where it is the argument.
+        marks = w.state / "framework-data-ai" / "guardia"
+        command = _filled(_CODEX_INPUTS["0.179.0 command"], project=docs)
+        w.run({**command, "session_id": "s-inherited"},
+              w.env("claude-code", FRAMEWORK_DATA_AI_HARNESS="codex"))
+        if (marks / "codex-s-inherited").exists():
+            problems.append("the guard of Claude Code's hook, with FRAMEWORK_DATA_AI_HARNESS=codex "
+                            "inherited, leaves the mark of Codex")
+        w.run({**command, "session_id": "s-given"}, w.env("claude-code"), ("--harness", "codex"))
+        if not (marks / "codex-s-given").is_file():
+            problems.append("the guard with --harness codex leaves no mark")
+        # The witness: Codex's {} only where the argument says Codex.
+        stop = json.loads((ROOT / "tests" / "fixtures" / "witness" / "codex-stop.json")
+                          .read_text(encoding="utf-8"))["stop"]
+        base = {"PATH": os.environ.get("PATH", ""), "XDG_STATE_HOME": str(w.state),
+                "HOME": str(w.home)}
+        for what, extra, args, want in (
+                ("codex inherited", {"FRAMEWORK_DATA_AI_HARNESS": "codex"}, (), ""),
+                ("codex inherited with Codex's thread",
+                 {"FRAMEWORK_DATA_AI_HARNESS": "codex", "CODEX_THREAD_ID": stop["session_id"]},
+                 (), ""),
+                ("no declaration", {}, (), ""),
+                ("--harness codex", {}, ("--harness", "codex"), "{}"),
+                ("--harness=codex", {}, ("--harness=codex",), "{}"),
+                ("--harness codex, pi inherited", {"FRAMEWORK_DATA_AI_HARNESS": "pi"},
+                 ("--harness", "codex"), "{}")):
+            r = subprocess.run([sys.executable, "-I", str(ROOT / "hooks" / "witness.py"), *args],
+                               input=json.dumps(stop), capture_output=True, text=True,
+                               env={**base, **extra}, timeout=30)
+            if (r.returncode, r.stdout.strip()) != (0, want):
+                problems.append(f"the witness on Codex's Stop, {what}, exits {r.returncode} and "
+                                f"prints {r.stdout.strip()!r}, expected {want!r}")
+    return problems
+
+
+@check("4.23.0: in Codex without the guard's mark, exchange.py code --status writes nothing outside the person's state folder -- on a launch whose last run was left open, its process ended, and whose brief was changed, it closes no run, puts back no brief, writes nothing in the exchange nor, with no alarm, in the state folder, says what waits for the guard (/hooks) and that the copies are not removed; an alarm it finds it says and keeps in the state, as before, the exchange untouched; with the mark, as in Claude Code, the run closed from its output, the brief put back, the alarm kept")
+def _code_status_without_mark_reads():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _copy_launched(Path(tmp).resolve())
+        brief = w.folder / "brief.md"
+        state = w.tmp / "state" / "framework-data-ai"
+        home = w.tmp / "codex-home"
+        home.mkdir()
+        codex = _codex_env(home)
+        bare = {**codex, "FINTO_SENZA_SEGNO": "1"}
+        # Another session of Codex, whose mark nobody left: the mark of the session above, which
+        # the world leaves on a call with it, lasts five minutes.
+        other = {**bare, "CODEX_THREAD_ID": "019b0000-0000-7000-8000-0000000000c2"}
+
+        def written() -> dict:
+            """Every file of the exchange and of the state folder, but for the guard's marks."""
+            seen = {}
+            for top in (w.exchange, state):
+                for f in sorted(top.rglob("*")):
+                    rel = f.relative_to(w.tmp)
+                    if f.is_symlink() or not f.is_file() or "guardia" in rel.parts:
+                        continue
+                    seen[str(rel)] = f.read_bytes()
+            return seen
+
+        err = _launch_then_close(w, {"answer": "done"})
+        if err:
+            return problems + [err]
+        if (_copy_state(w)["lancio"]["tranche"] or [{}])[-1].get("fine"):
+            return problems + ["the run left open has an end already"]
+        brief.write_text(_CODE_BRIEF + "Also: status.\n")
+        before = written()
+        r = w.run("--status", env=bare)
+        after = written()
+        changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+        if r.returncode or changed or brief.read_text() == _CODE_BRIEF \
+                or (_copy_state(w)["lancio"]["tranche"] or [{}])[-1].get("fine"):
+            problems.append(f"in Codex without the mark, --status writes: exit {r.returncode}, "
+                            f"changed {changed}, {r.stdout[-300:]!r} {r.stderr[-300:]!r}")
+        said = " ".join(r.stdout.split())
+        if "waiting for the framework's guard (`/hooks`)" not in said \
+                or "closing the last run" not in said or "putting back the brief" not in said \
+                or "last stop: `None`" in said or "read again from its output" in said \
+                or "are not removed by this call" not in r.stderr:
+            problems.append(f"in Codex without the mark, --status does not say what waits: "
+                            f"{r.stdout[-500:]!r} {r.stderr[-300:]!r}")
+        # With the mark: as everywhere else.
+        r = w.run("--status", env=codex)
+        if r.returncode or "read again from its output" not in r.stdout \
+                or "put back as it was" not in r.stdout or brief.read_text() != _CODE_BRIEF \
+                or not (_copy_state(w)["lancio"]["tranche"] or [{}])[-1].get("fine") \
+                or "waiting for the framework's guard" in r.stdout:
+            problems.append(f"in Codex with the mark, --status does not close the run and put "
+                            f"the brief back: exit {r.returncode}, {r.stdout[-500:]!r}")
+        # An alarm: said and kept in the state without the mark too -- the state is in the
+        # person's state folder, which the mark does not hold (decision 1 of 20/12) --, nothing
+        # else written; kept with the mark as well.
+        data = w.launch_file()
+        (w.folder / "sessione-codice.json").write_text(json.dumps(dict(data, ramo="altro-ramo")))
+        before = written()
+        r = w.run("--status", env=other)
+        after = written()
+        changed = sorted(k for k in set(before) | set(after) if before.get(k) != after.get(k))
+        kept = str((_copy_place(w) / "stato.json").relative_to(w.tmp))
+        if r.returncode or "ALARM" not in r.stdout or changed != [kept] \
+                or not _copy_state(w).get("allarme"):
+            problems.append(f"in Codex without the mark, an alarm is not said, or not kept in the "
+                            f"state alone: exit {r.returncode}, changed {changed}, "
+                            f"{r.stdout[-300:]!r}")
+        r = w.run("--status", env=codex)
+        if "ALARM" not in r.stdout or not _copy_state(w).get("allarme"):
+            problems.append(f"in Codex with the mark, the alarm is not kept: {r.stdout[-300:]!r}")
+    return problems
+
+
+@check("4.23.0: the check of the guard's mark holds wherever Codex shows -- CODEX_THREAD_ID, or the declaration codex --, with a declaration it does not know beside it too, where the profile is sconosciuto, and with a declaration of pi or Claude Code, which never takes Codex away; not where pi's own sign is, PI_CODING_AGENT or AI_AGENT=pi, nor where Codex does not show")
+def _guard_mark_check_where_codex_shows():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+        h = w.harness
+        thread = "019b0000-0000-7000-8000-0000000000f1"
+        state = {"XDG_STATE_HOME": str(w.tmp / "marks")}
+        decl = "FRAMEWORK_DATA_AI_HARNESS"
+        now = time.time()
+        for what, env, refuses in (
+                ("Codex's thread", {"CODEX_THREAD_ID": thread}, True),
+                ("Codex's thread and a declaration it does not know",
+                 {"CODEX_THREAD_ID": thread, decl: "altro"}, True),
+                ("Codex's thread, a declaration it does not know, from Claude Code",
+                 {"CODEX_THREAD_ID": thread, decl: "altro", "CLAUDECODE": "1"}, True),
+                ("Codex's thread and a declaration of pi, no sign of pi",
+                 {"CODEX_THREAD_ID": thread, decl: "pi"}, True),
+                ("Codex's thread and a declaration of Claude Code",
+                 {"CODEX_THREAD_ID": thread, decl: "claude-code"}, True),
+                ("Codex's thread and Claude Code's AI_AGENT",
+                 {"CODEX_THREAD_ID": thread, "AI_AGENT": "claude-code_2.1.353_agent"}, True),
+                ("Codex declared, from Claude Code", {decl: "codex", "CLAUDECODE": "1"}, True),
+                ("Codex's thread, pi's sign and a declaration it does not know",
+                 {"CODEX_THREAD_ID": thread, "PI_CODING_AGENT": "true", decl: "altro"}, False),
+                ("Codex's thread and AI_AGENT=pi", {"CODEX_THREAD_ID": thread, "AI_AGENT": "pi"},
+                 False),
+                ("Codex's thread and AI_AGENT=pi_<version>",
+                 {"CODEX_THREAD_ID": thread, "AI_AGENT": "pi_1.5.2"}, False),
+                ("Codex declared, pi's sign", {decl: "codex", "PI_CODING_AGENT": "1"}, False),
+                ("a declaration it does not know alone", {decl: "altro"}, False),
+                ("Claude Code", {"CLAUDECODE": "1"}, False),
+                ("nothing", {}, False)):
+            why = h.mark_refusal({**state, **env}, "`work.py open`", now=now)
+            if bool(why) != refuses:
+                problems.append(f"the check of the mark {'refuses' if why else 'passes'} on "
+                                f"{what}: {why}")
+        # A fresh mark lets the same through.
+        h.leave_mark(thread, state, now=now)
+        if h.mark_refusal({**state, "CODEX_THREAD_ID": thread, decl: "altro"}, "x", now=now):
+            problems.append("a fresh mark does not count beside a declaration it does not know")
+        # A command of the framework, as the session runs it.
+        runner = {**w.base, **_WORK_ENV, "GIT_CONFIG_GLOBAL": os.devnull,
+                  "GIT_CONFIG_NOSYSTEM": "1", "XDG_STATE_HOME": str(w.tmp / "no-marks")}
+        for what, env, refuses in (
+                ("Codex's thread and a declaration it does not know",
+                 {"CODEX_THREAD_ID": thread, decl: "altro"}, True),
+                ("Codex's thread, pi's sign", {"CODEX_THREAD_ID": thread,
+                                               "PI_CODING_AGENT": "true"}, False)):
+            r = subprocess.run([sys.executable, str(VALIDATE), "--root", str(w.docs.path),
+                                "--emit-index"], capture_output=True, text=True,
+                               env={**runner, **env}, cwd=w.tmp, timeout=300)
+            if ("no mark of the guard" in r.stderr) != refuses:
+                problems.append(f"validate.py --emit-index {'refuses' if not refuses else 'runs'} "
+                                f"on {what}: {' '.join(r.stderr.split())[-200:]}")
+    return problems
 
 
 @check("the hooks run git with no hook and no fsmonitor, the release read with a URL outside any repository, and none in the launched code session; the start of a session reads as the framework's only a main checkout, or a true worktree of one that is, so a code worktree a session marked, or whose entry it rewrote, runs nothing of the documentation")

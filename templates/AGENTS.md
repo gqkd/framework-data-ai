@@ -89,10 +89,10 @@ fields are marked in the `DC` with `pii: true`: do not copy them into logs, exam
 ## Where you write, and how you ask
 
 - Write only inside this repository and its worktrees, the exchange -- `_scambio` beside the
-  repositories, and the folder `.framework/sessions.yaml` declares -- and, of Claude Code's
-  folders, the session's scratchpad, the memory of this project and the plans; anywhere else, ask
-  the person first. The plugin's guard, where it is installed, stops the file tools; nothing stops
-  Bash, and the rule holds there all the same.
+  repositories, and the folder `.framework/sessions.yaml` declares -- the session's scratchpad
+  (outside Claude Code, the folder the start names) and Claude Code's project memory and plans;
+  anywhere else, ask the person first. The plugin's guard, where installed, stops the file tools;
+  nothing stops Bash, and the rule holds there all the same.
 - A question says the problem in plain words, with a case and the options, each with what it gives
   and costs, one decision at a time, no identifier or acronym without what it is; a mail to
   somebody who does not read this documentation carries none of them.
@@ -116,22 +116,22 @@ never by what they hold.
   reviewed before it is presented, and every diff before it is committed or merged, by the
   plugin's `framework-data-ai:reviser`, launched in the foreground and waited for in the same
   turn: it runs the read-only `framework-data-ai:critic` and hands back what a person settles.
-  Exempt: the parking-lot line, the `SIG` appended to `LOG`, the commit a script makes of its own
-  output, a `KI` written for an edge case the review handed back.
-- Not reviewed: a question with options, a mail or a message, an estimate, an outline -- show it
-  at once, the facts it cites checked by you.
+  Exempt: the parking-lot line, the `SIG` appended to `LOG`, a script's commit of its own output,
+  a `KI` written for an edge case the review handed back.
+- Not reviewed: a question with options, a mail or a message, an estimate, an outline -- shown at
+  once, its facts checked by you.
 - Present what the review hands back, each objection answered or left with why, none on the
   substance presented as settled.
 - An edge case -- rare under conditions whoever finds it states, its damage can be undone -- is not
   asked: write it as a `KI` in the open register of what it concerns, its number reserved, and go
   on. A damage that cannot be undone -- data lost, data or credentials exposed, a commitment
   broken -- is substance.
-- If the reviser is not available, run the critic yourself, in the foreground and waiting for it,
-  and say so. A review that did not run is said, never skipped in silence.
-- The passes of a brief, a hotfix and a join are those of
-  `FRAMEWORK_PATH/references/preamble.md`, *The review*. Read it before the first review of a
-  session: what to give the reviser, a plan's kind and passes, the one pass on a thread, the
-  questionnaire for a team outside the project, the witness, the critic run with no reviser.
+- With no reviser, run the critic yourself, in the foreground and waiting for it, and say so. A
+  review that did not run is said, never skipped in silence.
+- The passes of a brief, a hotfix and a join are those of `FRAMEWORK_PATH/references/preamble.md`,
+  *The review*. Read it before the first review of a session: a plan's kind and passes, the one
+  pass on a thread, the questionnaire for a team outside the project, the witness, the critic run
+  with no reviser and, outside Claude Code, by `critic.py`.
 
 <!-- framework-section: additive requires=additive -->
 ## Threads and joins

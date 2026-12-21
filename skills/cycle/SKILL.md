@@ -17,7 +17,8 @@ description: >
 
 # cycle
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first.
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first.
 
 This skill implements the stretch of the loop that is easy to run in the wrong order:
 **intake → triage → `ICG` → reshaping → `CHG` → `IMP` → briefs.** The plan comes *after* the

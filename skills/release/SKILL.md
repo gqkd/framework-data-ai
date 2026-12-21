@@ -13,7 +13,8 @@ description: >
 
 # release
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first.
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first.
 
 This is the skill with the lowest share of judgment and therefore the one that saves the
 most time at equal risk. Almost everything here is assembled from documents and from git.

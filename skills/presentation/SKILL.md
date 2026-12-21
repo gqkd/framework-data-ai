@@ -16,7 +16,8 @@ description: >
 
 # presentation
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first.
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first.
 
 This skill writes for somebody who will never open the repository: a customer, a sponsor, a
 salesperson. They read ten slides at most and repeat what they understood. Everything on a

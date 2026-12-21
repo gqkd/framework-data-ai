@@ -15,7 +15,8 @@ description: >
 
 # contribute
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first, then
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first, then
 `references/additive.md`: what is written where during a thread, the format of the effects, and
 who may do what. This skill is the procedure around them, and restates neither.
 
@@ -178,13 +179,21 @@ and do not retry it outside the sandbox. From 4.13.0 pinned, or no version that 
 entry of `excludedCommands`, `python3 *exchange.py* code *`, lets every call of `code` out -- the
 first, which creates the worktree beside the code repository, `--join-base` with it, `--launch`,
 `--resume` and `--status` --, each run alone with the absolute path written out, as `reserve`
-and `renumber` are; where it is missing, give the line to paste. The commands around it stay
+and `renumber` are; where it is missing, give the line to paste, which from the plugin's 4.23.0
+begins `FRAMEWORK_DATA_AI_HARNESS=claude-code python3 ...`: a terminal carries no harness's sign,
+and with none `code` launches nothing. The commands around it stay
 the documentation session's, in view, and under the sandbox the person's, given as lines to
 paste, since they write in the code's worktree or reach the network: the push of the branch and
 of the code session's commits, the merge request, the preparation of the worktree, the join of
 the two sides of a branch and each `git rebase --continue`, its abort, the regeneration of the
 files the brief says are generated, the return to the remote, the commit that concludes a merge
 of the base and its push.
+
+In Codex, from the plugin's 4.23.0, what the sandbox keeps in -- a commit, a push, `work.py open`,
+`exchange.py code`, `consult.py`, `critic.py` -- goes out on a request to leave it that the person
+approves in the window, never by Codex's automatic reviewer nor «don't ask again»; in pi, which
+has no sandbox, the framework's extension asks the person before a push (`references/preamble.md`,
+*Outside Claude Code*).
 
 ## What you must not do
 

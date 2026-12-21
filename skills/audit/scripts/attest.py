@@ -713,6 +713,10 @@ Then: commit the attestations on their own, `--commit`, after the content's comm
     if alone and (len(alone) > 1 or args.document is not None or args.scope is not None
                   or args.commit or args.propose):
         ap.error(f"{alone[0]} goes alone, with the code for --all")
+    # In Codex every form but `--list` wants the guard's mark of the session (the plugin's
+    # 4.23.0, `hooks/harness.py`): each writes, a proposal kept or forgotten included.
+    if not args.listing:
+        v.refuse_without_guard_mark("`attest.py`")
     if args.clear:
         return clear(root)
     if args.listing:

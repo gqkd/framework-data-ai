@@ -61,8 +61,9 @@ starts -- by the session, a critic, `async_launched`, a pass running --, then `d
 which the witness reads as a pass finished; on any other end -- an error, the limit, the run
 interrupted -- a `failed` line, which it reads as a pass neither running nor finished. In Codex
 the `Stop` hook sends back once a session that ends while a `critic.py` it started runs, a command
-Codex may have left in the background (G-11). Only a `SIGKILL` of this command leaves its launch
-without an end. The session's id is the profile's -- `CODEX_THREAD_ID`, `PI_SESSION_ID` -- or
+Codex may have left in the background (G-11). Of a run of the critic (`--request`) only a `SIGKILL`
+of this command leaves its launch without an end; the launch of a `--tree before` ends with a
+`--tree after` of its mark alone, and not with one refused. The session's id is the profile's -- `CODEX_THREAD_ID`, `PI_SESSION_ID` -- or
 `--session`; never invented, and a `--session` that is not the id the harness gives this session
 is refused.
 
@@ -72,15 +73,21 @@ critic is a subagent of Codex's, read only by its instructions alone, and `criti
 to the tree's fingerprint, inside the sandbox: `--tree before` takes it -- the same fingerprint --,
 keeps it in the temporary folder, which the sandbox lets write, never the state folder, and prints
 a mark; `--tree after <mark>` takes it again and compares: the same, exit 0, the pass counts;
-changed, exit 1, the files said, and the pass does not count until the person has looked at them;
-nothing is undone. The witness keeps the pass, a kind of its own, `subagent` -- a subagent, read
-only as declared --: finished where the tree is the same, `failed` where it changed. Where the
-state folder cannot be written, as in `codex exec`, it says so and goes on: there is no witness.
+changed -- or not to be fingerprinted again --, exit 1, the files said, and the pass does not
+count until the person has looked at them; nothing is undone. The witness keeps the pass, a kind
+of its own, `subagent` -- a subagent, read only as declared --: finished where the tree is the
+same, `failed` where it changed. Where the state folder cannot be written, as in `codex exec`, it
+says so and goes on: there is no witness, and a pass that counts says it rests on the session's
+word alone. The fallback is offered in two cases alone: the refusal before the launch where the
+state folder cannot be written, and an option Codex refuses before the model; on any other end
+the review did not run, and `critic.py` is run again or the person told.
 
-WHAT IT PRINTS. The path of the report and how many objections of each class it holds, read from
-the `[class]` marks of the critic's fixed output; its form is not checked, as the witness does not
-check it -- a resumption may answer only that it found nothing, and that is a pass. Exit 0 only
-with a report that is not empty; 1 where the critic ran and failed; 2 where nothing was launched.
+WHAT IT PRINTS. With `--request`, the path of the report and how many objections of each class it
+holds, read from the `[class]` marks of the critic's fixed output; its form is not checked, as the
+witness does not check it -- a resumption may answer only that it found nothing, and that is a
+pass. Exit 0 only with a report that is not empty; 1 where the critic ran and failed; 2 where
+nothing was launched. With `--tree`, `before` prints the mark and exits 0; `after` exits 0 where
+the tree is as before, 1 where it changed or no `before` kept the mark; 2 where either refused.
 
 Standard library alone, with `hooks/harness.py` and `hooks/witness.py` loaded by their path;
 never `exchange.py`, which imports the validator and so PyYAML. The environment of the critic is
@@ -168,7 +175,12 @@ PREFIX = "critic.py: "
 # What a session in Codex is told where `critic.py` cannot run: in Codex's sandbox the person's
 # state folder cannot be written and the network is off, so the command runs out of it, on the
 # request to leave it that the person approves in the window (G-8); where that cannot be -- in
-# `codex exec` every such request is refused --, the critic is a subagent of Codex's (D2).
+# `codex exec` every such request is refused --, the critic is a subagent of Codex's (D2). Offered
+# in two cases alone (D2 of the plan): the refusal before the launch where the state folder cannot
+# be written -- Codex's sandbox --, and an option that protects refused by Codex before the model
+# (`REFUSED_OPTION`). Any other end -- the limit, no answer, a signal, a `codex` that does not
+# start, any other error -- is a review that did not run: `critic.py` again, or the person told.
+# A critic that wrote stops the session.
 FALLBACK = ("Where critic.py cannot run in Codex, the critic is a subagent of Codex's, read only "
             "by its instructions alone, held to the tree's fingerprint: `critic.py --tree before "
             "--root <repository>` before its pass, which prints a mark, and `critic.py --tree "
@@ -176,6 +188,23 @@ FALLBACK = ("Where critic.py cannot run in Codex, the critic is a subagent of Co
             "count until the person has looked.")
 OUT_OF_SANDBOX = (": in Codex critic.py runs out of the sandbox, on the request to leave it "
                   "that the person approves. " + FALLBACK.rstrip("."))
+# An option Codex refuses before the model, read in the stderr of a run with no report: under
+# `--strict-config` a value or a field of `-c`, as seen -- on 0.150.1 «unknown configuration field
+# `bogus_key_g4` in -c/--config override» and «unknown variant `nonsense`, expected one of
+# `disabled`, `cached`, `indexed`, `live`» (G-4), on 0.179.0 «Error loading config.toml: unknown
+# variant `nevr`, expected one of `untrusted`, `on-failure`, `on-request`, `granular`, `never`»
+# (21/12) --; `unknown field`, the shorter form of the same reader, and clap's `unexpected
+# argument`, for a flag a Codex does not know, were not seen in a run.
+REFUSED_OPTION = re.compile(r"unknown configuration field|unknown variant|unknown field"
+                            r"|unexpected argument")
+# Before the model is what Codex says before the header of its session, «OpenAI Codex v<n>» and a
+# line of eight dashes (in the strings of 0.179.0): after it the stderr holds the session, the
+# commands the critic ran and what they printed -- a grep of this file, say --, never an option
+# refused.
+HEADER = re.compile(r"(?m)^(?:OpenAI Codex v|-{8}$)")
+# Where the end is no option refused: no fallback -- in pi there is none to offer.
+AGAIN = (" Run critic.py again, or tell the person that the external review did not run.")
+NOT_FALLBACK = " The subagent's fallback is not for this end."
 
 
 class Refused(Exception):
@@ -416,14 +445,22 @@ def parse(argv: list[str] | None) -> argparse.Namespace:
     return args
 
 
-def session_of(args: argparse.Namespace, profile, harness) -> str | None:
-    """The session's id: the harness's, or `--session` where it gives none; a `--session` that
-    is not the one the harness gives is refused."""
+def session_of(args: argparse.Namespace, profile, harness, witness) -> tuple[str, Path]:
+    """The session's id and its log: the harness's id, or `--session` where it gives none; a
+    `--session` that is not the one the harness gives, no id, or one that is no plain name is
+    refused -- for a run of the critic and for `--tree` alike."""
     own = profile.id_sessione
     if args.session and own and args.session != own:
         raise Refused(f"--session {args.session[:80]!r} is not this session's id, which "
                       f"{harness.SESSION_VARIABLE.get(profile.nome)} gives")
-    return args.session or own
+    session = args.session or own
+    if not session:
+        raise Refused(f"no id of this session: {harness.SESSION_VARIABLE.get(profile.nome)} "
+                      "is not in the environment, and --session is not given")
+    log = witness.log_path(session)
+    if log is None:
+        raise Refused(f"the session's id {session[:80]!r} is not a plain name")
+    return session, log
 
 
 def prepare(args: argparse.Namespace, environ) -> dict:
@@ -444,13 +481,7 @@ def prepare(args: argparse.Namespace, environ) -> dict:
                       "is given the most prudent profile, with no critic to launch"
                       if profile.nome == "sconosciuto" else
                       f"this session runs in {profile.nome}, whose profile has no critic to launch")
-    session = session_of(args, profile, harness)
-    if not session:
-        raise Refused(f"no id of this session: {harness.SESSION_VARIABLE.get(profile.nome)} "
-                      "is not in the environment, and --session is not given")
-    log = witness.log_path(session)
-    if log is None:
-        raise Refused(f"the session's id {session[:80]!r} is not a plain name")
+    session, log = session_of(args, profile, harness, witness)
     root = Path(args.root).expanduser().resolve()
     if not root.is_dir():
         raise Refused(f"--root {args.root} is not a folder")
@@ -573,6 +604,11 @@ def run(job: dict) -> int:
         if code != 0:
             end.update(why="error", exit=code)
             said = f"`{name}` exited with {code}: {tail(output) or 'nothing said'}"
+            seen = output.read_bytes()[:1 << 20].decode("utf-8", "replace") \
+                if name == "codex" and not text.strip() and output.exists() else ""
+            if REFUSED_OPTION.search(HEADER.split(seen, 1)[0]):
+                end["why"] = "option"
+                said = f"`codex` refused an option before the model: {tail(output)}"
             return 1
         if not text.strip():
             end["why"] = "empty"
@@ -608,9 +644,11 @@ def run(job: dict) -> int:
             trim(output)
             where = (f" A diagnosis -- the end of {name}'s stderr, not a report -- is in "
                      f"{output}." if output.exists() and output.stat().st_size else "")
-            print(f"{PREFIX}the external review did not run: {said}.{where} Nothing is run "
-                  "again, and no option is taken away."
-                  + (f" {FALLBACK}" if name == "codex" and end.get("why") != "wrote" else ""),
+            why = end.get("why")
+            print(f"{PREFIX}the external review did not run: {said}.{where} critic.py runs "
+                  "nothing again by itself, and takes no option away."
+                  + (f" {FALLBACK}" if why == "option" else "" if why == "wrote" else
+                     AGAIN + (NOT_FALLBACK if name == "codex" else "")),
                   file=sys.stderr)
         for s, h in before.items():
             signal.signal(s, h)
@@ -633,40 +671,56 @@ def tree(args: argparse.Namespace, environ) -> int:
                       + ("the critic is the subagent framework-data-ai:critic"
                          if profile.nome == "claude-code" else "critic.py runs the critic"
                          if profile.nome == "pi" else "there is no critic to launch"))
-    session = session_of(args, profile, harness)
+    # The session's id, as for a run of the critic: the pass is the session's, in its log.
+    session, log = session_of(args, profile, harness, W)
     root = Path(args.root).expanduser().resolve()
-    if not root.is_dir():
-        raise Refused(f"--root {args.root} is not a folder")
     genv = git_env(environ)
     try:
-        now = digest(fingerprint(root, genv))
-    except GitFailed as e:
-        raise Refused(f"--root {root} is not in a git repository, or git cannot read it there "
-                      f"({e}): the pass is held to the tree's fingerprint") from None
-    keep = Path(tempfile.gettempdir())
+        keep = Path(tempfile.gettempdir()).resolve()
+    except OSError as e:
+        raise Refused(f"no temporary folder to keep the fingerprint in ({e})") from None
 
-    def witness(rec: dict, who: str | None) -> None:
-        log = W.log_path(who)
-        if log is None or not W.append(log, rec):
-            print(f"{PREFIX}the witness keeps nothing of this pass: "
-                  + ("no id of this session" if who is None else
-                     f"its log under {W.state_folder()} cannot be written, as in `codex exec`")
-                  + ".", file=sys.stderr)
+    def witness(rec: dict) -> bool:
+        """The line in the session's log; False, said, where the state folder cannot be
+        written."""
+        if W.append(log, rec):
+            return True
+        print(f"{PREFIX}the witness keeps nothing of this pass: its log under "
+              f"{W.state_folder()} cannot be written, as in `codex exec`.", file=sys.stderr)
+        return False
 
     if args.tree == ["before"]:
+        if not root.is_dir():
+            raise Refused(f"--root {args.root} is not a folder")
+        # `tempfile` falls back on the current folder where no other can be written: a file of
+        # the fingerprint there would change the tree it is of.
+        if keep == root or root in keep.parents:
+            raise Refused(f"the temporary folder {keep} is inside the tree under review, {root}: "
+                          "the fingerprint's file would change it. Give TMPDIR a folder outside "
+                          "it")
+        try:
+            now = digest(fingerprint(root, genv))
+        except GitFailed as e:
+            raise Refused(f"--root {root} is not in a git repository, or git cannot read it "
+                          f"there ({e}): the pass is held to the tree's fingerprint") from None
         mark = secrets.token_hex(6)
         agent = f"critic-subagent-{mark}"
         kept = keep / f"{TREE_FILE}{mark}.json"
         try:
             fd = os.open(kept, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        except OSError as e:
+            raise Refused(f"the fingerprint cannot be kept in the temporary folder {keep} "
+                          f"({e.strerror or e})") from None
+        try:
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 json.dump({"root": str(root), "session": session, "agent": agent, "tree": now}, f)
         except OSError as e:
+            kept.unlink(missing_ok=True)
             raise Refused(f"the fingerprint cannot be kept in the temporary folder {keep} "
                           f"({e.strerror or e})") from None
         witness({"e": "launch", "use": agent, "by": "session", "kind": "subagent",
                  "agent": agent, "status": "async_launched", "via": "critic.py --tree",
-                 "read": "declared"}, session)
+                 "read": "declared"})
         print(mark)
         print(f"{PREFIX}the tree under {root} is fingerprinted, mark {mark}: after the "
               f"subagent's pass, `critic.py --tree after {mark} --root {root}`.", file=sys.stderr)
@@ -677,28 +731,41 @@ def tree(args: argparse.Namespace, environ) -> int:
     agent, kept = f"critic-subagent-{mark}", keep / f"{TREE_FILE}{mark}.json"
     try:
         held = json.loads(kept.read_text(encoding="utf-8"))
-        before, where = held["tree"], Path(held["root"])
-        session = held.get("session") or session
+        before, where, taken = held["tree"], Path(held["root"]), held.get("session")
     except (OSError, ValueError, KeyError, TypeError):
-        witness({"e": "failed", "agent": agent, "why": "lost"}, session)
+        witness({"e": "failed", "agent": agent, "why": "lost"})
         print(f"{PREFIX}the fingerprint taken before this pass, mark {mark}, is not in {keep}: "
               "the pass cannot be checked, and does not count.", file=sys.stderr)
         return 1
+    # A mark of another tree, or of another session, is not this pass's: refused, and nothing
+    # written -- never another session's log, as `--session` is never another session's id.
     if where != root:
         raise Refused(f"the mark {mark} is of the tree under {where}, not {root}")
-    files = sorted({key.split("\0", 1)[1] or "HEAD" for key in set(before) | set(now)
-                    if before.get(key) != now.get(key)})
-    kept.unlink(missing_ok=True)
+    if taken != session:
+        raise Refused(f"the mark {mark} was taken in the session {str(taken)[:80]!r}, not in this "
+                      f"one, {session[:80]!r}")
+    # The tree that cannot be fingerprinted again -- no folder any more, no repository -- is a
+    # tree that changed, as for a run of the critic.
+    if not root.is_dir():
+        files = [f"(the root {root} is no folder any more)"]
+    else:
+        files = changed(before, root, genv)
+    try:
+        kept.unlink(missing_ok=True)
+    except OSError:
+        pass
     if files:
-        witness({"e": "failed", "agent": agent, "why": "wrote", "files": files[:50]}, session)
+        witness({"e": "failed", "agent": agent, "why": "wrote", "files": files[:50]})
         shown = ", ".join(files[:20]) + (f" and {len(files) - 20} more" if len(files) > 20 else "")
         print(f"{PREFIX}the tree under {root} changed during the subagent's pass: {shown}. The "
               "pass does not count until the person has looked at those files, and nothing has "
               "been undone: the session stops here.", file=sys.stderr)
         return 1
-    witness({"e": "done", "agent": agent, "how": "fingerprint"}, session)
+    kept_by_witness = witness({"e": "done", "agent": agent, "how": "fingerprint"})
     print(f"{PREFIX}the tree under {root} is as before the subagent's pass: the pass counts, a "
-          "subagent of Codex's, read only as declared.")
+          "subagent of Codex's, read only as declared."
+          + ("" if kept_by_witness else " It rests on this session's word alone: the witness "
+             "does not keep it, its state folder not written here."))
     return 0
 
 

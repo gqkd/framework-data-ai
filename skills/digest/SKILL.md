@@ -16,7 +16,8 @@ description: >
 
 # digest
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first.
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first.
 
 The digest is where the work on one product stands today, written for the person doing it
 and for whoever they send it to: a functional team and a direction that read the first sheet

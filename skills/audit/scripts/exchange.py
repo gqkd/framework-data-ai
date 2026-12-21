@@ -199,7 +199,10 @@ repository. Five forms, each one call:
               fact. Processes of the last run nothing could stop are named by the first call,
               which goes on.
     --status  whether it runs, and where it stopped; a run whose end was never written, its
-              process gone, is read from its output.
+              process gone, is read from its output. From the plugin's 4.23.0, in Codex where
+              the guard has left no mark of the session in the last five minutes, the run is
+              not closed, the brief not put back, the launch file not written, and what waits
+              for the guard (`/hooks`) is said; an alarm is kept in the state, as before.
 
 Each run ends on a stop, said in a few lines and written into the launch file, exit 0: `negata`
 (each action denied with the rule that would grant it, but a command holding `*`, a wildcard in
@@ -1201,10 +1204,19 @@ _NONE = object()
 # under a folder `.claude`, at any depth -- skills, rules, agents, commands, hooks' scripts --,
 # and these files wherever they are, the `CLAUDE_FILES` the launched session's guard never lets
 # it write (`hooks/guard.py`). Names compared without regard to case, as a disk that ignores it
-# loads them.
-CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json", "AGENTS.md")
+# loads them. From the plugin's 4.23.0, as the guard, what Codex and pi load in a session the
+# person opens there: every file under a folder `.codex`, `.agents` or `.pi`, at any depth, and
+# `AGENTS.override.md`, which they read in place of `AGENTS.md` -- a change between two runs is
+# seen as one of `.claude`.
+CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json", "AGENTS.md", "AGENTS.override.md")
+HARNESS_FOLDERS = (".claude", ".codex", ".agents", ".pi")
+# The key an inventory taken by the plugin's 4.23.0 or later holds, with the folders it visited:
+# one without it was taken before, and the files only the later visit counts are not read as
+# written since (`inventory_changes`) -- they were there, and nobody counted them.
+INVENTORY_FOLDERS = "cartelle"
 # The folders the visit of the worktree does not enter: git's, the packages' a preparation
-# installs, and every folder whose name begins with a dot -- `.venv` among them -- but `.claude`.
+# installs, and every folder whose name begins with a dot -- `.venv` among them -- but those of
+# `HARNESS_FOLDERS`.
 UNVISITED = (".git", "node_modules")
 # Under a `.claude` folder, the one Claude Code writes as a probe of the file system and reads
 # no configuration from: written during a run, it is no change a resume should stop on. A file
@@ -1419,7 +1431,7 @@ def _visit(top: int, prefix: str, inside: bool, found: dict, servers: dict) -> N
     claude = {n.casefold() for n in CLAUDE_FILES}
     for name in names:
         rel, folded = prefix + name, name.casefold()
-        here = inside or folded == ".claude"
+        here = inside or folded in HARNESS_FOLDERS
         try:
             st = os.stat(name, dir_fd=top, follow_symlinks=False)
         except OSError:
@@ -1503,7 +1515,9 @@ def take_inventory(tree: Path) -> dict:
     `.mcp.json` names -- the string, or a word of it as the shell splits it, against the worktree
     or with `$CLAUDE_PROJECT_DIR`: the scripts of `hooks`, `statusLine`, `mcpServers`,
     `apiKeyHelper`, and of whatever key Claude Code adds. A visit of the disk that follows no
-    link and skips `UNVISITED` and every folder beginning with a dot but `.claude`."""
+    link and skips `UNVISITED` and every folder beginning with a dot but those of
+    `HARNESS_FOLDERS`. From the plugin's 4.23.0 every file under `.codex`, `.agents` and `.pi`
+    and `AGENTS.override.md` too, which Codex and pi load, and `cartelle`, the folders visited."""
     texts, sources = {}, []
     for rel in HELD_SETTINGS:
         found, kind = read_held(tree, rel)
@@ -1515,7 +1529,7 @@ def take_inventory(tree: Path) -> dict:
     try:
         top = os.open(tree, os.O_RDONLY | os.O_DIRECTORY)
     except OSError:
-        return {"testi": texts, "file": files}
+        return {"testi": texts, "file": files, INVENTORY_FOLDERS: list(HARNESS_FOLDERS)}
     try:
         _visit(top, "", False, files, servers)
         sources += [data.decode("utf-8", errors="replace") for data in servers.values()]
@@ -1535,11 +1549,20 @@ def take_inventory(tree: Path) -> dict:
                         files.setdefault(*hit)
     finally:
         os.close(top)
-    return {"testi": texts, "file": files}
+    return {"testi": texts, "file": files, INVENTORY_FOLDERS: list(HARNESS_FOLDERS)}
 
 
 def _shown_print(kept: str) -> str:
     return f"a link to {_shown(kept[5:])}" if kept.startswith("link:") else "a file"
+
+
+def _counted_since_harnesses(rel: str) -> bool:
+    """A file of the worktree only the inventory of the plugin's 4.23.0 counts: under a folder
+    `.codex`, `.agents` or `.pi`, and not under `.claude`, or named `AGENTS.override.md`."""
+    parts = [p.casefold() for p in rel.split("/")]
+    if ".claude" in parts[:-1]:
+        return False
+    return parts[-1] == "agents.override.md" or any(p in HARNESS_FOLDERS[1:] for p in parts[:-1])
 
 
 def inventory_changes(was: dict, now: dict, tree: Path) -> list[str]:
@@ -1549,6 +1572,11 @@ def inventory_changes(was: dict, now: dict, tree: Path) -> list[str]:
     out = []
     was_texts, now_texts = was.get("testi") or {}, now.get("testi") or {}
     was_files, now_files = was.get("file") or {}, now.get("file") or {}
+    if INVENTORY_FOLDERS not in was:
+        # Taken by a plugin before 4.23.0, which counted neither `.codex`, `.agents`, `.pi` nor
+        # `AGENTS.override.md`: what of them it did not count is compared from the next one.
+        now_files = {rel: kept for rel, kept in now_files.items()
+                     if rel in was_files or not _counted_since_harnesses(rel)}
     for rel in HELD_SETTINGS:
         a, b = was_texts.get(rel), now_texts.get(rel)
         if _same_text(a, b) and was_files.get(rel) == now_files.get(rel):
@@ -2605,11 +2633,22 @@ def rebasing_branch(tree: Path) -> str:
     return head[len("refs/heads/"):] if head.startswith("refs/heads/") else ""
 
 
-def _person_allowed_dirs() -> list[str]:
+def _person_allowed_dirs(env=None) -> list[str]:
     """The value the person gave to the plugin's `allowed_dirs`, as their user settings hold it:
     a plugin loaded with `--plugin-dir` is another copy, `framework-data-ai@inline`, and does
-    not receive the value given to the one installed (trial of 9/11, 3d and 3e)."""
-    config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
+    not receive the value given to the one installed (trial of 9/11, 3d and 3e). From the
+    plugin's 4.23.0, launched from a harness that is not Claude Code -- Codex, by the profile of
+    the command (`hooks/harness.py`) --, the folders of `FRAMEWORK_DATA_AI_ALLOWED_DIRS`, read as
+    the guard reads them there (`hooks/guard.py`, `listed`); a profile that does not load grants
+    none."""
+    env = os.environ if env is None else env
+    try:
+        claude = _harness().detect(env).nome == "claude-code"
+    except Exception:       # noqa: BLE001 -- not knowing the harness, nothing is granted
+        return []
+    if not claude:
+        return _guard().listed(env.get("FRAMEWORK_DATA_AI_ALLOWED_DIRS"))
+    config = Path(env.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     try:
         data = json.loads((config / "settings.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -3312,7 +3351,8 @@ class Code:
         """The alarm of the worktree's configuration changed between two commands of the launch,
         with its way out (D1, 4.16.0)."""
         shown = changed[:20] + ([f"and {len(changed) - 20} more"] if len(changed) > 20 else [])
-        self.alarm("the configuration Claude Code loads from the code session's worktree changed "
+        self.alarm("the configuration Claude Code, Codex or pi load from the code session's "
+                   "worktree changed "
                    "after the last command of the launch -- a code session may have written it, "
                    "who did is not known here: " + "; ".join(shown) + ". Look at each file named "
                    "and remove it, or put it back, before the first call: the new launch takes the "
@@ -6026,7 +6066,13 @@ class Code:
         if answer:
             print("  the code session's answer:\n    " + answer[:1500].replace("\n", "\n    "))
 
-    def status(self) -> int:
+    def status(self, reads_only: bool = False) -> int:
+        """`--status`. With `reads_only` -- in Codex, where the guard has left no mark of the
+        session in the last five minutes (4.23.0) -- it writes nothing outside the person's state
+        folder: a run whose process has ended is not closed from its output, a brief that is not
+        the copy is not put back, the launch file in the exchange is not written, and what waits
+        is said. An alarm it finds is kept in the state, as everywhere: the state is in the
+        person's state folder, which the guard's mark does not hold (decision 1 of 20/12)."""
         self.load()
         if not self.decides:
             return self.status_without_state()
@@ -6043,12 +6089,25 @@ class Code:
                 print(line)
             return 0
         tree_ok = self.check_tree(tolerate=True)
-        self.recover()
+        if not reads_only:
+            self.recover()
         launch = self.launch
         runs = launch.get("tranche") or []
         live = self.running()
-        put_back = []
-        if self.decides and not live:
+        put_back, waiting, unclosed = [], [], False
+        if reads_only:
+            # What a call that writes would do here, said and left (4.23.0).
+            held = self.runs()
+            unclosed = bool(held and not held[-1].get("fine") and _alive(
+                held[-1].get("processo"), self.session, held[-1].get("uscita")) is False)
+            if unclosed:
+                waiting.append("closing the last run, whose process has ended, from its output")
+            if self.decides and not live:
+                differs = self.brief_differs()
+                if differs:
+                    waiting.append(f"putting back the brief in {self.folder}, which is not the "
+                                   f"copy of the launch ({differs})")
+        elif self.decides and not live:
             # Where the code session does not run, the brief is held to the copy here too.
             put_back = self.restore_brief("at --status")
             if put_back:
@@ -6059,7 +6118,7 @@ class Code:
               f"{self.session or 'not launched'}, {len(runs)} run(s).")
         if live:
             print(f"  running since {live.get('inizio')}, process {live.get('processo')}.")
-        elif runs:
+        elif runs and not unclosed:
             last = runs[-1]
             print(f"  last stop: `{last.get('fermata')}` at {last.get('fine')}.")
         if tree_ok:
@@ -6075,9 +6134,31 @@ class Code:
                   "read as 4.13.0 read it.")
         for line in put_back:
             print(line)
+        if waiting:
+            print("  waiting for the framework's guard (`/hooks`), since in Codex this call does "
+                  "none of it without its mark: " + "; ".join(waiting) + ".")
         for line in self.alarm_lines():
             print(line)
         return 0
+
+    def brief_differs(self) -> str | None:
+        """Read alone, for `--status` that writes nothing (4.23.0): where the brief in the
+        delivery folder is not the copy, what stands there; `None` where it is the copy, or there
+        is no copy to hold it to."""
+        text = self.copy_text()
+        if text is None or self.state is None:
+            return None
+        try:
+            fd = self.folder_fd()
+        except Unsafe as e:
+            return f"the delivery folder: {e}"
+        try:
+            found, kind = read_at(fd, X.BRIEF)
+        finally:
+            os.close(fd)
+        if found == text:
+            return None
+        return "another text" if found is not None else kind
 
     def status_without_state(self) -> int:
         """`--status` of a launch with no state beside the copy of its brief (D4): what its
@@ -6703,6 +6784,13 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
         refuse_incomplete_plugin()
         if profile.nome == "codex":
             refuse_where_codex_reviews(os.environ)
+    # In Codex every form that writes wants the guard's mark of the session (the plugin's 4.23.0,
+    # `hooks/harness.py`): `integrate`, `draft --save` and `--restore`, and every form of `code`
+    # but `--status`, which reads -- the copies it would sweep, it leaves (below). The list of the
+    # exchange and `draft --list` read.
+    if args.command == "integrate" or (args.command == "draft" and not args.list) \
+            or (args.command == "code" and not args.status):
+        v.refuse_without_guard_mark(f"`exchange.py {args.command}`")
 
     root = args.root.resolve()
     if not root.is_dir():
@@ -6717,8 +6805,21 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
     if args.command == "draft":
         return draft(root, path, shown, args)
     if args.command == "code":
-        for line in sweep_copies(path, root):
-            print(line)
+        # `--status` in Codex without the guard's mark writes nothing outside the person's state
+        # folder (4.23.0): not the removal of the copies, not a run closed from its output, not
+        # the brief put back, not the launch file -- each waits for a call that may write, and the
+        # status is said all the same. An alarm found is kept in the state, as before.
+        reads_only = bool(args.status and v.guard_mark_refusal("`exchange.py code --status`"))
+        if reads_only:
+            print("In Codex the framework's guard has not run in this session in the last 5 "
+                  "minutes (`/hooks`), and this call reads: a run whose process has ended is not "
+                  "closed, a brief that is not its copy is not put back, the launch file is not "
+                  "written, and the copies of the briefs nothing will read again are not removed "
+                  "by this call. The next call of `code` that writes, once the guard has run, "
+                  "does it.", file=sys.stderr)
+        else:
+            for line in sweep_copies(path, root):
+                print(line)
         code = Code(root, path, shown, args.ident)
         if keep:
             if not v.rules_hold(project, CODE_SINCE):
@@ -6739,7 +6840,7 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
         if args.resume:
             return code.resume(args.allow, args.reply,
                                (args.claude, args.claude_config) if args.claude else None)
-        return code.status()
+        return code.status(reads_only)
     if args.command == "integrate":
         registry = v.read_yaml_file(v.REGISTRY)
         config, _ = v.load_config(project)

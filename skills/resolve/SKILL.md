@@ -14,7 +14,8 @@ description: >
 
 # resolve
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first, and
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first, and
 `references/routing-table.md` for the cascade each decision triggers.
 
 The open register is the work queue and it is already ordered. §1 groups entries by cost to

@@ -38,8 +38,9 @@ OUTSIDE CLAUDE CODE (4.23.0). There the critic is `skills/audit/scripts/critic.p
 the session's harness, which writes its own lines in the same log, with the witness's code: the
 launch, a pass running, then `done` with a report, or `failed` -- an error, its limit of 20
 minutes, the run interrupted --, a pass neither running nor finished. In Codex this hook runs on
-the `Stop` of the session, declared in the command of `hooks/codex.json`
-(`FRAMEWORK_DATA_AI_HARNESS=codex`, `hooks/harness.py`), and sends back once a session that ends
+the `Stop` of the session, declared by the argument of its command in `hooks/codex.json`
+(`--harness codex`, `hooks/harness.py`) -- never by a `FRAMEWORK_DATA_AI_HARNESS` it inherits,
+the commands' declaration --, and sends back once a session that ends
 while a `critic.py` it started runs: Codex may leave a long command in the background (G-11).
 Codex wants JSON from a hook that exits 0: where there is nothing to say it prints `{}`, which
 Codex takes for nothing (G-1). In Claude Code the output stays as it was. Where `critic.py` cannot
@@ -78,24 +79,27 @@ SIGN = "nessun critico"
 # read only as declared, which `critic.py --tree` holds to the tree's fingerprint.
 WATCHED = ("critic", "fallback", "reviser", "subagent")
 PASSES = ("critic", "fallback", "subagent")
+SUBAGENT_AGENT = "critic-subagent-"
 PREFIX = "The framework's review witness: "
 # What Codex takes for nothing from a hook that exits 0 (4.23.0).
 NOTHING = {}
 
 
-def declared_codex() -> bool:
-    """Whether Codex runs this hook: its hook file declares the harness in the command, since
-    nothing of Codex's own reaches a hook (4.23.0). The name of the declaration is the profile's,
-    `hooks/harness.py`, loaded by its path; where it does not load, not Codex."""
+def declared_codex(argv: list[str]) -> bool:
+    """Whether Codex runs this hook: its hook file declares the harness as the argument of the
+    command, `--harness codex`, since nothing of Codex's own reaches a hook (4.23.0) -- never the
+    variable `FRAMEWORK_DATA_AI_HARNESS`, which a hook of Claude Code may inherit from a shell of
+    Codex. Read by the profile's `hook_declared`, `hooks/harness.py`, loaded by its path; where it
+    does not load, not Codex."""
     import importlib.util
     try:
         spec = importlib.util.spec_from_file_location(
             "framework_data_ai_harness", Path(__file__).resolve().parent / "harness.py")
         harness = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(harness)
+        return "codex" in harness.hook_declared(argv)[1]
     except Exception:  # noqa: BLE001 -- the witness never stops anybody on its own error
         return False
-    return (os.environ.get(harness.DECLARATION) or "").strip() == "codex"
 
 
 def state_folder() -> Path:
@@ -351,14 +355,21 @@ def on_stop(data: dict, path: Path | None) -> dict | None:
                          "about": [x["agent"] for x in fresh]}):
         return None
     what = ", ".join(f"{x.get('kind')} {x['agent']}" for x in fresh)
+    # A pass of Codex's subagent ends only with `critic.py --tree after <mark>`, the mark in the
+    # agent's name `critic.py` gives it (`critic-subagent-<mark>`).
+    marks = [x["agent"][len(SUBAGENT_AGENT):] for x in fresh
+             if x.get("kind") == "subagent" and x["agent"].startswith(SUBAGENT_AGENT)]
     return {"decision": "block",
             "reason": (f"{PREFIX}what you launched in the background ({what}) has not finished. "
                        "Wait for its report before you answer: an answer before it is not a "
-                       "reviewed one.")}
+                       "reviewed one."
+                       + (" Once Codex's subagent has answered, end its pass with `critic.py "
+                          "--tree after <mark> --root <repository>`, mark "
+                          + ", ".join(marks) + "." if marks else ""))}
 
 
-def main() -> int:
-    codex = declared_codex()
+def main(argv: list[str] | None = None) -> int:
+    codex = declared_codex(sys.argv[1:] if argv is None else argv)
     try:
         out = answer()
     except Exception as e:  # noqa: BLE001 -- the witness never stops anybody on its own error

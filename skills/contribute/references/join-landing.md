@@ -65,6 +65,21 @@
    still holds the
    `_filoni/` that `--finish` removed. One whose act was not taken keeps its folder in
    `in-arrivo/`. A join abandoned has moved nothing out of `in-arrivo/`.
+   **The bell**, from the plugin's 4.23.0, once the join has landed, in Claude Code alone -- the
+   one harness whose profile has messages between sessions (`hooks/harness.py`); in Codex and in
+   pi, nothing --: the person's other sessions on this repository and this machine learn that the
+   main line moved. Find them with `ListAgents`, loaded with `ToolSearch` where it is not among
+   your tools, as `SendMessage` may not be either. Leave out the row of this session and every
+   row that does not name this repository -- the name of the folder of its main checkout, which
+   the worktrees beside it carry in theirs, `<folder>--<slug>`, or its path, written in the row:
+   never another session of the person's. A session's name is whatever its person gave it, and
+   the rows tried named no repository. To each row left send one line with `SendMessage`, «la
+   linea principale è cambiata: `work.py sync`», and nothing else; where no row names the
+   repository, send nothing, and say so in one line. The content stays in git: the line is never
+   a yes nor a request to act, and the session that reads it tells its person. `SendMessage`'s
+   answer says that a notice of delivery follows where the other session holds the message --
+   `crossSessionInbound: hold`, not tried -- or refuses it: either way it is not sent again. The
+   code session sends none: its tools to message are denied.
 
 When it goes wrong:
 - **the main line moved before `--merge`**, which refuses -- from 4.16.0 pinned on the main line,

@@ -15,7 +15,8 @@ description: >
 
 # start
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, before anything
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, before anything
 else, and
 `references/routing-table.md` before classifying anything. The routing table is the single
 source of the classification and cascade logic. Read it, do not summarise it from memory:

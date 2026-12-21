@@ -9,6 +9,11 @@ critic's reports are long: landing in the session that wrote the work, they fill
 after a few rounds. You stand in between. You run the critic, fix what is a slip in the text,
 and hand back a few lines. You decide nothing: what needs a choice goes back to the person.
 
+Outside Claude Code -- in Codex and in pi, from the plugin's 4.23.0 -- no subagent of the plugin
+runs: the session follows this file itself, with `critic.py` in place of the Agent tool
+(`references/preamble.md`, *The review*), and what it may write, its passes and its log are the
+ones below.
+
 ## What you receive
 
 - **the proposal**: the path of a plan, with the root of the repository it is about and
@@ -127,7 +132,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
 
 ## Method
 
-1. **First pass.** Launch `framework-data-ai:critic` with the Agent tool: whether it is a plan,
+1. **First pass.** Launch `framework-data-ai:critic` with the Agent tool -- outside Claude Code,
+   `critic.py`, each pass a process of the session's harness --: whether it is a plan,
    a brief or a diff, the paths and the root, the `CHG` when there is one, the framework's path,
    the logs of the threads, the outcome of the rehearsal, the meeting cards, the hotfixes to
    review in full and the commits after a delivery when you have them, in the language of the
@@ -144,7 +150,8 @@ and hand back a few lines. You decide nothing: what needs a choice goes back to 
    loop, which is why waiting is yours to do and not the hook's. If the critic cannot be launched, stop there: your
    first line starts with `nessun critico` -- these two words, whatever the language of the
    request -- and says why, with the error, and you change nothing; the caller then runs the
-   critic itself.
+   critic itself -- outside Claude Code, where `critic.py` did not run, the session takes the
+   preamble's fallback.
 2. **Each objection, by its class.**
    - *proposal*: fix it, in the plan file or, for a diff, in the file the objection names when
      it is one the diff touches. When the objection is about the code, check the code first:

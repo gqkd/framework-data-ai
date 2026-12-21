@@ -518,6 +518,10 @@ def cmd_publish(root: Path, args) -> int:
     return 0
 
 
+# The steps that publish or send (the plugin's 4.23.0): in Codex they want the guard's mark.
+SENDS = ("publish", "register", "close")
+
+
 # The commands each step runs, in order: what `show` and `--line` write out.
 RUNS = {"print": ("print",), "publish": ("publish", "invites", "status"), "status": ("status",),
         "read": ("read",), "summary": ("summary",), "register": ("register", "status"),
@@ -792,6 +796,14 @@ def parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     args = parser().parse_args(argv)
+    # In Codex what publishes or sends wants the guard's mark of the session (the plugin's
+    # 4.23.0, `hooks/harness.py`): `publish`, `register`, `close`, and `status` where the main
+    # line declares a tracker it tells. `--line` runs nothing: it is the person's way.
+    if not args.line and (args.step in SENDS or args.step == "status"):
+        why = v.guard_mark_refusal(f"`consult.py {args.step}`")
+        if why and (args.step != "status" or TR.declared_url(args.root.resolve())):
+            print(f"consult: {why}", file=sys.stderr)
+            return 1
     if args.line:
         draft = sys.stdin.buffer.read() if args.step == "print" else None
         for c in runs_as_comments(args.root, args):

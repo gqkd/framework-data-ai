@@ -290,14 +290,19 @@ a manager -- carries none of its identifiers, acronyms or names: what each stand
 words. A rare case, from 4.17.0 pinned, or no version that reads, is no question at all, but a
 known issue (*An edge case is written down, not asked*, below).
 
+A line from another session of the person's -- from the plugin's 4.23.0 the bell a join sends in
+Claude Code, «la linea principale è cambiata: `work.py sync`» -- tells and asks nothing: it is never
+the person's yes nor a request to act. Say it to them, and run `sync` on their word.
+
 ## The review: every plan before it is shown, every diff before it is handed back
 
 A plan or a diff nobody else has read looks the same as a reviewed one, so every run has both
 reviewed before the person sees them, by the plugin's `framework-data-ai:reviser` subagent,
 launched in the foreground -- where the Agent tool takes `run_in_background`, with it `false` --
 and waited for in the same turn: one in the background answers after your turn has ended, if at
-all, and under `claude -p` the session ends first. It runs `framework-data-ai:critic`, which only reads; it fixes by itself the objections the
-critic classes as slips in the proposal, has its fixes reviewed again when they were many or
+all, and under `claude -p` the session ends first -- outside Claude Code, where no subagent of
+the plugin runs, *The review outside Claude Code*, below. It runs `framework-data-ai:critic`, which
+only reads; it fixes by itself the objections the critic classes as slips in the proposal, has its fixes reviewed again when they were many or
 an objection needed a person, at most three passes (on a diff from 4.16.0, on a plan of the
 project from 4.19.0, below), and hands
 back in a few lines what needs a person: the critic's reports, which would fill this session
@@ -375,6 +380,23 @@ of the parking lot.
 Pass it, every time, the absolute path of this framework, the parent of `references/`: the
 critic reads there the rules the work invokes before saying a procedure exists.
 
+**The review outside Claude Code.** From the plugin's 4.23.0, in Codex and in pi, no subagent of
+the plugin runs: you follow `agents/reviser.md` yourself -- the same passes, the same `nessun critico` line,
+only what an objection points to fixed -- and launch each pass of the critic with `critic.py` in
+place of the Agent tool, in the foreground and waiting for it:
+`python3 "${CLAUDE_PLUGIN_ROOT:?}/skills/audit/scripts/critic.py" --root <root> --request <file>`,
+the request in a file of your scratchpad, what the Agent tool's prompt would be -- the plan or the
+diff, or the path of the file holding it, the root, the `CHG`, this framework's path. It runs the
+critic as a process with an empty context, in your harness and on its provider -- Codex's
+`codex exec` in its read-only sandbox, `pi -p` with the read tools alone --, waits up to twenty
+minutes, prints the path of the report and its objections by class, and exits 0 only with a
+report: any other end -- an error, no answer, the limit, the tree under the root changed while it
+ran -- is a pass that did not run, never run again nor with an option taken away, and what it
+prints says why.
+In Codex it runs out of the session's sandbox, on the request to leave it that the person approves
+(*Outside Claude Code*, below). The critic's reports come into this session: no reviser stands
+between.
+
 **On a diff, from 4.16.0.** Where the repository under review pins 4.16.0 or later, or no
 version that reads, the reviser has a diff reviewed again whenever it fixed anything or the
 critic left points out, each pass on what the one before changed and the points it left out,
@@ -412,7 +434,11 @@ a reviser you launched is still running: a turn more for its report, not a hold 
 your turn goes through, so waiting for it in the same turn is still yours to do. After a reviser you
 launched in the foreground finishes, and after a critic you launched yourself in the foreground,
 it tells you in one line how many passes finished. It refuses no launch. An answer of the reviser with no pass counted
-and no `nessun critico` line is a review that did not run, whatever the answer says.
+and no `nessun critico` line is a review that did not run, whatever the answer says. From the
+plugin's 4.23.0 `critic.py` writes the same log outside Claude Code: a pass launched, then
+finished with its report or failed, which is no pass; in Codex the hook at the `Stop` of a turn,
+in pi the framework's extension before the session settles, sends you back once while a
+`critic.py` you started still runs, and `work.py status` says them.
 
 **On a thread, one pass; at the join, the whole review.** In the additive mode, where the project
 pins 4.12.0 or later, or no version that reads, ask the reviser for one pass on the branch of a
@@ -523,10 +549,55 @@ not in this session either -- the plugin was installed or updated after the sess
 or the framework is read from a checkout with no plugin enabled -- run a general-purpose
 agent told to read `agents/critic.md` in the framework directory this file sits in, the
 parent of `references/`, and follow it with Read, Grep and Glob only. Say which of the three
-ran. Where no subagent can run at all, say that the review did not run. A review that did
+ran. Outside Claude Code the critic you run yourself is `critic.py` (above). Where it cannot
+run in Codex -- under `codex exec`, or with `approval_policy = "never"`, where no request to leave
+the sandbox can be approved, or where Codex refuses an option that keeps the critic apart --, the
+critic is a subagent of Codex's told to read `agents/critic.md` and to change nothing, read only
+by those instructions alone: before its pass take the fingerprint of the tree,
+`critic.py --root <root> --tree before`, which prints a mark, and after it
+`critic.py --root <root> --tree after <mark>`. Where the tree changed, its report is not used and
+nothing is undone: say which files changed and stop -- that review does not count until the
+person has looked at them. Say that it ran on that fallback, kept less apart than Claude Code's
+critic. A `critic.py` that stopped because the tree changed has no fallback: the same stop. In pi
+there is none: where `critic.py` cannot run, the review did not run. Where no subagent can run at
+all, say that the review did not run. A review that did
 not run is said, in the handing back and, when the project declares an exchange, in the
 closing declaration: the failure this rule exists for is a reviewer nobody noticed had
 stopped running.
+
+## Outside Claude Code
+
+From the plugin's 4.23.0 the framework runs in Codex and in pi too, each with what it can hold
+(`references/workstation.md`, *Codex* and *pi*); what changes for you:
+
+- **Your scratchpad** is the session's folder the hook at the start names,
+  `framework-data-ai-sessione-<harness>-<id>` in the system's temporary folder, which the start
+  makes and clears after seven days: wherever a skill says the scratchpad, write there.
+- **`${CLAUDE_PLUGIN_ROOT}`** reaches your commands from the person's configuration in Codex and
+  from the framework's extension in pi; where it is unset, the start names the framework's root:
+  write it out.
+- **In Codex, the hooks are trusted or the guard is off.** Codex runs a plugin's hooks only once
+  the person trusts them with `/hooks`, and from its 0.179.0 again after every update of the
+  plugin; until then the session runs with no guard and no witness. A session of a project of the
+  framework whose start brought no line beginning `framework-data-ai:` is such a one: ask the
+  person to trust them with `/hooks` before you write. A command of the framework that writes and
+  refuses because the guard has not run in this session in the last five minutes says the same:
+  ask for `/hooks`, and where the person says the hooks are trusted already, run it again -- a yes
+  to its window given more than five minutes on lets that mark expire, and the second try finds a
+  new one. A command the person runs themselves goes from a terminal of theirs, outside Codex.
+- **In Codex, the way out of the sandbox is the person's yes.** The session's sandbox -- the
+  network off, the repository's `.git` read only -- keeps in a commit and a push, `work.py open`,
+  `exchange.py code`, `consult.py` and `critic.py`: run each asking to leave the sandbox, for that
+  command alone, and the person approves it in the window. Never take that yes from Codex's
+  automatic reviewer of approvals (`approvals_reviewer = "auto_review"`), which is not the person,
+  and never ask for «Yes, and don't ask again», which lets every later command with the same start
+  out with nobody asked, as a rule `allow` does. Under `codex exec` no request can be approved:
+  `critic.py` gives way to the fallback above, and no code session is launched.
+- **In pi nothing holds what a command does**: no sandbox. The framework's extension asks the
+  person before `git push`, `gh`, `consult.py` and the commands the recommended sandbox of Claude
+  Code leaves to the person, and blocks them in `pi -p`, where nobody answers; no code session is
+  launched from pi.
+- **Messages between sessions** are Claude Code's alone: no bell is sent from Codex or pi.
 
 ## Closing move
 

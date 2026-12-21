@@ -3727,6 +3727,10 @@ sends it.""")
     mode.add_argument("--plan-send", action="store_true",
                       help="send the tracker the plan of the product, or of every product")
     a = ap.parse_args(argv)
+    # In Codex every run that commits, pushes or sends wants the guard's mark of the session (the
+    # plugin's 4.23.0, `hooks/harness.py`): all but `--inventory`, `--check` and `--plan-json`.
+    if not (a.inventory or a.check or a.plan_json):
+        load_validator().refuse_without_guard_mark("`digest.py`")
     if a.init_store:
         return init_store(a.root, a.init_store)
     if a.migrate:

@@ -242,6 +242,38 @@ marketplace by URL. Nothing above requires this.
 **11 skills**, whose names and descriptions are about 9,880 characters, so roughly **2,470 tokens** loaded into every session at four characters each, whether or not a skill runs. Each one costs another two to three thousand when it does.
 <!-- /generated -->
 
+### In Codex and in pi
+
+From 4.23.0 the same checkout is a plugin of Codex's and a package of pi's too, each from a
+release's tag; a session knows which harness it runs in and does what that one can hold.
+`references/workstation.md` says what each brings and what it lacks, in its sections *Codex* and
+*pi*.
+
+**Codex** -- the documentation, and from its TUI the launch of a code session, which is Claude
+Code's all the same:
+
+```bash
+codex plugin marketplace add <owner>/framework-data-ai --ref v<N>   # or a checkout at the tag
+codex plugin add framework-data-ai@<marketplace>
+```
+
+then, once, in `~/.codex/config.toml`, `approval_policy = "on-request"`, `sandbox_mode =
+"workspace-write"`, `shell_environment_policy.set = { FRAMEWORK_DATA_AI_HARNESS = "codex",
+CLAUDE_PLUGIN_ROOT = "<the plugin's folder>" }` and, from Codex 0.176, `[features]
+omit_skill_descriptions = false`; and in a new session `/hooks`, to trust the framework's hooks --
+again after every update, in Codex 0.179.0: until then it runs with no write guard. To update,
+`codex plugin marketplace upgrade <marketplace>`, `codex plugin add` again, `CLAUDE_PLUGIN_ROOT`
+set to the new version's folder, which Codex keeps one per version, a new session and `/hooks`.
+
+**pi** -- the documentation alone: from pi no code session is launched, since it has no sandbox
+around what it runs.
+
+```bash
+pi install git:github.com/<owner>/framework-data-ai@v<N>      # or: pi install <checkout at the tag>
+```
+
+To update, the same at the new tag, or the checkout to it and `/reload`.
+
 ### If you have client documents to read
 
 `start` reads decks, PDFs, Word files and spreadsheets. The converter is not bundled:
@@ -398,7 +430,7 @@ python3 skills/audit/scripts/validate.py --root ../my-project --emit-index
 <!-- generated: counts -->
 *Generated from `schemas/artifact-types.yaml` and `skills/audit/checks.yaml`. Edit those, not this line.*
 
-**30 artifact types. 139 checks** (28 error, 109 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
+**30 artifact types. 140 checks** (28 error, 110 warn, 2 info), each catalogued with the failure it prevents written next to it, and 1 retired code whose number is never reused.
 <!-- /generated -->
 
 The count is generated because the one that used to be here was wrong by fifteen: true when it

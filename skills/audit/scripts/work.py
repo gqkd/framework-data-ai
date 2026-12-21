@@ -8545,6 +8545,9 @@ def cmd_sync(p: Project, args) -> int:
 
 # The commands that only read, which sweep no temporary folder (4.16.1).
 READ_ONLY = ("doctor", "list", "check", "status")
+# The commands that write nothing, which in Codex run without the guard's mark of the session
+# (the plugin's 4.23.0): not `check`, which writes the views on the branch.
+WRITES_NOTHING = ("doctor", "list", "status")
 
 # The first version whose plugin brings the hooks: below it a project needs none.
 SINCE_HOOKS = (4, 9, 0)
@@ -9677,6 +9680,10 @@ def main() -> int:
         command.formatter_class = argparse.RawDescriptionHelpFormatter
 
     args = ap.parse_args()
+    # In Codex a command that writes wants the guard's mark of its session (the plugin's 4.23.0,
+    # `hooks/harness.py`), before it writes anything, its temporary folders swept included.
+    if args.command not in WRITES_NOTHING:
+        v.refuse_without_guard_mark(f"`work.py {args.command}`")
     # The framework's temporary folders an interrupted command left, a day old, each worktree
     # they held removed by git; never the diffs a join leaves for its review (4.16.1). By the
     # commands that write already: `doctor`, `list`, `check` and `status` only read.

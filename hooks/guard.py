@@ -28,6 +28,25 @@ not Claude Code's memory nor its plans, not the main checkout of the code reposi
 file a link brings into the worktree, never a folder named `.claude` nor a file Claude Code
 reads as instructions --, and without them nothing. It runs no git.
 
+THREE HARNESSES (the plugin's 4.23.0). The guard reads which harness runs it from its hook's file
+(`hooks/harness.py`, `detect_hook`): Codex's and pi's give it as the hook's argument,
+`--harness codex` or `--harness pi`; Claude Code's `hooks/hooks.json` gives none, and with none
+the guard is Claude Code's and does as it did, whatever the variables it inherits -- its hooks are
+not shown to carry `CLAUDECODE`, and a `FRAMEWORK_DATA_AI_HARNESS` inherited from a shell of Codex
+or of pi, the commands' declaration, is never read here: it would widen Claude Code's guard. Its
+input it reads by its shape: Claude Code's and pi's, which pi's extension writes in
+Claude Code's form, name one file; Codex's `apply_patch` gives the raw patch, whose every file is
+judged, and the first one stopped stops the call -- a patch whose files are of another
+environment, `*** Environment ID:` or `tool_target_is_remote`, is stopped whole. What the harness
+keeps for the session follows the profile: Claude Code's scratchpad, memory and plans in Claude
+Code alone; anywhere else the framework's folder of the session, in the temporary folder, and the
+folders of `FRAMEWORK_DATA_AI_ALLOWED_DIRS` in place of the plugin's option. The skills of
+`.agents/skills/` and the whole of `.codex/` and `.pi/`, which Codex and pi load, only in the
+session's own repository and its worktrees, as `.claude/skills/`. In Codex the guard leaves first
+a mark that it ran in the session (`hooks/harness.py`, `leave_mark`), on every command of the
+model too, where it judges nothing else: the framework's commands that write look for it. Where
+pi is declared an input it cannot read stops the call: there the extension is the only block.
+
 WHERE IT HOLDS. In the working folder only: a repository with `.framework/`, and the
 repositories beside it in the same parent folder -- the code repositories, the worktrees
 `work.py open` creates there. Anywhere else it lets every write through and says nothing: a
@@ -64,6 +83,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 from pathlib import Path
 
 EXCHANGE = "_scambio"       # beside the repositories, the name references/workstation.md fixes
@@ -80,11 +100,38 @@ LAUNCH_DIRS = f"{LAUNCHED}_CARTELLE"
 # a folder -- or beneath it --: never the launched code session's to write, nor anything in a
 # folder named `.claude`, whatever Claude Code keeps there -- settings, skills, rules, agents,
 # commands, the scripts of hooks -- since `exchange.py code` resumes it under them (4.16.0).
-CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json", "AGENTS.md")
+# From the plugin's 4.23.0 those Codex and pi read too, in a session the person opens there:
+# `AGENTS.override.md`, which they read in place of `AGENTS.md`, and anything in a folder
+# named `.codex`, `.agents` or `.pi` -- configuration, skills, extensions.
+CLAUDE_FILES = ("CLAUDE.md", "CLAUDE.local.md", ".mcp.json", "AGENTS.md", "AGENTS.override.md")
 CLAUDE_FOLDER = ".claude"
+HARNESS_FOLDERS = (CLAUDE_FOLDER, ".codex", ".agents", ".pi")
 # The folders of `.claude` that Claude Code loads as instructions, which a session not launched
-# writes only in its own repository and its worktrees (4.16.0).
+# writes only in its own repository and its worktrees (4.16.0); from the plugin's 4.23.0 the
+# skills Codex and pi load from `.agents/skills/`, and the whole of `.codex/` and `.pi/`, where
+# Codex keeps a project's configuration and pi its settings, extensions and prompts.
 INSTRUCTIONS = ("skills", "rules")
+AGENTS_INSTRUCTIONS = ("skills",)
+WHOLE_INSTRUCTIONS = (".codex", ".pi")
+# How a harness is declared to the guard (4.23.0, `hooks/harness.py`): as the argument of the
+# hook's command, `--harness codex`, which needs no shell -- never by `FRAMEWORK_DATA_AI_HARNESS`,
+# the commands' declaration, which a hook may inherit. The name copied from `hooks/harness.py`
+# (`HOOK_ARGUMENT`), read before it loads.
+HARNESS_ARGUMENT = "--harness"
+# The markers of a patch of Codex's `apply_patch` (`codex-rs/apply-patch`, `parser.rs`): the four
+# that name a file, the one that puts its files in another environment, and those that name none.
+# Read without regard to case and to the spaces around them: a marker Codex would not take still
+# names a path judged, and a line of a marker the guard does not know stops the patch.
+PATCH_PATHS = ("add file", "update file", "delete file", "move to")
+PATCH_ELSEWHERE = "environment id"
+PATCH_MARKER = re.compile(r"\*\*\*\s*([A-Za-z][A-Za-z ]*?)\s*:(.*)$")
+PATCH_BEGIN, PATCH_END = "*** begin patch", "*** end patch"
+# What may stand before a patch (`parser.rs`, lenient): a heredoc's opening, `<<EOF`, `<<'EOF'`,
+# `<<"EOF"`, after `apply_patch` or not, and after `cd <folder> &&`, which moves the folder the
+# relative paths are read against.
+PATCH_OPENING = re.compile(r"(?:cd\s+(?P<folder>'[^']+'|\"[^\"$`\\]+\"|[^\s'\"$`\\;&|<>]+)\s*&&\s*)?"
+                           r"(?:(?:apply_patch|applypatch)\s*)?(?:<<-?\s*(?P<q>['\"]?)(?P<end>\w+)"
+                           r"(?P=q))?", re.I)
 # git's own options that take a value after a space, skipped to find its command.
 GIT_VALUED = ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path",
               "--config-env")
@@ -353,9 +400,18 @@ def exchanges(repo: Path) -> list[Path]:
 
 
 def personal(raw: str | None, base: Path) -> list[Path]:
-    """The folders of the plugin's `allowed_dirs` option, relative ones against the folder that
-    holds the repositories. How Claude Code puts a list into one variable is not documented: a
-    JSON list is read as one, anything else as one path per line, comma or path separator."""
+    """The folders of the plugin's `allowed_dirs` option -- outside Claude Code, from the plugin's
+    4.23.0, of `FRAMEWORK_DATA_AI_ALLOWED_DIRS` (`allowed_variable`) --, relative ones against the
+    folder that holds the repositories. How Claude Code puts a list into one variable is not
+    documented: a JSON list is read as one, anything else as one path per line, comma or path
+    separator."""
+    paths = [Path(os.path.expanduser(i)) for i in listed(raw)]
+    return [p if p.is_absolute() else base / p for p in paths]
+
+
+def listed(raw: str | None) -> list[str]:
+    """The folders a variable lists, as written: a JSON list, or one per line, comma or path
+    separator. `exchange.py` reads `FRAMEWORK_DATA_AI_ALLOWED_DIRS` so too (4.23.0)."""
     if not raw or not raw.strip():
         return []
     try:
@@ -363,8 +419,7 @@ def personal(raw: str | None, base: Path) -> list[Path]:
     except ValueError:
         value = None
     items = value if isinstance(value, list) else re.split(f"[\n,{re.escape(os.pathsep)}]", raw)
-    paths = [Path(os.path.expanduser(str(i).strip())) for i in items if str(i).strip()]
-    return [p if p.is_absolute() else base / p for p in paths]
+    return [str(i).strip() for i in items if str(i).strip()]
 
 
 def slug(folder: str | Path) -> str:
@@ -404,10 +459,24 @@ def memory_or_plans(path: Path, start: str, main: Path) -> bool:
     return any(inside(path, config / "projects" / slug(p) / "memory") for p in {main, start})
 
 
-def claude_writes(path: Path, data: dict, start: str, main: Path) -> bool:
-    """What Claude Code itself has a session not launched write with these tools: its
-    scratchpad, the memory of its project and the plans."""
-    return scratchpad(path, data, start) or memory_or_plans(path, start, main)
+def harness_writes(path: Path, data: dict, start: str, main: Path, profile) -> bool:
+    """What the harness itself has a session not launched write with these tools (4.23.0): in
+    Claude Code its scratchpad, the memory of its project and the plans; anywhere else the
+    framework's folder of the session (`hooks/harness.py`, `session_folder`), only as a folder of
+    the person's, never Claude Code's -- a `codex` started from a shell of Claude Code is not
+    Claude Code's session."""
+    if profile.nome == "claude-code":
+        return scratchpad(path, data, start) or memory_or_plans(path, start, main)
+    folder = _harness().session_folder(profile.nome, profile.id_sessione)
+    return _harness().held_folder(folder) and inside(path, real(folder))
+
+
+def allowed_variable(profile) -> str:
+    """Where the person lists the folders a session may write too: the plugin's option in Claude
+    Code; anywhere else, from the plugin's 4.23.0, `FRAMEWORK_DATA_AI_ALLOWED_DIRS`, exported by
+    the person's shell -- never the option a `codex` inherited from a shell of Claude Code."""
+    return "CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS" if profile.nome == "claude-code" \
+        else "FRAMEWORK_DATA_AI_ALLOWED_DIRS"
 
 
 def in_git(path: Path, repo: Path) -> Path | None:
@@ -426,21 +495,28 @@ def in_git(path: Path, repo: Path) -> Path | None:
 def claude_setting(path: Path, given: Path | None = None) -> bool:
     """For the launched code session: a file Claude Code reads at the next run of a session
     started in its folder, or beneath it -- anything in a folder named `.claude`, at any depth,
-    and the files of `CLAUDE_FILES` -- in the path as the call gives it, made absolute with its
-    links kept, or once they are resolved: a `.claude` swapped for a link leaves the second."""
+    and the files of `CLAUDE_FILES` --, and from the plugin's 4.23.0 one Codex or pi reads in a
+    session opened there -- anything in a folder named `.codex`, `.agents` or `.pi`, at any depth,
+    and `AGENTS.override.md` --, in the path as the call gives it, made absolute with its links
+    kept, or once they are resolved: a `.claude` swapped for a link leaves the second."""
     names = {folded(n) for n in CLAUDE_FILES}
+    folders = {folded(n) for n in HARNESS_FOLDERS}
     for p in (path, given):
         if p is None:
             continue
-        if folded(p.name) in names or any(folded(part) == CLAUDE_FOLDER for part in p.parts[:-1]):
+        if folded(p.name) in names or any(folded(part) in folders for part in p.parts[:-1]):
             return True
     return False
 
 
 def instructions(path: Path) -> bool:
-    """A file in `.claude/skills/` or `.claude/rules/`, without regard to case."""
+    """A file a harness loads as instructions, without regard to case: in `.claude/skills/` or
+    `.claude/rules/`, and from the plugin's 4.23.0 in `.agents/skills/`, or anywhere in `.codex/`
+    or `.pi/`."""
     parts = [folded(p) for p in path.parts[:-1]]
-    return any(a == CLAUDE_FOLDER and b in INSTRUCTIONS for a, b in zip(parts, parts[1:]))
+    return any(a == CLAUDE_FOLDER and b in INSTRUCTIONS or a == ".agents"
+               and b in AGENTS_INSTRUCTIONS for a, b in zip(parts, parts[1:])) \
+        or any(p in WHOLE_INSTRUCTIONS for p in parts)
 
 
 def expanded(command: str) -> str | None:
@@ -937,15 +1013,105 @@ def decide_bash(data: dict) -> int:
     return 2
 
 
-def target_of(data: dict, start: str) -> tuple[Path, Path] | None:
-    """The path of a Write, Edit or NotebookEdit: made absolute with its links kept, and
-    resolved."""
+class Stop(Exception):
+    """A call the guard stops for what it holds rather than for a path it names (4.23.0): a patch
+    whose files are of another environment, or one it does not read whole."""
+
+
+def _strings(value) -> list[str]:
+    """Every string a value of the input holds, at any depth, its keys left out."""
+    if isinstance(value, str):
+        return [value]
+    if isinstance(value, dict):
+        return [s for v in value.values() for s in _strings(v)]
+    if isinstance(value, list):
+        return [s for v in value for s in _strings(v)]
+    return []
+
+
+def patch_paths(text: str) -> tuple[list[str], str | None]:
+    """The files a patch of Codex's `apply_patch` names (4.23.0), as written after `*** Add File:`,
+    `*** Update File:`, `*** Delete File:` and `*** Move to:`, on every line, whatever stands
+    around the marker -- the grammar (`parser.rs`) reads a marker from a line with its spaces
+    trimmed, so the guard reads wider than Codex applies, never narrower --, and the folder a
+    `cd <folder> &&` before the patch moves the relative ones to, `None` where there is none.
+    Raises `Stop` on `*** Environment ID:`, whose files are of another environment; on a line of a
+    marker it does not know; on anything before the patch but the opening of a heredoc, after
+    `apply_patch` or not, and after `cd <folder> &&` or not; and on anything after its end but the
+    heredoc's closing word."""
+    # Lines at `\n` alone, as Codex's parser splits them (Rust's `lines`): a `\r`, or another
+    # break Python would split at, stays inside the path it is in, and is judged there.
+    lines = text.strip().split("\n")
+    marks = [PATCH_MARKER.match(line.strip()) for line in lines]
+    begin = next((i for i, line in enumerate(lines) if line.strip().casefold() == PATCH_BEGIN),
+                 None)
+    first = begin if begin is not None else next((i for i, m in enumerate(marks) if m), 0)
+    head = " ".join(line.strip() for line in lines[:first]).strip()
+    folder, closing = None, None
+    if head:
+        opening = PATCH_OPENING.fullmatch(head)
+        if opening is None or not (opening.group("end") or head.casefold() in ("apply_patch",
+                                                                                 "applypatch")):
+            raise Stop(f"the patch is preceded by `{head[:120]}`, which the guard does not read "
+                       "as the opening of a patch")
+        folder, closing = opening.group("folder"), opening.group("end")
+        if folder and folder[0] in "'\"":
+            folder = folder[1:-1]
+    end = next((i for i, line in enumerate(lines) if line.strip().casefold() == PATCH_END), None)
+    if end is not None:
+        after = [line.strip() for line in lines[end + 1:] if line.strip()]
+        if after and after != ([closing] if closing else []):
+            raise Stop(f"the patch is followed by `{after[0][:120]}`, after its end: one patch "
+                       "alone is read")
+    paths = []
+    for line, m in zip(lines, marks):
+        if m is None:
+            continue
+        name, value = " ".join(m.group(1).casefold().split()), m.group(2)
+        if name == PATCH_ELSEWHERE:
+            raise Stop(f"the patch names an environment (`{line.strip()[:120]}`): its files are "
+                       "of another environment, which the guard cannot judge")
+        if name not in PATCH_PATHS:
+            raise Stop(f"a line of the patch, `{line.strip()[:120]}`, is a marker the guard does "
+                       "not read")
+        # As Codex takes it -- what follows `: ` --, and as the guard reads it, trimmed.
+        for reading in (value[1:] if value.startswith(" ") else value, value.strip()):
+            if reading.strip() and reading not in paths:
+                paths.append(reading)
+    return paths, folder
+
+
+def targets_of(data: dict, start: str) -> list[tuple[Path, Path]]:
+    """The paths a call writes, each made absolute with its links kept, and resolved: of a Write,
+    Edit or NotebookEdit its `file_path` or `notebook_path`, against the folder the session
+    started in; from the plugin's 4.23.0, of Codex's `apply_patch`, every file its patch names
+    (`patch_paths`) -- the input's every string read, wherever Codex puts the patch --, against
+    the input's `cwd`, or the folder a `cd` before the patch moves to, each in every reading Codex
+    could give it, with `~` and without. Empty where it finds none. Raises `Stop` for an input
+    whose target is remote (`tool_target_is_remote`, Codex 0.179.0), and for a patch
+    `patch_paths` stops."""
+    if data.get("tool_target_is_remote") not in (None, False):
+        raise Stop("the call's target is remote (`tool_target_is_remote`): its files are of "
+                   "another environment, which the guard cannot judge")
     given = data.get("tool_input") or {}
-    target = given.get("file_path") or given.get("notebook_path")
-    if not target:
-        return None
-    raw = Path(os.path.abspath(Path(start, os.path.expanduser(str(target)))))
-    return raw, real(raw)
+    if data.get("tool_name") != "apply_patch":
+        target = given.get("file_path") or given.get("notebook_path")
+        if not target:
+            return []
+        raw = Path(os.path.abspath(Path(start, os.path.expanduser(str(target)))))
+        return [(raw, real(raw))]
+    cwd = data.get("cwd")
+    base = cwd if isinstance(cwd, str) and cwd else start
+    found: list[tuple[Path, Path]] = []
+    for text in _strings(given):
+        paths, folder = patch_paths(text)
+        here = base if folder is None else os.path.join(base, os.path.expanduser(folder))
+        for written in paths:
+            for reading in dict.fromkeys((written, os.path.expanduser(written))):
+                raw = Path(os.path.abspath(Path(here, reading)))
+                if (raw, real(raw)) not in found:
+                    found.append((raw, real(raw)))
+    return found
 
 
 def launch_folders() -> tuple[Path, Path, list[Path]] | None:
@@ -978,13 +1144,19 @@ def launch_folders() -> tuple[Path, Path, list[Path]] | None:
 def decide_launched(data: dict, start: str) -> int:
     """A Write, Edit or NotebookEdit of the code session `exchange.py code` launched (4.16.0): in
     its worktree, its folder in the exchange, the folders the launch granted and its
-    scratchpad, never in a git folder, a folder named `.claude` or a file of `CLAUDE_FILES`."""
-    paths = target_of(data, start)
-    if paths is None:
+    scratchpad, never in a git folder, a folder named `.claude` or a file of `CLAUDE_FILES` --
+    from the plugin's 4.23.0 nor a folder named `.codex`, `.agents` or `.pi`. Every path the call
+    names is judged, and the first one stopped stops the call."""
+    try:
+        paths = targets_of(data, start)
+    except Stop as e:
+        print(f"The framework's write guard stops this call: {e}. Say in your final answer what "
+              "you would write.", file=sys.stderr)
+        return 2
+    if not paths:
         print("The framework's write guard found no path in this call, and stops it: say in "
               "your final answer what you would write.", file=sys.stderr)
         return 2
-    given, path = paths
     folders = launch_folders()
     if folders is None:
         print(f"The framework's write guard stops this write: the launch did not give this code "
@@ -993,16 +1165,28 @@ def decide_launched(data: dict, start: str) -> int:
               "Stop, and say so in your final answer: the documentation session resumes you.",
               file=sys.stderr)
         return 2
+    for given, path in paths:
+        stopped = judge_launched(data, start, given, path, folders)
+        if stopped:
+            return stopped
+    return 0
+
+
+def judge_launched(data: dict, start: str, given: Path, path: Path,
+                   folders: tuple[Path, Path, list[Path]]) -> int:
+    """One path of a write of the launched code session (`decide_launched`)."""
     tree, folder, dirs = folders
     # Never a file Claude Code reads at the session's next run (4.14.0; the whole `.claude`
-    # since 4.16.0): `exchange.py code` resumes it under them.
+    # since 4.16.0): `exchange.py code` resumes it under them. Nor, from the plugin's 4.23.0, one
+    # Codex or pi reads in a session the person opens there.
     if claude_setting(path, given):
         print(f"The framework's write guard stops this write: {path} is in a folder named "
-              "`.claude` or is a file of Claude Code's that the launched code session reads at "
-              "its next run -- its settings, its sandbox and hooks, its skills, rules, agents and "
-              "commands, its instructions --, which the code session does not write. Say what "
-              "you would change in your final answer: the documentation session asks the "
-              "person.", file=sys.stderr)
+              "`.claude`, `.codex`, `.agents` or `.pi`, or is a file a harness reads as its "
+              "instructions -- Claude Code at the launched code session's next run, Codex and pi "
+              "in a session opened there: settings, sandbox and hooks, skills, rules, agents and "
+              "commands, instructions --, which the code session does not write. Say what you "
+              "would change in your final answer: the documentation session asks the person.",
+              file=sys.stderr)
         return 2
     held = in_git(path, tree)
     if held is not None:
@@ -1035,13 +1219,34 @@ def decide_launched(data: dict, start: str) -> int:
     return 2
 
 
-def decide(data: dict, start: str, repo: Path) -> int:
-    paths = target_of(data, start)
-    if paths is None:
+def decide(data: dict, start: str, repo: Path, profile) -> int:
+    """A write of a session not launched, in the working folder: every path the call names is
+    judged (4.23.0: a patch of Codex's names several), and the first one stopped stops the call.
+    What the harness keeps for the session, and where the person lists more folders, follow its
+    profile (`hooks/harness.py`)."""
+    try:
+        paths = targets_of(data, start)
+    except Stop as e:
+        print(f"The framework's write guard stops this call: {e}: ask the person.",
+              file=sys.stderr)
+        return 2
+    if not paths:
         print("The framework's write guard found no path in this call, and stops it: ask the "
               "person.", file=sys.stderr)
         return 2
-    path = paths[1]
+    trees = worktrees(repo)
+    exchange = exchanges(repo)
+    allowed = personal(os.environ.get(allowed_variable(profile)), repo.parent)
+    for _, path in paths:
+        stopped = judge(data, start, repo, path, trees, exchange, allowed, profile)
+        if stopped:
+            return stopped
+    return 0
+
+
+def judge(data: dict, start: str, repo: Path, path: Path, trees: list[Path],
+          exchange: list[Path], allowed: list[Path], profile) -> int:
+    """One path of a write of a session not launched (`decide`)."""
     # Never a repository's git folder, for any session (4.14.0): its hooks, its configuration
     # and the files that point a worktree at it are run and read by git, outside a sandbox too,
     # with the person's whole access. No skill writes there with these tools.
@@ -1053,39 +1258,50 @@ def decide(data: dict, start: str, repo: Path) -> int:
               "with these tools. Do not write it another way -- through the shell, a copy or a "
               "script --: ask the person.", file=sys.stderr)
         return 2
-    trees = worktrees(repo)
-    # Skills and rules, which Claude Code loads as instructions, in the session's own repository
-    # and its worktrees alone (4.16.0): `--adopt` writes them on the branch of a join, in one.
+    # What a harness loads as instructions, in the session's own repository and its worktrees
+    # alone (4.16.0; Codex's and pi's from the plugin's 4.23.0): `--adopt` writes them on the
+    # branch of a join, in one.
     if instructions(path) and not any(inside(path, real(t)) for t in trees):
-        print(f"The framework's write guard stops this write: {path} is a skill or a rule of "
-              "Claude Code's outside this session's repository and its worktrees, which a "
-              "session started there would load as instructions: ask the person, who can open "
-              "a session in that folder.", file=sys.stderr)
+        print(f"The framework's write guard stops this write: {path} is a file a harness loads "
+              "as instructions -- a skill or a rule in `.claude/`, a skill in `.agents/skills/`, "
+              "anything in `.codex/` or `.pi/` -- outside this session's repository and its "
+              "worktrees, which a session started there would load: ask the person, who can "
+              "open a session in that folder.", file=sys.stderr)
         return 2
-    exchange = exchanges(repo)
-    places = [*trees, *exchange,
-              *personal(os.environ.get("CLAUDE_PLUGIN_OPTION_ALLOWED_DIRS"), repo.parent)]
-    if claude_writes(path, data, start, trees[0]) or any(inside(path, real(p)) for p in places):
+    places = [*trees, *exchange, *allowed]
+    if harness_writes(path, data, start, trees[0], profile) \
+            or any(inside(path, real(p)) for p in places):
         return 0
-    # Of Claude Code's folders, named, those `claude_writes` lets it write and no other (4.16.1):
-    # "what Claude Code keeps for the session" read as a promise wider than what it lets write.
+    # Of the harness's folders, named, those `harness_writes` lets it write and no other
+    # (4.16.1): "what Claude Code keeps for the session" read as a promise wider than what it
+    # lets write. Outside Claude Code its folders are never named (4.23.0).
+    variable = allowed_variable(profile)
+    option = "the plugin option `allowed_dirs`" if profile.nome == "claude-code" \
+        else f"`{variable}`"
     print(f"The framework's write guard stops this write: {path} is outside what this session "
           f"may write. It may write in {repo} and its worktrees, in the exchange "
           f"({', '.join(map(str, exchange)) or 'none here'}), "
-          f"{kept_by_claude(data, start, trees[0])}, and in the folders of the plugin option "
-          "`allowed_dirs`. Do not write it "
-          f"another way -- through the shell, a copy, or a change to `{SESSIONS.as_posix()}` "
-          "-- ask the person, who can open a session in that folder or add it to "
-          "`allowed_dirs`.",
+          f"{kept_by_harness(data, start, trees[0], profile)}, and in the folders of {option}. "
+          f"Do not write it another way -- through the shell, a copy, or a change to "
+          f"`{SESSIONS.as_posix()}` -- ask the person, who can open a session in that folder or "
+          f"add it to {'`allowed_dirs`' if profile.nome == 'claude-code' else f'`{variable}`'}.",
           file=sys.stderr)
     return 2
 
 
-def kept_by_claude(data: dict, start: str, main: Path) -> str:
-    """The folders of Claude Code's that `claude_writes` lets a session write, named as the
-    guard's message says them: the session's scratchpad, the memory of its project, the plans;
-    of Claude Code's folders these alone -- not its settings, another project's memory, nor
-    another session's scratchpad."""
+def kept_by_harness(data: dict, start: str, main: Path, profile) -> str:
+    """The folders of the harness's that `harness_writes` lets a session write, named as the
+    guard's message says them. In Claude Code the session's scratchpad, the memory of its
+    project, the plans; of Claude Code's folders these alone -- not its settings, another
+    project's memory, nor another session's scratchpad. Anywhere else the framework's folder of
+    the session (4.23.0), and nothing of Claude Code's."""
+    if profile.nome != "claude-code":
+        folder = _harness().session_folder(profile.nome, profile.id_sessione)
+        if folder is None:
+            return "in no folder of the session's -- the call gives no id of a session --"
+        return (f"in this session's folder ({folder}"
+                + ("" if _harness().held_folder(folder)
+                   else ", which the start of the session creates") + ")")
     config = claude_config()
     given = data.get("scratchpad_dir")
     uid = getattr(os, "getuid", None)
@@ -1100,13 +1316,82 @@ def kept_by_claude(data: dict, start: str, main: Path) -> str:
             " -- of Claude Code's folders, those alone")
 
 
-def main() -> int:
+_HARNESS: list = []
+
+
+def _harness():
+    """The profile of the harness, `hooks/harness.py`, beside this hook (4.23.0): loaded by its
+    path, the standard library alone, never from `sys.path`, once."""
+    if not _HARNESS:
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("framework_data_ai_harness",
+                                                      Path(__file__).with_name("harness.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        _HARNESS.append(module)
+    return _HARNESS[0]
+
+
+def declared(argv: list[str]) -> tuple[str | None, set[str]]:
+    """The harness the hook's command declares to the guard, `--harness <name>` or
+    `--harness=<name>` (4.23.0): the declaration for the profile, `None` where there is none, and
+    the names given. Two that differ declare a harness the profile does not know, the most
+    prudent. Never the variable `FRAMEWORK_DATA_AI_HARNESS` the hook inherits. A copy of
+    `hooks/harness.py`'s `hook_declared`, read before that file loads -- where it does not, the
+    names given still decide Claude Code's hook from another's."""
+    named: list[str] = []
+    for i, word in enumerate(argv):
+        if word == HARNESS_ARGUMENT and i + 1 < len(argv):
+            given = argv[i + 1].strip()
+        elif word.startswith(HARNESS_ARGUMENT + "="):
+            given = word.split("=", 1)[1].strip()
+        else:
+            continue
+        if given and given not in named:
+            named.append(given)
+    return ("+".join(named) or None), set(named)
+
+
+def main(argv: list[str] | None = None) -> int:
+    given, named = declared(sys.argv[1:] if argv is None else argv)
     try:
         data = json.load(sys.stdin)
+    except Exception:       # read below as an input the guard cannot read
+        data = None
+    # In Codex, before anything else (4.23.0): the mark that the guard ran in this session, on
+    # `apply_patch` and on every command of the model, which the framework's commands that write
+    # look for. A mark not written never skips the judgement: in Codex a guard that fails lets
+    # the write through.
+    if "codex" in named:
+        try:
+            _harness().leave_mark(data.get("session_id") if isinstance(data, dict) else None)
+        except Exception:
+            pass
+    # The harness is told by the hook's file (`hooks/harness.py`, `detect_hook`): with no
+    # argument that declares it the guard is Claude Code's, and does as it always did, whatever
+    # the variables it inherits say -- a declaration among them too.
+    try:
+        profile = _harness().detect_hook(os.environ, data, given)
+        unloaded = None
+    except Exception as e:  # the profile is read where it is needed, and missing it stops there
+        profile, unloaded = None, e
+        if not named:       # Claude Code's hook: what it did before the profile
+            profile = types.SimpleNamespace(nome="claude-code", id_sessione=None)
+    if not isinstance(data, dict):
+        # pi's extension writes the input on the guard's stdin (4.23.0): one the guard cannot
+        # read stops the call there, where the guard is the only block -- `pi.exec` passing no
+        # stdin would let everything through. Anywhere else, as before.
+        if "pi" in named:
+            print("The framework's write guard could not read this call, and stops it: ask the "
+                  "person.", file=sys.stderr)
+            return 2
+        return 0
+    try:
         if data.get("tool_name") == "Bash":
             # Only the launched code session's, and before anything else: `hooks/hooks.json`
             # returns in the shell where the mark is not set, and the guard run by hand, or
-            # through another hook, still lets every other session's commands through.
+            # through another hook, still lets every other session's commands through -- in
+            # Codex, where `hooks/codex.json` runs it on every command for the mark alone, too.
             if not os.environ.get(LAUNCHED):
                 return 0
     except Exception:       # not knowing what it is, it is not the guard's place to stop
@@ -1131,14 +1416,24 @@ def main() -> int:
                   "would write.", file=sys.stderr)
             return 2
     try:
-        start = os.environ.get("CLAUDE_PROJECT_DIR") or data.get("cwd") or os.getcwd()
+        # Where the session started: Claude Code's hook, with no declaration, as before; where
+        # Codex or pi is declared, the input's `cwd` (4.23.0), never a `CLAUDE_PROJECT_DIR` a
+        # `codex` inherited from a shell of Claude Code.
+        cwd = data.get("cwd") if isinstance(data.get("cwd"), str) and data.get("cwd") else None
+        start = (os.environ.get("CLAUDE_PROJECT_DIR") or cwd if profile is not None
+                 and profile.nome == "claude-code" else cwd) or os.getcwd()
         repo = repository(real(start))
         if repo is None or not in_working_folder(repo):
             return 0
     except Exception:       # not knowing where it is, it is not the guard's place to stop
         return 0
+    if profile is None:
+        print(f"The framework's write guard could not read which harness this session runs in "
+              f"(hooks/harness.py: {type(unloaded).__name__}: {unloaded}), and stops this write: "
+              "ask the person.", file=sys.stderr)
+        return 2
     try:
-        return decide(data, start, repo)
+        return decide(data, start, repo, profile)
     except Exception as e:  # inside the working folder, a write nobody judged is not let through
         print(f"The framework's write guard could not judge this write "
               f"({type(e).__name__}: {e}), and stops it: ask the person.", file=sys.stderr)

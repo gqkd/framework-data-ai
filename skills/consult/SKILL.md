@@ -15,7 +15,8 @@ description: >
 
 # consult
 
-Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}`, first.
+Read `references/preamble.md`, which sits at `${CLAUDE_PLUGIN_ROOT}` --
+outside Claude Code, at `../..` from this skill's folder --, first.
 
 Some items cannot be closed inside the team: what a report must look like, which rows a
 customer wants, what a word means to the people who use it. The answer belongs to a team
@@ -142,6 +143,9 @@ person confirmed them on this machine. Where the entry is missing and a step fai
 the person the step's line, `--line` added, to paste in a terminal of their own -- for `print`,
 the line carries the draft, and above it, as comments, the commands of the project it will run --,
 and continue from the output they paste back; `work.py doctor` says whether the entry is there.
+In Codex, from the plugin's 4.23.0, each step leaves Codex's sandbox on a request the person
+approves in the window; in pi, which has no sandbox, the framework's extension asks the person
+before each, and blocks it where nobody answers (`references/workstation.md`, *Codex* and *pi*).
 
 ## What it does not do
 

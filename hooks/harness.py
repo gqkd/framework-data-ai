@@ -11,16 +11,21 @@ profile, never by the harness's name alone.
 
 HOW A HARNESS IS RECOGNISED.
 - By the signs a harness puts in the environment by itself:
-  - `CLAUDECODE=1`, Claude Code's, in its commands (2.1.353; its hooks not looked at);
+  - `CLAUDECODE=1`, Claude Code's, in its commands (2.1.353) -- its hooks are not shown to
+    carry it, and a hook is told by its file instead (`detect_hook`);
   - `PI_CODING_AGENT=true`, or `AI_AGENT=pi`, pi's (1.5.2, documented). `AI_AGENT` is compared
     with its value, never read by its presence: Claude Code 2.1.353 sets
     `AI_AGENT=claude-code_<version>_agent`;
   - `CODEX_THREAD_ID`, Codex's, in its commands (0.150.1 and 0.179.0), the same as the
-    `session_id` of its hooks; not in the hooks, where Codex is told by the declaration.
-- By the declaration `FRAMEWORK_DATA_AI_HARNESS` -- `claude-code`, `codex` or `pi` --, which
-  Codex's hook file and pi's extension write in their commands, and which the person writes in
-  Codex's configuration for its commands (`shell_environment_policy.set`). Claude Code's
-  `hooks/hooks.json` writes none: Claude Code is told by its sign.
+    `session_id` of its hooks; not in the hooks, where Codex is told by the hook's argument.
+- By the declaration `FRAMEWORK_DATA_AI_HARNESS` -- `claude-code`, `codex` or `pi` --, which the
+  person writes in Codex's configuration for its commands (`shell_environment_policy.set`) and
+  pi's extension in each of its commands: the commands' declaration (`detect`).
+- In a hook, by its file alone (`detect_hook`): Codex's hook file and pi's extension give the
+  harness as the hook's argument, `--harness codex` or `--harness pi`; Claude Code's
+  `hooks/hooks.json` gives none. A hook never reads the declaration from the variables it
+  inherits: a Claude Code started from a shell of Codex would carry `FRAMEWORK_DATA_AI_HARNESS`
+  into its hooks, and widen its guard -- where the session started, the folders allowed.
 A declaration adds a harness and never takes one away: pi declared `codex` stays pi. With the
 signs of more than one harness -- a `codex` started from a shell of Claude Code inherits
 `CLAUDECODE=1` -- the profile holds only the capabilities they all have, and takes the name of
@@ -32,16 +37,40 @@ A RULE AGAINST A MISTAKE, NOT A BOUNDARY. Whoever starts a process sets its envi
 variable can be written by hand: the profile keeps a session from doing by mistake what its
 harness cannot hold, and the boundary stays the sandbox.
 
+THE SESSION'S FOLDER OUTSIDE CLAUDE CODE. Claude Code gives a session its scratchpad; Codex and
+pi give none. There the framework's is `<tmp>/framework-data-ai-sessione-<harness>-<id>`, which
+the start of the session creates (`session_folder`), and which the write guard lets the session
+write only as a folder of the person's own, never a link: the temporary folder is shared, and the
+name can be told in advance (`held_folder`).
+
+THE GUARD'S MARK IN CODEX (4.23.0). Codex 0.179.0 runs no hook of a plugin updated since the
+person last trusted its hooks -- each fails, "plugin contents changed; hook approval required" --,
+and the session goes on without the write guard. So the guard, run in Codex, leaves first a mark
+for its session (`leave_mark`), on `apply_patch` and on every command of the model, and in Codex a
+command of the framework that writes refuses without a mark of its session from the last five
+minutes (`mark_refusal`), after it has read its arguments, action by action. A rule against a
+mistake too: it says the guard is off, it does not stop whoever goes round it -- a mark can be
+written by hand, under a state folder of anyone's choosing --, and the boundary stays the sandbox.
+
 The standard library alone: the hooks beside it and the scripts of `skills/audit/scripts/` load
 it by its path with `importlib`, never from `sys.path`, and without registering it as a module --
 which is why `Profilo` is a `NamedTuple`, not a dataclass.
 """
 from __future__ import annotations
 
+import os
+import re
+import stat
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Mapping, NamedTuple
 
-# The declaration of the harness, where no sign tells it.
+# The declaration of the harness, where no sign tells it: in the commands, the variable; in a hook,
+# the argument of its command, never the variable it inherits (`detect_hook`, `hook_declared`).
 DECLARATION = "FRAMEWORK_DATA_AI_HARNESS"
+HOOK_ARGUMENT = "--harness"
 
 # THE CAPABILITIES, each with who reads it:
 # - `lancio_codice`, the launch of the code session (`exchange.py code`);
@@ -127,6 +156,19 @@ def _set(value: str | None) -> bool:
     return (value or "").strip().lower() not in ("", "0", "false")
 
 
+def _pi_signs(env: Mapping[str, str]) -> list[str]:
+    """How pi's own signs show in `env`, one line for each; none where there is none. Read by
+    `detect` and by `mark_refusal` alike, so that the two never tell pi apart otherwise."""
+    how = []
+    if _set(env.get("PI_CODING_AGENT")):
+        how.append("PI_CODING_AGENT, pi's sign")
+    agent = (env.get("AI_AGENT") or "").strip()
+    # `pi`, or the shape Claude Code gives its own, `<name>_<version>_...`, should pi take it.
+    if agent == "pi" or agent.startswith("pi_"):
+        how.append("AI_AGENT=pi, pi's sign")
+    return how
+
+
 def detect(env: Mapping[str, str], payload: object = None) -> Profilo:
     """The profile of the harness whose process has `env`; `payload`, a hook's input, where a
     hook asks."""
@@ -136,14 +178,9 @@ def detect(env: Mapping[str, str], payload: object = None) -> Profilo:
     if env.get("CLAUDECODE") == "1":
         found.append("claude-code")
         how.append("CLAUDECODE=1, Claude Code's sign")
-    if _set(env.get("PI_CODING_AGENT")):
+    for sign in _pi_signs(env):
         found.append("pi")
-        how.append("PI_CODING_AGENT, pi's sign")
-    agent = (env.get("AI_AGENT") or "").strip()
-    # `pi`, or the shape Claude Code gives its own, `<name>_<version>_...`, should pi take it.
-    if agent == "pi" or agent.startswith("pi_"):
-        found.append("pi")
-        how.append("AI_AGENT=pi, pi's sign")
+        how.append(sign)
     if (env.get("CODEX_THREAD_ID") or "").strip():
         found.append("codex")
         how.append("CODEX_THREAD_ID, Codex's sign")
@@ -166,3 +203,185 @@ def detect(env: Mapping[str, str], payload: object = None) -> Profilo:
         session = (env.get(SESSION_VARIABLE[name]) or "").strip() or None
     return Profilo(name, tuple(how), held, tuple(c for c in CAPABILITIES if c not in held),
                    session)
+
+
+def hook_declared(argv: list[str]) -> tuple[str | None, frozenset[str]]:
+    """The harness a hook's command declares, `--harness <name>` or `--harness=<name>` among its
+    arguments (4.23.0): the declaration to give `detect_hook`, `None` where there is none, and the
+    names given. Two that differ declare a harness the profile does not know, the most prudent.
+    `hooks/guard.py` keeps a copy, read before this file loads."""
+    named: list[str] = []
+    for i, word in enumerate(argv):
+        if word == HOOK_ARGUMENT and i + 1 < len(argv):
+            given = argv[i + 1].strip()
+        elif word.startswith(HOOK_ARGUMENT + "="):
+            given = word.split("=", 1)[1].strip()
+        else:
+            continue
+        if given and given not in named:
+            named.append(given)
+    return ("+".join(named) or None), frozenset(named)
+
+
+def detect_hook(env: Mapping[str, str], payload: object = None,
+                declared: str | None = None) -> Profilo:
+    """The profile of the harness that runs a hook of the framework (4.23.0): told by the hook's
+    file, never by the variables the hook inherits. Codex's hook file and pi's extension give
+    their harness as the hook's argument, `--harness codex` or `--harness pi` (`hook_declared`),
+    passed here as `declared`; Claude Code's `hooks/hooks.json`, which Claude Code alone reads,
+    gives none. So a hook with no declaration is Claude Code's, whatever its environment says:
+    the hooks of Claude Code 2.1.353 are not shown to carry `CLAUDECODE` -- its commands do --,
+    and a `CODEX_THREAD_ID`, pi's signs or a `FRAMEWORK_DATA_AI_HARNESS` may be inherited -- the
+    last, from a shell of Codex or of pi, would widen Claude Code's guard, so `env` is never read
+    for it. A declaration the framework does not know is `sconosciuto`. `env` gives the session's
+    id where the input has none. `detect` stays the reading of the commands."""
+    env = env or {}
+    declared = (declared or "").strip()
+    if not declared:
+        name, how = "claude-code", "no declaration: the hook file of Claude Code, which gives none"
+    elif declared in HARNESSES:
+        name, how = declared, f"{HOOK_ARGUMENT} {declared}, given by the hook's file"
+    else:
+        name, how = "sconosciuto", (f"{HOOK_ARGUMENT} {declared[:40]!r}, a harness the "
+                                    "framework does not know")
+    held = frozenset(HARNESSES[name])
+    session = None
+    if isinstance(payload, dict) and isinstance(payload.get("session_id"), str) \
+            and payload["session_id"].strip():
+        session = payload["session_id"].strip()
+    elif name in SESSION_VARIABLE:
+        session = (env.get(SESSION_VARIABLE[name]) or "").strip() or None
+    return Profilo(name, (how,), held, tuple(c for c in CAPABILITIES if c not in held), session)
+
+
+# A session's id as a name the framework puts in a path: the witness's pattern
+# (`hooks/witness.py`, `log_path`). Anything else -- a separator, `..`, a name too long -- names no
+# folder and no mark.
+PLAIN_ID = re.compile(r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,127}")
+
+
+def plain(session: object) -> bool:
+    return isinstance(session, str) and PLAIN_ID.fullmatch(session) is not None
+
+
+# THE SESSION'S FOLDER OUTSIDE CLAUDE CODE, in the temporary folder, by harness and id: created by
+# the start of the session, and written by the session as Claude Code's sessions write their
+# scratchpad.
+SESSION_FOLDER = "framework-data-ai-sessione-"
+
+
+def session_folder(harness: str, session: object, tmp: str | os.PathLike | None = None
+                   ) -> Path | None:
+    """`<tmp>/framework-data-ai-sessione-<harness>-<id>`: `tmp` the temporary folder where not
+    given; `None` where the harness or the id is no plain name."""
+    if not plain(harness) or not plain(session):
+        return None
+    return Path(tmp if tmp is not None else tempfile.gettempdir()) / \
+        f"{SESSION_FOLDER}{harness}-{session}"
+
+
+def held_folder(path: Path | None) -> bool:
+    """Whether `path` is a folder the session may take as its own: a folder, not a link, and, where
+    the system has owners, the person's. A name in a shared temporary folder can be taken by
+    anyone first: a link put there by another would open the folder it points at."""
+    if path is None:
+        return False
+    try:
+        st = os.lstat(path)
+    except OSError:
+        return False
+    if not stat.S_ISDIR(st.st_mode):
+        return False
+    uid = getattr(os, "getuid", None)
+    return uid is None or st.st_uid == uid()
+
+
+# THE GUARD'S MARK IN CODEX: a file for each session, `<state>/framework-data-ai/guardia/codex-<id>`,
+# with the hour the guard last ran there; `<state>` as the witness reads it (`hooks/witness.py`,
+# `state_folder`). One for each session, never removed: each is a few bytes.
+MARKS = "guardia"
+MARK_WINDOW = 5 * 60            # seconds: a mark older than this says nothing
+MARK_SKEW = 5                   # seconds: a mark that much ahead of the clock still counts
+SEE_HOOKS = ("Codex runs the framework's hooks only once the person trusts them, and asks again "
+             "after every update of the plugin. Ask the person to trust the framework's hooks "
+             "with `/hooks`; if they are trusted already, run the command again -- a yes given "
+             "more than 5 minutes after the command was asked lets the mark expire. A command "
+             "the person runs by hand goes in a normal terminal, outside Codex.")
+
+
+def state_folder(env: Mapping[str, str] | None = None) -> Path:
+    """The person's state folder for the framework, as `hooks/witness.py` computes it."""
+    env = os.environ if env is None else env
+    state = env.get("XDG_STATE_HOME") or str(Path.home() / ".local" / "state")
+    return Path(state) / "framework-data-ai"
+
+
+def mark_path(session: object, env: Mapping[str, str] | None = None) -> Path | None:
+    """The mark of a session of Codex; `None` where its id is no plain name."""
+    return state_folder(env) / MARKS / f"codex-{session}" if plain(session) else None
+
+
+def leave_mark(session: object, env: Mapping[str, str] | None = None,
+               now: float | None = None) -> Path:
+    """The guard's mark for `session`, with the hour, written whole: the file replaced, never
+    half-written. Raises where it cannot be written; the guard judges all the same."""
+    path = mark_path(session, env)
+    if path is None:
+        raise ValueError(f"{str(session)[:40]!r} is no id of a session")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    hour = datetime.fromtimestamp(time.time() if now is None else now, timezone.utc).isoformat()
+    temporary = path.with_name(f".{path.name}.{os.getpid()}")
+    try:
+        temporary.write_text(hour + "\n", encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+    return path
+
+
+def mark_age(session: object, env: Mapping[str, str] | None = None,
+             now: float | None = None) -> float | None:
+    """How many seconds ago the guard last ran in `session`, read from its mark; `None` where
+    there is none that reads."""
+    path = mark_path(session, env)
+    if path is None:
+        return None
+    try:
+        hour = datetime.fromisoformat(path.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError):
+        return None
+    if hour.tzinfo is None:
+        return None
+    return (time.time() if now is None else now) - hour.timestamp()
+
+
+def mark_refusal(env: Mapping[str, str], action: str, now: float | None = None) -> str | None:
+    """Why `action`, a command of the framework that writes, refuses here; `None` where it may
+    write. Wherever Codex shows -- its `CODEX_THREAD_ID`, or the declaration `codex` --, whatever
+    else the environment holds: with `CODEX_THREAD_ID`, where its session has a mark of the guard
+    from the last five minutes; Codex told by the declaration alone has no session to look in,
+    and refuses. Decided on the signs, not on the profile's name: a declaration the framework
+    does not know beside Codex's thread makes the profile `sconosciuto`, and the check holds all
+    the same; a declaration of pi or of Claude Code never takes Codex away. Not where pi's own
+    sign is: there the guard is pi's extension. Claude Code has no such check: there the guard
+    is the hook that runs."""
+    env = env or {}
+    thread = (env.get("CODEX_THREAD_ID") or "").strip()
+    if _pi_signs(env) or not (thread or (env.get(DECLARATION) or "").strip() == "codex"):
+        return None
+    if not thread:
+        return (f"{action} writes, and this session declares Codex ({DECLARATION}=codex) with no "
+                "CODEX_THREAD_ID, the variable Codex gives the commands of its sessions: there is "
+                "no session in which to look for the mark of the framework's guard, and in Codex "
+                "a command of the framework that writes runs only once the guard has run in its "
+                f"session. {SEE_HOOKS} Nothing was written.")
+    age = mark_age(thread, env, now)
+    if age is not None and -MARK_SKEW <= age <= MARK_WINDOW:
+        return None
+    return (f"{action} writes, and in Codex a command of the framework that writes runs only once "
+            "the framework's guard has run in its session: there is no mark of the guard from "
+            f"the last {MARK_WINDOW // 60} minutes for this session (CODEX_THREAD_ID). "
+            f"{SEE_HOOKS} Nothing was written.")

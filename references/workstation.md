@@ -9,6 +9,12 @@ one the to-do and the validator apply (`validate.rules_hold`).
 
 ## What to install
 
+A harness, at least one, with the framework in it. From the plugin's 4.23.0 the framework knows
+which one a session runs in -- by the signs the harness puts in its commands, or the person's
+declaration -- and does what that one can hold (`hooks/harness.py`): Claude Code all of it, Codex
+all but the messages between sessions, pi the documentation and no launch of a code session; one
+it does not recognise is given the most prudent profile, with no launch and no critic.
+
 - **Claude Code**, with the framework installed as a plugin at the version the project pins in
   `framework.yaml` at the root of the documentation or a later one, the latest release best --
   from the plugin of 4.19.0, at most one minor version ahead of the pin, since a plugin carries
@@ -24,12 +30,20 @@ one the to-do and the validator apply (`validate.rules_hold`).
   WSL2; the earliest version that works is not known. Where the project pins 4.13.0 or later,
   or no version that reads, its command line, `claude` on the PATH, is a requirement to
   implement: every code session is launched with it (*The code session*, below), and the
-  desktop app or an editor's extension alone does not bring it.
+  desktop app or an editor's extension alone does not bring it -- from Codex too, where the code
+  session is Claude Code's all the same.
+- **Codex**, from the plugin's 4.23.0, with the framework as a plugin of Codex's, its hooks trusted
+  and the person's configuration set once (*Codex*, below). Tried with Codex 0.150.1 and 0.179.0
+  on Linux under WSL2.
+- **pi**, from the plugin's 4.23.0, for the documentation alone, with the framework as a package of
+  pi's (*pi*, below). Tried with pi 1.5.2 on Linux under WSL2.
 - **Python 3** with the framework's dependencies, from the framework's directory:
   `python3 -m pip install -r requirements.txt -c constraints.txt`. The write guard runs as
   `python3 -I` and needs nothing else: with no `python3` on the PATH the hook fails, and a
   hook that fails lets every write through, which only the last check below notices. The
-  scripts of the skills need PyYAML and the rest.
+  scripts of the skills need PyYAML and the rest. In Codex, Python 3.11 or later: `exchange.py
+  code` and `doctor` read Codex's configuration with its `tomllib`, and without it the launch
+  refuses.
 - **`bubblewrap` and `socat`**, on Linux and WSL2, for whoever implements: from the plugin's
   4.22.2 the code session runs only under the Bash sandbox the launch passes, which needs them
   there (*The code session*, below): without them `--launch` and `--resume` refuse, and
@@ -250,7 +264,8 @@ plugin, and one at the end of each turn. Nothing removes the files of `revisioni
 each, they are kept. It does not check that the critic's text has its fixed shape, whose closing line
 has no fixed words. It holds at every pin, as the guard does: it is a tool, not a rule of a
 document, and it changes the outcome of no check of the validator. Outside Claude Code the same
-log will be written by the script that launches the critic as a process, in a later version.
+log is written, from the plugin's 4.23.0, by `critic.py`, the script that launches the critic as
+a process (*Codex* and *pi*, below).
 
 **Updating the plugin changes the sessions of the working folder** -- as the README says, then
 a new session or `/reload-plugins` -- whatever version a project pins and with no `--adopt`: the
@@ -270,6 +285,9 @@ session is opened by hand, as before. To implement, a machine needs, besides wha
   mode whoever runs a join writes it there, and outside it the documentation session proposes
   it;
 - **`claude`, the command line of Claude Code**, on the PATH (*What to install*, above);
+- **a session of Claude Code, or of Codex in its TUI**, from the plugin's 4.23.0 (*Codex*,
+  below): from pi, under `codex exec` or in a harness the framework does not recognise nothing is
+  launched;
 - **Linux, macOS or WSL**: on Windows outside WSL `code` refuses, since it watches the code
   session's process with POSIX calls, and there asking whether a process runs ends it. Tried on
   Linux under WSL2; macOS not yet;
@@ -427,7 +445,13 @@ run, as the push and the fetch of a thread are: the push of the code session's b
 preparation the brief names, joining a branch with its remote or keeping the remote, each `git
 rebase --continue` and the commit that concludes a merge of the base, the regeneration of the
 generated files -- each writes in the code session's worktree, outside the session's folder, or
-reaches the network. `work.py doctor` says whether the settings files hold it.
+reaches the network. `work.py doctor` says whether the settings files hold it. Where they do not,
+each call of `code` is a line the skill gives the person to paste in a terminal of theirs, and
+from the plugin's 4.23.0 that line begins `FRAMEWORK_DATA_AI_HARNESS=claude-code python3 ...`:
+a terminal carries no harness's sign, and where it has none `code` launches nothing
+(`hooks/harness.py`), so the line declares the harness the skill runs in, for the person to
+paste by their own gesture. A call the session runs itself carries no declaration: the entry
+matches the command alone, and Claude Code's sign is in it already.
 
 **Apart from the person's own Claude Code**, from the plugin's 4.22.2. The code session loads
 none of the person's settings: `--setting-sources project,local`, the worktree's two files, which
@@ -592,6 +616,168 @@ worktree. The rest -- the two commands of 4.12.0 let out, a commit in a thread's
 recommended for the sessions a person opens: requiring it is for a later version. The code
 session's, from the plugin's 4.22.2, is the launch's.
 
+## Codex
+
+From the plugin's 4.23.0 the framework runs in Codex: its skills, the write guard, the start, the
+witness, the critic and, from the TUI, the launch of a code session. Tried with Codex 0.150.1
+and 0.179.0 on Linux under WSL2. What it does not have: messages between sessions, so no bell
+after a join, and the launch from `codex exec`.
+
+**Installing.** As a plugin of Codex's, from a release's tag -- `codex plugin marketplace add
+<owner>/framework-data-ai --ref v<N>`, or `codex plugin marketplace add <checkout>` for a checkout
+of its own at the tag, never the folder where the framework is developed -- then `codex plugin
+add framework-data-ai@<marketplace>`, enabled for the person: enabled for a project, it holds only
+in the projects Codex trusts. Codex reads `.codex-plugin/plugin.json`, which names the skills and
+the hooks of `hooks/codex.json`, and copies the plugin whole into its cache, a folder per version
+under `CODEX_HOME`. Once, in the person's `config.toml` (`CODEX_HOME`, `~/.codex` without it):
+
+```toml
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+
+[shell_environment_policy]
+set = { FRAMEWORK_DATA_AI_HARNESS = "codex", CLAUDE_PLUGIN_ROOT = "<the plugin's folder>" }
+
+[features]
+omit_skill_descriptions = false
+```
+
+`set` puts the two variables in every command of the session, not in the hooks: the declaration
+of the harness, and the folder of the copy Codex installed, which the skills' commands name as in
+Claude Code and the hook at the start names where it is missing -- a folder per version, so its
+value changes with every update (below). `omit_skill_descriptions = false`
+gives the model the skills' descriptions, which Codex 0.176 and later leave out by default --
+0.150.1 gives them --: without them a skill is chosen by its name alone; the framework's eleven are
+about ten thousand characters, which no model tried cut. `approvals_reviewer` stays out, or
+`"user"` (*The sandbox*, below). The folders the guard lets a session write besides its own --
+`allowed_dirs` in Claude Code -- are in `FRAMEWORK_DATA_AI_ALLOWED_DIRS`, exported by the shell
+profile Codex starts from, read as the plugin's option of Claude Code is.
+
+**Updating.** `codex plugin marketplace upgrade <marketplace>`, from a checkout the checkout at
+the new tag first, then `codex plugin add framework-data-ai@<marketplace>` and a new session; the
+cache keeps a folder per version, so a checkout moved to another commit of the same version is
+taken again only by a new `codex plugin add`. Set `CLAUDE_PLUGIN_ROOT` in `config.toml` to the
+folder of the version added: left on the old one, the skills' commands would run the old
+version's scripts under the new version's hooks, or nothing where that folder is gone. **Then open the TUI and trust the hooks again with `/hooks`, before working**:
+Codex 0.179.0, after every update of the plugin, fails each of its hooks -- «plugin contents
+changed; hook approval required» -- until the person trusts them again, and the session goes on
+with no guard, no start and no witness; the start's line missing is the sign, and the framework's
+commands that write refuse (below). Codex 0.150.1 asks the trust once per hook, kept in
+`config.toml` under `[hooks.state."…"]` by a hash that covers neither the scripts nor the version:
+an update that leaves `hooks/codex.json` as it was does not ask again, and `/hooks` does not show
+a script that changed.
+
+**The hooks.** `hooks/codex.json` -- named by the manifest in place of `hooks/hooks.json`, whose
+matchers are Claude Code's -- runs the guard on `apply_patch`, each file a patch adds, updates,
+moves or deletes judged as a write of Claude Code's, a patch for another environment stopped; the
+guard on Bash too, where it judges nothing and leaves its mark, the hour it ran in this session;
+the start; and the witness at the `Stop` of a turn, which sends the session back once while a
+`critic.py` it started still runs. Each command gives the harness as its argument, `--harness
+codex`: a hook never reads it from `FRAMEWORK_DATA_AI_HARNESS`, the commands' declaration, which
+a Claude Code started from a shell of Codex would inherit. Each runs only once the person has
+trusted it. A guard that
+fails -- `python3` missing, a timeout, an error other than its stop -- lets the patch through, as
+in Claude Code: only its stop, exit 2, stops it. The guard does not judge Bash: Codex's sandbox
+holds it. The session's own folder, which the guard lets it write as Claude Code's scratchpad, is
+`framework-data-ai-sessione-codex-<id>` in the temporary folder, which the start makes and clears
+after seven days. The `Stop` and the start of a plugin's hooks were seen under `codex exec`, not
+yet in the TUI; the start's text stays under the ~2,500 tokens Codex gives it.
+
+**The mark, and the commands that write.** In Codex every command of the framework that writes
+outside the person's state folder or sends anything out -- `work.py` but for `list`, `status` and
+`doctor`, `check` included; every form of `exchange.py` that writes, the removal of the copies by
+`code --status` included, which without the mark closes no run, puts back no brief and writes no
+launch file, keeps an alarm in the state as before, and says what waits; `attest.py` but for `--list`; `migrate.py --adopt` and `--split
+--apply`; `validate.py --emit-index`; each run of `digest.py` that commits, pushes or sends; what
+`consult.py` publishes or sends -- looks first for the guard's mark of this session, by
+`CODEX_THREAD_ID`, of the last five minutes, and without it refuses before writing. The reads
+pass -- `todo.py`, the validator, `exchange.py` with no command, `draft --list` and what `code
+--status` reads, `attest.py --list`, `digest.py --inventory`, `--check` and `--plan-json` --, and
+so does `critic.py`, which writes only the witness's log. On a refusal trust the hooks with
+`/hooks`, and where they are trusted run it again -- a yes given to its window more than five
+minutes on lets the mark expire. A command that has the declaration and no `CODEX_THREAD_ID` has
+no session to look in, and refuses too: one the person runs themselves goes from a normal
+terminal. It is a rule against a mistake, not a boundary: it
+says the guard is off, and the boundary stays the sandbox.
+
+**The sandbox.** `workspace-write` keeps `.git`, `.codex` and `.agents` read only and the network
+off, so a commit, a push, `work.py open` (the worktree beside the repository), `exchange.py code`,
+`consult.py` and `critic.py` go out of it on a request to leave the sandbox the session makes and
+the person approves in the window -- the equivalent, here, of `excludedCommands`. Never a rule
+`allow` in `rules/*.rules`, which runs a command outside the sandbox without asking; never «Yes,
+and don't ask again» in the window, which keeps that yes for every later command with the same
+start -- read so, not tried --; never the automatic reviewer of approvals Codex 0.179.0 offers,
+`approvals_reviewer = "auto_review"`, whose yes is not the person's: `exchange.py code` refuses to
+launch where `config.toml` sets the key to anything but `"user"`, naming it -- a key a profile of
+Codex's or `-c` on its command line sets is not read. A rule `prompt` (`prefix_rule(...,
+decision="prompt")`) asks and keeps the command in the sandbox, and does not take the forms the
+skills write, with `${CLAUDE_PLUGIN_ROOT}` or `$F`: kept, it is a warning on the literal form
+alone. Under `codex exec`, and with `approval_policy = "never"`, no request is approved and nothing
+leaves the sandbox.
+
+**The critic.** `critic.py` runs `codex exec --strict-config --sandbox read-only --ephemeral
+--ignore-rules --disable plugins --disable hooks --disable apps`, with no web search, no MCP
+server, the approval policy `never` and `agents/critic.md` as its instructions, on the person's
+model and provider: the read-only sandbox keeps it from writing; `--ignore-rules` keeps a rule
+`allow` from letting a command out; `--disable apps` takes away the apps Codex 0.179.0 gives even
+with no MCP server, which act outside the sandbox; `--strict-config` stops an option Codex does not
+know before the model. Twenty minutes at most. Codex 0.150.1 waits for a long command by polling
+it, a turn of the model each time; 0.179.0 waited fifteen minutes in one call under `codex exec`,
+and a long one in the TUI was not tried. Where it cannot run -- under `codex exec`, with
+`approval_policy = "never"`, or on an option refused --, the critic is a subagent of Codex's, read
+only by its instructions alone, held to the tree's fingerprint before and after its pass
+(`references/preamble.md`, the review): kept less apart than in Claude Code. Codex 0.179.0 leaves
+its `app-server` daemon running after a session; it does not change the critic's sandbox.
+
+**The launch** of a code session, from the TUI alone: each call of `exchange.py code` goes out of
+the sandbox on the person's yes in the window, and the code session is Claude Code's, `claude -p`,
+as from Claude Code -- `claude` on the PATH and, on Linux and WSL2, `bubblewrap` and `socat`, since
+the code session opens its own sandbox inside the command that left Codex's, tried with 0.179.0
+(`references/contributions.md`, *From Codex*). Nothing is launched under `codex exec`.
+
+## pi
+
+From the plugin's 4.23.0 the framework runs in pi for the documentation -- a thread and a join
+too --, never for a code session: pi has no sandbox of its own around what it runs, so
+`exchange.py code` refuses there, and `--status` answers. Tried with pi 1.5.2 on Linux under WSL2.
+What it does not have: a sandbox, a subagent of the plugin -- the session follows the reviser's file
+itself --, messages between sessions, the launch; its `powershell` tool, on Windows, is not
+covered.
+
+**Installing.** As a package, for the person, which waits on no project's trust: `pi install
+git:github.com/<owner>/framework-data-ai@v<N>`; or `pi install <checkout>`, a checkout of its own at
+a tag, read in place, which pi's `settings.json` registers by a path relative to pi's folder. To
+update, the same `pi install` at the new tag, or the checkout at it and `/reload`, then a new
+session. pi reads `package.json` at the root: the skills of `skills/` and the extension
+`pi/framework.js`.
+
+**The extension** holds what the hooks hold in Claude Code: the guard on `write` and `edit`, which
+blocks on every answer of the guard but its yes -- its stop, an error, a signal, a timeout, no
+`python3` --, since nothing else stands behind it; `CLAUDE_PLUGIN_ROOT`,
+`FRAMEWORK_DATA_AI_HARNESS=pi` and the session's id in each Bash command; the start's text in the
+session's context, with `FRAMEWORK_DATA_AI_ATTENDED=0` where pi runs with no interface -- `-p`,
+json, rpc --, so that nobody is asked; the witness before the session settles; and the person's
+confirmation before `git push`, `gh`, `consult.py` and the commands the recommended sandbox of
+Claude Code leaves to the person (*The Bash sandbox, recommended*, above), asked in pi's window and
+blocked in `pi -p`, where nobody answers -- a list matched on the command's text, read from one
+file by the extension and by a check. The session's own folder is
+`framework-data-ai-sessione-pi-<id>` in the temporary folder.
+
+**No sandbox.** A command pi runs writes wherever the operating system lets it and reaches the
+network: the guard judges the file tools alone, and where an agent writes (below) is a rule the
+agent follows. A container is the way to a cage, by pi's own documentation, not the framework's.
+
+**The critic.** `critic.py` runs `pi -p --no-session --tools read,grep,find,ls --no-mcp -ne -ns
+-na`, `agents/critic.md` appended to its system prompt and `AGENTS.md` read as Claude Code's critic
+reads it, on the person's model and provider: the read tools are what keep it from writing, as in
+Claude Code, and the tree's fingerprint says where they did not. Its stdin is closed -- `pi -p`
+with stdin open waits for ever --, and the request goes on its command line: a plan or a diff
+longer than one argument goes in a file the request names. Twenty minutes at most; fifteen
+tried.
+
+**The files pi loads by itself**: one per folder, `AGENTS.override.md` before `AGENTS.md`, as
+Codex does -- in the documentation `AG004` says one.
+
 ## The tracker, where the project declares one
 
 From 4.18.0 pinned, or no version that reads, a project may declare in `.framework/work.yaml` the
@@ -661,6 +847,15 @@ working in one is for the agent to know and for this rule to hold, not for the g
   reads, and the one the code session is launched with, by `--plugin-dir` --, and says in a
   `note` where it is a git checkout with changes not committed or commits that no remote branch
   holds, a folder where the framework is developed.
+  From the plugin's 4.23.0 it says too which harness it runs in, how it told it and what its
+  profile holds. In Codex it reads `config.toml` with `tomllib`, and never runs `codex plugin
+  list`, which Codex 0.179.0 can hold for minutes: the plugin enabled, the trust of its hooks,
+  `features.omit_skill_descriptions`, `approval_policy`, `sandbox_mode`, `approvals_reviewer` and
+  `shell_environment_policy.set`, and a rule `allow` of `rules/*.rules` that takes a command of
+  the framework; whether the hooks run in this session it reads from the start's record and the
+  guard's mark, since `/hooks` says «Trusted» where Codex 0.179.0 fails them. In pi, the package
+  in pi's `settings.json` and the start's record; `claude` is a `note` there, since nothing is
+  launched from pi.
 - `claude plugin details framework-data-ai` shows the version installed and where it is read
   from; it should be the version the project pins or a later one. `doctor`, for the plugin, and
   the hook at the start of a session read the pin as the to-do does: in the additive mode on the
@@ -669,4 +864,6 @@ working in one is for the agent to know and for this rule to hold, not for the g
 - `python3 -c "import yaml, jsonschema"` from the environment the scripts use.
 - `git worktree list` in the documentation repository.
 - From a session in the documentation repository, ask the agent to write a file in the
-  parent folder: the guard stops it, and its message names what it may write.
+  parent folder: the guard stops it, and its message names what it may write. In Codex the same
+  patch stops; where it does not, and the session started with no line beginning
+  `framework-data-ai:`, the hooks are not trusted: `/hooks`.

@@ -2545,6 +2545,13 @@ additive mode.""")
     if not (framework / REGISTRY_REL).exists():
         sys.exit(f"{framework}: no {REGISTRY_REL} here, so this is not a checkout of the "
                  "framework. `--framework` is the definition, `--root` is the project.")
+    # In Codex, what writes wants the guard's mark of the session (the plugin's 4.23.0,
+    # `hooks/harness.py`): `--adopt` and `--split --apply`, read by this checkout's validator.
+    if not args.agents_report and (args.adopt or (args.split and args.apply)):
+        why = _framework_validator(FRAMEWORK).guard_mark_refusal(
+            "`migrate.py --adopt`" if args.adopt else "`migrate.py --split --apply`")
+        if why:
+            sys.exit(f"framework-data-ai: {why}")
     # THE SPLIT IS A COMMAND OF ITS OWN, after the adoption: it reads the project by the version
     # it pins, which has to be the one that brings it, and compares no validators.
     # THE REPORT ON `AGENTS.md` IS A COMMAND OF ITS OWN TOO: it reads the file and writes nothing.

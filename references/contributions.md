@@ -1044,6 +1044,30 @@ taken, or the sandbox off, stops the run at its start; on Linux and WSL2 without
 `socat` nothing is started (`references/workstation.md`, *Apart from the person's own Claude
 Code*).
 
+**From Codex**, from the plugin's 4.23.0. A documentation session in Codex launches the code session
+too, and the code session is Claude Code's, `claude -p`, launched and resumed as above, with the same
+isolation, the same sandbox and the same hosts: on Linux and WSL2 `bubblewrap` and `socat` are needed
+there too, since the code session opens its own sandbox inside the command that left Codex's. Only
+from Codex's TUI: each call of `code` runs out of Codex's sandbox on a request to leave it that the
+person approves in the window, their yes to a code session that runs outside the sandbox of the
+session that launches it; under `codex exec` no such request is approved, and nothing is launched.
+From Codex `code` refuses, at the first call, `--launch` and `--resume`, where Codex's `config.toml`
+-- in `CODEX_HOME`, `~/.codex` without it -- sets `approvals_reviewer` to anything but `"user"`: the
+yes of its automatic reviewer is not the person's. The refusal names the file and the key; a file
+that does not read as TOML, or a Python without `tomllib` (before 3.11), refuses too; a key a
+profile of Codex's or `-c` on its command line sets is not read, a known issue. From pi, or from a
+harness the framework does not recognise, `code` refuses the same three, and `--status` answers
+(`hooks/harness.py`): pi has no sandbox of its own, and the refusal is a rule against a mistake, not
+a boundary. In every harness it refuses a copy of the plugin without `.claude-plugin/plugin.json` or
+`hooks/hooks.json`, by which the code session loads it with its guard -- from Codex, Codex's copy in
+its cache, whole. And from Claude Code and from Codex alike the launch takes out of the code
+session's environment the names of the harness it is launched from: every `CODEX_*` -- the thread,
+the mark of Codex's sandbox with no network, which stays outside it, `CODEX_HOME` --, pi's
+`PI_CODING_AGENT`, `PI_SESSION_*`, `PI_PROVIDER`, `PI_MODEL` and `PI_REASONING_LEVEL`, `AI_AGENT`,
+which pi and Claude Code set and which the 4.22.2 let through, and the declaration
+`FRAMEWORK_DATA_AI_HARNESS`: a command of the code session's would read as run in that harness,
+and the code session is told by Claude Code's own sign.
+
 **Windows.** On Windows outside WSL `code` refuses: it watches the code session's process with
 POSIX calls, and there asking whether a process runs ends it. There `integrate` refuses too an
 element a code session ran on, since whether the run's process has gone cannot be told there:

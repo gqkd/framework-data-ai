@@ -32,7 +32,13 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    allow rules or memory, no web -- under the sandbox the launch passes, which reaches only the
    hosts the code repository's settings allow: a `test:` that needs another host fails, and the
    host goes in the code repository's `.claude/settings.json` on the base. On Linux and WSL2 it
-   refuses without `bubblewrap` and `socat` (`references/workstation.md`).
+   refuses without `bubblewrap` and `socat` (`references/workstation.md`). From the plugin's
+   4.23.0 it is launched from Claude Code or from Codex's TUI, `bubblewrap` and `socat` needed
+   there too, and never from pi nor under `codex exec`: in Codex each call of `code` leaves Codex's
+   sandbox on a request the person approves in the window, never by its automatic reviewer, which
+   makes `code` refuse, nor by «don't ask again». The launch takes the names of the harness that
+   launches it out of the code session's environment (`references/contributions.md`, *From
+   Codex*).
 4. Each run ends on a stop, said in a few lines, which you tell in plain words. `negata`: "the code
    session asks to run `<command>`, because <its why>: approve?" -- for a commit, below the
    plugin's 4.17.0, with `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
@@ -114,7 +120,10 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
 
 With the sandbox, every call of `code` leaves it where the settings let it out, by the third
 entry of `sandbox.excludedCommands`, `python3 *exchange.py* code *` (`references/workstation.md`):
-run each alone, with the absolute path `$F` holds written out, and nothing around it. The push,
+run each alone, with the absolute path `$F` holds written out, and nothing around it; where the
+entry is missing, give the person the line to paste in a terminal of theirs, which from the
+plugin's 4.23.0 begins `FRAMEWORK_DATA_AI_HARNESS=claude-code python3 ...`: a terminal carries no
+harness's sign, and with none `code` launches nothing. The push,
 the preparation, the rebase and each step of it stay inside, and where the sandbox stops one,
 give the person the command and do not retry it outside. Every git command in the code's
 worktree, yours or the person's, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false
@@ -126,7 +135,10 @@ it does not launch, say why, and do not propose opening it by hand: without `cla
 `PATH` -- the desktop app or the extension alone --, the launch wants the CLI, and
 `work.py doctor` says what this machine has and how to add it; without an exchange declared, as
 above; a code repository outside the folder that holds the documentation and the exchange, which
-the launch refuses; Windows outside WSL, which `code` refuses.
+the launch refuses; Windows outside WSL, which `code` refuses; from the plugin's 4.23.0 a
+session of pi, or of a harness the framework does not recognise, and a Codex whose
+`approvals_reviewer` is not the person, which it refuses too; under `codex exec`, where Codex
+refuses every request to leave its sandbox.
 
 **"Implementa il CHG-021"** -- "voglio implementare il CHG", "vai pure e implementa" -- in a
 documentation session, at any version: a change not `approved` goes through its approval first
