@@ -17068,6 +17068,453 @@ def _guard_mark_check_where_codex_shows():
             if ("no mark of the guard" in r.stderr) != refuses:
                 problems.append(f"validate.py --emit-index {'refuses' if not refuses else 'runs'} "
                                 f"on {what}: {' '.join(r.stderr.split())[-200:]}")
+
+
+# THE START OF A SESSION IN THREE DIALECTS (4.23.0). The inputs Codex gave the framework's
+# SessionStart hook in the gates (G-1: Codex 0.150.1 and 0.179.0), reduced to the fields the hook
+# reads -- the machine's path put under `{project}`, the id made up, the transcript's path and the
+# model left out --; pi's is what its extension writes: `source`, `cwd` and `session_id`. Each
+# declares its harness to the hook as the argument of the hook's command, and only so.
+_CODEX_STARTS = {
+    "0.150.1": {"session_id": _CODEX_SESSION, "cwd": "{project}", "hook_event_name": "SessionStart",
+                "permission_mode": "bypassPermissions", "source": "startup"},
+    "0.179.0": {"session_id": _CODEX_SESSION, "cwd": "{project}", "hook_event_name": "SessionStart",
+                "permission_mode": "default", "source": "startup"},
+}
+_PI_SESSION = "019b1111-2222-7000-8000-00000000a0b1"
+_AS_CODEX, _AS_PI = ("--harness", "codex"), ("--harness", "pi")
+
+
+class _StartWorld:
+    """A documentation, a folder of no project, made-up folders of Codex, pi and Claude Code, the
+    state and the temporary folders, copies of the plugin where a harness keeps them, and the
+    start of a session run as a harness runs it: nothing of the person's machine is read or
+    written (4.23.0)."""
+
+    def __init__(self, tmp: Path):
+        self.tmp = tmp
+        self.home, self.state, self.temp = tmp / "home", tmp / "state", tmp / "temp"
+        self.codex_home, self.pi_dir, self.claude = tmp / "codex-home", tmp / "pi-agent", \
+            tmp / "claude"
+        for d in (self.home, self.state, self.temp, self.codex_home, self.pi_dir, self.claude):
+            d.mkdir(parents=True)
+        self.project = _Repo(tmp / "work" / "docs")
+        self.project.commit("start", "2026-01-01T10:00:00")
+        self.plain = tmp / "work" / "plain"           # where no project is
+        self.plain.mkdir()
+        self.mine = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text())["version"]
+        self.hook = _load(ROOT / "hooks" / "session_start.py", "session_start_three_dialects")
+        self.harness = _load(ROOT / "hooks" / "harness.py", "harness_start_world")
+        self.base = {**{k: v for k, v in _harness_free(os.environ).items()
+                        if not k.startswith(("CLAUDE_", "PLUGIN_"))}, **_WORK_ENV,
+                     "HOME": str(self.home), "XDG_STATE_HOME": str(self.state),
+                     "TMPDIR": str(self.temp), "CODEX_HOME": str(self.codex_home),
+                     "PI_CODING_AGENT_DIR": str(self.pi_dir),
+                     "CLAUDE_CONFIG_DIR": str(self.claude), "GIT_ALLOW_PROTOCOL": "file"}
+
+    def plugin_at(self, place: Path, todo: str | None = None) -> Path:
+        """The hooks and `plugin.json` where a harness keeps the plugin; `todo`, what a made-up
+        `todo.py` there prints."""
+        (place / "hooks").mkdir(parents=True, exist_ok=True)
+        (place / ".claude-plugin").mkdir(exist_ok=True)
+        for name in ("session_start.py", "guard.py", "harness.py"):
+            shutil.copy(ROOT / "hooks" / name, place / "hooks" / name)
+        shutil.copy(ROOT / ".claude-plugin" / "plugin.json", place / ".claude-plugin")
+        if todo is not None:
+            _put(place, {"skills/audit/scripts/todo.py": f"print({todo!r})\n"})
+        return place / "hooks" / "session_start.py"
+
+    @staticmethod
+    def kept(folder: Path, source: str, latest: str) -> None:
+        """The latest release as the data folder keeps it, read today: no network."""
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "latest-release.json").write_text(json.dumps(
+            {"source": source, "checked": date.today().isoformat(), "latest": latest}))
+
+    def run(self, script: Path, payload, env: dict, args: tuple = ()) -> tuple[int, str]:
+        r = subprocess.run([sys.executable, "-I", str(script), *args],
+                           input=payload if isinstance(payload, str) else json.dumps(payload),
+                           capture_output=True, text=True, env=env, cwd=str(self.plain))
+        return r.returncode, r.stdout + (f" [stderr: {r.stderr[-300:]}]" if r.stderr else "")
+
+    def folder(self, harness: str, session: str) -> Path:
+        return self.temp / f"{self.harness.SESSION_FOLDER}{harness}-{session}"
+
+    def record(self, harness: str, session: str) -> dict | None:
+        return self.harness.start_record(harness, session, {"XDG_STATE_HOME": str(self.state)})
+
+
+def _released_tags(tmp: Path, name: str, tag: str) -> _Repo:
+    """A checkout whose remote, on disk, has the release `tag`: `ls-remote` reads it there."""
+    origin = _Repo(tmp / f"{name}-origin")
+    origin.commit("base", "2026-06-01T09:00:00+02:00")
+    origin.git("tag", tag)
+    checkout = _Repo(tmp / name)
+    checkout.git("remote", "add", "origin", str(origin.path))
+    return checkout
+
+
+@check("4.23.0: the start of a session in Codex, on the inputs Codex gave its SessionStart hook, declared by the argument of its hook's command, --harness codex or --harness=codex: it starts at the input's cwd, never at a CLAUDE_PROJECT_DIR it inherits; it counts as attended whatever CLAUDE_CODE_SESSION_ATTENDED it inherits, asks at startup or with no source and not on a resume, a /clear, a compaction or a fork; the latest release is read where Codex's marketplace takes the plugin from -- a git source, the remote of a local checkout -- and kept in Codex's data folder of the plugin, with Codex's roads (an upgrade, a marketplace added at a tag added again, the checkout moved, then codex plugin add, a new session and /hooks) and never Claude Code's; the root in clear with the line for shell_environment_policy.set where config.toml does not set it, names the copy of another version or does not declare Codex, nothing where it does, and one line where config.toml does not read or Python has no tomllib, read from Codex's config.toml as exchange.py reads it; the session's folder; the record of the start with the version, the hour and where it started; both left in silence where the session starts outside a project, the record with no project; the trust of the hooks with /hooks")
+def _start_in_codex():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _StartWorld(Path(os.path.realpath(tmp)))
+        market = "acme-mkt"
+        place = w.codex_home / "plugins" / "cache" / market / "framework-data-ai" / w.mine
+        script = w.plugin_at(place)
+        data = w.codex_home / "plugins" / "data" / f"framework-data-ai-{market}"
+        w.kept(data, "https://github.com/acme/framework-data-ai.git", "99.0.0")
+        config = w.codex_home / "config.toml"
+        marketplace = (f'[marketplaces.{market}]\nsource_type = "git"\n'
+                       'source = "acme/framework-data-ai"\n')
+        config.write_text(marketplace)
+        # What Codex gives its hooks (gate G-1), and what a `codex` started from a shell of Claude
+        # Code inherits: Claude Code's records, its variable of a session nobody attends, where
+        # its session started -- none of it read in Codex.
+        (w.claude / "plugins").mkdir()
+        (w.claude / "plugins" / "known_marketplaces.json").write_text(json.dumps({market: {
+            "source": {"source": "github", "repo": "acme/framework-data-ai"},
+            "installLocation": str(w.claude / "plugins" / "marketplaces" / market)}}))
+        env = {**w.base, "PLUGIN_DATA": str(data), "CLAUDE_PLUGIN_DATA": str(data),
+               "PLUGIN_ROOT": str(place), "CLAUDE_PLUGIN_ROOT": str(place),
+               "CLAUDE_PROJECT_DIR": str(w.plain), "CLAUDE_CODE_SESSION_ATTENDED": "0"}
+        if importlib.util.find_spec("tomllib") is None:
+            # A Python before 3.11 cannot read config.toml: the start says so, with the root in
+            # clear, and goes on; what it reads there -- the release, the roads, the root set --
+            # is checked where the Python reads it.
+            payload = _filled(_CODEX_STARTS["0.179.0"], project=w.project.path)
+            rc, out = w.run(script, payload, env, _AS_CODEX)
+            wanted = ("no `tomllib`", "the latest release is unknown (where the plugin comes "
+                      "from does not say)", f"Where a skill writes `${{CLAUDE_PLUGIN_ROOT}}`, use "
+                      f"{place}", f"CLAUDE_PLUGIN_ROOT = {json.dumps(str(place))}",
+                      f"{w.folder('codex', _CODEX_SESSION)}", "trusts them with `/hooks`")
+            if rc or any(s not in out for s in wanted) \
+                    or (w.record("codex", _CODEX_SESSION) or {}).get("version") != w.mine:
+                problems.append(f"Codex on a Python with no tomllib: exit {rc}, {out[:600]!r}")
+            return problems
+        for name, fixture in _CODEX_STARTS.items():
+            payload = _filled(fixture, project=w.project.path)
+            for how, args in (("--harness codex", _AS_CODEX), ("--harness=codex",
+                                                                ("--harness=codex",))):
+                shutil.rmtree(w.folder("codex", _CODEX_SESSION), ignore_errors=True)
+                rc, out = w.run(script, payload, env, args)
+                case = f"Codex {name}, declared by {how}"
+                wanted = (f"this plugin is {w.mine}; the latest release is 99.0.0;",
+                          "older than the latest release", "Before anything else, tell the person",
+                          f"`codex plugin marketplace upgrade {market}`",
+                          f"`codex plugin add framework-data-ai@{market}`",
+                          f"the framework's root is {place}",
+                          f"CLAUDE_PLUGIN_ROOT = {json.dumps(str(place))}",
+                          'FRAMEWORK_DATA_AI_HARNESS = "codex"',
+                          f"this session's folder, for its temporary files, is "
+                          f"{w.folder('codex', _CODEX_SESSION)}",
+                          "run only once the person trusts them with `/hooks`")
+                missing = [s for s in wanted if s not in out]
+                if rc or missing or any(s in out for s in ("/reload-plugins", "claude plugin",
+                                                           "Nobody attends")):
+                    problems.append(f"{case}: exit {rc}, missing {missing}: {out[:600]!r}")
+                if not w.harness.held_folder(w.folder("codex", _CODEX_SESSION)):
+                    problems.append(f"{case}: the session's folder was not created")
+                record = w.record("codex", _CODEX_SESSION) or {}
+                try:
+                    age = time.time() - datetime.fromisoformat(record.get("at", "")).timestamp()
+                except (TypeError, ValueError):
+                    age = None
+                if (record.get("harness"), record.get("session"), record.get("version"),
+                        record.get("source"), record.get("plugin_root"), record.get("started_in"),
+                        record.get("project")) \
+                        != ("codex", _CODEX_SESSION, w.mine, "startup", str(place),
+                            str(w.project.path), str(w.project.path)) \
+                        or age is None or not -5 <= age < 600:
+                    problems.append(f"{case}: the record of the start is {record}")
+        # Started in a folder of no project, with a CLAUDE_PROJECT_DIR that is one: nothing said,
+        # and the session's folder and the record left all the same, the record saying where it
+        # started and no project (decision of 21/12): `doctor` tells it from hooks that did not
+        # run.
+        rc, out = w.run(script, {**_filled(_CODEX_STARTS["0.179.0"], project=w.plain),
+                                 "session_id": "codex-plain"},
+                        {**env, "CLAUDE_PROJECT_DIR": str(w.project.path)}, _AS_CODEX)
+        record = w.record("codex", "codex-plain") or {}
+        if rc or out.strip() or not w.harness.held_folder(w.folder("codex", "codex-plain")) \
+                or (record.get("version"), record.get("started_in"), "project" in record,
+                    record.get("project")) != (w.mine, str(w.plain), True, None):
+            problems.append(f"Codex started outside a project, CLAUDE_PROJECT_DIR one: said "
+                            f"{out[:200]!r}, exit {rc}, the record {record}, the folder "
+                            f"{w.folder('codex', 'codex-plain').exists()}")
+        # The source: a resumption, a /clear, a compaction, a fork do not ask; a start does, as
+        # one that gives no source.
+        for source, asks in (("startup", True), (None, True), ("resume", False),
+                             ("clear", False), ("compact", False), ("fork", False)):
+            payload = _filled(_CODEX_STARTS["0.179.0"], project=w.project.path)
+            if source is None:
+                payload.pop("source")
+            else:
+                payload["source"] = source
+            rc, out = w.run(script, payload, env, _AS_CODEX)
+            if ("Before anything else" in out) != asks \
+                    or ("it was resumed, cleared, compacted or forked" in out) == asks:
+                problems.append(f"Codex, source {source}: {out[:300]!r}")
+        payload = _filled(_CODEX_STARTS["0.179.0"], project=w.project.path)
+        # The root: set to this copy, and Codex declared, nothing said; the copy of another
+        # version, named; the declaration alone missing, said without the root; Codex's data
+        # folder as Codex names it first.
+        right = (f'[shell_environment_policy]\nset = {{ FRAMEWORK_DATA_AI_HARNESS = "codex", '
+                 f'CLAUDE_PLUGIN_ROOT = {json.dumps(str(place))} }}\n')
+        older = place.parent / "4.0.0"
+        for case, text, said, unsaid in (
+                ("set to this copy", right, (), ("the framework's root is",)),
+                ("set to the copy of another version",
+                 right.replace(json.dumps(str(place)), json.dumps(str(older))),
+                 (f"`CLAUDE_PLUGIN_ROOT` naming {older}, another folder",
+                  f"Where a skill writes `${{CLAUDE_PLUGIN_ROOT}}`, use {place}",
+                  f"CLAUDE_PLUGIN_ROOT = {json.dumps(str(place))}"), ()),
+                ("set to this copy, Codex not declared",
+                 right.replace('FRAMEWORK_DATA_AI_HARNESS = "codex", ', ""),
+                 ('no `FRAMEWORK_DATA_AI_HARNESS = "codex"`',),
+                 ("Where a skill writes", "no `CLAUDE_PLUGIN_ROOT`"))):
+            config.write_text(text + marketplace)
+            rc, out = w.run(script, payload, env, _AS_CODEX)
+            if rc or any(s not in out for s in said) or any(s in out for s in unsaid) \
+                    or "the latest release is 99.0.0" not in out:
+                problems.append(f"Codex's root, {case}: {out[:700]!r}")
+        rc, out = w.run(script, payload, {**env, "CLAUDE_PLUGIN_DATA": ""}, _AS_CODEX)
+        if "the latest release is 99.0.0" not in out:
+            problems.append(f"Codex's data folder, PLUGIN_DATA alone: {out[:300]!r}")
+        rc, out = w.run(script, payload, {**env, "CLAUDE_PLUGIN_DATA": "", "PLUGIN_DATA": ""},
+                        _AS_CODEX)
+        if "unknown (no data folder to keep it in, so it is not read)" not in out:
+            problems.append(f"Codex with no data folder: {out[:300]!r}")
+        # A config.toml that does not read: said, and nothing stopped.
+        config.write_text("[[[ not toml\n")
+        rc, out = w.run(script, payload, env, _AS_CODEX)
+        if rc or "does not read as TOML" not in out \
+                or "the latest release is unknown (where the plugin comes from does not say)" \
+                not in out or "this session's folder" not in out:
+            problems.append(f"Codex with a config.toml that does not read: {out[:600]!r}")
+        # A Python with no tomllib, and the file Codex's other readers read.
+        exchange = _load(EXCHANGE, "exchange_for_the_start")
+        for given in ({"CODEX_HOME": str(w.codex_home)}, {"HOME": str(w.home)}):
+            if w.hook.codex_home(given) / w.hook.CODEX_CONFIG != exchange.codex_config(given):
+                problems.append(f"the start and exchange.py read two config.toml: "
+                                f"{w.hook.codex_home(given)}, {exchange.codex_config(given)}")
+        config.write_text(right + marketplace)
+        had = sys.modules.get("tomllib", ...)
+        sys.modules["tomllib"] = None
+        try:
+            table, why = w.hook.read_codex_config({"CODEX_HOME": str(w.codex_home)})
+            line = w.hook.codex_root_line(place, {"CODEX_HOME": str(w.codex_home)}) or ""
+        finally:
+            if had is ...:
+                sys.modules.pop("tomllib", None)
+            else:
+                sys.modules["tomllib"] = had
+        if table is not None or "no `tomllib`" not in why or "could not be read" not in line \
+                or f"CLAUDE_PLUGIN_ROOT = {json.dumps(str(place))}" not in line:
+            problems.append(f"Codex's config.toml with no tomllib: {table}, {why!r}, {line!r}")
+        # A marketplace added at a tag, which an upgrade fetches again: added again at the
+        # latest's.
+        config.write_text(right + marketplace + 'ref = "v4.0.0"\n')
+        rc, out = w.run(script, payload, env, _AS_CODEX)
+        if f"`codex plugin marketplace remove {market}`" not in out \
+                or "`codex plugin marketplace add acme/framework-data-ai --ref v99.0.0`" not in out:
+            problems.append(f"Codex, a marketplace added at a tag: {out[:600]!r}")
+        # A local marketplace: the release read for real on the remote of the checkout Codex
+        # copied, kept in its data folder; the checkout moved, then `codex plugin add`, and the
+        # copy named by its version said.
+        checkout = _released_tags(w.tmp, "fw-checkout", "v98.1.0")
+        local = w.codex_home / "plugins" / "cache" / "local-mkt" / "framework-data-ai" / w.mine
+        fresh = w.codex_home / "plugins" / "data" / "framework-data-ai-local-mkt"
+        config.write_text(f'[marketplaces.local-mkt]\nsource_type = "local"\n'
+                          f'source = {json.dumps(str(checkout.path))}\n')
+        rc, out = w.run(w.plugin_at(local), payload, {**env, "PLUGIN_DATA": str(fresh),
+                                                      "CLAUDE_PLUGIN_DATA": str(fresh)},
+                        _AS_CODEX)
+        try:
+            answer = json.loads((fresh / "latest-release.json").read_text())
+        except (OSError, ValueError):
+            answer = {}
+        if "the latest release is 98.1.0;" not in out \
+                or f"`git -C {checkout.path} pull`" not in out \
+                or "`codex plugin add framework-data-ai@local-mkt`" not in out \
+                or "in a folder named by the version" not in out \
+                or answer.get("checked") != date.today().isoformat():
+            problems.append(f"Codex from a local checkout: {out[:700]!r}, kept {answer}")
+    return problems
+
+
+@check("4.23.0: the start of a session in pi, as its extension runs it -- --harness pi, the input's source, cwd and session_id --: reload, resume and fork put the versions back without asking, startup, new and any other source ask; nobody is asked where the extension says nobody attends, FRAMEWORK_DATA_AI_ATTENDED=0, and Claude Code's variable says nothing there; the latest release read on the remote of a checkout read in place, which pi's settings.json names relative to its folder, or on a git source at a tag, and kept in the state folder, with pi's roads -- the checkout moved and /reload, pi install at the latest's tag --; no root line, pi's extension giving its commands the root, and no /hooks; the session's folder and the record of the start, left wherever the session starts and said only in a project of the framework; with no id of the session, neither, and a line that says so")
+def _start_in_pi():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _StartWorld(Path(os.path.realpath(tmp)))
+        checkout = _released_tags(w.tmp, "pi-checkout", "v98.1.0")
+        script = w.plugin_at(checkout.path)
+        (w.pi_dir / "settings.json").write_text(json.dumps(
+            {"packages": [os.path.relpath(checkout.path, w.pi_dir)]}))
+        env = {**w.base, "PI_CODING_AGENT": "true",
+               "CLAUDE_CODE_SESSION_ATTENDED": "0", "CLAUDE_PROJECT_DIR": str(w.plain)}
+        start = lambda source, **more: {"source": source, "cwd": str(w.project.path),
+                                        "session_id": _PI_SESSION, **more}
+        rc, out = w.run(script, start("startup"), env, _AS_PI)
+        kept = w.state / "framework-data-ai" / "dati-plugin" / "latest-release.json"
+        try:
+            answer = json.loads(kept.read_text())
+        except (OSError, ValueError):
+            answer = {}
+        wanted = (f"this plugin is {w.mine}; the latest release is 98.1.0;",
+                  "Before anything else, tell the person", f"`git -C {checkout.path} pull`",
+                  "`/reload`", f"this session's folder, for its temporary files, is "
+                  f"{w.folder('pi', _PI_SESSION)}")
+        missing = [s for s in wanted if s not in out]
+        if rc or missing or answer.get("checked") != date.today().isoformat() \
+                or any(s in out for s in ("/reload-plugins", "claude plugin", "/hooks",
+                                          "the framework's root is")):
+            problems.append(f"pi from a checkout read in place: exit {rc}, missing {missing}, "
+                            f"kept {answer}: {out[:600]!r}")
+        record = w.record("pi", _PI_SESSION) or {}
+        if (record.get("harness"), record.get("version"), record.get("source"),
+                record.get("plugin_root")) != ("pi", w.mine, "startup", str(checkout.path)) \
+                or not w.harness.held_folder(w.folder("pi", _PI_SESSION)):
+            problems.append(f"pi: the record of the start {record}, the session's folder "
+                            f"{w.folder('pi', _PI_SESSION).exists()}")
+        for source, asks in (("startup", True), ("new", True), ("clear", True),
+                             ("reload", False), ("resume", False), ("fork", False)):
+            rc, out = w.run(script, start(source), env, _AS_PI)
+            if ("Before anything else" in out) != asks \
+                    or ("it was reloaded, resumed or forked" in out) == asks:
+                problems.append(f"pi, source {source}: {out[:300]!r}")
+        for attended, alone in (("0", True), ("1", False), (None, False)):
+            given = {**env, **({"FRAMEWORK_DATA_AI_ATTENDED": attended} if attended else {})}
+            rc, out = w.run(script, start("startup"), given, _AS_PI)
+            if ("the framework's extension of pi says so, as under `pi -p`" in out) != alone \
+                    or ("Before anything else" in out) == alone:
+                problems.append(f"pi, FRAMEWORK_DATA_AI_ATTENDED {attended!r}: {out[:300]!r}")
+        # From a git source at a tag: installed again at the latest's.
+        cloned = w.pi_dir / "git" / "github.com" / "acme" / "framework-data-ai"
+        (w.pi_dir / "settings.json").write_text(json.dumps(
+            {"packages": ["npm:another", "git:github.com/acme/framework-data-ai@v4.0.0"]}))
+        w.kept(w.state / "framework-data-ai" / "dati-plugin",
+               "https://github.com/acme/framework-data-ai.git", "99.0.0")
+        rc, out = w.run(w.plugin_at(cloned), start("startup"), env, _AS_PI)
+        if "the latest release is 99.0.0;" not in out \
+                or "`pi install git:github.com/acme/framework-data-ai@v99.0.0`" not in out:
+            problems.append(f"pi from a git source: {out[:500]!r}")
+        # Started outside a project: nothing said, the folder and the record left.
+        rc, out = w.run(script, {**start("startup"), "cwd": str(w.plain), "session_id": "p-out"},
+                        env, _AS_PI)
+        record = w.record("pi", "p-out") or {}
+        if rc or out.strip() or not w.harness.held_folder(w.folder("pi", "p-out")) \
+                or (record.get("started_in"), "project" in record, record.get("project")) \
+                != (str(w.plain), True, None):
+            problems.append(f"pi started outside a project: said {out[:200]!r}, the record "
+                            f"{record}")
+        # With no id of the session: no folder, no record, said.
+        before = sorted(p.name for p in w.temp.iterdir())
+        rc, out = w.run(script, {"source": "startup", "cwd": str(w.project.path)}, env, _AS_PI)
+        if rc or "was given no id of the session" not in out or "no record" not in out \
+                or sorted(p.name for p in w.temp.iterdir()) != before:
+            problems.append(f"pi with no id of the session: {out[:400]!r}")
+    return problems
+
+
+@check("4.23.0: the start of a session in Claude Code is as before -- its hook declares nothing: with no CLAUDECODE and whatever CODEX_THREAD_ID, pi's signs, FRAMEWORK_DATA_AI_ATTENDED, cwd or FRAMEWORK_DATA_AI_HARNESS it inherits, a harness being declared to a hook by the argument --harness alone, and where hooks/harness.py is not beside it --, with no session's folder, no record and no root line; a declaration where hooks/harness.py does not load says one line and nothing of Claude Code's; a harness the framework does not know gets the root in clear and the session's folder, no record; the session's folders of the same harness last used more than seven days before are taken away, those used since, another harness's, a link and a file kept; in Codex what the start says stays within its budget, the to-do cut at a line with a line that says so, and whole in Claude Code and in pi")
+def _start_across_harnesses():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _StartWorld(Path(os.path.realpath(tmp)))
+        script = w.plugin_at(w.tmp / "cc-plugin")
+        crossed = {"CODEX_THREAD_ID": _CODEX_SESSION, "PI_CODING_AGENT": "true", "AI_AGENT": "pi",
+                   "FRAMEWORK_DATA_AI_ATTENDED": "0"}
+        env = {**w.base, **crossed, "CLAUDE_PROJECT_DIR": str(w.project.path)}
+        payload = {"source": "startup", "session_id": "cc-1", "cwd": str(w.plain)}
+        rc, out = w.run(script, payload, env)
+        if rc or f"this plugin is {w.mine};" not in out or "Nobody attends" in out \
+                or any(s in out for s in ("the framework's root is", "session's folder",
+                                          "/hooks")) \
+                or list(w.temp.iterdir()) or (w.state / "framework-data-ai").exists():
+            problems.append(f"Claude Code with crossed signs: exit {rc}, {out[:400]!r}, left "
+                            f"{[p.name for p in w.temp.iterdir()]}")
+        # The declaration's variable inherited -- a `claude` started from a shell of Codex, or
+        # of pi -- with no argument: Claude Code's hook, as before.
+        for inherited in ("codex", "pi"):
+            rc2, out2 = w.run(script, payload, {**env, "FRAMEWORK_DATA_AI_HARNESS": inherited})
+            if rc2 or out2 != out or list(w.temp.iterdir()) \
+                    or (w.state / "framework-data-ai").exists():
+                problems.append(f"Claude Code with FRAMEWORK_DATA_AI_HARNESS={inherited} "
+                                f"inherited: {out2[:400]!r}, expected {out[:200]!r}")
+        bare = w.tmp / "cc-bare"
+        (w.plugin_at(bare).parent / "harness.py").unlink()
+        rc2, out2 = w.run(bare / "hooks" / "session_start.py", payload, env)
+        if rc2 or out2.replace(str(bare), str(w.tmp / "cc-plugin")) != out:
+            problems.append(f"Claude Code with no hooks/harness.py beside the hook: {out2[:300]!r}")
+        rc, out = w.run(bare / "hooks" / "session_start.py",
+                        {**payload, "cwd": str(w.project.path)}, w.base, _AS_CODEX)
+        if rc or "could not read which harness runs it" not in out \
+                or len(out.strip().splitlines()) != 1 or "this plugin is" in out:
+            problems.append(f"Codex declared with no hooks/harness.py: {out[:300]!r}")
+        # A harness the framework does not know: the root in clear, the folder, no record.
+        rc, out = w.run(script, {**payload, "cwd": str(w.project.path)}, w.base,
+                        ("--harness", "altro"))
+        if rc or f"the framework's root is {script.parents[1]}: where a skill writes" not in out \
+                or not w.harness.held_folder(w.folder("sconosciuto", "cc-1")) \
+                or (w.state / "framework-data-ai" / "avvii").exists():
+            problems.append(f"a harness the framework does not know: {out[:400]!r}")
+        # The sweep: of the same harness, a folder last used more than seven days before goes;
+        # one whose folder is old and whose file is not, one used since, another harness's, a
+        # link and a file stay -- and what the link points at.
+        old = time.time() - (w.hook.SWEEP_DAYS + 1) * 86400
+        outside = w.tmp / "outside"
+        _put(outside, {"keep.txt": "x"})
+        names = {n: w.folder(*n.split(":")) for n in ("codex:old", "codex:old-dir", "codex:new",
+                                                      "pi:old", "codex:link", "codex:file")}
+        for name, path in names.items():
+            if name == "codex:link":
+                path.symlink_to(outside, target_is_directory=True)
+                os.utime(path, (old, old), follow_symlinks=False)
+                continue
+            if name == "codex:file":
+                path.write_text("x")
+            else:
+                _put(path, {"note.txt": "x"})
+                if name != "codex:new":
+                    os.utime(path / "note.txt", (old, old) if name != "codex:old-dir"
+                             else None)
+            if name != "codex:new":
+                os.utime(path, (old, old))
+        start = _filled(_CODEX_STARTS["0.179.0"], project=w.project.path)
+        w.run(w.plugin_at(w.tmp / "cx-plugin"), start, w.base, _AS_CODEX)
+        gone = {n for n, p in names.items() if not os.path.lexists(p)}
+        if gone != {"codex:old"} or not (outside / "keep.txt").is_file():
+            problems.append(f"the sweep at a start of Codex took away {sorted(gone)}, expected "
+                            "codex:old alone")
+        w.run(script, {"source": "startup", "cwd": str(w.project.path), "session_id": "p-2"},
+              w.base, _AS_PI)
+        gone = {n for n, p in names.items() if not os.path.lexists(p)}
+        if gone != {"codex:old", "pi:old"}:
+            problems.append(f"the sweep at a start of pi: gone {sorted(gone)}")
+        # The budget: a to-do longer than Codex puts in the context, cut there and nowhere else.
+        additive = _Repo(w.tmp / "work" / "additive")
+        additive.write(".framework/work.yaml", "mode: additive\npeople: [Owner]\n")
+        additive.commit("base", "2026-06-01T09:00:00+02:00")
+        long = "\n".join(f"- to take: od-{n:03d}, a line of the to-do long enough to count"
+                         for n in range(300))
+        last = long.splitlines()[-1]
+        cut = w.plugin_at(w.codex_home / "plugins" / "cache" / "m" / "framework-data-ai" / w.mine,
+                          todo=long)
+        rc, out = w.run(cut, {**start, "cwd": str(additive.path)}, w.base, _AS_CODEX)
+        if rc or len(out.rstrip("\n")) > w.hook.CODEX_BUDGET or "The to-do is cut here" not in out \
+                or long.splitlines()[0] not in out or last in out \
+                or "trusts them with `/hooks`" not in out:
+            problems.append(f"Codex's budget: {len(out)} characters, at most "
+                            f"{w.hook.CODEX_BUDGET}: {out[-400:]!r}")
+        for harness, given, extra, args in (
+                ("Claude Code", {"source": "startup", "cwd": str(w.plain)},
+                 {"CLAUDE_PROJECT_DIR": str(additive.path)}, ()),
+                ("pi", {"source": "startup", "cwd": str(additive.path), "session_id": "p-3"},
+                 {}, _AS_PI)):
+            rc, out = w.run(cut, given, {**w.base, **extra}, args)
+            if last not in out or "The to-do is cut here" in out:
+                problems.append(f"{harness}: the to-do cut: {out[-300:]!r}")
     return problems
 
 

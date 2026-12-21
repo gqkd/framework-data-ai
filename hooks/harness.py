@@ -41,7 +41,8 @@ THE SESSION'S FOLDER OUTSIDE CLAUDE CODE. Claude Code gives a session its scratc
 pi give none. There the framework's is `<tmp>/framework-data-ai-sessione-<harness>-<id>`, which
 the start of the session creates (`session_folder`), and which the write guard lets the session
 write only as a folder of the person's own, never a link: the temporary folder is shared, and the
-name can be told in advance (`held_folder`).
+name can be told in advance (`held_folder`). The start keeps, in Codex and in pi, a record that
+it ran in the session (`start_record_path`), which `work.py doctor` and `status` read.
 
 THE GUARD'S MARK IN CODEX (4.23.0). Codex 0.179.0 runs no hook of a plugin updated since the
 person last trusted its hooks -- each fails, "plugin contents changed; hook approval required" --,
@@ -356,6 +357,67 @@ def mark_age(session: object, env: Mapping[str, str] | None = None,
     if hour.tzinfo is None:
         return None
     return (time.time() if now is None else now) - hour.timestamp()
+
+
+# THE RECORD OF A SESSION'S START, in Codex and in pi (4.23.0): a file for each session,
+# `<state>/framework-data-ai/avvii/<harness>-<id>.json`, which the start of the session
+# (`hooks/session_start.py`) writes whole each time it runs there -- a resumption, a reload, a
+# fork rewrite it --, wherever the session started; `work.py doctor` and `status` read it. It says
+# that the framework's hooks ran in that session -- in Codex, that the person trusts them --, with
+# which plugin and where. Its fields, every one written each time: `harness` and `session`, as in
+# its name; `version`, the plugin's, from its `plugin.json`, `null` where it does not read; `at`,
+# the hour of the start, ISO 8601 in UTC; `source`, the input's `source` as the harness gave it,
+# `null` where it gave none; `plugin_root`, the folder of the plugin that ran; `started_in`, the
+# folder the session started in; `project`, the folder of the framework's documentation it started
+# in, `null` where it started outside one. One for each session, never removed: each is a few
+# hundred bytes.
+STARTS = "avvii"
+
+
+def start_record_path(harness: object, session: object,
+                      env: Mapping[str, str] | None = None) -> Path | None:
+    """The record of the start of a session; `None` where the harness or the id is no plain
+    name."""
+    if not plain(harness) or not plain(session):
+        return None
+    return state_folder(env) / STARTS / f"{harness}-{session}.json"
+
+
+def leave_start_record(harness: str, session: str, fields: Mapping[str, object],
+                       env: Mapping[str, str] | None = None) -> Path:
+    """The record of the start of a session, written whole, as `leave_mark` writes a mark: the
+    fields given, with `harness` and `session`. Raises where it cannot be written."""
+    import json
+    path = start_record_path(harness, session, env)
+    if path is None:
+        raise ValueError(f"{str(harness)[:40]!r}, {str(session)[:40]!r} name no record")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f".{path.name}.{os.getpid()}")
+    try:
+        temporary.write_text(json.dumps({"harness": harness, "session": session, **fields})
+                             + "\n", encoding="utf-8")
+        os.replace(temporary, path)
+    finally:
+        try:
+            temporary.unlink()
+        except OSError:
+            pass
+    return path
+
+
+def start_record(harness: object, session: object,
+                 env: Mapping[str, str] | None = None) -> dict | None:
+    """The record of the start of a session, as written; `None` where there is none that reads
+    as an object."""
+    import json
+    path = start_record_path(harness, session, env)
+    if path is None:
+        return None
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return record if isinstance(record, dict) else None
 
 
 def mark_refusal(env: Mapping[str, str], action: str, now: float | None = None) -> str | None:
