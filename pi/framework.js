@@ -20,10 +20,11 @@
 //   `pi.exec` gives the child no stdin, and the guard reading an empty one would let everything
 //   through (the gate G-6).
 // - `bash`: first the person's yes for the commands of `pi/confirm.json` (the owner's answer D3
-//   A), asked with `ctx.ui.confirm` and refused where pi runs with no interface; then the
-//   command gets `CLAUDE_PLUGIN_ROOT`, where the skills' commands find the framework, and the
-//   declaration of the harness, `FRAMEWORK_DATA_AI_HARNESS=pi`, put in front of it -- the change
-//   to a call's input pi documents. pi gives the command `PI_SESSION_ID` itself.
+//   A), asked with `ctx.ui.select` on "No" and "Yes", in this order, so that an Enter is a no,
+//   and refused where pi runs with no interface; then the command gets `CLAUDE_PLUGIN_ROOT`,
+//   where the skills' commands find the framework, and the declaration of the harness,
+//   `FRAMEWORK_DATA_AI_HARNESS=pi`, put in front of it -- the change to a call's input pi
+//   documents. pi gives the command `PI_SESSION_ID` itself.
 // - `session_start`: the start, `hooks/session_start.py --harness pi`, with `{source, cwd,
 //   session_id}` on its stdin and `FRAMEWORK_DATA_AI_ATTENDED=0` where pi runs with no
 //   interface; `before_agent_start` adds its text to the system prompt of each run.
@@ -166,10 +167,14 @@ async function askThePerson(command, ctx) {
       + "and pi runs here with no interface, where nobody can give it: it is stopped. Give the "
       + "person the line, to run in a terminal of theirs." };
   }
+  // pi's `confirm` offers "Yes" first, and its window starts on the first choice: an Enter
+  // given by reflex pushed (G-13, pi 1.5.2, where `confirm` takes no other default). Its own
+  // window, `select`, with "No" first: only "Yes", picked, is a yes (4.23.0).
   let yes = false;
   try {
-    yes = (await ctx.ui.confirm("framework-data-ai: your yes",
-      `This command (${named}) is yours to run, by the framework's rules:\n\n${command}\n\nRun it?`)) === true;
+    yes = (await ctx.ui.select("framework-data-ai: your yes\n"
+      + `This command (${named}) is yours to run, by the framework's rules:\n\n${command}\n\nRun it?`,
+      ["No", "Yes"])) === "Yes";
   } catch {
     yes = false;
   }

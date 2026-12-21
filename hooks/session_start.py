@@ -375,12 +375,32 @@ def latest_release(kind: str, record: dict, here: Path) -> tuple[tuple[int, ...]
     return released(call, key, os.environ.get("CLAUDE_PLUGIN_DATA"))
 
 
+# A marketplace's source as the start prints it and keeps it (4.23.0): of a URL its scheme, host
+# and path alone -- never its user part, which may carry a token (`user:token@`), nor a query or a
+# fragment --; of git's `user@host:path`, `host:path`; a folder, or `owner/repo`, as it is. The
+# call that reads the tags takes the source as it is written: only what is shown and kept loses it.
+URL_SOURCE = re.compile(r"([A-Za-z][A-Za-z0-9+.-]*)://([^/?#]*)([^?#]*)")
+SCP_SOURCE = re.compile(r"[^@/\s]+@([^:/\s]+):(.*)")
+
+
+def public_source(source: object) -> str:
+    s = str(source or "").strip()
+    m = URL_SOURCE.match(s)
+    if m:
+        scheme, authority, path = m.groups()
+        return f"{scheme}://{authority.rpartition('@')[2]}{path}"
+    m = SCP_SOURCE.fullmatch(s)
+    return f"{m.group(1)}:{m.group(2)}" if m else s
+
+
 def released(call: list[str], key: str, data: str | os.PathLike | None
              ) -> tuple[tuple[int, ...] | None, str]:
     """The highest release `call` lists, read at most once a day for `key` and kept in `data`,
-    the plugin's data folder of its harness; nothing read where there is none."""
+    the plugin's data folder of its harness; nothing read where there is none. `key` is kept as
+    `public_source` shows it (4.23.0)."""
     if not data:
         return None, "no data folder to keep it in, so it is not read"
+    key = public_source(key)
     kept_at = Path(data) / KEPT
     try:
         kept = json.loads(kept_at.read_text(encoding="utf-8"))
@@ -471,8 +491,9 @@ def versions(here: Path, pin: tuple[int, ...] | None, where: str, how: str,
         if kind == "local":
             # Codex 0.150.1 copies a local marketplace into its cache, in a folder named by the
             # version (gate G-5): a commit there that keeps the version is not taken by itself.
-            held = (f" Codex runs the copy of {record.get('source')} it took at the last `codex "
-                    f"plugin add`, in a folder named by the version: a later commit there with "
+            held = (f" Codex runs the copy of {public_source(record.get('source'))} it took at "
+                    f"the last `codex plugin add`, in a folder named by the version: a later "
+                    f"commit there with "
                     f"the same version is taken only by a new `codex plugin add {PLUGIN}@"
                     f"{market}`.")
     elif harness == "pi":
@@ -621,7 +642,8 @@ def codex_road(kind: str, market: str, record: dict, latest: tuple[int, ...] | N
                why: str = "") -> str:
     tag = f"v{shown(latest)}" if latest else "<the tag of the latest release>"
     add = f"`codex plugin add {PLUGIN}@{market or '<marketplace>'}`"
-    source = str(record.get("source") or "")
+    given = str(record.get("source") or "")
+    source = public_source(given)
     if kind == "git":
         ref = record.get("ref")
         if isinstance(ref, str) and RELEASE_TAG.fullmatch(ref.strip()):
@@ -629,12 +651,14 @@ def codex_road(kind: str, market: str, record: dict, latest: tuple[int, ...] | N
             return (f"Codex took it from the marketplace {market}, added at the tag `{ref}`, "
                     "which an upgrade fetches again: to update, the person runs `codex plugin "
                     f"marketplace remove {market}`, then `codex plugin marketplace add {source} "
-                    f"--ref {tag}`, then {add}, {TRUST_AGAIN}.")
+                    f"--ref {tag}`" + (", the source written as they first wrote it, with what "
+                                       "this line leaves out of it" if source != given.strip()
+                                       else "") + f", then {add}, {TRUST_AGAIN}.")
         return (f"To update, the person runs `codex plugin marketplace upgrade {market}`, then "
                 f"{add}, {TRUST_AGAIN}.")
     if kind == "local":
         move = (f"`git -C {source} pull`" if quiet(
-            ["git", *SAFE_GIT, "-C", source, "symbolic-ref", "-q", "HEAD"]).strip()
+            ["git", *SAFE_GIT, "-C", given, "symbolic-ref", "-q", "HEAD"]).strip()
                 else f"`git -C {source} fetch --tags`, then `git -C {source} checkout {tag}`")
         return (f"Codex copied it from the checkout {source}: to update, the person runs {move}, "
                 f"then {add}, {TRUST_AGAIN}.")

@@ -277,7 +277,8 @@ with the repair. Code sessions must be able to write there. In the working folde
 write guard lets a session write, outside its repository and that repository's worktrees, only
 `_scambio` beside it, of Claude Code's folders the session's scratchpad, the memory of its project
 and the plans, and the folders of the plugin
-option `allowed_dirs`; the documentation repository also the place it declares, once
+option `allowed_dirs` -- outside Claude Code, from the plugin's 4.23.0, the session's own folder
+and those of `FRAMEWORK_DATA_AI_ALLOWED_DIRS` --; the documentation repository also the place it declares, once
 committed, when that is a folder beside it that is not a repository
 (`references/workstation.md`). A project that declares another place names it `_scambio`, or
 has every person add it to `allowed_dirs`, for the code sessions they open: the one
@@ -1050,11 +1051,13 @@ isolation, the same sandbox and the same hosts: on Linux and WSL2 `bubblewrap` a
 there too, since the code session opens its own sandbox inside the command that left Codex's. Only
 from Codex's TUI: each call of `code` runs out of Codex's sandbox on a request to leave it that the
 person approves in the window, their yes to a code session that runs outside the sandbox of the
-session that launches it; under `codex exec` no such request is approved, and nothing is launched.
+session that launches it; under `codex exec` no such request is approved, and nothing is launched
+while Codex's sandbox is on.
 From Codex `code` refuses, at the first call, `--launch` and `--resume`, where Codex's `config.toml`
 -- in `CODEX_HOME`, `~/.codex` without it -- sets `approvals_reviewer` to anything but `"user"`: the
 yes of its automatic reviewer is not the person's. The refusal names the file and the key; a file
-that does not read as TOML, or a Python without `tomllib` (before 3.11), refuses too; a key a
+there that does not read as TOML, or a Python without `tomllib` (before 3.11) to read it, refuses
+too; a key a
 profile of Codex's or `-c` on its command line sets is not read, a known issue. From pi, or from a
 harness the framework does not recognise, `code` refuses the same three, and `--status` answers
 (`hooks/harness.py`): pi has no sandbox of its own, and the refusal is a rule against a mistake, not

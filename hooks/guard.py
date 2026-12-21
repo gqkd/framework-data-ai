@@ -1353,7 +1353,33 @@ def declared(argv: list[str]) -> tuple[str | None, set[str]]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    given, named = declared(sys.argv[1:] if argv is None else argv)
+    argv = sys.argv[1:] if argv is None else argv
+    try:
+        return judged(argv)
+    except Exception as e:
+        # In pi (4.23.0) the guard is the only block behind a write of its file tools: an error
+        # it did not expect stops the call, exit 2, never lets it through. In Claude Code and in
+        # Codex it fails as before -- in Codex an exit other than 2 lets the patch through (gate
+        # G-9), as `references/workstation.md` says.
+        if "pi" in declared(argv)[1]:
+            print(f"The framework's write guard failed ({type(e).__name__}: {e}), and stops this "
+                  "call: ask the person.", file=sys.stderr)
+            return 2
+        raise
+
+
+def stopped_in_pi(named: set[str], e: Exception) -> int:
+    """Where the guard, not knowing, would let a call through: 0, but 2 in pi (4.23.0), where
+    nothing else stands behind it."""
+    if "pi" not in named:
+        return 0
+    print(f"The framework's write guard could not read this call ({type(e).__name__}: {e}), and "
+          "stops it: ask the person.", file=sys.stderr)
+    return 2
+
+
+def judged(argv: list[str]) -> int:
+    given, named = declared(argv)
     try:
         data = json.load(sys.stdin)
     except Exception:       # read below as an input the guard cannot read
@@ -1394,8 +1420,8 @@ def main(argv: list[str] | None = None) -> int:
             # Codex, where `hooks/codex.json` runs it on every command for the mark alone, too.
             if not os.environ.get(LAUNCHED):
                 return 0
-    except Exception:       # not knowing what it is, it is not the guard's place to stop
-        return 0
+    except Exception as e:  # not knowing what it is, it is not the guard's place to stop
+        return stopped_in_pi(named, e)
     if data.get("tool_name") == "Bash":
         try:
             return decide_bash(data)
@@ -1425,8 +1451,8 @@ def main(argv: list[str] | None = None) -> int:
         repo = repository(real(start))
         if repo is None or not in_working_folder(repo):
             return 0
-    except Exception:       # not knowing where it is, it is not the guard's place to stop
-        return 0
+    except Exception as e:  # not knowing where it is, it is not the guard's place to stop
+        return stopped_in_pi(named, e)
     if profile is None:
         print(f"The framework's write guard could not read which harness this session runs in "
               f"(hooks/harness.py: {type(unloaded).__name__}: {unloaded}), and stops this write: "

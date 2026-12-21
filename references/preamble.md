@@ -389,10 +389,10 @@ the request in a file of your scratchpad, what the Agent tool's prompt would be 
 diff, or the path of the file holding it, the root, the `CHG`, this framework's path. It runs the
 critic as a process with an empty context, in your harness and on its provider -- Codex's
 `codex exec` in its read-only sandbox, `pi -p` with the read tools alone --, waits up to twenty
-minutes, prints the path of the report and its objections by class, and exits 0 only with a
-report: any other end -- an error, no answer, the limit, the tree under the root changed while it
-ran -- is a pass that did not run, never run again nor with an option taken away, and what it
-prints says why.
+minutes, prints the path of the report, which you read, and how many objections of each class it
+holds, and exits 0 only with a report: any other end -- an error, no answer, the limit, the tree
+under the root changed while it ran -- is a pass that did not run, which `critic.py` never runs
+again by itself nor with an option taken away, and what it prints says why and what next.
 In Codex it runs out of the session's sandbox, on the request to leave it that the person approves
 (*Outside Claude Code*, below). The critic's reports come into this session: no reviser stands
 between.
@@ -572,10 +572,11 @@ From the plugin's 4.23.0 the framework runs in Codex and in pi too, each with wh
 
 - **Your scratchpad** is the session's folder the hook at the start names,
   `framework-data-ai-sessione-<harness>-<id>` in the system's temporary folder, which the start
-  makes and clears after seven days: wherever a skill says the scratchpad, write there.
+  makes, and a later start of the same harness removes once unused for seven days: wherever a
+  skill says the scratchpad, write there.
 - **`${CLAUDE_PLUGIN_ROOT}`** reaches your commands from the person's configuration in Codex and
-  from the framework's extension in pi; where it is unset, the start names the framework's root:
-  write it out.
+  from the framework's extension in pi; where it is unset, or names another copy -- the version
+  before, after an update --, the start names the framework's root: write it out.
 - **In Codex, the hooks are trusted or the guard is off.** Codex runs a plugin's hooks only once
   the person trusts them with `/hooks`, and from its 0.179.0 again after every update of the
   plugin; until then the session runs with no guard and no witness. A session of a project of the
@@ -583,19 +584,25 @@ From the plugin's 4.23.0 the framework runs in Codex and in pi too, each with wh
   person to trust them with `/hooks` before you write. A command of the framework that writes and
   refuses because the guard has not run in this session in the last five minutes says the same:
   ask for `/hooks`, and where the person says the hooks are trusted already, run it again -- a yes
-  to its window given more than five minutes on lets that mark expire, and the second try finds a
-  new one. A command the person runs themselves goes from a terminal of theirs, outside Codex.
+  to its window given more than five minutes on lets that mark expire, and running it again
+  leaves a new one. A command the person runs themselves goes from a terminal of theirs, outside
+  Codex -- but `exchange.py code`, which launches nothing from a terminal with no declaration of
+  the harness.
 - **In Codex, the way out of the sandbox is the person's yes.** The session's sandbox -- the
-  network off, the repository's `.git` read only -- keeps in a commit and a push, `work.py open`,
-  `exchange.py code`, `consult.py` and `critic.py`: run each asking to leave the sandbox, for that
-  command alone, and the person approves it in the window. Never take that yes from Codex's
+  network off, the repository's `.git` read only -- keeps in a commit, a fetch and a push --
+  each command of `work.py` that does one, `reserve` and `renumber` too --, `work.py open`,
+  `join` and `check`, `exchange.py code`, `consult.py` and `critic.py`: run each asking to leave
+  the sandbox, for that command alone, and the person approves it in the window. Never take that yes from Codex's
   automatic reviewer of approvals (`approvals_reviewer = "auto_review"`), which is not the person,
   and never ask for «Yes, and don't ask again», which lets every later command with the same start
   out with nobody asked, as a rule `allow` does. Under `codex exec` no request can be approved:
-  `critic.py` gives way to the fallback above, and no code session is launched.
+  `critic.py` gives way to the fallback above, and no code session is launched -- by the sandbox
+  alone: with `sandbox_mode = "danger-full-access"` nothing stops one.
 - **In pi nothing holds what a command does**: no sandbox. The framework's extension asks the
-  person before `git push`, `gh`, `consult.py` and the commands the recommended sandbox of Claude
-  Code leaves to the person, and blocks them in `pi -p`, where nobody answers; no code session is
+  person before `git push`, `fetch` and `pull`, `gh`, `consult.py`, each run of `digest.py` that
+  commits, pushes or sends, the commands the recommended sandbox of Claude Code leaves to the
+  person, and `reserve` and `renumber`, which push a tag (`pi/confirm.json`), and blocks them in
+  `pi -p`, where nobody answers; no code session is
   launched from pi.
 - **Messages between sessions** are Claude Code's alone: no bell is sent from Codex or pi.
 

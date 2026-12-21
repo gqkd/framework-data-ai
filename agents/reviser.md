@@ -151,7 +151,8 @@ ones below.
    first line starts with `nessun critico` -- these two words, whatever the language of the
    request -- and says why, with the error, and you change nothing; the caller then runs the
    critic itself -- outside Claude Code, where `critic.py` did not run, the session takes the
-   preamble's fallback.
+   preamble's fallback where the preamble gives one, else runs `critic.py` again or says the
+   review did not run.
 2. **Each objection, by its class.**
    - *proposal*: fix it, in the plan file or, for a diff, in the file the objection names when
      it is one the diff touches. When the objection is about the code, check the code first:

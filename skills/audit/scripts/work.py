@@ -1590,27 +1590,82 @@ def _lend_exchange(root: Path, there: Path, inside: Path) -> None:
               "exchange finding counts as new.", file=sys.stderr)
 
 
-def _findings_at(p: Project, ref: str) -> list[dict] | None:
+def _git_said(r: subprocess.CompletedProcess) -> str:
+    """The last line git wrote of why it failed, short."""
+    lines = (r.stderr or r.stdout or "").strip().splitlines()
+    return (lines[-1] if lines else f"exit {r.returncode}")[:200]
+
+
+def _checkout_apart(p: Project, ref: str, tree: Path) -> str | None:
+    """`ref` checked out at `tree` in a repository of its own, which writes nothing in this
+    one's git folder: what `check` reads the base in where that folder is read only, as in
+    Codex's sandbox (`workspace-write`), where `git worktree add` cannot make its entry under
+    `.git/worktrees` (G-13, 4.23.0). The objects read through `objects/info/alternates`, every
+    ref copied, the detached HEAD at `ref`'s commit and the shallow boundary as here; the
+    configuration is the new repository's, not this one's. None when it is there, or why not."""
+    sha = git(p.root, "rev-parse", "--verify", "-q", f"{ref}^{{commit}}", check=False)
+    common = git(p.root, "rev-parse", "--path-format=absolute", "--git-common-dir", check=False)
+    refs = git(p.root, "for-each-ref", "--format=%(objectname) %(refname)", check=False)
+    for r in (sha, common, refs):
+        if r.returncode:
+            return _git_said(r)
+    form = git(p.root, "rev-parse", "--show-object-format", check=False).stdout.strip()
+    made = git(tree.parent, "init", "-q",
+               *(["--object-format", form] if form and form != "sha1" else []), str(tree),
+               check=False)
+    if made.returncode:
+        return _git_said(made)
+    own, there = tree / ".git", Path(common.stdout.strip())
+    try:
+        (own / "objects" / "info").mkdir(parents=True, exist_ok=True)
+        (own / "objects" / "info" / "alternates").write_text(f"{there / 'objects'}\n",
+                                                            encoding="utf-8")
+        if (there / "shallow").is_file():
+            shutil.copyfile(there / "shallow", own / "shallow")
+    except OSError as e:
+        return str(e)[:200]
+    # Through `update-ref`, whatever refs backend `git init` chose here.
+    lines = "".join(f"update {name} {obj}\n" for obj, _, name in
+                    (line.partition(" ") for line in refs.stdout.splitlines()) if name)
+    lines += f"option no-deref\nupdate HEAD {sha.stdout.strip()}\n"
+    r = subprocess.run(["git", "-C", str(tree), "update-ref", "--stdin"], input=lines,
+                       capture_output=True, text=True, env=ENV)
+    if r.returncode:
+        return _git_said(r)
+    r = git(tree, "read-tree", "--reset", "-u", "HEAD", check=False)
+    return _git_said(r) if r.returncode else None
+
+
+def _findings_at(p: Project, ref: str) -> tuple[list[dict] | None, str]:
     """What the validator says of `ref` on its own, in a worktree detached there: the base the
-    branch's findings are told apart from. None when it cannot be read. Without
-    `GITHUB_HEAD_REF`, which the validator reads for the branch where HEAD is detached: the
-    base is no branch of the mode."""
-    with tempfile.TemporaryDirectory(prefix=v._temporary.prefix("check")) as tmp:
-        tree = Path(tmp) / "tree"
-        if git(p.root, "worktree", "add", "-q", "--detach", str(tree), ref,
-               check=False).returncode:
-            return None
-        try:
-            where = B.prefix(p.root)
-            base_root = tree / where if where else tree
-            _lend_exchange(p.root, base_root, Path(tmp))
-            r = _validator("--root", str(base_root), "--json", env={"GITHUB_HEAD_REF": None})
+    branch's findings are told apart from, and an empty reason; None and why when it cannot be
+    read. Where the worktree cannot be added -- this repository's git folder read only, as in
+    Codex's sandbox --, in a repository of its own (`_checkout_apart`), from 4.23.0: before,
+    every finding counted as new there. Without `GITHUB_HEAD_REF`, which the validator reads
+    for the branch where HEAD is detached: the base is no branch of the mode."""
+    try:
+        with tempfile.TemporaryDirectory(prefix=v._temporary.prefix("check")) as tmp:
+            tree = Path(tmp) / "tree"
+            added = git(p.root, "worktree", "add", "-q", "--detach", str(tree), ref, check=False)
+            if added.returncode:
+                apart = _checkout_apart(p, ref, tree)
+                if apart is not None:
+                    return None, (f"a worktree could not be added ({_git_said(added)}), nor a "
+                                  f"repository of its own made in the temporary folder ({apart})")
             try:
-                return json.loads(r.stdout).get("findings", [])
-            except ValueError:
-                return None
-        finally:
-            git(p.root, "worktree", "remove", "--force", str(tree), check=False)
+                where = B.prefix(p.root)
+                base_root = tree / where if where else tree
+                _lend_exchange(p.root, base_root, Path(tmp))
+                r = _validator("--root", str(base_root), "--json", env={"GITHUB_HEAD_REF": None})
+                try:
+                    return json.loads(r.stdout).get("findings", []), ""
+                except ValueError:
+                    return None, f"the validator gave no report on it (exit {r.returncode})"
+            finally:
+                if not added.returncode:
+                    git(p.root, "worktree", "remove", "--force", str(tree), check=False)
+    except OSError as e:
+        return None, f"no temporary folder to read it in ({e})"
 
 
 def cmd_check(p: Project, args) -> int:
@@ -1626,7 +1681,9 @@ def cmd_check(p: Project, args) -> int:
     branch of a join by area (`v.AREA_LOCKS_SINCE`), the areas its true diff writes outside the
     locks the last fetch says it holds, which `--finish` refuses (P3), with the ways out --
     `outside_locks` in the JSON --, and the locks it holds and does not write, which `--finish`
-    lets go -- `unused_locks` --; the exit stays the validator's."""
+    lets go -- `unused_locks` --; the exit stays the validator's. Where the main line cannot be
+    read -- from 4.23.0 it is read where git's folder is read only, as in Codex's sandbox -- it
+    says why, `not_compared` in the JSON, and how to read it outside the sandbox."""
     now = datetime.now().astimezone()
     fetched = last_fetch(p.root)
     has_base = not git(p.root, "rev-parse", "--verify", "-q", p.base, check=False).returncode
@@ -1640,7 +1697,7 @@ def cmd_check(p: Project, args) -> int:
         v.refuse(f"the validator gave no report (exit {r.returncode}): "
                  f"{(r.stderr or '').strip()[-300:]}")
     found = report.get("findings", [])
-    before = _findings_at(p, p.base) if has_base else None
+    before, why = _findings_at(p, p.base) if has_base else (None, f"no {p.base} in this clone")
     seen = {(f.get("code"), f.get("path")) for f in before or []}
     new = [f for f in found if (f.get("code"), f.get("path")) not in seen]
     counts = {lvl: sum(1 for f in found if f.get("level") == lvl)
@@ -1663,7 +1720,8 @@ def cmd_check(p: Project, args) -> int:
                           "fetch_old": stale, "generated": report.get("generated", []),
                           "out_of_date": report.get("out_of_date", []),
                           "hand_maintained": refused, "counts": counts, "new": new,
-                          "compared": before is not None, "branch": row,
+                          "compared": before is not None,
+                          "not_compared": None if before is not None else why, "branch": row,
                           "outside_locks": {a: list(w) for a, w in outside.items()},
                           "unused_locks": [B.lock_area(n) for n in spare]}, indent=2,
                          ensure_ascii=False))
@@ -1687,8 +1745,13 @@ def cmd_check(p: Project, args) -> int:
         say(f"  {rel}: not written -- it does not carry the generator's line, so a person "
             "maintains it: theirs to move elsewhere what it holds that front matter cannot "
             "express, or to delete it if it is derived")
+    # Why the base was not read, and the way to read it where a sandbox keeps the folders it
+    # needs read only (4.23.0): never every finding counted as new and nothing more said.
     base_note = ("" if before is not None else
-                 f"; {p.base} could not be read, so every finding counts as new" if has_base
+                 f"; {p.base} could not be read ({why}), so every finding counts as new. Where a "
+                 "sandbox keeps git's folder and the temporary one read only, it is read outside "
+                 f"it: `work.py --root {p.root} check` in a terminal of the person's, or approved "
+                 "to run outside the sandbox" if has_base
                  else f"; no {p.base} in this clone, so every finding counts as new")
     say(f"validator: {counts['error']} errors, {counts['warn']} warnings, {counts['info']} info; "
         f"{len(new)} not on {p.base}{base_note}.")
@@ -8750,6 +8813,497 @@ def _tracker_step(p: Project, args, act: str) -> int:
     return 0
 
 
+# ─────────────────────────────────────────────────────────────────────────────
+# `doctor` and `status` by harness, from the plugin's 4.23.0: the profile of `hooks/harness.py`,
+# and what each harness keeps of the framework on the machine.
+
+_HARNESS: list = []
+
+
+def _harness():
+    """`hooks/harness.py`, loaded once from this checkout of the plugin, as the witness is; None
+    where it does not load -- a copy of the scripts without the hooks --, and the commands read as
+    before the plugin's 4.23.0."""
+    if not _HARNESS:
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location("framework_harness_for_work",
+                                                          v.FRAMEWORK / "hooks" / "harness.py")
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+        except Exception:  # noqa: BLE001 -- a checkout without it, or one it cannot read
+            module = None
+        _HARNESS.append(module)
+    return _HARNESS[0]
+
+
+def _in_codex(env, profile) -> bool:
+    """Whether a command runs in Codex for what `doctor` reads and where `status` looks for its
+    session: Codex's sign or its declaration, but where pi's signs make the profile pi's. Read on
+    the variables, not on the profile's name alone: a declaration the framework does not know,
+    beside Codex's sign, names the profile `sconosciuto`, and Codex it still is."""
+    if profile is not None and profile.nome == "pi":
+        return False
+    return bool((env.get("CODEX_THREAD_ID") or "").strip()) \
+        or (env.get("FRAMEWORK_DATA_AI_HARNESS") or "").strip() == "codex"
+
+
+def _reading(env, h) -> tuple[str, object]:
+    """Which harness's files `doctor` reads: `codex`, `pi`, or `claude-code` -- Claude Code's, and
+    a harness the framework does not recognise, a terminal among them, as before the plugin's
+    4.23.0 --, with the profile, None where it does not load."""
+    profile = h.detect(env) if h is not None else None
+    if profile is not None and profile.nome == "pi":
+        return "pi", profile
+    if _in_codex(env, profile):
+        return "codex", profile
+    return "claude-code", profile
+
+
+# THE RECORD OF A SESSION'S START (4.23.0), in Codex and in pi: `<state>/framework-data-ai/avvii/
+# <harness>-<id>.json`, which the start of the session writes wherever it starts
+# (`hooks/session_start.py`), with `harness`, `session`, `version`, `at`, `source`,
+# `plugin_root`, `started_in` and `project`, null outside a project of the framework. Read with
+# `hooks/harness.py`'s own reader where this checkout has it, and the same file otherwise.
+STARTS = "avvii"
+
+
+def _start_record(h, harness: str, session: object) -> tuple[Path | None, dict | None]:
+    """The path of a session's record of its start, and the record, None where none reads as an
+    object; `(None, None)` where the id is no plain name."""
+    if not h.plain(harness) or not h.plain(session):
+        return None, None
+    path = h.state_folder() / STARTS / f"{harness}-{session}.json"
+    reader = getattr(h, "start_record", None)
+    if reader is not None:
+        return path, reader(harness, session)
+    try:
+        record = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError, RecursionError):
+        return path, None
+    return path, record if isinstance(record, dict) else None
+
+
+def _folder(value: object) -> Path | None:
+    """A folder a record or a configuration names, resolved; None where it names none."""
+    if not isinstance(value, str) or not value.strip():
+        return None
+    try:
+        return Path(value.strip()).expanduser().resolve()
+    except (OSError, RuntimeError, ValueError):
+        return None
+
+
+def _plugin_version(root: Path) -> str:
+    """The version of the plugin in `root`, from its manifest; `""` where it does not read."""
+    try:
+        data = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return ""
+    return str(data.get("version") or "") if isinstance(data, dict) else ""
+
+
+def _record_lines(line, h, harness: str, session: str | None, ours: set[Path],
+                  ran_now: bool | None) -> dict | None:
+    """What the record of this session's start says of the framework's hooks, in Codex and in pi:
+    `ran_now`, in Codex, whether the guard has left its mark in the last minutes. A record is
+    written wherever the session starts, a project of the framework or not, so no record is hooks
+    that did not run at the start; a record of a start elsewhere is hooks that ran, and a start
+    that said nothing of this project."""
+    path, record = _start_record(h, harness, session)
+    if path is None:
+        return None
+    if record is None:
+        if harness == "pi":
+            line(False, f"no record of this session's start ({path}): the framework's extension "
+                 "did not run when it started -- the package not installed then, or not loaded "
+                 "since (`/reload`) --, and no guard stands before pi's writes")
+        elif ran_now:
+            line(False, f"no record of this session's start ({path}): the framework's hooks did "
+                 "not run when it started, and run now, as the guard's mark says -- trusted with "
+                 "`/hooks` since --: the start's lines, the versions and the to-do, were not "
+                 "given; a new session has them", needed=False)
+        else:
+            line(False, f"no record of this session's start ({path}): the framework's hooks did "
+                 "not run when it started -- not trusted, or failing after an update of the "
+                 "plugin until they are trusted again (Codex 0.179.0), or the plugin not enabled "
+                 "then --, and the line beginning `framework-data-ai:` is missing from it: ask "
+                 "the person for `/hooks`, then a new session")
+        return None
+    root = _folder(record.get("plugin_root"))
+    version = record.get("version") if isinstance(record.get("version"), str) else None
+    line(True, f"the framework's {'extension' if harness == 'pi' else 'hooks'} ran at this "
+         f"session's start ({path}, {str(record.get('at') or '?')[:40]}): the plugin "
+         f"{version or 'of no version that reads'}, from {root or 'a folder not said'}")
+    project, started = _folder(record.get("project")), _folder(record.get("started_in"))
+    if project is None:
+        say(f"note  this session started outside a project of the framework, in "
+            f"{started or 'a folder not said'}: its start said nothing of this documentation -- "
+            "the versions, the to-do --, which a session started in it says")
+    elif project not in ours:
+        say(f"note  this session started in another project of the framework, {project}: its "
+            "start spoke of that one, not of this documentation")
+    return record
+
+
+def _version_line(line, record: dict | None, framework: Path, pin: str, where: str,
+                  ran: str = "hooks") -> None:
+    """The plugin against the pin outside Claude Code: the one whose hooks -- in pi, extension --
+    ran at this session's start, from its record, or else the one this command runs from."""
+    have = record.get("version") if record and isinstance(record.get("version"), str) else ""
+    whose = f"whose {ran} ran at this session's start"
+    if not have:
+        have, whose = _plugin_version(framework), f"this command runs from, {framework},"
+    if not have:
+        say(f"note  the version of the plugin {whose} does not read")
+        return
+    mine, want = _semver(have), _semver(pin)
+    older = bool(mine and want and mine < want)
+    line(bool(mine and want and mine >= want), f"the plugin {whose} is {have}, and the project "
+         f"pins {pin or 'no version'} {where}"
+         + (": older, so its skills and validator do not know what the project declares"
+            if older else ": newer, which reads what the project declares"
+            if mine and want and mine > want else ""), needed=older)
+
+
+# CODEX (4.23.0). Its configuration, `config.toml` in `CODEX_HOME` -- `~/.codex` without it --,
+# read with `tomllib` (Python 3.11 and later), never with `codex plugin list`, which Codex 0.179.0
+# can hold for minutes; and its rules, `rules/*.rules` beside it, read by their text. Never a file
+# of credentials. A key a profile of Codex's, or `-c` on its command line, sets is not read.
+CODEX_CONFIG = "config.toml"
+PYTHON_NAME = re.compile(r"python(?:3(?:\.\d+)?)?")
+# Python's options that take no argument, which may stand between the interpreter and a script.
+PYTHON_FLAGS = {"-I", "-u", "-B", "-E", "-s", "-S", "-O", "-OO", "-q", "-b", "-bb", "-d", "-v",
+                "-P"}
+
+
+def _key_said(key: str, value: object) -> str:
+    """A key of Codex's configuration as it is set, a value that is no string shown by its type."""
+    if value is None:
+        return f"no `{key}`"
+    shown = json.dumps(value[:60]) if isinstance(value, str) else f"a {type(value).__name__}"
+    return f"`{key} = {shown}`"
+
+
+def _codex_home(env) -> Path:
+    home = (env.get("CODEX_HOME") or "").strip()
+    return Path(home) if home else Path.home() / ".codex"
+
+
+def _codex_config(env) -> tuple[Path, dict | None, str]:
+    """Codex's `config.toml`: its path, the table -- `{}` where there is no file -- and, where it
+    does not read, None and why."""
+    path = _codex_home(env) / CODEX_CONFIG
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return path, {}, ""
+    except OSError as e:
+        return path, None, f"it does not read ({e.strerror or e})"
+    try:
+        import tomllib
+    except ImportError:
+        return path, None, (f"this Python, {sys.version.split()[0]}, has no `tomllib` to read it, "
+                            "which Python 3.11 brings")
+    try:
+        return path, tomllib.loads(data.decode("utf-8")), ""
+    except (ValueError, RecursionError) as e:
+        return path, None, f"it does not read as TOML ({' '.join(str(e).split())[:120]})"
+
+
+def _framework_scripts(framework: Path) -> set[str]:
+    """The names of the framework's scripts, which a command of the framework runs."""
+    return {f.name for f in framework.glob("skills/*/scripts/*.py")} \
+        | {f.name for f in framework.glob("hooks/*.py")}
+
+
+def _takes_framework(pattern: object, scripts: set[str]) -> bool:
+    """Whether a rule's `pattern`, a prefix of a command's words, each a word or a list of the
+    words it takes, takes a command of the framework as the skills run it, `python3 <path of a
+    script> ...`: an interpreter, Python's options, then the framework's script -- or nothing
+    after the interpreter, a prefix that takes every Python command, the framework's among them
+    --, or the script run by its own path."""
+    if not isinstance(pattern, (list, tuple)) or not pattern:
+        return False
+    words = [[w] if isinstance(w, str) else [x for x in w if isinstance(x, str)]
+             if isinstance(w, (list, tuple)) else [] for w in pattern]
+    if any(PurePosixPath(w).name in scripts for w in words[0]):
+        return True                     # the script run by its own path
+    if not any(PYTHON_NAME.fullmatch(PurePosixPath(w).name) for w in words[0]):
+        return False
+    for alternatives in words[1:]:
+        if any(PurePosixPath(w).name in scripts for w in alternatives):
+            return True
+        if not alternatives or not all(w in PYTHON_FLAGS for w in alternatives):
+            return False
+    return True
+
+
+def _allow_rules(folder: Path, scripts: set[str]) -> tuple[list[str], list[str]]:
+    """Each rule of Codex's `rules/*.rules` that runs a command of the framework outside the
+    sandbox without asking -- `prefix_rule` with `decision = "allow"`, or with no decision, read
+    so, the side that warns -- by its literal text, never run: what it takes, and the files that
+    do not read."""
+    import ast
+    found, unread = [], []
+    try:
+        files = sorted(f for f in folder.glob("*.rules") if f.is_file())
+    except OSError:
+        files = []
+    for f in files:
+        try:
+            text = f.read_text(encoding="utf-8")
+            tree = ast.parse(text, filename=str(f))
+        except (OSError, UnicodeError, SyntaxError, ValueError, RecursionError) as e:
+            unread.append(f"{f} ({type(e).__name__})")
+            continue
+        for node in ast.walk(tree):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                    and node.func.id == "prefix_rule"):
+                continue
+            given = {k.arg: k.value for k in node.keywords if k.arg}
+            written = given.get("pattern", node.args[0] if node.args else None)
+            try:
+                decision = ast.literal_eval(given["decision"]) if "decision" in given else None
+                pattern = ast.literal_eval(written) if written is not None else None
+            except (ValueError, TypeError, SyntaxError, RecursionError):
+                unread.append(f"{f}:{node.lineno} (a rule that is no literal)")
+                continue
+            if decision not in (None, "allow") or not _takes_framework(pattern, scripts):
+                continue
+            words = " ".join(w if isinstance(w, str) else "|".join(map(str, w))
+                             for w in pattern)
+            found.append(f"{f}:{node.lineno}, `{words[:160]}`"
+                         + ("" if decision else ", with no `decision`, read as `allow`"))
+    return found, unread
+
+
+def _doctor_codex(line, framework: Path, pin: str, where: str, ours: set[Path], h) -> None:
+    """What this machine has of Codex for the framework (references/workstation.md, *Codex*)."""
+    env = os.environ
+    path, config, why = _codex_config(env)
+    no_toml = config is None and "tomllib" in why
+    if no_toml:
+        line(False, f"{why}: Codex's configuration, {path}, is not read here -- the plugin "
+             "enabled, the approvals, the sandbox, `set` --, and from Codex `exchange.py code` "
+             "refuses to launch where the file is there. In Codex, Python 3.11 or later")
+    elif config is None:
+        line(False, f"Codex's configuration, {path}: {why}. Nothing of it is read here, and from "
+             "Codex `exchange.py code` refuses to launch until it reads")
+    elif not path.is_file():
+        say(f"note  no {path}: Codex's defaults, and none of what references/workstation.md "
+            "sets there once")
+    say(f"note  Codex's configuration is read from {path}: a key a project's `.codex/"
+        "config.toml`, a profile of Codex's or `-c` on its command line sets is not read here")
+    table = config if isinstance(config, dict) else None
+
+    def get(*keys: str) -> object:
+        here: object = table
+        for key in keys:
+            here = here.get(key) if isinstance(here, dict) else None
+        return here
+
+    # The session: its record of the start and the guard's mark, which say whether the hooks
+    # are trusted and run -- `[hooks.state]` does not.
+    thread = (env.get("CODEX_THREAD_ID") or "").strip() or None
+    record, ran = None, False
+    if thread is None:
+        line(False, "no CODEX_THREAD_ID in this command's environment, the id Codex gives the "
+             "commands of its sessions: no session whose start and guard can be read, and in "
+             "Codex the framework's commands that write refuse. A command the person runs "
+             "themselves goes in a normal terminal, without the declaration of Codex")
+    else:
+        why_mark = h.mark_refusal(env, "`work.py open`")
+        age = h.mark_age(thread)
+        record = _record_lines(line, h, "codex", thread, ours, why_mark is None)
+        ran = record is not None or (age is not None
+                                     and -h.MARK_SKEW <= age <= h.MARK_WINDOW)
+        fresh = f", {max(0, int(age))} seconds ago" if age is not None else ""
+        if why_mark is None:
+            line(True, f"the framework's guard ran in this session in the last "
+                 f"{h.MARK_WINDOW // 60} minutes (its mark{fresh}): the commands that write run")
+        else:
+            line(False, f"the framework's guard has left no mark in this session in the last "
+                 f"{h.MARK_WINDOW // 60} minutes"
+                 + (f" (the last{fresh})" if age is not None else "")
+                 + ": its hooks did not run on this command -- "
+                 + ("they ran at its start, so the plugin was updated since and Codex 0.179.0 "
+                    "fails them until they are trusted again -- " if record else "")
+                 + "and the framework's commands that write refuse. Ask the person for `/hooks`; "
+                 "where they are trusted already, the next command the model runs leaves the "
+                 "mark")
+    _version_line(line, record, framework, pin, where)
+    if table is not None:
+        plugins = get("plugins")
+        listed = {k: x for k, x in plugins.items() if isinstance(k, str)
+                  and k.startswith("framework-data-ai@")} if isinstance(plugins, dict) else {}
+        enabled = sorted(k for k, x in listed.items()
+                         if isinstance(x, dict) and x.get("enabled") is True)
+        # Not in the file, where its hooks ran in this session: enabled where this does not read
+        # -- a project's configuration, a profile, `-c` --, said, and no `todo`. One the file
+        # turns off is off for the person's next sessions.
+        elsewhere = ran and not listed
+        line(bool(enabled), f"the plugin is enabled in {path}: {', '.join(enabled)}" if enabled
+             else (f"the plugin is in {path}, not enabled: {', '.join(sorted(listed))}"
+                   if listed else f"the plugin is not in {path}") + (
+                 "" if enabled else ", and its hooks ran in this session: enabled where this "
+                 "does not read -- for a project, which holds only in the projects Codex trusts, "
+                 "by a profile or by `-c` --; for the person, `codex plugin add "
+                 "framework-data-ai@<marketplace>`" if elsewhere else ": `codex plugin add "
+                 "framework-data-ai@<marketplace>`, for the person -- enabled for a project it "
+                 "holds only in the projects Codex trusts"), needed=not elsewhere)
+        state = get("hooks", "state")
+        trusted = sorted(k for k, x in state.items() if isinstance(k, str)
+                         and k.startswith("framework-data-ai@") and isinstance(x, dict)
+                         and x.get("trusted_hash")) if isinstance(state, dict) else []
+        say(f"note  {path} records the trust of {len(trusted)} hook(s) of the framework "
+            "(`[hooks.state]`): it proves nothing -- Codex 0.179.0 shows them «Trusted» while it "
+            "fails them after an update of the plugin --; the start's record and the guard's "
+            "mark say whether they run")
+        omit = get("features", "omit_skill_descriptions")
+        line(omit is False, "`[features] omit_skill_descriptions = false` "
+             + ("is set" if omit is False else "is not set") + ": recommended from Codex 0.176, "
+             "which otherwise gives the model the skills by their names alone -- 0.150.1 gives "
+             "the descriptions without it", needed=False)
+        policy, box = get("approval_policy"), get("sandbox_mode")
+        line(policy == "on-request", _key_said("approval_policy", policy)
+             + ": `\"on-request\"` is recommended -- the commands that leave the sandbox, the "
+             "launch and `critic.py` among them, go out on the person's yes; with `\"never\"` "
+             "nothing does", needed=False)
+        line(box == "workspace-write", _key_said("sandbox_mode", box)
+             + ": `\"workspace-write\"` is recommended"
+             + (" -- `danger-full-access` leaves every command of the session with the person's "
+                "whole access" if box == "danger-full-access" else ""), needed=False)
+        reviewer = get("approvals_reviewer")
+        person = reviewer is None or reviewer == "user"
+        said = _key_said("approvals_reviewer", reviewer)
+        line(person, f"the approvals of the way out of the sandbox are the person's ({said})"
+             if person else f"{said} in {path} hands the approval of the way out of the sandbox "
+             "to an automatic reviewer, whose yes is never the person's: `exchange.py code` "
+             "refuses to launch from Codex, and `critic.py` would go out on it. Set "
+             "`approvals_reviewer = \"user\"`, or take the key out")
+        given = get("shell_environment_policy", "set")
+        given = given if isinstance(given, dict) else {}
+        hooks_root = _folder(record.get("plugin_root")) if record else None
+        root_of = hooks_root or framework
+        named = _folder(given.get("CLAUDE_PLUGIN_ROOT"))
+        whose = ("the copy whose hooks ran at this session's start" if hooks_root else
+                 "the copy this command runs from")
+        line(named == root_of, (f"`shell_environment_policy.set` gives the commands "
+                                f"`CLAUDE_PLUGIN_ROOT` = {named}, {whose}") if named == root_of
+             else ("`shell_environment_policy.set` gives the commands no `CLAUDE_PLUGIN_ROOT`"
+                   if named is None else
+                   f"`shell_environment_policy.set` gives the commands `CLAUDE_PLUGIN_ROOT` = "
+                   f"{named}, and {whose} is {root_of} -- after an update, the copy of the "
+                   "version before, whose scripts would run --")
+             + ("" if named == root_of else
+                f": set it to {root_of}, under `[shell_environment_policy]` of {path}, for the "
+                "next sessions -- the skills' commands name the framework by it"))
+        declared = given.get(h.DECLARATION) == "codex"
+        line(declared, f"`shell_environment_policy.set` "
+             + ("declares" if declared else "does not declare")
+             + f" the harness, `{h.DECLARATION} = \"codex\"`: recommended beside Codex's own "
+             "sign, `CODEX_THREAD_ID`, which Codex does not document", needed=False)
+        if hooks_root is not None and hooks_root != framework.resolve():
+            say(f"note  this command runs from {framework}, and the hooks of this session from "
+                f"{hooks_root}: two copies of the framework")
+    # The rules, by their text: what runs outside the sandbox without asking.
+    found, unread = _allow_rules(_codex_home(env) / "rules", _framework_scripts(framework))
+    line(not found, "no rule `allow` in Codex's rules takes a command of the framework"
+         if not found else "a rule `allow` in Codex's rules takes a command of the framework, "
+         "and runs it outside the sandbox without asking the person: " + "; ".join(found)
+         + ". Take it out: a command leaves the sandbox on the person's yes alone, never by "
+         "`allow`, nor by «don't ask again», which writes one")
+    if unread:
+        say("note  Codex's rules not read here, to be read by hand for a rule `allow`: "
+            + "; ".join(unread))
+    # The review (the owner's D2, A).
+    never = isinstance(table, dict) and get("approval_policy") == "never"
+    say("note  the review in Codex: `critic.py` runs the critic in a read-only sandbox of its "
+        "own, out of the session's on the person's yes; where it cannot -- under `codex exec`, "
+        "or with `approval_policy = \"never\"`, where no way out is approved"
+        + (", as here" if never else "") + " --, the critic is Codex's subagent, read only by "
+        "its instructions alone and held to the tree's fingerprint: less apart than in Claude "
+        "Code. Under `codex exec` the state folder is not written either, so the witness does "
+        "not hold the review: a pass rests on the session's word alone")
+
+
+# PI (4.23.0). pi's folder, `PI_CODING_AGENT_DIR` -- `~/.pi/agent` without it --, and the packages
+# in its `settings.json`, a checkout read in place written relative to that folder (gate G-6), or
+# a git source: never its `auth.json`.
+PI_GIT_SOURCE = re.compile(r"git:[A-Za-z0-9][\w.-]*/[\w.-]+/framework-data-ai(?:\.git)?(?:@\S+)?")
+
+
+def _pi_folder(env) -> Path:
+    given = (env.get("PI_CODING_AGENT_DIR") or "").strip()
+    return Path(given).expanduser() if given else Path.home() / ".pi" / "agent"
+
+
+def _pi_package(folder: Path, roots: set[Path]) -> tuple[str | None, str]:
+    """The framework among pi's packages: how `settings.json` names it, and what that is -- a
+    folder read in place, resolved against pi's folder, or a git source --; None and why where
+    none is the framework."""
+    settings = folder / "settings.json"
+    try:
+        data = json.loads(settings.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None, f"there is no {settings}"
+    except (OSError, UnicodeError, ValueError) as e:
+        return None, f"{settings} does not read ({type(e).__name__})"
+    packages = data.get("packages") if isinstance(data, dict) else None
+    named = []
+    for entry in packages if isinstance(packages, list) else ():
+        source = entry.get("source") if isinstance(entry, dict) else entry
+        if not isinstance(source, str) or not source.strip():
+            continue
+        source = source.strip()
+        if PI_GIT_SOURCE.fullmatch(source):
+            return source, "from git"
+        if ":" in source.split("/")[0]:
+            continue                     # `npm:`, and any other kind of source pi has
+        try:
+            place = (folder / Path(source).expanduser()).resolve()
+        except (OSError, RuntimeError, ValueError):
+            continue
+        if place in roots or _plugin_name(place) == "framework-data-ai":
+            return source, f"read in place from {place}"
+        named.append(source)
+    return None, (f"{settings} lists no package of the framework"
+                  + (f" among {len(named)}" if named else ""))
+
+
+def _plugin_name(root: Path) -> str:
+    try:
+        data = json.loads((root / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, ValueError):
+        return ""
+    return str(data.get("name") or "") if isinstance(data, dict) else ""
+
+
+def _doctor_pi(line, framework: Path, pin: str, where: str, ours: set[Path], h) -> None:
+    """What this machine has of pi for the framework (references/workstation.md, *pi*)."""
+    env = os.environ
+    session = (env.get("PI_SESSION_ID") or "").strip() or None
+    record = None
+    if session is None:
+        line(False, "no PI_SESSION_ID in this command's environment, which pi gives each Bash "
+             "command of its sessions: no session whose record of its start can be read here, "
+             "and whether the framework's extension runs is not told")
+    else:
+        record = _record_lines(line, h, "pi", session, ours, None)
+    roots = {framework.resolve()}
+    if record and _folder(record.get("plugin_root")):
+        roots.add(_folder(record.get("plugin_root")))
+    folder = _pi_folder(env)
+    source, said = _pi_package(folder, roots)
+    line(source is not None, f"pi's packages hold the framework, `{source}`, {said}"
+         if source else f"{said}: `pi install git:github.com/<owner>/framework-data-ai@v<N>`, "
+         "or `pi install <a checkout of its own at a tag>`, for the person")
+    _version_line(line, record, framework, pin, where, "extension")
+    say("note  pi has no sandbox around what it runs: a command writes wherever the system lets "
+        "it and reaches the network; the guard judges the file tools alone")
+
+
 def cmd_doctor(p: Project, args) -> int:
     """What this machine has of what `references/workstation.md` asks: read only and offline.
 
@@ -8757,6 +9311,13 @@ def cmd_doctor(p: Project, args) -> int:
     manages and a plugin loaded with `--plugin-dir` are out of its sight, and it says so. `todo`
     is what the framework needs; `note` is what it recommends, or only tells. Exit 1 when there
     is a `todo`.
+
+    From the plugin's 4.23.0 it says the harness it runs in, how it was told and what its profile
+    lacks (`hooks/harness.py`), and reads that harness's own files: Claude Code's as before, and
+    as before in a harness the framework does not recognise, a terminal among them; in Codex its
+    `config.toml`, its rules and, for this session, the record of its start and the guard's mark,
+    never `codex plugin list`; in pi the packages of its `settings.json` and the record. A read: it
+    never refuses for want of the guard's mark.
     """
     todo: list[str] = []
 
@@ -8777,36 +9338,71 @@ def cmd_doctor(p: Project, args) -> int:
     framework = Path(__file__).resolve().parents[3]
     top = Path(git(p.root, "rev-parse", "--show-toplevel").stdout.strip())
     say("Read only and offline: what the files of this machine declare.")
-
-    # The plugin, as Claude Code lists it.
+    # This documentation's folder, in this checkout and in each worktree of its repository: the
+    # project a session of it starts in -- below the repository's top, where it sits in a folder.
     try:
-        r = subprocess.run(["claude", "plugin", "details", "framework-data-ai"],
-                           capture_output=True, text=True, timeout=60)
-        shown = r.stdout if r.returncode == 0 else ""
-    except (OSError, subprocess.SubprocessError):
-        shown = ""
-    version = re.search(r"^framework-data-ai\s+(\S+)", shown, re.M)
-    hooks = re.search(r"^\s*Hooks\s*\((\d+)\)", shown, re.M)
-    if version is None:
-        line(False, "`claude plugin details framework-data-ai` gave no version: Claude Code is not "
-             "on the PATH, or the plugin is not installed. Install it at the version the project "
-             f"pins{', ' + pin if pin else ''}, or a later one: the latest release best.")
+        inside = p.root.resolve().relative_to(top.resolve())
+    except ValueError:
+        inside = Path()
+    repo_folders = {(Path(l[len("worktree "):]) / inside).resolve() for l in
+                    git(top, "worktree", "list", "--porcelain").stdout.splitlines()
+                    if l.startswith("worktree ")} | {p.root.resolve()}
+
+    # The harness (the plugin's 4.23.0): which one this command runs in, how it was told, and
+    # what its profile lacks; then the plugin as that harness holds it -- Codex's and pi's own
+    # files, Claude Code's for Claude Code and for a harness the framework does not recognise, a
+    # terminal among them, which reads the machine as before.
+    h = _harness()
+    reading, profile = _reading(os.environ, h)
+    if profile is None:
+        say(f"note  the profile of the harness, hooks/harness.py, does not load from "
+            f"{v.FRAMEWORK}: the files read below are Claude Code's")
     else:
-        have, want = _semver(version.group(1)), _semver(pin)
-        older = bool(have and want and have < want)
-        # From 4.12.0 a newer plugin is fine: what is pinned is the least it must know.
-        line(bool(have and want and have >= want), f"the plugin installed is "
-             f"{version.group(1)}, and the project pins {pin or 'no version'} {where}"
-             + (": older, so its skills and validator do not know what the project declares"
-                if older else ": newer, which reads what the project declares"
-                if have and want and have > want else ""), needed=older)
-        n = int(hooks.group(1)) if hooks else 0
-        line(n >= 2, f"the plugin brings {n} hook(s)" + (": the write guard and the one at the "
-             "start of a session, the versions and the to-do" if n >= 2 else ", and the write "
-             "guard and the one at the start of a session, the versions and the to-do, are two"),
-             needed=bool(want and want >= SINCE_HOOKS))
-    say("      A plugin loaded with `--plugin-dir` replaces the one installed for that session "
-        "alone, and is not seen here; the folder this command runs from is.")
+        say(f"note  the harness: {profile.nome}, told by {'; '.join(profile.come)}; its profile "
+            + (f"lacks {', '.join(profile.manca)}" if profile.manca else "lacks nothing")
+            + " (hooks/harness.py)"
+            + (" -- a harness the framework does not recognise: no code session is launched "
+               "and no critic runs from it, and the files read below are Claude Code's"
+               if reading == "claude-code" and profile.nome == "sconosciuto" else
+               " -- with Codex's sign: the files read below are Codex's"
+               if reading == "codex" and profile.nome != "codex" else ""))
+    if reading == "codex":
+        _doctor_codex(line, framework, pin, where, repo_folders, h)
+    elif reading == "pi":
+        _doctor_pi(line, framework, pin, where, repo_folders, h)
+
+    # The plugin, as Claude Code lists it, where its files are read.
+    if reading == "claude-code":
+        try:
+            r = subprocess.run(["claude", "plugin", "details", "framework-data-ai"],
+                               capture_output=True, text=True, timeout=60)
+            shown = r.stdout if r.returncode == 0 else ""
+        except (OSError, subprocess.SubprocessError):
+            shown = ""
+        version = re.search(r"^framework-data-ai\s+(\S+)", shown, re.M)
+        hooks = re.search(r"^\s*Hooks\s*\((\d+)\)", shown, re.M)
+        if version is None:
+            line(False, "`claude plugin details framework-data-ai` gave no version: Claude Code "
+                 "is not on the PATH, or the plugin is not installed. Install it at the version "
+                 f"the project pins{', ' + pin if pin else ''}, or a later one: the latest release "
+                 "best.")
+        else:
+            have, want = _semver(version.group(1)), _semver(pin)
+            older = bool(have and want and have < want)
+            # From 4.12.0 a newer plugin is fine: what is pinned is the least it must know.
+            line(bool(have and want and have >= want), f"the plugin installed is "
+                 f"{version.group(1)}, and the project pins {pin or 'no version'} {where}"
+                 + (": older, so its skills and validator do not know what the project declares"
+                    if older else ": newer, which reads what the project declares"
+                    if have and want and have > want else ""), needed=older)
+            n = int(hooks.group(1)) if hooks else 0
+            line(n >= 2, f"the plugin brings {n} hook(s)" + (
+                ": the write guard and the one at the start of a session, the versions and the "
+                "to-do" if n >= 2 else ", and the write guard and the one at the start of a "
+                "session, the versions and the to-do, are two"),
+                needed=bool(want and want >= SINCE_HOOKS))
+        say("      A plugin loaded with `--plugin-dir` replaces the one installed for that "
+            "session alone, and is not seen here; the folder this command runs from is.")
     # The framework this command runs from, which is the plugin the documentation session reads
     # and the one `exchange.py code` gives the code session with `--plugin-dir` (4.16.1): the
     # folder where the framework is developed changes under a session, and under a launch.
@@ -8833,14 +9429,22 @@ def cmd_doctor(p: Project, args) -> int:
                                        B.product_dirs(p.root, p.base)))
     if code_on:
         claude = shutil.which("claude")
-        line(bool(claude), "`claude`, the command line of Claude Code, is "
-             + (f"on the PATH ({claude})" if claude else "not on the PATH")
-             + ": the code session is launched with it, from the documentation session"
-             + ("" if claude else " -- the desktop app or an editor's extension alone does not "
-                "bring it: install the command line"))
+        if reading == "pi":
+            # From pi no code session is launched (the plugin's 4.23.0): what the launch needs
+            # is Claude Code's and Codex's to ask, and here only told.
+            say("note  no code session is launched from pi, which has no sandbox around what it "
+                "runs: `exchange.py code` refuses here, and launches from Claude Code or Codex, "
+                "with `claude`, the command line of Claude Code, "
+                + (f"on the PATH ({claude})" if claude else "not on the PATH") + " for them")
+        else:
+            line(bool(claude), "`claude`, the command line of Claude Code, is "
+                 + (f"on the PATH ({claude})" if claude else "not on the PATH")
+                 + ": the code session is launched with it, from the documentation session"
+                 + ("" if claude else " -- the desktop app or an editor's extension alone does "
+                    "not bring it: install the command line"))
         # From the plugin's 4.22.2 the code session runs only under the Bash sandbox, which on
         # Linux and WSL2 needs two programs: without them it does not start.
-        if sys.platform.startswith("linux"):
+        if sys.platform.startswith("linux") and reading != "pi":
             lacking = [package for program, package in (("bwrap", "bubblewrap"), ("socat", "socat"))
                        if shutil.which(program) is None]
             line(not lacking, ("bubblewrap and socat are on the PATH" if not lacking else
@@ -8944,77 +9548,92 @@ def cmd_doctor(p: Project, args) -> int:
              "the code session, from the plugin's 4.22.2, loads neither the person's settings nor "
              "the documentation's, and the launch drops the variable from its environment")
 
-    def where(key: str) -> str:
-        if key not in found:
-            return ""
-        local = found[key][1].name == "settings.local.json"
-        return f" ({found[key][1]}" + (", which a thread's worktree does not have" if local else "") + ")"
-    line(found.get("sandbox", (None,))[0] is True, "the Bash sandbox is "
-         + ("declared" if found.get("sandbox", (None,))[0] is True else "not declared")
-         + f" in the settings files{where('sandbox')}: recommended, see references/workstation.md",
-         needed=False)
-    line(found.get("fallback", (None,))[0] is False, "commands outside the sandbox are "
-         + ("refused" if found.get("fallback", (None,))[0] is False else "not refused")
-         + f"{where('fallback')}: `sandbox.allowUnsandboxedCommands: false` is recommended",
-         needed=False)
-    line(found.get("unavailable", (None,))[0] is True, "a session whose sandbox cannot start "
-         + ("stops" if found.get("unavailable", (None,))[0] is True else "runs Bash with none")
-         + f"{where('unavailable')}: `sandbox.failIfUnavailable: true` is recommended",
-         needed=False)
-    out_of_box = [e for e in SANDBOX_EXCLUDED if e in excluded]
-    both = " and ".join(f"`{e}`" for e in SANDBOX_EXCLUDED)
-    whole = len(out_of_box) == len(SANDBOX_EXCLUDED)
-    local_only = bool(out_of_box) and all(excluded[e].name == "settings.local.json"
-                                          for e in out_of_box)
-    held_in = ", ".join(sorted({str(excluded[e]) for e in out_of_box}))
-    if whole:
-        said = (f"the reservation leaves the sandbox: {both} are in `sandbox.excludedCommands` "
-                f"({held_in}" + (", which a thread's worktree does not have" if local_only
-                                  else "") + ")")
-    else:
-        said = (("the reservation stays in the sandbox, where `reserve` and `renumber` are then "
-                 "lines to paste" if found.get("sandbox", (None,))[0] is True else
-                 "with no sandbox declared, `reserve` and `renumber` run as any command")
-                + f": {both} in `sandbox.excludedCommands` are recommended"
-                + (f", and only `{out_of_box[0]}` is there ({held_in})" if out_of_box else ""))
-    line(whole, said, needed=False)
-    if code_on:
-        if CODE_EXCLUDED in excluded:
-            held = excluded[CODE_EXCLUDED]
-            said = (f"the launch of the code session leaves the sandbox: `{CODE_EXCLUDED}` is in "
-                    f"`sandbox.excludedCommands` ({held}"
-                    + (", which a thread's worktree does not have"
-                       if held.name == "settings.local.json" else "") + ")")
+    # Claude Code's sandbox and bypass mode, where its files are read: in Codex and in pi
+    # the session runs under its own harness's (the plugin's 4.23.0).
+    if reading == "claude-code":
+        def where(key: str) -> str:
+            if key not in found:
+                return ""
+            local = found[key][1].name == "settings.local.json"
+            return (f" ({found[key][1]}"
+                    + (", which a thread's worktree does not have" if local else "") + ")")
+        line(found.get("sandbox", (None,))[0] is True, "the Bash sandbox is "
+             + ("declared" if found.get("sandbox", (None,))[0] is True else "not declared")
+             + f" in the settings files{where('sandbox')}: recommended, see "
+             "references/workstation.md", needed=False)
+        line(found.get("fallback", (None,))[0] is False, "commands outside the sandbox are "
+             + ("refused" if found.get("fallback", (None,))[0] is False else "not refused")
+             + f"{where('fallback')}: `sandbox.allowUnsandboxedCommands: false` is recommended",
+             needed=False)
+        line(found.get("unavailable", (None,))[0] is True, "a session whose sandbox cannot start "
+             + ("stops" if found.get("unavailable", (None,))[0] is True else "runs Bash with none")
+             + f"{where('unavailable')}: `sandbox.failIfUnavailable: true` is recommended",
+             needed=False)
+        out_of_box = [e for e in SANDBOX_EXCLUDED if e in excluded]
+        both = " and ".join(f"`{e}`" for e in SANDBOX_EXCLUDED)
+        whole = len(out_of_box) == len(SANDBOX_EXCLUDED)
+        local_only = bool(out_of_box) and all(excluded[e].name == "settings.local.json"
+                                              for e in out_of_box)
+        held_in = ", ".join(sorted({str(excluded[e]) for e in out_of_box}))
+        if whole:
+            said = (f"the reservation leaves the sandbox: {both} are in `sandbox.excludedCommands` "
+                    f"({held_in}" + (", which a thread's worktree does not have" if local_only
+                                      else "") + ")")
         else:
-            said = ("the launch of the code session "
-                    + ("stays in the sandbox, which does not let it write the code session's "
-                       "worktree" if found.get("sandbox", (None,))[0] is True else
-                       "runs as any command, with no sandbox declared")
-                    + f": `{CODE_EXCLUDED}` in `sandbox.excludedCommands` is recommended")
-        line(CODE_EXCLUDED in excluded, said, needed=False)
-    # `consult` (4.18.0): where the main line declares the commands of a team outside the project,
-    # whether its calls leave the sandbox; and the tracker's host among those the sandbox reaches.
-    if found.get("sandbox", (None,))[0] is True:
-        if TR.at_main(p.root, ".framework/consult.yaml", p.base):
-            line(CONSULT_EXCLUDED in excluded,
-                 ("the steps of `consult` leave the sandbox: " if CONSULT_EXCLUDED in excluded
-                  else "the steps of `consult` stay in the sandbox, where each is a line to "
-                       "paste: ")
-                 + f"`{CONSULT_EXCLUDED}` in `sandbox.excludedCommands` is recommended where the "
-                 "project uses `consult`, with the whole access of the person to its commands",
-                 needed=False)
-        if tracker_host:
-            ok = tracker_host.lower() in domains or any(
-                d.startswith("*.") and tracker_host.lower().endswith(d[1:]) for d in domains)
-            line(ok, f"the tracker's host, {tracker_host}, is "
-                 + ("among" if ok else "not among")
-                 + " `sandbox.network.allowedDomains`: recommended, or the commands under the "
-                 "sandbox tell the tracker nothing", needed=False)
-    line(found.get("bypass", (None,))[0] == "disable", "the mode that skips the permissions is "
-         + ("disabled" if found.get("bypass", (None,))[0] == "disable" else "not disabled")
-         + f"{where('bypass')}: `permissions.disableBypassPermissionsMode: disable` is recommended",
-         needed=False)
-    say("      The settings an organisation manages are not read here.")
+            said = (("the reservation stays in the sandbox, where `reserve` and `renumber` are "
+                     "then lines to paste" if found.get("sandbox", (None,))[0] is True else
+                     "with no sandbox declared, `reserve` and `renumber` run as any command")
+                    + f": {both} in `sandbox.excludedCommands` are recommended"
+                    + (f", and only `{out_of_box[0]}` is there ({held_in})" if out_of_box else ""))
+        line(whole, said, needed=False)
+        if code_on:
+            if CODE_EXCLUDED in excluded:
+                held = excluded[CODE_EXCLUDED]
+                said = (f"the launch of the code session leaves the sandbox: `{CODE_EXCLUDED}` is "
+                        f"in `sandbox.excludedCommands` ({held}"
+                        + (", which a thread's worktree does not have"
+                           if held.name == "settings.local.json" else "") + ")")
+            elif found.get("sandbox", (None,))[0] is True:
+                # From the plugin's 4.23.0 the line the skill gives the person to paste declares
+                # the harness: a terminal carries no harness's sign, and where it has none `code`
+                # launches nothing (`hooks/harness.py`).
+                said = ("the launch of the code session stays in the sandbox, which does not let "
+                        "it write the code session's worktree: each call of `code` is then a line "
+                        "to paste in a terminal, which begins "
+                        "`FRAMEWORK_DATA_AI_HARNESS=claude-code python3 ...` -- a terminal carries "
+                        f"no harness's sign --; `{CODE_EXCLUDED}` in `sandbox.excludedCommands` "
+                        "is recommended")
+            else:
+                said = ("the launch of the code session runs as any command, with no sandbox "
+                        f"declared: `{CODE_EXCLUDED}` in `sandbox.excludedCommands` is "
+                        "recommended")
+            line(CODE_EXCLUDED in excluded, said, needed=False)
+        # `consult` (4.18.0): where the main line declares the commands of a team outside the
+        # project, whether its calls leave the sandbox; and the tracker's host among those the
+        # sandbox reaches.
+        if found.get("sandbox", (None,))[0] is True:
+            if TR.at_main(p.root, ".framework/consult.yaml", p.base):
+                line(CONSULT_EXCLUDED in excluded,
+                     ("the steps of `consult` leave the sandbox: " if CONSULT_EXCLUDED in excluded
+                      else "the steps of `consult` stay in the sandbox, where each is a line to "
+                           "paste: ")
+                     + f"`{CONSULT_EXCLUDED}` in `sandbox.excludedCommands` is recommended where "
+                     "the project uses `consult`, with the whole access of the person to its "
+                     "commands",
+                     needed=False)
+            if tracker_host:
+                ok = tracker_host.lower() in domains or any(
+                    d.startswith("*.") and tracker_host.lower().endswith(d[1:]) for d in domains)
+                line(ok, f"the tracker's host, {tracker_host}, is "
+                     + ("among" if ok else "not among")
+                     + " `sandbox.network.allowedDomains`: recommended, or the commands under the "
+                     "sandbox tell the tracker nothing", needed=False)
+        line(found.get("bypass", (None,))[0] == "disable", "the mode that skips the permissions "
+             "is " + ("disabled" if found.get("bypass", (None,))[0] == "disable" else
+                      "not disabled")
+             + f"{where('bypass')}: `permissions.disableBypassPermissionsMode: disable` is "
+             "recommended", needed=False)
+        say("      The settings an organisation manages are not read here.")
 
     # The folders: one project per parent folder, and the exchange beside the repositories.
     parent = top.parent
@@ -9226,7 +9845,7 @@ records that address in the clone's own folder.
 Then: go on with the work: the tracker never stops it, and the exit is 0.""",
     "doctor": """\
 Read only and offline: what this machine has of what references/workstation.md asks -- the
-tools, the plugin and its settings -- as the files declare them.
+harness and its profile, the tools, the plugin and its settings -- as the files declare them.
 Writes: nothing.
 Then: install or fix each `todo` line, the framework's needs; a `note` is a recommendation.
 Exit 1 when there is a `todo`.""",
@@ -9234,7 +9853,8 @@ Exit 1 when there is a `todo`.""",
 Where things stand, read only and with nothing fetched, one line each: the reviews of this
 session from the witness's log -- a reviser running and for how long, the critic's passes
 finished --, the code sessions launched and their state, the join open on this checkout and its
-step. `--session` names the session; else `CLAUDE_CODE_SESSION_ID`, else the newest log.
+step. `--session` names the session; else the id the harness gives -- CLAUDE_CODE_SESSION_ID,
+CODEX_THREAD_ID, PI_SESSION_ID --; else the newest log, never in Codex.
 Writes: nothing.
 Then: answer the person with it; a review running is waited for, not relaunched, but one
 with no end recorded in a session that is not waiting on it is owed again.""",
@@ -9268,13 +9888,30 @@ def _minutes(since: str, now: datetime) -> str:
 
 def _session_log(W, given: str | None) -> tuple[str | None, Path | None, str]:
     """The session whose reviews `status` reads, its log and how it was found: `--session`; else
-    the id Claude Code gives the commands of the session, `CLAUDE_CODE_SESSION_ID`, or
-    `CLAUDE_SESSION_ID`; else the newest log of the witness, said as such."""
-    for value, how in ((given, "--session"),
-                       (os.environ.get("CLAUDE_CODE_SESSION_ID"), "CLAUDE_CODE_SESSION_ID"),
-                       (os.environ.get("CLAUDE_SESSION_ID"), "CLAUDE_SESSION_ID")):
-        if value:
-            return value, W.log_path(value), how
+    the id the harness gives the commands of the session, as its profile reads it (the plugin's
+    4.23.0, `hooks/harness.py`) -- `CODEX_THREAD_ID` in Codex, `PI_SESSION_ID` in pi, and
+    elsewhere Claude Code's, `CLAUDE_CODE_SESSION_ID` or `CLAUDE_SESSION_ID` --; else the newest
+    log of the witness, said as such, but in Codex, where it says the log is not found (decision 2
+    of 19/12): the newest may be another session's, and Codex gives its commands their own id.
+    One harness's id is never read in another's: a session started from a shell of another
+    harness inherits that one's."""
+    env = os.environ
+    h = _harness()
+    profile = h.detect(env) if h is not None else None
+    codex = _in_codex(env, profile)
+    if profile is not None and profile.nome == "pi":
+        tries = ("PI_SESSION_ID",)
+    elif codex:
+        tries = ("CODEX_THREAD_ID",)
+    else:
+        tries = ("CLAUDE_CODE_SESSION_ID", "CLAUDE_SESSION_ID")
+    for value, how in ((given, "--session"), *((env.get(n), n) for n in tries)):
+        if value and value.strip():
+            return value.strip(), W.log_path(value.strip()), how
+    if codex:
+        return None, None, ("in Codex, with no CODEX_THREAD_ID, the id Codex gives the commands of "
+                            "a session: the log of this session is not found, and the newest "
+                            "log, which may be another session's, is not read")
     folder = W.state_folder() / "revisioni"
     try:
         logs = sorted((f for f in folder.iterdir() if f.suffix == ".jsonl" and f.is_file()),
@@ -9297,8 +9934,11 @@ def _status_reviews(given: str | None, now: datetime) -> list[str]:
         return [f"{head}: " + ("its id is not a name the witness writes a log under."
                                if session else "nothing to read.")]
     if not path.is_file():
-        return [f"{head}: none recorded -- no log of the witness at {path}; it writes one from "
-                "the plugin's 4.19.0, in a session where its hooks run."]
+        return [f"{head}: none recorded -- no log of the witness at {path}; "
+                + ("`critic.py` writes one at its first pass, where the state folder can be "
+                   "written -- not under `codex exec`." if how in ("CODEX_THREAD_ID",
+                                                                    "PI_SESSION_ID") else
+                   "it writes one from the plugin's 4.19.0, in a session where its hooks run.")]
     log = W.Log(W.read(path))
     lines: list[str] = []
     # The revisers whose launch line is written, by their agent: a pass a reviser launched carries
@@ -9671,8 +10311,10 @@ def main() -> int:
                                        "stand, one line each -- the reviews of this session from "
                                        "the witness's log, the code sessions launched, the join "
                                        "on this checkout and its step")
-    st.add_argument("--session", help="the session whose reviews are read; else "
-                                      "CLAUDE_CODE_SESSION_ID, else the newest log of the witness")
+    st.add_argument("--session", help="the session whose reviews are read; else the id the "
+                                      "harness gives -- CLAUDE_CODE_SESSION_ID, CODEX_THREAD_ID, "
+                                      "PI_SESSION_ID --, else, never in Codex, the newest log of "
+                                      "the witness")
     st.add_argument("--json", action="store_true")
     # Each command's `--help` says what it does, what it writes and what comes after, as written.
     for name, command in sub.choices.items():

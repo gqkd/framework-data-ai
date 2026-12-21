@@ -16390,6 +16390,31 @@ def _guard_and_pi():
     return problems
 
 
+@check("4.23.0: an error the write guard did not expect stops the call in pi, exit 2, and in Claude Code and in Codex does as before -- a cwd the file system cannot read, which makes the guard raise where it looks for the session's repository, stops a Write under --harness pi and passes with no declaration and under --harness codex; an error anywhere else in the guard is exit 2 under --harness pi and is raised as before elsewhere")
+def _guard_errors_in_pi():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _GuardWorld(Path(os.path.realpath(tmp)))
+        payload = {**w.write(w.docs.path / "a.md", "pi", "p1"), "cwd": f"{w.docs.path}\0x"}
+        for harness, want in (("pi", 2), (None, 0), ("claude-code", 0), ("codex", 0)):
+            got, said = w.run(payload, w.env(harness))
+            if got != want or (want == 2 and "stops it" not in said):
+                problems.append(f"the guard on a cwd it cannot read, {harness or 'no harness'}: "
+                                f"exit {got}, expected {want}: {said[-200:]}")
+    guard = _load(ROOT / "hooks" / "guard.py", "guard_errors_in_pi")
+    guard.judged = lambda argv: 1 / 0
+    for argv, want in ((["--harness", "pi"], 2), (["--harness=pi"], 2), ([], None),
+                       (["--harness", "codex"], None)):
+        with contextlib.redirect_stderr(io.StringIO()) as said:
+            try:
+                got = guard.main(argv)
+            except ZeroDivisionError:
+                got = None
+        if got != want or (want == 2 and "ZeroDivisionError" not in said.getvalue()):
+            problems.append(f"an error the guard did not expect, {argv}: {got}, expected {want}")
+    return problems
+
+
 @check("4.23.0: the harness of a hook is told by its file -- no declaration is Claude Code's hooks.json, with no CLAUDECODE and whatever CODEX_THREAD_ID or pi's signs it inherits, and its guard does as before --; what each harness keeps for the session -- Claude Code's scratchpad, memory and plans in Claude Code alone, anywhere else the framework's folder of the session, only as a folder of the person's and never a link, nor another session's; the folders of FRAMEWORK_DATA_AI_ALLOWED_DIRS outside Claude Code and of the plugin's option in it, the launch from Codex granting the code session those of the variable; the input's cwd outside Claude Code, not a CLAUDE_PROJECT_DIR inherited --; .agents/skills, .codex and .pi only in the session's repository and its worktrees, in every harness; the launched code session writes no .codex, .agents, .pi nor AGENTS.override.md, at any depth, and the inventory of its worktree counts them, one taken before 4.23.0 compared without them")
 def _guard_harness_folders():
     problems = []
@@ -16778,8 +16803,13 @@ def _guard_mark_in_codex():
                                 f"{' '.join(got.stderr.split())[-300:]}")
             if not writes:
                 there = run(script, args, claude)
-                if refused or (got.returncode, _timeless(got.stdout)) \
-                        != (there.returncode, _timeless(there.stdout)):
+                # `doctor` and `status` say the harness they run in, and read its files and its
+                # session (step 9): in Codex they answer, refusing nothing, with Codex's lines.
+                by_harness = script == WORK and args[-1] in ("doctor", "status")
+                if refused or (by_harness and (got.returncode not in (0, 1) or not got.stdout
+                                               or "Traceback" in got.stderr)) \
+                        or (not by_harness and (got.returncode, _timeless(got.stdout))
+                            != (there.returncode, _timeless(there.stdout))):
                     problems.append(f"in Codex with no mark the read `{shown}` does not run as in "
                                     f"Claude Code: exit {got.returncode} against "
                                     f"{there.returncode}, {' '.join(got.stderr.split())[-200:]}")
@@ -17159,7 +17189,7 @@ def _released_tags(tmp: Path, name: str, tag: str) -> _Repo:
     return checkout
 
 
-@check("4.23.0: the start of a session in Codex, on the inputs Codex gave its SessionStart hook, declared by the argument of its hook's command, --harness codex or --harness=codex: it starts at the input's cwd, never at a CLAUDE_PROJECT_DIR it inherits; it counts as attended whatever CLAUDE_CODE_SESSION_ATTENDED it inherits, asks at startup or with no source and not on a resume, a /clear, a compaction or a fork; the latest release is read where Codex's marketplace takes the plugin from -- a git source, the remote of a local checkout -- and kept in Codex's data folder of the plugin, with Codex's roads (an upgrade, a marketplace added at a tag added again, the checkout moved, then codex plugin add, a new session and /hooks) and never Claude Code's; the root in clear with the line for shell_environment_policy.set where config.toml does not set it, names the copy of another version or does not declare Codex, nothing where it does, and one line where config.toml does not read or Python has no tomllib, read from Codex's config.toml as exchange.py reads it; the session's folder; the record of the start with the version, the hour and where it started; both left in silence where the session starts outside a project, the record with no project; the trust of the hooks with /hooks")
+@check("4.23.0: the start of a session in Codex, on the inputs Codex gave its SessionStart hook, declared by the argument of its hook's command, --harness codex or --harness=codex: it starts at the input's cwd, never at a CLAUDE_PROJECT_DIR it inherits; it counts as attended whatever CLAUDE_CODE_SESSION_ATTENDED it inherits, asks at startup or with no source and not on a resume, a /clear, a compaction or a fork; the latest release is read where Codex's marketplace takes the plugin from -- a git source, the remote of a local checkout -- and kept in Codex's data folder of the plugin, with Codex's roads (an upgrade, a marketplace added at a tag added again, the checkout moved, then codex plugin add, a new session and /hooks) and never Claude Code's; of a source's URL never its user part, its query nor its fragment, neither said nor kept; the root in clear with the line for shell_environment_policy.set where config.toml does not set it, names the copy of another version or does not declare Codex, nothing where it does, and one line where config.toml does not read or Python has no tomllib, read from Codex's config.toml as exchange.py reads it; the session's folder; the record of the start with the version, the hour and where it started; both left in silence where the session starts outside a project, the record with no project; the trust of the hooks with /hooks")
 def _start_in_codex():
     problems = []
     with tempfile.TemporaryDirectory() as tmp:
@@ -17323,6 +17353,36 @@ def _start_in_codex():
         if f"`codex plugin marketplace remove {market}`" not in out \
                 or "`codex plugin marketplace add acme/framework-data-ai --ref v99.0.0`" not in out:
             problems.append(f"Codex, a marketplace added at a tag: {out[:600]!r}")
+        # A source whose URL has a user part, a query and a fragment, each with a token: none
+        # shown, none kept -- the latest release read from what the data folder keeps under the
+        # source without them, so that nothing reaches the network.
+        secret = "https://u:tok-finto@host.example/o/r.git?k=tok-finto#tok-finto"
+        public = "https://host.example/o/r.git"
+        tokened = w.codex_home / "plugins" / "data" / "framework-data-ai-tok-mkt"
+        w.kept(tokened, public, "99.0.0")
+        tok = w.plugin_at(w.codex_home / "plugins" / "cache" / "tok-mkt" / "framework-data-ai"
+                          / w.mine)
+        for ref, said in (('ref = "v4.0.0"\n', (f"`codex plugin marketplace add {public} --ref "
+                                                 "v99.0.0`, the source written as they first "
+                                                 "wrote it",)),
+                          ("", ("`codex plugin marketplace upgrade tok-mkt`",))):
+            config.write_text(f'[marketplaces.tok-mkt]\nsource_type = "git"\n'
+                              f'source = {json.dumps(secret)}\n{ref}')
+            rc, out = w.run(tok, payload, {**env, "PLUGIN_DATA": str(tokened),
+                                           "CLAUDE_PLUGIN_DATA": str(tokened)}, _AS_CODEX)
+            kept = (tokened / "latest-release.json").read_text()
+            if "tok-finto" in out + kept or "the latest release is 99.0.0" not in out \
+                    or any(s not in out for s in said) or json.loads(kept).get("source") != public:
+                problems.append(f"Codex, a source with a token in its URL "
+                                f"({ref.strip() or 'no ref'}): {out[:600]!r}, kept {kept!r}")
+        for given, shown in ((secret, public), ("ssh://git@host.example/o/r.git",
+                                                "ssh://host.example/o/r.git"),
+                             ("git@host.example:o/r.git", "host.example:o/r.git"),
+                             ("acme/framework-data-ai", "acme/framework-data-ai"),
+                             (str(w.tmp / "fw"), str(w.tmp / "fw"))):
+            if w.hook.public_source(given) != shown:
+                problems.append(f"the start shows the source {given!r} as "
+                                f"{w.hook.public_source(given)!r}, expected {shown!r}")
         # A local marketplace: the release read for real on the remote of the checkout Codex
         # copied, kept in its data folder; the checkout moved, then `codex plugin add`, and the
         # copy named by its version said.
@@ -17626,7 +17686,10 @@ def _codex_adapter():
 # the CI runners have `node`. The driver loads the extension from where pi reads it, under the
 # root's `package.json`, plays the steps of a scene on the handlers it registered -- the context
 # each step gives: the session's folder, an interface or none, the person's answer, pi's
-# arguments -- and prints what each handler returned and the event as it left it.
+# arguments -- and prints what each handler returned and the event as it left it. Its windows
+# are pi's (1.5.2): `select` starts on its first choice, which an Enter takes, and `confirm` is
+# a `select` on "Yes" and "No", true on "Yes"; the person's answer is the choice picked, "enter",
+# "escape" or "throw".
 _PI_DRIVER = r'''
 import { pathToFileURL } from "node:url";
 import { readFileSync } from "node:fs";
@@ -17638,16 +17701,21 @@ const pi = { on(name, fn) { (handlers[name] ||= []).push(fn); } };
 const out = { events: Object.keys(handlers).sort(), steps: [] };
 const argv = process.argv;
 for (const step of scene.steps) {
-  const asked = [];
+  const asked = [], offered = [];
   process.argv = step.argv ?? argv.slice(0, 2);
+  const dialog = (title, options) => {
+    asked.push(title);
+    offered.push(options);
+    if (step.answer === "throw") throw new Error("no window");
+    if (step.answer === "enter") return options[0];
+    if (step.answer === "escape") return undefined;
+    return step.answer;
+  };
   const ctx = {
     cwd: step.cwd ?? scene.cwd, hasUI: step.hasUI ?? true,
     sessionManager: { getSessionId: () => scene.session },
-    ui: { confirm: async (title, message) => {
-      asked.push(message);
-      if (step.answer === "throw") throw new Error("no window");
-      return step.answer;
-    } },
+    ui: { select: async (title, options) => dialog(title, options),
+          confirm: async (title, message) => dialog(`${title}\n${message}`, ["Yes", "No"]) === "Yes" },
   };
   if (step.cwdThrows) Object.defineProperty(ctx, "cwd", { get() { throw new Error("cwd gone"); } });
   const event = step.event ?? {};
@@ -17658,7 +17726,7 @@ for (const step of scene.steps) {
       if (r !== undefined) result = r;
     }
   } catch (e) { error = String(e); }
-  out.steps.push({ result, event, asked, error });
+  out.steps.push({ result, event, asked, offered, error });
 }
 process.argv = argv;
 process.stdout.write(JSON.stringify(out));
@@ -17949,7 +18017,7 @@ def _pi_adapter():
     return problems
 
 
-@check("4.23.0: the person's yes in pi (D3 A) -- the commands of pi/confirm.json, the one list that pi's extension and this check read: git's push, fetch and pull, gh, consult.py and the commands of work.py the recommended sandbox leaves to the person (open, join, list, sync, release, delegate, revoke) and reserve and renumber, which push a tag, in the forms the skills write them and continued on the next line with a backslash, each example of the file read alike by Python and by the extension, and none of the reads; asked with ctx.ui.confirm and run only on a yes that is true -- a no, a throw or another answer blocks --, blocked without asking where pi runs with no interface (no hasUI, -p, json, rpc); a command not listed is neither asked nor blocked; a list that does not read asks for every command")
+@check("4.23.0: the person's yes in pi (D3 A) -- the commands of pi/confirm.json, the one list that pi's extension and this check read: git's push, fetch and pull, gh, consult.py and the commands of work.py the recommended sandbox leaves to the person (open, join, list, sync, release, delegate, revoke), reserve and renumber, which push a tag, and each run of digest.py that commits, pushes or sends -- all but --inventory, --check and --plan-json --, in the forms the skills write them and continued on the next line with a backslash, each example of the file read alike by Python and by the extension, and none of the reads; asked with ctx.ui.select on No and Yes, No first, since pi's window starts on its first choice and its confirm offers Yes first (G-13), and run only on Yes picked -- an Enter on the choice the window starts on, a no, Escape, a throw or another answer, confirm's true among them, blocks --, blocked without asking where pi runs with no interface (no hasUI, -p, json, rpc); a command not listed is neither asked nor blocked; a list that does not read asks for every command")
 def _pi_confirm():
     problems = []
     try:
@@ -17959,6 +18027,7 @@ def _pi_confirm():
     except (OSError, ValueError, KeyError, TypeError, re.error) as e:
         return [f"pi/confirm.json does not read: {e}"]
     f, plug = '"$F', '"${CLAUDE_PLUGIN_ROOT}/skills'
+    digest = f'{plug}/digest/scripts/digest.py"'
     asked = [
         "git push origin work/a", "git -C ../docs push --tags", "cd docs && git push",
         "git fetch origin", "git pull --ff-only", "gh pr merge 12 --squash", "gh api user",
@@ -17976,6 +18045,15 @@ def _pi_confirm():
         "git -C docs \\\n  push origin work/a", "git -C docs \\\npush",
         f'python3 {f}/work.py" --root docs \\\n  join --from 3 --who "n"',
         f'python3 {f}/work.py" --root docs \\\njoin --from 3 --who "n"',
+        # Each run of digest.py that commits, pushes or sends: all but its three reads.
+        f'python3 {digest} --root docs --product atlas', f'python3 {digest} --root docs '
+        '--product atlas --copy-to out', f'python3 {digest} --root docs --product atlas --migrate',
+        f'python3 {digest} --root docs --product atlas --baseline',
+        f'python3 {digest} --root docs --init-store git@host.example:o/s.git',
+        f'python3 {digest} --root docs --product atlas --wait-add \'{{"what": "x --check"}}\'',
+        f'python3 {digest} --root docs --product atlas --wait-resolve w1',
+        f'python3 {digest} --root docs --waits-send',
+        f'python3 {digest} --root docs --product atlas \\\n  --plan-send',
         *(e for _, _, examples in patterns for e in examples)]
     passed = [
         "git status", "git diff HEAD", "git log --oneline -5", "ls gh-pages", "echo high",
@@ -17983,7 +18061,11 @@ def _pi_confirm():
         f'python3 {f}/work.py" --root docs doctor --who "n"',
         f'python3 {f}/work.py" --root docs tracker join-review --who "n"',
         f'python3 {f}/todo.py" --root docs', f'python3 {f}/exchange.py" code --status',
-        f'python3 {plug}/audit/scripts/validate.py" --root docs']
+        f'python3 {plug}/audit/scripts/validate.py" --root docs',
+        f'python3 {digest} --root docs --product atlas --inventory --who "n"',
+        f'python3 {digest} --root docs --product atlas --check',
+        f'python3 {digest} --root docs --product atlas --plan-json',
+        f'python3 {digest} --root docs --product atlas \\\n  --plan-json']
     for command in asked:
         if not any(rx.search(command) for _, rx, _ in patterns):
             problems.append(f"pi/confirm.json does not list {command!r}")
@@ -18001,7 +18083,7 @@ def _pi_confirm():
     with tempfile.TemporaryDirectory() as tmp:
         p = _PiWorld(Path(os.path.realpath(tmp)), node)
         commands = asked + passed
-        out, err = p.run([bash(c, answer=True) for c in commands])
+        out, err = p.run([bash(c, answer="Yes") for c in commands])
         steps = (out or {}).get("steps") or []
         if len(steps) != len(commands):
             return problems + [f"the extension on the commands: {err[-300:]}"]
@@ -18009,22 +18091,27 @@ def _pi_confirm():
             want = command in asked
             got = step["event"]["input"]["command"]
             if bool(step["asked"]) != want or step["result"] or not got.endswith(command) \
-                    or (want and command not in step["asked"][0]):
+                    or (want and (command not in step["asked"][0]
+                                  or step["offered"] != [["No", "Yes"]])):
                 problems.append(f"pi's extension on {command!r} with the person's yes: asked "
-                                f"{step['asked']!r}, returned {step['result']!r}; Python's "
-                                f"reading of the file {'asks' if want else 'does not ask'}")
+                                f"{step['asked']!r} on {step['offered']!r}, expected No and Yes, "
+                                f"returned {step['result']!r}; Python's reading of the file "
+                                f"{'asks' if want else 'does not ask'}")
         push = "git push origin work/a"
         # (what, the step, whether the person is asked)
-        cases = [("a no", {"answer": False}, True), ("a throw", {"answer": "throw"}, True),
-                 ("an answer that is not true", {"answer": "yes"}, True),
-                 ("no interface", {"hasUI": False, "answer": True}, False),
-                 ("-p", {"argv": ["node", "pi", "-p", "go"], "answer": True}, False),
-                 ("--mode json", {"argv": ["node", "pi", "--mode", "json"], "answer": True},
+        cases = [("an Enter on the choice the window starts on", {"answer": "enter"}, True),
+                 ("a no", {"answer": "No"}, True), ("Escape", {"answer": "escape"}, True),
+                 ("a throw", {"answer": "throw"}, True),
+                 ("an answer that is not the choice Yes", {"answer": "yes"}, True),
+                 ("true, confirm's yes", {"answer": True}, True),
+                 ("no interface", {"hasUI": False, "answer": "Yes"}, False),
+                 ("-p", {"argv": ["node", "pi", "-p", "go"], "answer": "Yes"}, False),
+                 ("--mode json", {"argv": ["node", "pi", "--mode", "json"], "answer": "Yes"},
                   False),
-                 ("--mode rpc", {"argv": ["node", "pi", "--mode", "rpc"], "answer": True},
+                 ("--mode rpc", {"argv": ["node", "pi", "--mode", "rpc"], "answer": "Yes"},
                   False),
-                 ("--print", {"argv": ["node", "pi", "--print", "go"], "answer": True}, False),
-                 ("--mode=rpc", {"argv": ["node", "pi", "--mode=rpc"], "answer": True}, False)]
+                 ("--print", {"argv": ["node", "pi", "--print", "go"], "answer": "Yes"}, False),
+                 ("--mode=rpc", {"argv": ["node", "pi", "--mode=rpc"], "answer": "Yes"}, False)]
         out, err = p.run([bash(push, **step) for _, step, _ in cases])
         steps = (out or {}).get("steps") or [{}] * len(cases)
         for (what, step, asks), got in zip(cases, steps):
@@ -18039,7 +18126,7 @@ def _pi_confirm():
         shutil.copy(ROOT / "package.json", copy / "package.json")
         shutil.copy(ROOT / "pi" / "framework.js", copy / "pi" / "framework.js")
         (copy / "pi" / "confirm.json").write_text("{not json")
-        out, err = p.run([bash("git status", answer=True), bash("ls", hasUI=False)],
+        out, err = p.run([bash("git status", answer="Yes"), bash("ls", hasUI=False)],
                          extension=copy / "pi" / "framework.js")
         steps = (out or {}).get("steps") or [{}, {}]
         if not steps[0].get("asked") or steps[0].get("result") \
@@ -18582,6 +18669,103 @@ def _work_check():
         rc, out = _work(tree, "check")
         if "decisions/INDEX.md: not written" not in out:
             problems.append(f"check did not name the view kept by hand: {out[-300:]}")
+    return problems
+
+
+@check("4.23.0: work.py check reads the main line where git's folder is read only, as in Codex's sandbox (workspace-write, G-13): where no worktree can be added, in a repository of its own in the temporary folder, with the findings a worktree gives, from a thread's worktree and from the main checkout; where neither can be made, it says why and how to read it outside the sandbox, never every finding counted as new and nothing more")
+def _work_check_read_only_git():
+    # In Codex's sandbox `.git` is read only, and `git worktree add` could not make its entry
+    # under `.git/worktrees`: the main line was not read, and every warning it has too was
+    # detailed as the branch's (G-13).
+    problems = []
+    living = lambda: _fm(schema="framework/operational-stack/v1",
+                         artifact_type="operational-stack", lifecycle="living", status="active",
+                         owners="[o]", created="2026-06-01") + "# Stack\n\nx\n"
+    x = _load(WORK, "work_for_read_only_git")
+    key = lambda f: (f.get("level"), f.get("code"), f.get("path"), f.get("message"))
+    with tempfile.TemporaryDirectory() as tmp:
+        _, a, _ = _work_origin(Path(tmp))
+        # A warning of the main line's own, and one the branch brings.
+        (a / "STACK.md").write_text(living(), encoding="utf-8")
+        _commit_all(a, "a stack")
+        _g(a, "push", "-q", "origin", "main")
+        rc, out = _work(a, "open", "--who", "Owner", "--branch", "od-001", "OD-001")
+        tree = a.parent / "docs--od-001"
+        if rc or not tree.is_dir():
+            return [f"the branch to check could not be opened (exit {rc}): {out[-200:]}"]
+        (tree / "platform" / "STACK.md").write_text(living(), encoding="utf-8")
+        _commit_all(tree, "another stack")
+        args = argparse.Namespace(root=tree, remote="origin", main="main", retries=1, pause=0,
+                                  json=False)
+        p = x.Project(args)
+        by_worktree, why = x._findings_at(p, "origin/main")
+        if by_worktree is None or why:
+            return problems + [f"the main line not read by a worktree: {why}"]
+        real = x.git
+
+        def no_worktree(root, *argv, **kw):
+            if argv[:2] == ("worktree", "add"):
+                return subprocess.CompletedProcess(["git", *argv], 128, "", "fatal: could not "
+                                                   "create leading directories of "
+                                                   "'.git/worktrees/tree': Read-only file system")
+            return real(root, *argv, **kw)
+
+        # The repository of its own, as where git's folder is read only: the same findings.
+        x.git = no_worktree
+        try:
+            apart, why = x._findings_at(p, "origin/main")
+            x._checkout_apart = lambda *_: "simulated: nothing can be written here"
+            gone, said = x._findings_at(p, "origin/main")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                x.cmd_check(p, args)
+            shown = io.StringIO()
+            with contextlib.redirect_stdout(shown):
+                x.cmd_check(p, argparse.Namespace(**{**vars(args), "json": True}))
+        finally:
+            x.git = real
+        if apart is None or sorted(map(key, apart)) != sorted(map(key, by_worktree)):
+            problems.append(f"the main line read in a repository of its own does not give the "
+                            f"worktree's findings: {why} "
+                            f"{sorted(map(key, apart or []))[:3]} {sorted(map(key, by_worktree))[:3]}")
+        # Neither can be made: said why, and where it is read.
+        said_out = out.getvalue()
+        try:
+            data = json.loads(shown.getvalue())
+        except ValueError:
+            data = {}
+        if gone is not None or "simulated" not in said \
+                or "origin/main could not be read (" not in said_out \
+                or "simulated: nothing can be written here" not in said_out \
+                or f"`work.py --root {tree.resolve()} check` in a terminal" not in said_out \
+                or "outside the sandbox" not in said_out \
+                or data.get("compared") is not False \
+                or "simulated" not in str(data.get("not_compared")):
+            problems.append(f"where the main line cannot be read check does not say why, or how "
+                            f"to read it outside a sandbox: {said!r} {said_out[-500:]!r} "
+                            f"{data.get('not_compared')!r}")
+        # The real thing: every folder of git's read only, as the sandbox mounts it. Root writes
+        # through any permission, and the case is the one above.
+        if getattr(os, "geteuid", lambda: 0)() == 0:
+            return problems
+        common = Path(_g(a, "rev-parse", "--path-format=absolute",
+                         "--git-common-dir").stdout.strip())
+        folders = [common, *(d for d in common.rglob("*") if d.is_dir())]
+        modes = {d: d.stat().st_mode for d in folders}
+        for d in folders:
+            d.chmod(0o555)
+        try:
+            ran = {name: _work(where, "check") for name, where in (("thread", tree), ("main", a))}
+        finally:
+            for d in reversed(folders):
+                d.chmod(modes[d])
+        for name, (rc, out) in ran.items():
+            branch_only = "platform/STACK.md" in out if name == "thread" else True
+            if rc or "could not be read" in out or re.search(r"LC001 STACK\.md", out) \
+                    or not branch_only:
+                problems.append(f"check from the {name} checkout with git's folder read only "
+                                f"does not tell the main line's warnings apart (exit {rc}): "
+                                f"{out[-500:]}")
     return problems
 
 
@@ -35337,6 +35521,574 @@ def _doctor_from_the_code_session():
                     or [x for x in not_says if x in out]:
                 problems.append(f"no work.yaml, pinned {pin}, sessions {sessions.strip()}: exit "
                                 f"{rc} ({want} expected), {out[-900:]!r}")
+    return problems
+
+
+# ── 4.23.0 · `doctor` and `status` by harness (step 9) ────────────────────────────────────────
+# `work.py doctor` says the harness it runs in, how it was told and what its profile lacks, and
+# reads that harness's files: Codex's `config.toml` and `rules/*.rules`, never `codex plugin
+# list`; pi's `settings.json`; in both, the record of this session's start and, in Codex, the
+# guard's mark. `work.py status` takes the session from the profile. Every folder a harness reads
+# is the check's: `HOME`, `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `XDG_STATE_HOME`,
+# `CLAUDE_CONFIG_DIR`, never the person's.
+_DOCTOR_THREAD = "019b0000-0000-7000-8000-0000000000d9"
+_DOCTOR_PI = "01a20000-0000-7000-8000-0000000000e9"
+
+
+class _DoctorWorld:
+    """A documentation pinned at the registry's version beside its exchange; the person's home,
+    state folder, Codex's and pi's folders; fakes of `codex` -- which records each call, and fails
+    on `plugin list` --, `claude`, `gh`, `bwrap` and `socat` on the PATH."""
+
+    def __init__(self, tmp: Path):
+        self.tmp = tmp
+        self.docs = _Repo(tmp / "projects" / "docs")
+        self.docs.write("framework.yaml", f"framework_version: {REGISTRY['version']}\n")
+        self.docs.write(".framework/sessions.yaml", "exchange: ../_scambio\n")
+        self.docs.commit("base", "2026-06-01T09:00:00+02:00")
+        (tmp / "projects" / "_scambio").mkdir()
+        self.home, self.state = tmp / "home", tmp / "state"
+        self.codex, self.pi = tmp / "codex-home", tmp / "pi-home" / "agent"
+        for folder in (self.home, self.state, self.codex, self.pi):
+            folder.mkdir(parents=True)
+        self.bin = tmp / "bin"
+        _fake_gh(self.bin)
+        (self.bin / "codex").write_text(f"#!{sys.executable}\n" + _FAKE_CODEX)
+        (self.bin / "claude").write_text(
+            f"#!/bin/sh\nprintf 'framework-data-ai {REGISTRY['version']}\\n  Hooks (2)\\n'\n")
+        for name in ("bwrap", "socat"):
+            (self.bin / name).write_text("#!/bin/sh\nexit 0\n")
+        for name in ("codex", "claude", "bwrap", "socat"):
+            (self.bin / name).chmod(0o755)
+        (tmp / "gh").mkdir()
+        (tmp / "gh" / "hosts.yml").write_text("github.com:\n    user: owner\n")
+        self.calls = tmp / "codex-calls.json"
+        # A file of credentials in each harness's folder, which `doctor` never opens: a pipe,
+        # on which a read would wait for ever.
+        for folder in (self.codex, self.pi):
+            os.mkfifo(folder / "auth.json")
+
+    def env(self, signs: dict) -> dict:
+        e = _without_harness(os.environ)
+        e.update(PATH=os.pathsep.join([str(self.bin), os.environ.get("PATH", "")]),
+                 HOME=str(self.home), XDG_STATE_HOME=str(self.state),
+                 CLAUDE_CONFIG_DIR=str(self.home / ".claude"), GH_CONFIG_DIR=str(self.tmp / "gh"),
+                 GH_TOKEN="", GITHUB_TOKEN="", GH_ENTERPRISE_TOKEN="",
+                 FINTO_REGISTRO=str(self.calls), **_WORK_ENV)
+        e.update(signs)
+        return {k: x for k, x in e.items() if x is not None}
+
+    def run(self, signs: dict, *args: str, prelude: str = "", cwd: Path | None = None,
+            root: Path | None = None) -> tuple[int, str]:
+        argv = [str(WORK), "--root", str(root or self.docs.path), *(args or ("doctor",))]
+        command = [sys.executable, "-c", f"import runpy, sys\n{prelude}\nsys.argv = {argv!r}\n"
+                   f"runpy.run_path({str(WORK)!r}, run_name='__main__')"] if prelude \
+            else [sys.executable, *argv]
+        r = subprocess.run(command, capture_output=True, text=True, env=self.env(signs),
+                           cwd=cwd or self.tmp, timeout=120, stdin=subprocess.DEVNULL)
+        return r.returncode, r.stdout + r.stderr
+
+    def record(self, harness: str, session: str, **fields) -> Path:
+        """The record of a session's start, as `hooks/session_start.py` writes it."""
+        path = self.state / "framework-data-ai" / "avvii" / f"{harness}-{session}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({
+            "harness": harness, "session": session, "version": REGISTRY["version"],
+            "at": "2026-12-21T09:00:00+00:00", "source": "startup", "plugin_root": str(ROOT),
+            "started_in": str(self.docs.path), "project": str(self.docs.path), **fields}))
+        return path
+
+    def codex_calls(self) -> list:
+        return json.loads(self.calls.read_text()) if self.calls.exists() else []
+
+
+_DOCTOR_CODEX_CONFIG = """\
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+{reviewer}
+[shell_environment_policy]
+set = {{ {set} }}
+
+[features]
+omit_skill_descriptions = false
+
+[plugins."framework-data-ai@mkt"]
+enabled = true
+
+[hooks.state."framework-data-ai@mkt:hooks/codex.json:pre_tool_use:0:0"]
+trusted_hash = "sha256:00"
+"""
+
+
+@check("4.23.0: work.py doctor in Codex says the harness, how it was told and what its profile lacks, and reads Codex's config.toml with tomllib -- CODEX_HOME's, ~/.codex's without it --, never running `codex plugin list`: the plugin enabled, [hooks.state] said to prove nothing, features.omit_skill_descriptions, approval_policy, sandbox_mode, approvals_reviewer -- anything but the person a todo --, shell_environment_policy.set with the declaration and the CLAUDE_PLUGIN_ROOT of the copy whose hooks ran; the plugin not in the file where its hooks ran a note, enabled where the file does not say; a rule allow, or with no decision, of rules/*.rules that takes a command of the framework, read by its text; whether the hooks ran at the start, from its record, and run now, from the guard's mark, in their four combinations, a start outside a project or in another said apart from a worktree of this documentation and from a documentation in a folder of its repository; the fallback of the review less apart, and the witness that does not hold it under codex exec; with no tomllib, a config.toml that does not read, of wrong types or not there, it says so and goes on; no file of credentials opened, no line of Claude Code's sandbox")
+def _doctor_in_codex():
+    problems = []
+    h = _load(ROOT / "hooks" / "harness.py", "harness_for_doctor")
+    # A Python before 3.11 has no tomllib: there every run is the one with no tomllib, each
+    # line of the configuration left out, and only the cases that do not read it run.
+    has_toml = importlib.util.find_spec("tomllib") is not None
+    no_toml = "sys.modules['tomllib'] = None"
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _DoctorWorld(Path(os.path.realpath(tmp)))
+        config, rules = w.codex / "config.toml", w.codex / "rules" / "default.rules"
+        rules.parent.mkdir()
+        good_set = f'FRAMEWORK_DATA_AI_HARNESS = "codex", CLAUDE_PLUGIN_ROOT = {json.dumps(str(ROOT))}'
+
+        def configure(text: str | None = None, reviewer: str = "", given: str = good_set) -> None:
+            config.write_text(text if text is not None else
+                              _DOCTOR_CODEX_CONFIG.format(reviewer=reviewer, set=given))
+
+        def marked(ago: float = 0) -> None:
+            h.leave_mark(_DOCTOR_THREAD, {"XDG_STATE_HOME": str(w.state)}, now=time.time() - ago)
+
+        def unmarked() -> None:
+            (w.state / "framework-data-ai" / "guardia" / f"codex-{_DOCTOR_THREAD}").unlink(
+                missing_ok=True)
+
+        record = w.state / "framework-data-ai" / "avvii" / f"codex-{_DOCTOR_THREAD}.json"
+        codex = {"CODEX_THREAD_ID": _DOCTOR_THREAD, "FRAMEWORK_DATA_AI_HARNESS": "codex",
+                 "CODEX_HOME": str(w.codex)}
+        # A thread's worktree: a session started there is a session of this documentation.
+        tree = w.tmp / "projects" / "docs--work-t"
+        w.docs.git("worktree", "add", "-q", "-b", "work/t", str(tree))
+
+        def reset() -> None:
+            configure()
+            rules.write_text('prefix_rule(pattern=["python3", "x/skills/audit/scripts/work.py"], '
+                             'decision="prompt")\nprefix_rule(pattern=["touch"], '
+                             'decision="allow")\nprefix_rule(pattern=["git", "status"])\n')
+            w.record("codex", _DOCTOR_THREAD)
+            marked()
+
+        reset()
+        rc, out = w.run(codex, prelude="" if has_toml else no_toml)
+        reads_config = [
+            f"ok    the plugin is enabled in {config}: framework-data-ai@mkt",
+            "records the trust of 1 hook(s) of the framework (`[hooks.state]`): it proves nothing",
+            "ok    `[features] omit_skill_descriptions = false` is set",
+            'ok    `approval_policy = "on-request"`', 'ok    `sandbox_mode = "workspace-write"`',
+            "ok    the approvals of the way out of the sandbox are the person's (no "
+            "`approvals_reviewer`)",
+            f"ok    `shell_environment_policy.set` gives the commands `CLAUDE_PLUGIN_ROOT` = "
+            f"{ROOT}, the copy whose hooks ran at this session's start",
+            "ok    `shell_environment_policy.set` declares the harness"]
+        everything = [
+            "note  the harness: codex, told by CODEX_THREAD_ID, Codex's sign; "
+            "FRAMEWORK_DATA_AI_HARNESS=codex; its profile lacks messaggi",
+            f"note  Codex's configuration is read from {config}: a key a project's "
+            "`.codex/config.toml`, a profile of Codex's or `-c` on its command line sets is not "
+            "read here",
+            "ok    the framework's hooks ran at this session's start",
+            "ok    the framework's guard ran in this session in the last 5 minutes",
+            f"ok    the plugin whose hooks ran at this session's start is {REGISTRY['version']}",
+            "ok    no rule `allow` in Codex's rules takes a command of the framework",
+            "less apart than in Claude Code", "the witness does not hold the review",
+            "ok    `claude`, the command line of Claude Code, is on the PATH",
+            *(reads_config if has_toml else ["todo  this Python", "has no `tomllib`"])]
+        missing = [x for x in everything if x not in out]
+        claude_code = [x for x in ("the Bash sandbox is", "claude plugin details",
+                                   "the plugin installed is", "excludedCommands",
+                                   "started outside", "started in another") if x in out]
+        if rc != (0 if has_toml else 1) or missing or claude_code or "Traceback" in out:
+            problems.append(f"Codex with everything: exit {rc}, missing {missing}, Claude Code's "
+                            f"or a start elsewhere {claude_code}: {out[-1500:]!r}")
+        # One fault at a time: what it changes, the exit, and what it says.
+        other_copy = w.tmp / "copia-4"
+        (other_copy / ".claude-plugin").mkdir(parents=True)
+        (other_copy / ".claude-plugin" / "plugin.json").write_text(
+            json.dumps({"name": "framework-data-ai", "version": REGISTRY["version"]}))
+        allow = lambda pattern, decision='decision="allow"': rules.write_text(  # noqa: E731
+            f"prefix_rule(pattern={pattern}, {decision})\n")
+        cases = [
+            ("the automatic reviewer", lambda: configure(reviewer='approvals_reviewer = '
+                                                                 '"auto_review"'), 1,
+             ['todo  `approvals_reviewer = "auto_review"`', "never the person's",
+              'Set `approvals_reviewer = "user"`']),
+            ("a reviewer that is no string", lambda: configure(reviewer="approvals_reviewer = 1"),
+             1, ["todo  `approvals_reviewer = a int`"]),
+            ("the person as the reviewer", lambda: configure(reviewer='approvals_reviewer = '
+                                                                     '"user"'), 0,
+             ["ok    the approvals of the way out of the sandbox are the person's "
+              '(`approvals_reviewer = "user"`)']),
+            ("no omit_skill_descriptions", lambda: configure(
+                _DOCTOR_CODEX_CONFIG.format(reviewer="", set=good_set).replace(
+                    "omit_skill_descriptions = false", "")), 0,
+             ["note  `[features] omit_skill_descriptions = false` is not set: recommended from "
+              "Codex 0.176"]),
+            ("the approvals never asked", lambda: configure(
+                _DOCTOR_CODEX_CONFIG.format(reviewer="", set=good_set).replace(
+                    '"on-request"', '"never"')), 0,
+             ['note  `approval_policy = "never"`', 'with `approval_policy = "never"`, where no '
+              "way out is approved, as here --"]),
+            ("no sandbox", lambda: configure(_DOCTOR_CODEX_CONFIG.format(
+                reviewer="", set=good_set).replace('"workspace-write"', '"danger-full-access"')),
+             0, ['note  `sandbox_mode = "danger-full-access"`', "the person's whole access"]),
+            ("no CLAUDE_PLUGIN_ROOT in set", lambda: configure(
+                given='FRAMEWORK_DATA_AI_HARNESS = "codex"'), 1,
+             ["todo  `shell_environment_policy.set` gives the commands no `CLAUDE_PLUGIN_ROOT`: "
+              f"set it to {ROOT}"]),
+            ("set naming the copy of the version before", lambda: w.record(
+                "codex", _DOCTOR_THREAD, plugin_root=str(other_copy)), 1,
+             [f"todo  `shell_environment_policy.set` gives the commands `CLAUDE_PLUGIN_ROOT` = "
+              f"{ROOT}, and the copy whose hooks ran at this session's start is {other_copy}",
+              f"note  this command runs from {ROOT}, and the hooks of this session from "
+              f"{other_copy}"]),
+            ("set without the declaration", lambda: configure(
+                given=f"CLAUDE_PLUGIN_ROOT = {json.dumps(str(ROOT))}"), 0,
+             ["note  `shell_environment_policy.set` does not declare the harness"]),
+            ("the plugin disabled", lambda: configure(_DOCTOR_CODEX_CONFIG.format(
+                reviewer="", set=good_set).replace("enabled = true", "enabled = false")), 1,
+             [f"todo  the plugin is in {config}, not enabled: framework-data-ai@mkt",
+              "`codex plugin add framework-data-ai@<marketplace>`"]),
+            ("the plugin not there, its hooks run", lambda: configure(_DOCTOR_CODEX_CONFIG.format(
+                reviewer="", set=good_set).replace('[plugins."framework-data-ai@mkt"]',
+                                                    '[plugins."another@mkt"]')), 0,
+             [f"note  the plugin is not in {config}, and its hooks ran in this session: enabled "
+              "where this does not read"]),
+            ("the plugin not there, nor its hooks", lambda: (configure(
+                _DOCTOR_CODEX_CONFIG.format(reviewer="", set=good_set).replace(
+                    '[plugins."framework-data-ai@mkt"]', '[plugins."another@mkt"]')),
+                record.unlink(), unmarked()), 1,
+             [f"todo  the plugin is not in {config}: `codex plugin add "
+              "framework-data-ai@<marketplace>`"]),
+            ("a rule allow on a script of the framework",
+             lambda: allow(f'["python3", "{ROOT}/skills/audit/scripts/work.py"]'), 1,
+             ["todo  a rule `allow` in Codex's rules takes a command of the framework",
+              f"{rules}:1, `python3 {ROOT}/skills/audit/scripts/work.py`", "never by `allow`"]),
+            ("a rule allow on every Python command", lambda: allow('["python3"]'), 1,
+             [f"todo  a rule `allow` in Codex's rules takes a command of the framework, and "
+              f"runs it outside the sandbox without asking the person: {rules}:1, `python3`"]),
+            ("a rule allow on alternatives, past an option of Python",
+             lambda: allow('["python3", "-I", ["other.py", "/x/exchange.py"]]'), 1,
+             [f"{rules}:1, `python3 -I other.py|/x/exchange.py`"]),
+            ("a rule with no decision", lambda: allow('["python3", "/x/critic.py"]', "")
+             , 1, ["with no `decision`, read as `allow`"]),
+            ("a rule allow on the script by its own path",
+             lambda: allow('["/x/skills/audit/scripts/exchange.py", "code"]'), 1,
+             [f"{rules}:1, `/x/skills/audit/scripts/exchange.py code`"]),
+            ("a rule allow on another program or script",
+             lambda: rules.write_text('prefix_rule(pattern=["python3", "/x/other.py"], '
+                                      'decision="allow")\nprefix_rule(pattern=["python3", "-c"],'
+                                      ' decision="allow")\nprefix_rule(["touch"], '
+                                      'decision="allow")\nprefix_rule(pattern=["python3"], '
+                                      'decision="forbidden")\n'), 0,
+             ["ok    no rule `allow` in Codex's rules takes a command of the framework"]),
+            ("rules that do not read", lambda: rules.write_text("prefix_rule(pattern=[\n"), 0,
+             [f"note  Codex's rules not read here, to be read by hand for a rule `allow`: "
+              f"{rules} (SyntaxError)"]),
+            # The record and the mark, in their four combinations.
+            ("a record and no mark", unmarked, 1,
+             ["ok    the framework's hooks ran at this session's start",
+              "todo  the framework's guard has left no mark in this session in the last 5 "
+              "minutes", "they ran at its start, so the plugin was updated since"]),
+            ("a mark and no record", lambda: record.unlink(), 0,
+             [f"note  no record of this session's start ({record})", "and run now, as the "
+              "guard's mark says", "ok    the framework's guard ran"]),
+            ("no record and no mark", lambda: (record.unlink(), unmarked()), 1,
+             [f"todo  no record of this session's start ({record})",
+              "ask the person for `/hooks`", "todo  the framework's guard has left no mark"]),
+            ("a mark six minutes old", lambda: marked(360), 1,
+             ["todo  the framework's guard has left no mark in this session in the last 5 "
+              "minutes (the last, 36"]),
+            ("a start outside a project of the framework", lambda: w.record(
+                "codex", _DOCTOR_THREAD, project=None, started_in=str(w.home)), 0,
+             ["ok    the framework's hooks ran at this session's start",
+              f"note  this session started outside a project of the framework, in {w.home}"]),
+            ("a start in another project", lambda: w.record(
+                "codex", _DOCTOR_THREAD, project=str(w.tmp / "elsewhere")), 0,
+             [f"note  this session started in another project of the framework, "
+              f"{w.tmp / 'elsewhere'}"]),
+            ("an older plugin", lambda: w.record("codex", _DOCTOR_THREAD, version="0.0.1"), 1,
+             ["todo  the plugin whose hooks ran at this session's start is 0.0.1", "older"]),
+            ("Codex declared, with no CODEX_THREAD_ID", None, 1,
+             ["todo  no CODEX_THREAD_ID in this command's environment"]),
+            ("no config.toml", lambda: config.unlink(), 1,
+             [f"note  no {config}: Codex's defaults", f"note  the plugin is not in {config}",
+              "todo  `shell_environment_policy.set` gives the commands no `CLAUDE_PLUGIN_ROOT`"]),
+            ("a config.toml that does not read", lambda: configure("approval_policy = \n"), 1,
+             [f"todo  Codex's configuration, {config}: it does not read as TOML",
+              "ok    the framework's hooks ran at this session's start"]),
+            ("a config.toml of the wrong types", lambda: configure(
+                'plugins = 3\nfeatures = []\nshell_environment_policy = "x"\nhooks = 1\n'), 1,
+             [f"the plugin is not in {config}", "records the trust of 0 hook(s)",
+              "todo  `shell_environment_policy.set` gives the commands no `CLAUDE_PLUGIN_ROOT`"]),
+            ("a Python with no tomllib", None, 1,
+             ["has no `tomllib` to read it, which Python 3.11 brings: Codex's configuration",
+              "In Codex, Python 3.11 or later", "ok    the framework's hooks ran at this "
+              "session's start", "ok    no rule `allow` in Codex's rules"]),
+            ("CODEX_HOME not set: ~/.codex", lambda: (
+                (w.home / ".codex").mkdir(exist_ok=True),
+                (w.home / ".codex" / "config.toml").write_text(
+                    'approvals_reviewer = "auto_review"\n')), 1,
+             [f"in {w.home / '.codex' / 'config.toml'} hands the approval"]),
+            ("Codex's sign beside a declaration it does not know", None, 0,
+             ["note  the harness: sconosciuto", "with Codex's sign: the files read below are "
+              "Codex's", f"ok    the plugin is enabled in {config}"]),
+            ("Codex started from a shell of Claude Code", None, 0,
+             ["note  the harness: codex, told by CLAUDECODE=1", f"ok    the plugin is enabled "
+              f"in {config}"]),
+            ("a session started in a worktree of this documentation", lambda: w.record(
+                "codex", _DOCTOR_THREAD, project=str(tree), started_in=str(tree)), 0,
+             ["ok    the framework's hooks ran at this session's start"]),
+        ]
+        # Those that read the configuration, which a Python with no tomllib does not.
+        reading = {"the automatic reviewer", "a reviewer that is no string",
+                   "the person as the reviewer", "no omit_skill_descriptions",
+                   "the approvals never asked", "no sandbox", "no CLAUDE_PLUGIN_ROOT in set",
+                   "set naming the copy of the version before", "set without the declaration",
+                   "the plugin disabled", "the plugin not there, its hooks run",
+                   "the plugin not there, nor its hooks", "no config.toml",
+                   "a config.toml that does not read", "a config.toml of the wrong types",
+                   "CODEX_HOME not set: ~/.codex", "Codex's sign beside a declaration it does "
+                   "not know", "Codex started from a shell of Claude Code"}
+        for name, change, want, says in cases:
+            if not has_toml and name in reading:
+                continue
+            want = want if has_toml else 1
+            reset()
+            if change:
+                change()
+            signs, prelude = dict(codex), "" if has_toml else no_toml
+            if name.startswith("Codex declared"):
+                signs["CODEX_THREAD_ID"] = None
+            elif name.startswith("a Python with no tomllib"):
+                prelude = no_toml
+            elif name.startswith("CODEX_HOME not set"):
+                signs["CODEX_HOME"] = None
+            elif name.startswith("Codex's sign beside"):
+                signs["FRAMEWORK_DATA_AI_HARNESS"] = "made-up"
+            elif name.startswith("Codex started from a shell of Claude Code"):
+                signs["CLAUDECODE"] = "1"
+            rc, out = w.run(signs, prelude=prelude)
+            missing = [x for x in says if x not in out]
+            elsewhere = name.startswith("a session started in a worktree") \
+                and "started in another" in out
+            if rc != want or missing or elsewhere or "Traceback" in out \
+                    or "the Bash sandbox is" in out:
+                problems.append(f"Codex, {name}: exit {rc} ({want} expected), missing {missing}"
+                                f"{', a worktree said another project' if elsewhere else ''}: "
+                                f"{out[-1200:]!r}")
+        # A documentation in a folder of its repository: the project of a session started in it
+        # is that folder, not the repository's top, in this checkout and in each worktree.
+        mono = _Repo(w.tmp / "projects" / "mono")
+        mono.write("docs/framework.yaml", f"framework_version: {REGISTRY['version']}\n")
+        mono.write("app/main.py", "x = 1\n")
+        mono.commit("base", "2026-06-01T09:00:00+02:00")
+        mono_tree = w.tmp / "projects" / "mono--work-m"
+        mono.git("worktree", "add", "-q", "-b", "work/m", str(mono_tree))
+        for started in (mono.path / "docs", mono_tree / "docs"):
+            reset()
+            w.record("codex", _DOCTOR_THREAD, project=str(started), started_in=str(started))
+            rc, out = w.run(codex, root=mono.path / "docs", prelude="" if has_toml else no_toml)
+            if "ok    the framework's hooks ran at this session's start" not in out \
+                    or "started in another" in out or "Traceback" in out:
+                problems.append(f"Codex, a documentation in a folder of its repository, a session "
+                                f"started in {started}: {out[-900:]!r}")
+        if w.codex_calls():
+            problems.append(f"doctor ran codex: {w.codex_calls()}")
+    return problems
+
+
+@check("4.23.0: work.py doctor in pi says the harness and its profile, the package of the framework among the packages of pi's settings.json -- PI_CODING_AGENT_DIR's, ~/.pi/agent's without it --, a folder read in place resolved against pi's folder and never against the command's, or a git source, with the record of this session's start; claude, bubblewrap and socat are no todo, the launch is said not to run from pi, nor is pi's lack of a sandbox; no file of credentials opened, no line of Claude Code's sandbox nor of Codex")
+def _doctor_in_pi():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _DoctorWorld(Path(os.path.realpath(tmp)))
+        settings = w.pi / "settings.json"
+        # The checkout pi reads in place, a link to this one beside pi's folder: its relative path
+        # is short, and read against another folder names nothing -- one that climbs past the
+        # root of the file system would name the same folder from anywhere.
+        checkout = w.tmp / "checkout"
+        checkout.symlink_to(ROOT)
+        relative = os.path.relpath(checkout, w.pi)
+        pi = {"PI_CODING_AGENT": "true", "PI_SESSION_ID": _DOCTOR_PI,
+              "PI_CODING_AGENT_DIR": str(w.pi)}
+        record = w.state / "framework-data-ai" / "avvii" / f"pi-{_DOCTOR_PI}.json"
+        no_claude = os.pathsep.join([str(w.tmp / "gh-only"), str(_only_git(w.tmp / "git-only"))])
+        _fake_gh(w.tmp / "gh-only")
+
+        def reset() -> None:
+            settings.write_text(json.dumps({"packages": ["npm:another", relative]}))
+            w.record("pi", _DOCTOR_PI)
+
+        reset()
+        rc, out = w.run({**pi, "PATH": no_claude})
+        everything = [
+            "note  the harness: pi, told by PI_CODING_AGENT, pi's sign; its profile lacks "
+            "lancio_codice, gabbia, messaggi",
+            "ok    the framework's extension ran at this session's start",
+            f"ok    pi's packages hold the framework, `{relative}`, read in place from {ROOT}",
+            f"ok    the plugin whose extension ran at this session's start is "
+            f"{REGISTRY['version']}",
+            "note  pi has no sandbox around what it runs",
+            "note  no code session is launched from pi", "`claude`, the command line of Claude "
+            "Code, not on the PATH for them"]
+        missing = [x for x in everything if x not in out]
+        others = [x for x in ("todo  `claude`", "bubblewrap", "the Bash sandbox is",
+                              "config.toml", "the guard's mark", "claude plugin details")
+                  if x in out]
+        if rc or missing or others or "Traceback" in out:
+            problems.append(f"pi with everything: exit {rc}, missing {missing}, other harnesses' "
+                            f"{others}: {out[-1500:]!r}")
+        cases = [
+            ("the package as an object", lambda: settings.write_text(
+                json.dumps({"packages": [{"source": relative}]})), 0,
+             [f"ok    pi's packages hold the framework, `{relative}`, read in place"]),
+            ("the package from git", lambda: settings.write_text(json.dumps(
+                {"packages": ["git:github.com/acme/framework-data-ai@v9.9.9"]})), 0,
+             ["ok    pi's packages hold the framework, "
+              "`git:github.com/acme/framework-data-ai@v9.9.9`, from git"]),
+            ("no settings.json", lambda: settings.unlink(), 1,
+             [f"todo  there is no {settings}: `pi install git:github.com/<owner>/"
+              "framework-data-ai@v<N>`"]),
+            ("another package alone", lambda: settings.write_text(
+                json.dumps({"packages": ["../elsewhere"]})), 1,
+             [f"todo  {settings} lists no package of the framework among 1"]),
+            ("a settings.json that does not read", lambda: settings.write_text("{"), 1,
+             [f"todo  {settings} does not read"]),
+            ("no record", lambda: record.unlink(), 1,
+             [f"todo  no record of this session's start ({record}): the framework's extension "
+              "did not run when it started"]),
+            ("no PI_SESSION_ID", None, 1, ["todo  no PI_SESSION_ID in this command's "
+                                           "environment"]),
+            ("pi's folder not given: ~/.pi/agent", lambda: (
+                (w.home / ".pi" / "agent").mkdir(parents=True, exist_ok=True),
+                (w.home / ".pi" / "agent" / "settings.json").write_text(json.dumps(
+                    {"packages": [os.path.relpath(checkout, w.home / ".pi" / "agent")]}))), 0,
+             [f"read in place from {ROOT}"]),
+            ("pi by AI_AGENT alone", None, 0, ["note  the harness: pi, told by AI_AGENT=pi"]),
+            ("pi started from a shell of Claude Code", None, 0,
+             ["note  the harness: pi, told by CLAUDECODE=1", "ok    pi's packages hold the "
+              "framework"]),
+        ]
+        for name, change, want, says in cases:
+            reset()
+            if change:
+                change()
+            signs = {**pi, "PATH": no_claude}
+            if name == "no PI_SESSION_ID":
+                signs["PI_SESSION_ID"] = None
+            elif name.startswith("pi's folder not given"):
+                signs["PI_CODING_AGENT_DIR"] = None
+            elif name == "pi by AI_AGENT alone":
+                signs.update(PI_CODING_AGENT=None, AI_AGENT="pi")
+            elif name.startswith("pi started from a shell of Claude Code"):
+                signs["CLAUDECODE"] = "1"
+            rc, out = w.run(signs)
+            missing = [x for x in says if x not in out]
+            if rc != want or missing or "Traceback" in out or "todo  `claude`" in out:
+                problems.append(f"pi, {name}: exit {rc} ({want} expected), missing {missing}: "
+                                f"{out[-1200:]!r}")
+        # The folder read in place is resolved against pi's folder: from another folder, and from
+        # pi's own, the same.
+        reset()
+        for cwd in (w.pi, w.pi.parent, w.home):
+            rc, out = w.run({**pi, "PATH": no_claude}, cwd=cwd)
+            if f"read in place from {ROOT}" not in out:
+                problems.append(f"pi's package, the command run in {cwd}: {out[-800:]!r}")
+        if w.codex_calls():
+            problems.append(f"doctor ran codex in pi: {w.codex_calls()}")
+    return problems
+
+
+@check("4.23.0: work.py doctor in Claude Code and in a harness it does not recognise reads Claude Code's files as before, with the harness, how it was told and its profile in a note -- an unrecognised one said to launch nothing and to run no critic --, never Codex's nor pi's; where the sandbox is declared and the entry of excludedCommands for `exchange.py code` is missing, each call of `code` is said to be a line to paste in a terminal beginning FRAMEWORK_DATA_AI_HARNESS=claude-code, and the entry recommended")
+def _doctor_in_claude_code():
+    problems = []
+    work = _load(WORK, "work_for_doctor_harness")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _DoctorWorld(Path(os.path.realpath(tmp)))
+        (w.codex / "config.toml").write_text('approvals_reviewer = "auto_review"\n')
+        settings = w.home / ".claude" / "settings.json"
+        settings.parent.mkdir()
+
+        def sandbox(excluded: list[str] | None) -> None:
+            settings.write_text(json.dumps({"sandbox": {
+                "enabled": excluded is not None, "excludedCommands": excluded or []}}))
+
+        sandbox(list(work.SANDBOX_EXCLUDED))
+        paste = ("note  the launch of the code session stays in the sandbox, which does not let "
+                 "it write the code session's worktree: each call of `code` is then a line to "
+                 "paste in a terminal, which begins `FRAMEWORK_DATA_AI_HARNESS=claude-code python3 "
+                 f"...` -- a terminal carries no harness's sign --; `{work.CODE_EXCLUDED}` in "
+                 "`sandbox.excludedCommands` is recommended")
+        for name, signs, says in (
+                ("Claude Code", {"CLAUDECODE": "1", "CODEX_HOME": str(w.codex)},
+                 ["note  the harness: claude-code, told by CLAUDECODE=1, Claude Code's sign; its "
+                  "profile lacks nothing", "ok    the plugin installed is", paste]),
+                ("a terminal", {"CODEX_HOME": str(w.codex)},
+                 ["note  the harness: sconosciuto, told by no sign of a harness and no "
+                  "declaration", "a harness the framework does not recognise: no code session "
+                  "is launched and no critic runs from it, and the files read below are Claude "
+                  "Code's", "ok    the plugin installed is", paste])):
+            rc, out = w.run(signs)
+            missing = [x for x in says if x not in out]
+            codex = [x for x in ("config.toml", "approvals_reviewer", "pi's packages",
+                                 "record of this session's start") if x in out]
+            if missing or codex or "Traceback" in out:
+                problems.append(f"{name}: missing {missing}, Codex's or pi's {codex}: "
+                                f"{out[-1200:]!r}")
+        sandbox(None)
+        rc, out = w.run({"CLAUDECODE": "1"})
+        if "note  the launch of the code session runs as any command, with no sandbox " \
+                "declared" not in out or "FRAMEWORK_DATA_AI_HARNESS=claude-code" in out:
+            problems.append(f"no sandbox declared: {out[-800:]!r}")
+        sandbox([*work.SANDBOX_EXCLUDED, work.CODE_EXCLUDED])
+        rc, out = w.run({"CLAUDECODE": "1"})
+        if "ok    the launch of the code session leaves the sandbox" not in out:
+            problems.append(f"the entry there: {out[-800:]!r}")
+        if w.codex_calls():
+            problems.append(f"doctor ran codex in Claude Code: {w.codex_calls()}")
+    return problems
+
+
+@check("4.23.0: work.py status takes the session from the profile of the harness -- CODEX_THREAD_ID in Codex, beside a declaration it does not know or from a shell of Claude Code too, PI_SESSION_ID in pi, CLAUDE_CODE_SESSION_ID elsewhere --, never one harness's id in another's; in Codex with no CODEX_THREAD_ID it says the log is not found and never reads the newest, another session's; in pi without its id, and elsewhere, the newest as before; --session first; with no log in Codex or pi, critic.py said to write one")
+def _status_by_harness():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _DoctorWorld(Path(os.path.realpath(tmp)))
+        logs = w.state / "framework-data-ai" / "revisioni"
+        logs.mkdir(parents=True)
+        for i, name in enumerate((_DOCTOR_THREAD, _DOCTOR_PI, "cc-newest")):
+            (logs / f"{name}.jsonl").write_text("")
+            os.utime(logs / f"{name}.jsonl", (time.time() - 100 + i * 10,) * 2)
+        claude = {"CLAUDE_CODE_SESSION_ID": "cc-newest"}
+        for name, signs, says, never in (
+                ("Codex", {**claude, "CODEX_THREAD_ID": _DOCTOR_THREAD,
+                           "FRAMEWORK_DATA_AI_HARNESS": "codex"},
+                 f"({_DOCTOR_THREAD}, CODEX_THREAD_ID)", "cc-newest"),
+                ("Codex beside a declaration it does not know",
+                 {**claude, "CODEX_THREAD_ID": _DOCTOR_THREAD,
+                  "FRAMEWORK_DATA_AI_HARNESS": "made-up"},
+                 f"({_DOCTOR_THREAD}, CODEX_THREAD_ID)", "cc-newest"),
+                ("Codex from a shell of Claude Code",
+                 {**claude, "CLAUDECODE": "1", "CODEX_THREAD_ID": _DOCTOR_THREAD},
+                 f"({_DOCTOR_THREAD}, CODEX_THREAD_ID)", "cc-newest"),
+                ("Codex declared, with no CODEX_THREAD_ID",
+                 {**claude, "FRAMEWORK_DATA_AI_HARNESS": "codex"},
+                 "the log of this session is not found, and the newest log, which may be another "
+                 "session's, is not read", "cc-newest"),
+                ("Codex, --session", {**claude, "FRAMEWORK_DATA_AI_HARNESS": "codex",
+                                      "SESSION_GIVEN": _DOCTOR_PI},
+                 f"({_DOCTOR_PI}, --session)", "cc-newest"),
+                ("Codex, a session with no log", {"CODEX_THREAD_ID": "019b-no-log"},
+                 "`critic.py` writes one at its first pass", "cc-newest"),
+                ("pi", {**claude, "PI_CODING_AGENT": "true", "PI_SESSION_ID": _DOCTOR_PI},
+                 f"({_DOCTOR_PI}, PI_SESSION_ID)", "cc-newest"),
+                ("pi, with Codex's thread inherited",
+                 {"PI_CODING_AGENT": "true", "PI_SESSION_ID": _DOCTOR_PI,
+                  "CODEX_THREAD_ID": _DOCTOR_THREAD}, f"({_DOCTOR_PI}, PI_SESSION_ID)",
+                 _DOCTOR_THREAD),
+                ("pi, with no PI_SESSION_ID", {"PI_CODING_AGENT": "true"},
+                 "(cc-newest, no session id in the environment: the newest log", _DOCTOR_PI),
+                ("Claude Code", {**claude, "CLAUDECODE": "1"},
+                 "(cc-newest, CLAUDE_CODE_SESSION_ID)", _DOCTOR_THREAD),
+                ("no harness, no id", {}, "(cc-newest, no session id in the environment: the "
+                                          "newest log", _DOCTOR_THREAD)):
+            given = signs.pop("SESSION_GIVEN", None)
+            rc, out = w.run(signs, "status", *(("--session", given) if given else ()))
+            if rc or says not in out or never in out or "Traceback" in out:
+                problems.append(f"status, {name}: exit {rc}, {says!r} expected, {never!r} not: "
+                                f"{out[-700:]!r}")
     return problems
 
 

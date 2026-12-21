@@ -34,8 +34,9 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    host goes in the code repository's `.claude/settings.json` on the base. On Linux and WSL2 it
    refuses without `bubblewrap` and `socat` (`references/workstation.md`). From the plugin's
    4.23.0 it is launched from Claude Code or from Codex's TUI, `bubblewrap` and `socat` needed
-   there too, and never from pi nor under `codex exec`: in Codex each call of `code` leaves Codex's
-   sandbox on a request the person approves in the window, never by its automatic reviewer, which
+   there too, and never from pi, nor under `codex exec` while Codex's sandbox is on: in Codex each
+   call of `code` leaves Codex's sandbox on a request the person approves in the window, never by
+   its automatic reviewer, which
    makes `code` refuse, nor by «don't ask again». The launch takes the names of the harness that
    launches it out of the code session's environment (`references/contributions.md`, *From
    Codex*).

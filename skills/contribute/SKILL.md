@@ -189,8 +189,8 @@ the two sides of a branch and each `git rebase --continue`, its abort, the regen
 files the brief says are generated, the return to the remote, the commit that concludes a merge
 of the base and its push.
 
-In Codex, from the plugin's 4.23.0, what the sandbox keeps in -- a commit, a push, `work.py open`,
-`exchange.py code`, `consult.py`, `critic.py` -- goes out on a request to leave it that the person
+In Codex, from the plugin's 4.23.0, what the sandbox keeps in -- a commit, a fetch, a push,
+`work.py open`, `join` and `check`, `exchange.py code`, `consult.py`, `critic.py` -- goes out on a request to leave it that the person
 approves in the window, never by Codex's automatic reviewer nor «don't ask again»; in pi, which
 has no sandbox, the framework's extension asks the person before a push (`references/preamble.md`,
 *Outside Claude Code*).
