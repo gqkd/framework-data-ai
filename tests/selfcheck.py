@@ -9182,6 +9182,21 @@ def _claude_code_env(env: dict) -> dict:
     return kept
 
 
+# A LAUNCH FROM CODEX (4.23.0), the sister of the function above: what a command run by a session
+# of Codex's TUI has where a session of Claude Code's would have its own, as `_CodeWorld.run`
+# takes it over `_claude_code_env`'s. `CODEX_HOME` is always a folder of the check's: from Codex
+# `code` reads Codex's configuration, and a check never reads the person's.
+def _codex_env(home: Path) -> dict:
+    """For `_CodeWorld.run`'s `env`: no `CLAUDECODE`; Codex's sign, `CODEX_THREAD_ID`, and the
+    names its 0.179.0 sets beside it, the switch of the network among them (gate G-8); the
+    person's declaration and plugin root, from `shell_environment_policy.set`; `CODEX_HOME`,
+    `home`."""
+    return {"CLAUDECODE": None, "CODEX_THREAD_ID": "019b0000-0000-7000-8000-0000000000c1",
+            "CODEX_SANDBOX_NETWORK_DISABLED": "1", "CODEX_TOOL_CALL_ID": "call_c1",
+            "CODEX_VERSION": "0.0.0", "CODEX_HOME": str(home),
+            "FRAMEWORK_DATA_AI_HARNESS": "codex", "CLAUDE_PLUGIN_ROOT": str(ROOT)}
+
+
 class _CodeWorld:
     """A documentation pinned at 4.13.0 beside its exchange, a code repository beside both with a
     bare remote, and a fake `claude` that records each call and plays the scene it is given."""
@@ -9492,8 +9507,10 @@ def _harness_refuses_the_launch():
         if r.returncode or len(w.calls()) != 2:
             problems.append(f"the resume from Claude Code after the refusals: exit "
                             f"{r.returncode}, {len(w.calls())} call(s), {r.stderr[-300:]!r}")
-        # Codex, by its sign alone, with no CLAUDECODE: the profile holds the launch.
-        codex = {"CLAUDECODE": None, "CODEX_THREAD_ID": "019b0000-0000-7000-8000-000000000002"}
+        # Codex, by its sign alone, with no CLAUDECODE: the profile holds the launch. Its
+        # configuration a folder of the check's, which `code` reads from Codex (4.23.0, step 2).
+        codex = {"CLAUDECODE": None, "CODEX_THREAD_ID": "019b0000-0000-7000-8000-000000000002",
+                 "CODEX_HOME": str(w.tmp / "codex-home")}
         for form in (("--status",), ("--resume",), ("--repo", str(w.code))):
             r = w.run(*form, env=codex, scene={"answer": "done"})
             if refusal in r.stderr:
@@ -10029,6 +10046,280 @@ def _code_sandbox_programs():
         if r.returncode or "This machine lacks socat, which the sandbox needs" not in r.stdout:
             problems.append(f"a first event with the sandbox off does not name socat missing: "
                             f"exit {r.returncode}, {r.stdout[-500:]!r}, {r.stderr[-300:]!r}")
+    return problems
+
+
+# A LAUNCH FROM CODEX (4.23.0, step 2). From Codex the launch runs on the person's yes to the way
+# out of Codex's sandbox, which Codex's configuration may hand to an automatic reviewer; the
+# copy of the plugin the code session loads has the files its guard comes by; and the code
+# session gets none of the harness that launched it, with the isolation of the 4.22.2 whole.
+@check("4.23.0: from Codex exchange.py code prepares, launches and resumes only where Codex's configuration leaves the approval of the way out of its sandbox to the person: approvals_reviewer set to anything but user in $CODEX_HOME/config.toml -- ~/.codex/config.toml without CODEX_HOME --, the reviewer auto_review, its older name, a value that is no string, refuses the first call, --launch and --resume before anything is read, naming the file, the key and the value to set, claude never called; the key or the file not there, or user, passes; a file that does not read as TOML refuses, and so does a Python without tomllib, saying why; --status answers; from Claude Code the key is not read; and, in Claude Code and in Codex, a copy of the plugin without .claude-plugin/plugin.json or hooks/hooks.json refuses the first call, --launch and --resume, naming what it lacks")
+def _codex_launch_refusals():
+    problems = []
+    has_toml = importlib.util.find_spec("tomllib") is not None
+    key = "approvals_reviewer"
+    nothing = "Nothing is prepared or launched."
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        home = w.tmp / "codex-home"
+        home.mkdir()
+        config = home / "config.toml"
+        codex = _codex_env(home)
+        # From Claude Code a CODEX_HOME of the check's too: whatever `code` read, it would never
+        # be the person's configuration.
+        claude = {"CODEX_HOME": str(home)}
+        person = w.tmp / "persona"
+        (person / ".codex").mkdir(parents=True)
+        launch = w.folder / "sessione-codice.json"
+
+        def state() -> tuple:
+            return (len(w.calls()), launch.read_text() if launch.is_file() else None,
+                    w.tree.exists())
+
+        def refused(what: str, r: subprocess.CompletedProcess, before: tuple, *said: str,
+                    read: bool = True) -> None:
+            # Where this Python has no tomllib, a refusal after the configuration is read says so.
+            said = said if has_toml or not read else ("tomllib",)
+            if r.returncode != 2 or nothing not in r.stderr \
+                    or any(s not in r.stderr for s in said):
+                problems.append(f"{what}: exit {r.returncode}, not refused saying {said}: "
+                                f"{r.stderr[-400:]!r}")
+            if state() != before:
+                problems.append(f"{what}: claude was called, or the launch file or the worktree "
+                                "changed")
+
+        def passed(what: str, r: subprocess.CompletedProcess, calls: int,
+                   with_file: bool = True) -> None:
+            if not has_toml and with_file:
+                return refused(what, r, state(), "tomllib")
+            if r.returncode or key in r.stderr or "lacks" in r.stderr \
+                    or len(w.calls()) != calls:
+                problems.append(f"{what}: exit {r.returncode}, {len(w.calls())} call(s), "
+                                f"{r.stderr[-400:]!r}")
+
+        def reviewer(value: str | None, where: Path = config) -> None:
+            where.write_text('model = "m"\n' + (f"{key} = {value}\n" if value else "")
+                             + "\n[tui]\nscreen_reader_detection_done = true\n")
+
+        to_set = f'Set `{key} = "user"`'
+        no_toml = "sys.modules['tomllib'] = None"
+        # The copy of the plugin, before anything is prepared: one without either file, from
+        # Claude Code and from Codex alike. Its profile loads, from the copy's harness.py.
+        copy = w.tmp / "copia-plugin"
+        (copy / "hooks").mkdir(parents=True)
+        shutil.copy(ROOT / "hooks" / "harness.py", copy / "hooks" / "harness.py")
+        on_copy = f"x.v.FRAMEWORK = x.Path({str(copy)!r})"
+        manifest, hooks = ".claude-plugin/plugin.json", "hooks/hooks.json"
+
+        def copy_lacking(*rels: str) -> None:
+            for rel in (manifest, hooks):
+                p = copy / rel
+                if rel in rels:
+                    p.unlink(missing_ok=True)
+                else:
+                    p.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copy(ROOT / rel, p)
+
+        for lacking in ((manifest, hooks), (manifest,), (hooks,)):
+            copy_lacking(*lacking)
+            for harness, env in (("Claude Code", claude), ("Codex", codex)):
+                before = state()
+                r = w.run("--repo", str(w.code), env=env, patched=on_copy)
+                refused(f"the first call from {harness} on a copy of the plugin without "
+                        f"{lacking}", r, before, str(copy), " and ".join(lacking), "lacks",
+                        read=False)
+        # Anything but the person refuses the first call, before anything is prepared.
+        for value, shown in (('"auto_review"', '"auto_review"'),
+                             ('"guardian_subagent"', '"guardian_subagent"'),
+                             ("true", "a bool"), ('"User"', '"User"')):
+            reviewer(value)
+            before = state()
+            refused(f"the first call from Codex with {key} = {value}",
+                    w.run("--repo", str(w.code), env=codex), before, str(config),
+                    f"`{key} = {shown}`", to_set, "start Codex again")
+        config.write_text(f"{key} = \n")
+        before = state()
+        refused("the first call from Codex on a config.toml that does not read",
+                w.run("--repo", str(w.code), env=codex), before, str(config),
+                "does not read as TOML")
+        reviewer(None)
+        before = state()
+        refused("the first call from Codex with no tomllib",
+                w.run("--repo", str(w.code), env=codex, patched=no_toml), before, str(config),
+                "no `tomllib`", "Python 3.11")
+        # Without CODEX_HOME, Codex's own folder in the home.
+        reviewer('"auto_review"', person / ".codex" / "config.toml")
+        before = state()
+        refused("the first call from Codex without CODEX_HOME",
+                w.run("--repo", str(w.code), env={**codex, "CODEX_HOME": None,
+                                                  "HOME": str(person)}),
+                before, str(person / ".codex" / "config.toml"), f"`{key} = \"auto_review\"`")
+        # The person: prepared.
+        reviewer('"user"')
+        r = w.run("--repo", str(w.code), env=codex)
+        passed(f"the first call from Codex with {key} = \"user\"", r, 0)
+        if not w.tree.is_dir():
+            return problems + [f"the first call from Codex did not prepare: {r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        reviewer('"auto_review"')
+        before = state()
+        refused("--launch from Codex with the reviewer", w.run("--launch", env=codex,
+                                                              scene={"answer": "x"}),
+                before, str(config), to_set)
+        r = w.run("--status", env=codex)
+        if r.returncode or key in r.stderr:
+            problems.append(f"--status from Codex with the reviewer: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        passed("--launch from Claude Code, with a CODEX_HOME that names the reviewer",
+               w.run("--launch", env=claude, scene={"answer": "I need the commit."}), 1,
+               with_file=False)
+        before = state()
+        refused("--resume from Codex with the reviewer", w.run("--resume", env=codex,
+                                                              scene={"answer": "x"}),
+                before, str(config), to_set)
+        reviewer(None)
+        passed(f"--resume from Codex with no {key}",
+               w.run("--resume", env=codex, scene={"answer": "x"}), 2)
+        config.unlink()
+        passed("--resume from Codex with no config.toml",
+               w.run("--resume", env=codex, scene={"answer": "x"}), 3, with_file=False)
+        reviewer(None)
+        before = state()
+        refused("--resume from Codex with no tomllib",
+                w.run("--resume", env=codex, scene={"answer": "x"}, patched=no_toml),
+                before, "no `tomllib`")
+        home_only = {**codex, "CODEX_HOME": None, "HOME": str(person)}
+        before = state()
+        refused("--resume from Codex without CODEX_HOME, the reviewer in the home",
+                w.run("--resume", env=home_only, scene={"answer": "x"}), before,
+                str(person / ".codex" / "config.toml"))
+        (person / ".codex" / "config.toml").unlink()
+        passed("--resume from Codex without CODEX_HOME, no config.toml in the home",
+               w.run("--resume", env=home_only, scene={"answer": "x"}), 4, with_file=False)
+        # The copy of the plugin at --launch and --resume.
+        for lacking in ((manifest,), (hooks,)):
+            copy_lacking(*lacking)
+            for harness, env in (("Claude Code", claude), ("Codex", codex)):
+                for form in ("--launch", "--resume"):
+                    before = state()
+                    r = w.run(form, env=env, scene={"answer": "x"}, patched=on_copy)
+                    refused(f"{form} from {harness} on a copy of the plugin without {lacking}",
+                            r, before, " and ".join(lacking), "lacks", read=False)
+    return problems
+
+
+@check("4.23.0: a code session launched or resumed from Codex runs without the signs and variables of the harness that launched it -- CODEX_THREAD_ID, CODEX_SESSION_ID, CODEX_SANDBOX_NETWORK_DISABLED, CODEX_TOOL_CALL_ID, CODEX_VERSION and CODEX_HOME, every CODEX_* by prefix, PI_SESSION_ID and PI_SESSION_* by prefix, PI_CODING_AGENT, PI_PROVIDER, PI_MODEL, PI_REASONING_LEVEL, AI_AGENT, FRAMEWORK_DATA_AI_HARNESS --, from Claude Code as well, AI_AGENT among them; the rest passed; and the checks of the 4.22.2 hold on a launch and a resume from Codex: its isolation from the person's Claude Code, the CLAUDE_* by list, the sandbox and the hosts of the code repository in the settings it passes, the messages between sessions refused, the witness; a first event that lists the witness, or no tools, or says the sandbox off, stops it at its start; without bubblewrap it is refused")
+def _codex_launch_environment():
+    problems = []
+    harness = {"CODEX_THREAD_ID", "CODEX_SESSION_ID", "CODEX_SANDBOX_NETWORK_DISABLED",
+               "CODEX_TOOL_CALL_ID", "CODEX_VERSION", "CODEX_HOME", "PI_SESSION_ID",
+               "PI_CODING_AGENT", "PI_PROVIDER", "PI_MODEL", "PI_REASONING_LEVEL", "AI_AGENT",
+               "FRAMEWORK_DATA_AI_HARNESS"}
+    later = {"CODEX_APPLY_PATCH_PRESERVE_LINE_ENDINGS", "CODEX_FUTURE", "PI_SESSION_FILE"}
+    x = _load(EXCHANGE, "exchange_harness_env")
+    with tempfile.TemporaryDirectory() as tmp:
+        t = Path(tmp)
+        # The environment of a run, built: pi's sign too, which no launch reaches.
+        env = x.launch_env({**{k: "v" for k in harness | later}, "AI_AGENT": "pi",
+                            **_KEPT_ENV, "PATH": "/bin", "LANG": "C.UTF-8"},
+                           "m", t, t / "f", [])
+        if set(env) & (harness | later) or env.get("PATH") != "/bin" \
+                or env.get("LANG") != "C.UTF-8" \
+                or any(env.get(k) != val for k, val in _KEPT_ENV.items()):
+            problems.append(f"the environment of a run keeps {sorted(set(env) & (harness | later))}"
+                            f", or loses the rest: {sorted(set(_KEPT_ENV) - set(env))}")
+    dropped = {"CLAUDE_CODE_MESSAGING_SOCKET", "CLAUDE_CODE_MESSAGING_TOKEN",
+               "CLAUDE_CODE_SESSION_ID", "CLAUDE_PID", "CLAUDE_CODE_CHILD_SESSION",
+               "CLAUDE_CODE_CHILD_NOTES_DIR", "CLAUDE_CODE_CHILD_ENV_FUTURE",
+               "FRAMEWORK_TRACKER_KEY", "CLAUDECODE", "CLAUDE_PLUGIN_ROOT"}
+    kept = {"CLAUDE_CONFIG_DIR", *_KEPT_ENV}
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        home = w.tmp / "codex-home"
+        home.mkdir()
+        (home / "config.toml").write_text('approvals_reviewer = "user"\n')
+        w.config.mkdir(exist_ok=True)
+        (w.config / "settings.json").write_text(json.dumps(_PERSON_SETTINGS))
+        _put(w.code, {".claude/settings.json": json.dumps(_PROJECT_SETTINGS)})
+        _git_in(w.code, "add", "-f", ".claude/settings.json")
+        _git_in(w.code, "commit", "-qm", "the project's hosts")
+        _git_in(w.code, "push", "-q", "origin", "main")
+        # What reached the code session, by name only, written by the fake beside its record.
+        names = w.tmp / "nomi.json"
+        dump = f"Path({str(names)!r}).write_text(json.dumps(sorted(os.environ)))"
+        codex = {**_codex_env(home), "CODEX_SESSION_ID": "s", "CODEX_FUTURE": "x",
+                 "PI_SESSION_ID": "pi-1", "PI_PROVIDER": "p", "PI_MODEL": "m",
+                 "PI_REASONING_LEVEL": "high", "AI_AGENT": "claude-code_x_agent",
+                 **_PLANTED_ENV, **_KEPT_ENV}
+
+        def reached(how: str) -> set[str]:
+            got = set(json.loads(names.read_text())) if names.is_file() else set()
+            names.unlink(missing_ok=True)
+            if not got:
+                problems.append(f"{how}: the fake claude wrote no names")
+            return got
+
+        r = w.run("--repo", str(w.code), env=codex)
+        if r.returncode:
+            return problems + [f"the first call from Codex: exit {r.returncode}, "
+                               f"{r.stderr[-300:]!r}"]
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        for how, form in (("--launch from Codex", "--launch"), ("--resume from Codex", "--resume")):
+            before = len(w.calls())
+            r = w.run(form, env=codex, scene={"answer": "I need the commit.", "also": dump})
+            if r.returncode or len(w.calls()) != before + 1:
+                problems.append(f"{how}: exit {r.returncode}, {r.stderr[-300:]!r}")
+                continue
+            call = w.calls()[-1]
+            got = reached(how)
+            if got & (harness | later) or got & dropped or not kept <= got:
+                problems.append(f"{how}: the code session got {sorted(got & (harness | later))} "
+                                f"of the harness, {sorted(got & dropped)} of the documentation "
+                                f"session's, and lacks {sorted(kept - got)}")
+            problems += _isolation_problems(how, call["argv"], call, _LAUNCH_SETTINGS_HOSTS)
+        # From Claude Code, the AI_AGENT it sets and a declaration go too.
+        r = w.run("--resume", env={"CODEX_HOME": str(home), "AI_AGENT": "claude-code_x_agent",
+                                   "FRAMEWORK_DATA_AI_HARNESS": "claude-code"},
+                  scene={"answer": "ok", "also": dump})
+        got = reached("--resume from Claude Code")
+        if r.returncode or got & {"AI_AGENT", "FRAMEWORK_DATA_AI_HARNESS", "CODEX_HOME"}:
+            problems.append(f"--resume from Claude Code: exit {r.returncode}, the code session got "
+                            f"{sorted(got & {'AI_AGENT', 'FRAMEWORK_DATA_AI_HARNESS'})}")
+        # The first event, from Codex: the witness listed, no tools, the sandbox off stop the run
+        # at its start, killed before what it would write after; the sandbox on goes on.
+        late = w.folder / "tardi.md"
+        for what, scene, said in (
+                ("the witness listed", {"tools": ["Bash", _WITNESS]}, f"lists `{_WITNESS}`"),
+                ("no tools listed", {"tools": None}, "or no tools at all"),
+                ("the sandbox off", {"sandbox": False}, "Bash sandbox is off")):
+            before = len(w.calls())
+            r = w.run("--resume", env=codex, scene={**scene, "sleep": 20, "answer": "done",
+                                                    "write": {"tardi.md": "late"}})
+            if r.returncode or len(w.calls()) != before + 1 or said not in r.stdout \
+                    or "stopped at its start" not in r.stdout or late.exists() \
+                    or w.launch_file()["lanci"][-1]["tranche"][-1].get("fermata") != "fine":
+                problems.append(f"from Codex, a first event with {what} is not stopped at its "
+                                f"start and said: exit {r.returncode}, written after "
+                                f"{late.exists()}, {r.stdout[-400:]!r}, {r.stderr[-300:]!r}")
+            late.unlink(missing_ok=True)
+        r = w.run("--resume", env=codex, scene={"sandbox": True, "answer": "ok"})
+        if r.returncode or "stopped at its start" in r.stdout:
+            problems.append(f"from Codex, a first event with the sandbox on is stopped: "
+                            f"{r.stdout[-300:]!r}")
+        before = len(w.calls())
+        lacking = ("import shutil, sys; sys.platform = 'linux'; w_ = shutil.which; "
+                   "shutil.which = lambda n, *a, **k: None if n == 'bwrap' else w_(n, *a, **k)")
+        r = w.run("--resume", env=codex, scene={"answer": "ok"}, patched=lacking)
+        if r.returncode != 2 or len(w.calls()) != before \
+                or "this machine lacks bubblewrap." not in r.stderr:
+            problems.append(f"--resume from Codex without bubblewrap: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        # These runs were Codex's: with the reviewer in its configuration, refused.
+        (home / "config.toml").write_text('approvals_reviewer = "auto_review"\n')
+        r = w.run("--resume", env=codex, scene={"answer": "ok"})
+        if r.returncode != 2 or "approvals_reviewer" not in r.stderr:
+            problems.append(f"the environment of these checks does not read as Codex's: exit "
+                            f"{r.returncode}, {r.stderr[-300:]!r}")
     return problems
 
 

@@ -671,6 +671,19 @@ CLAUDE_KEPT = ("CLAUDE_CONFIG_DIR", "CLAUDE_CODE_OAUTH_TOKEN", "CLAUDE_CODE_MANA
                "CLAUDE_CODE_CLIENT_KEY_PASSPHRASE", "CLAUDE_CODE_CERT_STORE",
                "CLAUDE_CODE_HTTPS_PROXY", "CLAUDE_CODE_HTTP_PROXY",
                "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "CLAUDE_CODE_ENABLE_TELEMETRY")
+# From the plugin's 4.23.0, the signs and the variables of the harness the documentation session
+# runs in, which the code session, Claude Code, is not, from Claude Code and from Codex alike:
+# Codex's by their prefix -- the thread a command would reach the session that launched it by,
+# the switch of the network it leaves set even outside its sandbox (gate G-8), what its 0.179.0
+# adds, `CODEX_TOOL_CALL_ID` and `CODEX_VERSION` among them --; pi's, its sign, its session's by
+# their prefix, its provider, model and level of reasoning; `AI_AGENT`, which pi and Claude Code
+# set, the 4.22.2 let through; and the declaration of the harness. Kept, a command of the code
+# session's would read as run in another harness (`hooks/harness.py`), whose session it is not:
+# Claude Code gives the code session its own sign, `CLAUDECODE=1`. Apart from `DROPPED_ENV` and
+# `DROPPED_PREFIXES`: a `codex` the framework starts itself needs Codex's own, `CODEX_HOME` first.
+HARNESS_ENV = ("PI_CODING_AGENT", "PI_PROVIDER", "PI_MODEL", "PI_REASONING_LEVEL", "AI_AGENT",
+               "FRAMEWORK_DATA_AI_HARNESS")
+HARNESS_PREFIXES = ("CODEX_", "PI_SESSION_")
 # Nor does the code session send or take a message of another session's (4.16.1): its tools to
 # send and to list the sessions denied, by their bare names, which Claude Code's rules take for
 # them, and what comes from another session refused, in the settings the launch passes.
@@ -1914,9 +1927,10 @@ def _harness():
     return harness
 
 
-def refuse_where_no_launch(env) -> None:
+def refuse_where_no_launch(env):
     """Refuse, before anything is read or prepared, where the profile of the harness of `env`
-    does not hold the launch of a code session; a profile that does not load refuses too."""
+    does not hold the launch of a code session; a profile that does not load refuses too. The
+    profile, where it holds it."""
     try:
         profile = _harness().detect(env)
     except (OSError, ImportError, SyntaxError) as e:
@@ -1924,7 +1938,7 @@ def refuse_where_no_launch(env) -> None:
                  f"{v.FRAMEWORK} ({e}): which harness this session runs in is not known, and "
                  "nothing is prepared or launched.")
     if profile.ha("lancio_codice"):
-        return
+        return profile
     why = {"pi": "this session runs in pi, which has no sandbox of its own around what it runs",
            "sconosciuto": "this session runs in a harness the framework does not recognise, "
                           "which is given the most prudent profile, with no launch"
@@ -1932,6 +1946,90 @@ def refuse_where_no_launch(env) -> None:
     v.refuse("`code` prepares and launches a code session only from a session of Claude Code or "
              f"of Codex: {why}. Launch it from a session of Claude Code or of Codex; `--status` "
              "says how a launch stands from here too. Nothing is prepared or launched.")
+
+
+# THE COPY OF THE PLUGIN THE CODE SESSION LOADS (the plugin's 4.23.0). The launch gives the code
+# session the checkout of the plugin this command runs from (`--plugin-dir`), and its guard with
+# it: Claude Code reads the plugin by `.claude-plugin/plugin.json` and its hooks, the guard
+# among them, by `hooks/hooks.json`. From Codex that checkout is Codex's copy in its cache, whole
+# in its 0.150.1 and 0.179.0 (gate G-5): a defence, which does not fire today. At the first
+# call, `--launch` and `--resume`, in every harness.
+PLUGIN_FILES = (".claude-plugin/plugin.json", "hooks/hooks.json")
+
+
+def refuse_incomplete_plugin() -> None:
+    """Refuse, before anything is read or prepared, where the checkout of the plugin lacks a
+    file by which the code session would load it with its guard."""
+    missing = [rel for rel in PLUGIN_FILES if not (v.FRAMEWORK / rel).is_file()]
+    if missing:
+        v.refuse(f"the copy of the plugin this command runs from, {v.FRAMEWORK}, lacks "
+                 f"{' and '.join(missing)}: the code session loads the plugin from it, its guard "
+                 "with it, by those files, and would run without its guard. Run the command from "
+                 "a whole copy of the plugin -- install it again where it came from. Nothing is "
+                 "prepared or launched.")
+
+
+# THE PERSON'S YES TO THE WAY OUT OF CODEX (the plugin's 4.23.0). From Codex the launch runs on a
+# request to leave Codex's sandbox that the person approves in its TUI (gate G-8): that approval
+# is the person's yes to a code session that runs outside the sandbox of the session that
+# launches it. Codex 0.179.0 can hand its approvals to an automatic reviewer instead, by
+# `approvals_reviewer` in its `config.toml`, and an automatic reviewer's yes is never the
+# person's (decision 3 of 20/12). So from Codex `code` prepares, launches and resumes only where
+# the key is not there -- Codex 0.179.0 then asked the person (gate G-8) -- or names the person.
+# Its values, in the strings of Codex 0.179.0's binary, which says of a wrong one "Expected
+# `user` or `auto_review`": `user`, the person, the one value let through; `auto_review`, the
+# reviewer, and anything else -- the older name of it the same binary holds, a value a later
+# Codex adds, one that is no string -- is refused. Read where Codex reads it, `config.toml` in
+# `CODEX_HOME`, in `~/.codex` without it, at its top level, with `tomllib` (Python 3.11 and
+# later). The file not there passes, as the key not there; a file there that does not read, or
+# no `tomllib` to read it, refuses, since the key could then say anything. Not read: a key set by
+# a profile of Codex's or by `-c` on its command line (a known issue), nor what the Codex running
+# read at its start, where the file changed after it.
+CODEX_CONFIG = "config.toml"
+CODEX_REVIEWER = "approvals_reviewer"
+CODEX_PERSON = "user"
+
+
+def codex_config(env) -> Path:
+    """The configuration file of the Codex whose command has `env`."""
+    home = (env.get("CODEX_HOME") or "").strip()
+    return (Path(home) if home else Path.home() / ".codex") / CODEX_CONFIG
+
+
+def refuse_where_codex_reviews(env) -> None:
+    """From Codex, refuse before anything is read or prepared where Codex's configuration hands
+    the approval of the way out of its sandbox to anybody but the person, or cannot be read."""
+    path = codex_config(env)
+    nothing = "Nothing is prepared or launched."
+    why = ("`code` launches from Codex only on the person's own yes to the way out of Codex's "
+           "sandbox, and reads who gives it, the key `approvals_reviewer`, in Codex's "
+           f"configuration, {path}")
+    try:
+        data = path.read_bytes()
+    except FileNotFoundError:
+        return
+    except OSError as e:
+        v.refuse(f"{why}: the file does not read ({e.strerror or e}). Make it readable, then run "
+                 f"this again. {nothing}")
+    try:
+        import tomllib
+    except ImportError:
+        v.refuse(f"{why}: this Python, {sys.version.split()[0]}, has no `tomllib` to read it, "
+                 "which Python 3.11 brings. Run the command with Python 3.11 or later. "
+                 f"{nothing}")
+    try:
+        config = tomllib.loads(data.decode("utf-8"))
+    except (ValueError, RecursionError) as e:
+        v.refuse(f"{why}: the file does not read as TOML ({str(e)[:160]}). Correct it, then run "
+                 f"this again. {nothing}")
+    if CODEX_REVIEWER not in config or config[CODEX_REVIEWER] == CODEX_PERSON:
+        return
+    value = config[CODEX_REVIEWER]
+    shown = json.dumps(value[:60]) if isinstance(value, str) else f"a {type(value).__name__}"
+    v.refuse(f"{why}: it sets `{CODEX_REVIEWER} = {shown}`, which hands that approval to an "
+             "automatic reviewer, and its yes is not the person's. Set `"
+             f"{CODEX_REVIEWER} = \"{CODEX_PERSON}\"` there, or take the key out, start Codex "
+             f"again, and run this again from it. {nothing}")
 
 
 def spelled(commands: dict, rules: list[str] = ()) -> list[tuple[str, str]]:
@@ -2086,13 +2184,15 @@ def launch_command(claude: str, prompt: str, sid: str, resume: bool, folder: Pat
 def launch_env(environ, mark: str, tree: Path, folder: Path, dirs: list[str],
                config: Path | None = None) -> dict:
     """The environment of one run of the code session: the launch's, but for what is never
-    passed (`DROPPED_ENV`, `DROPPED_PREFIXES`) and, from the plugin's 4.22.2, every `CLAUDE_*` but
-    those of `CLAUDE_KEPT`; the mark of the run and the folders its guard reads; the claude.ai
-    connectors and the auto memory off; and, after a stop `account`, the folder of the other
-    Claude Code's settings (4.17.0)."""
+    passed (`DROPPED_ENV`, `DROPPED_PREFIXES`), from the plugin's 4.22.2 every `CLAUDE_*` but
+    those of `CLAUDE_KEPT`, and from its 4.23.0 the signs and variables of the harness the
+    launch runs in (`HARNESS_ENV`, `HARNESS_PREFIXES`); the mark of the run and the folders its
+    guard reads; the claude.ai connectors and the auto memory off; and, after a stop `account`,
+    the folder of the other Claude Code's settings (4.17.0)."""
     env = {k: val for k, val in environ.items()
            if k not in DROPPED_ENV and not k.startswith(DROPPED_PREFIXES)
-           and (not k.startswith(CLAUDE_PREFIX) or k in CLAUDE_KEPT)}
+           and (not k.startswith(CLAUDE_PREFIX) or k in CLAUDE_KEPT)
+           and k not in HARNESS_ENV and not k.startswith(HARNESS_PREFIXES)}
     env[MARK_VAR] = mark
     env[TREE_VAR] = os.path.realpath(tree)
     env[FOLDER_VAR] = os.path.realpath(folder)
@@ -6594,7 +6694,10 @@ and --resume; at the delivery, bring it in, then integrate; after a restart, dra
                  "Windows outside WSL does not have: there, asking whether a process runs ends "
                  "it. Run it under WSL, Linux or macOS; nothing is launched.")
     if args.command == "code" and (args.repo or args.launch or args.resume):
-        refuse_where_no_launch(os.environ)
+        profile = refuse_where_no_launch(os.environ)
+        refuse_incomplete_plugin()
+        if profile.nome == "codex":
+            refuse_where_codex_reviews(os.environ)
 
     root = args.root.resolve()
     if not root.is_dir():
