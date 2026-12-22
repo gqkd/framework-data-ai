@@ -355,12 +355,15 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
 - every git command `code` runs, and every one it prints for the code session's worktree and
   the code repository, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c
   protocol.ext.allow=never` -- the last from the plugin's 4.16.0 --, a diff `--no-ext-diff
-  --no-textconv` too: run outside the sandbox, it would otherwise run a hook or an fsmonitor the
-  code session wrote in its repository, or a remote's command, with the person's whole access;
-  and from the plugin's 4.16.0 none runs there before the repository's `.git` is read from its
-  files as its own folder, with its `config.worktree` as the first call found it. From the
-  plugin's 4.14.0 the write guard stops Write and Edit in a repository's git folder, for every
-  session;
+  --no-textconv` too, and from the plugin's 4.24.0 `-c filter.<driver>.clean=` with `smudge`,
+  `process` and `required=false` for each content filter the configuration names but git-lfs's
+  own -- a driver whose name holds more than letters, digits, `.`, `_` and `-` refused --: run
+  outside the sandbox, it would otherwise run a hook, an fsmonitor or a filter -- `python -m`
+  importing a file the code session wrote -- in its repository, or a remote's command, with the
+  person's whole access; and from the plugin's 4.16.0 none runs there before the repository's
+  `.git` is read from its files as its own folder, with its `config.worktree` as the first call
+  found it. From the plugin's 4.14.0 the write guard stops Write and Edit in a repository's git
+  folder, for every session;
 - before the plugin's 4.22.2 an `allow` rule in the person's own settings added to what the
   launch grants; from it the code session loads none of the person's settings, and an `allow`
   rule of the worktree's does. From the plugin's 4.17.0 the launch itself grants

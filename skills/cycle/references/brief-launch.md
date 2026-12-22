@@ -128,10 +128,10 @@ harness's sign, and with none `code` launches nothing. The push,
 the preparation, the rebase and each step of it stay inside, and where the sandbox stops one,
 give the person the command and do not retry it outside. Every git command in the code's
 worktree, yours or the person's, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false
--c protocol.ext.allow=never`, and a diff `--no-ext-diff --no-textconv`, as the stops print them:
-a hook the code session wrote there would run with the person's whole access. Below 4.13.0
-pinned nothing
-is launched: the brief goes as before, and the person opens the code session. From 4.13.0, where
+-c protocol.ext.allow=never`, and a diff `--no-ext-diff --no-textconv`, as the stops print them,
+from the plugin's 4.24.0 with the `-c filter.<driver>.…` that turn the content filters off: a
+hook or a filter the code session wrote there would run with the person's whole access. Below
+4.13.0 pinned nothing is launched: the brief goes as before, and the person opens the code session. From 4.13.0, where
 it does not launch, say why, and do not propose opening it by hand: without `claude` on the
 `PATH` -- the desktop app or the extension alone --, the launch wants the CLI, and
 `work.py doctor` says what this machine has and how to add it; without an exchange declared, as

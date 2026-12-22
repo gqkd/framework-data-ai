@@ -704,11 +704,14 @@ it:
   from the brief of the launch, never from one found, and every stop puts the brief back;
 - **git without hooks.** `code` runs git, outside the sandbox, with `-c core.hooksPath=/dev/null
   -c core.fsmonitor=false -c protocol.ext.allow=never` -- the last from the plugin's 4.16.0 --,
-  and a diff with `--no-ext-diff --no-textconv`, and prints the same options in the commands it
-  gives for the code session's worktree and the code repository: the status and the diff before
-  a commit, the push, the steps of a rebase, the commit that concludes a merge of the base, the
-  rows of `risorse.md`. The project's hooks run on the code session's own commits, inside its
-  sandbox. The write guard stops Write and Edit in a repository's git folder, for every session;
+  from the plugin's 4.24.0 every content filter of the configuration turned off but git-lfs's own
+  (`-c filter.<driver>.clean=` and the rest), a driver with a name the command line cannot hold
+  refused, and a diff with `--no-ext-diff --no-textconv`, and prints the same options in the
+  commands it gives for the code session's worktree and the code repository: the status and the
+  diff before a commit, the push, the steps of a rebase, the commit that concludes a merge of the
+  base, the rows of `risorse.md`. The project's hooks run on the code session's own commits,
+  inside its sandbox. The write guard stops Write and Edit in a repository's git folder, for
+  every session;
 - **the code repository's own `.git`.** From the plugin's 4.16.0 `code` runs no git in the code
   repository, nor in the code session's worktree, before it reads from the files, without git,
   that the repository's `.git` is its own folder -- not a file or a link sending git to another

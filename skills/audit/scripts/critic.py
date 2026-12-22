@@ -51,9 +51,10 @@ report is not used: the run is a `failed` one, and the files that changed are sa
 undone: who changed them -- the critic, or the session meanwhile -- the person looks. The
 sandbox in Codex and the read tools in pi are what keep the critic from writing; the fingerprint
 is what tells, where they did not. A `--root` that is not a git repository is refused before
-anything runs. git runs as `exchange.py` runs it -- no hook, no fsmonitor, no `ext` protocol --,
-with none of the `GIT_*` variables that would point it at another repository, and takes no
-optional lock. Ignored files are not in the fingerprint.
+anything runs. git runs as `exchange.py` runs it -- no hook, no fsmonitor, no `ext` protocol, and
+from 4.24.0 no content filter but git-lfs's own, whatever its driver's name --, with none of the
+`GIT_*` variables that would point it at another repository, and takes no optional lock. Ignored
+files are not in the fingerprint.
 
 THE WITNESS. In the log `hooks/witness.py` keeps for the session, `revisioni/<session>.jsonl` of
 the person's state folder, written by the witness's own code: a `launch` line before the critic
@@ -151,6 +152,46 @@ SANDBOX_MARK = "CODEX_SANDBOX_NETWORK_DISABLED"
 # `ext` protocol. A check holds the copy equal.
 SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
             "-c", "protocol.ext.allow=never")
+# And no content filter but git-lfs's own (4.24.0), as `exchange.py` turns them off: the reader,
+# `filters_off`, with its two constants, copied, and a check holds the copies equal. Here the keys
+# go to git in its environment (`GIT_CONFIG_COUNT`, `filter_env`), which takes a driver of any
+# name, where a command line could not hold one with a `=`; the fingerprint compares the tree
+# with itself, so a file under a filter read raw before and after reads the same.
+FILTER_KEYS = r"^filter\..+\.(clean|smudge|process)$"
+LFS_COMMANDS = {"clean": "git-lfs clean -- %f", "smudge": "git-lfs smudge -- %f",
+                "process": "git-lfs filter-process"}
+
+
+def filters_off(cwd, env: dict) -> tuple[list[tuple[str, str]], str | None]:
+    """The keys, each with its value, that turn off the content filters git would run in `cwd`
+    with `env`: for each driver the configuration names in any scope -- the system's, the
+    person's, the repository's, a worktree's, the environment's --, its three commands empty
+    and `required` false, which a filter turned off and still required would make fail; none
+    for a driver whose every command is git-lfs's own (`LFS_COMMANDS`), the last value of each
+    key counting, as git reads it. Reading the configuration runs nothing. Or, where git does
+    not read it, what git said: no key, and the git that follows is not run."""
+    try:
+        r = subprocess.run(["git", "-C", str(cwd), *SAFE_GIT, "config", "-z", "--get-regexp",
+                            FILTER_KEYS], env=env, capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [], f"git does not read its configuration in {cwd}: {e}"
+    # 1 with nothing printed: no key matches.
+    if r.returncode and not (r.returncode == 1 and not r.stdout):
+        said = r.stderr.decode("utf-8", "replace").strip()[:300]
+        return [], f"git does not read its configuration in {cwd}: {said or r.returncode}"
+    drivers: dict[str, dict[str, str]] = {}
+    for entry in r.stdout.split(b"\0"):
+        if entry:
+            key, _, value = os.fsdecode(entry).partition("\n")
+            name, _, command = key[len("filter."):].rpartition(".")
+            drivers.setdefault(name, {})[command] = value
+    off: list[tuple[str, str]] = []
+    for name, commands in drivers.items():
+        if any(LFS_COMMANDS[c] != value for c, value in commands.items()):
+            off += [(f"filter.{name}.{c}", "") for c in ("clean", "smudge", "process")]
+            off.append((f"filter.{name}.required", "false"))
+    return off, None
 
 # The command of each harness, before what each run adds.
 CODEX = ("exec", "--strict-config", "--sandbox", "read-only", "--ephemeral", "--ignore-rules",
@@ -342,6 +383,22 @@ def git_env(environ) -> dict[str, str]:
     return env
 
 
+def filter_env(root: Path, env: dict) -> dict[str, str]:
+    """`env`, which `git_env` gave, with the keys of `filters_off` in git's numbered variables
+    (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_VALUE_<n>`): read after the
+    configuration's files, they come last, `git_env` having taken out any the session gave. Its
+    configuration not read, `GitFailed`, as git's own."""
+    off, problem = filters_off(root, env)
+    if problem is not None:
+        raise GitFailed(problem)
+    if not off:
+        return env
+    env = {**env, "GIT_CONFIG_COUNT": str(len(off))}
+    for n, (key, value) in enumerate(off):
+        env[f"GIT_CONFIG_KEY_{n}"], env[f"GIT_CONFIG_VALUE_{n}"] = key, value
+    return env
+
+
 def git(root: Path, env: dict, *args: str) -> bytes:
     try:
         r = subprocess.run(["git", *SAFE_GIT, *args], cwd=root, env=env, capture_output=True,
@@ -357,7 +414,9 @@ def git(root: Path, env: dict, *args: str) -> bytes:
 def fingerprint(root: Path, env: dict) -> dict[tuple[str, str], object]:
     """What the tree under `root` is, by file: its line of `git status`, its part of `git diff`
     against `HEAD` -- the empty tree where there is no commit --, the size and the time of an
-    untracked file, and the commit `HEAD` names."""
+    untracked file, and the commit `HEAD` names. With no content filter but git-lfs's own
+    (`filter_env`, 4.24.0), read again at every fingerprint."""
+    env = filter_env(root, env)
     top = Path(os.fsdecode(git(root, env, "rev-parse", "--show-toplevel").strip()))
     try:
         head = git(root, env, "rev-parse", "--verify", "-q", "HEAD").strip()

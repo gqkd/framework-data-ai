@@ -122,9 +122,11 @@ Each stop is said to the person in plain words, and no approval is ever yours:
 Every git command you run in the code's worktree, or give the person to paste -- the status and
 the diff before a commit, the push, the steps of a rebase, the commit that concludes a merge of
 the base --, carries `-c core.hooksPath=/dev/null -c core.fsmonitor=false -c
-protocol.ext.allow=never`, and a diff `--no-ext-diff --no-textconv`, as the stops print them: a
-hook or an fsmonitor the code session wrote in its repository, or a remote's command, would
-otherwise run with the person's whole access. The project's hooks
+protocol.ext.allow=never`, and a diff `--no-ext-diff --no-textconv`, as the stops print them --
+from the plugin's 4.24.0 with the `-c filter.<driver>.…` they print too, which turn the
+repository's content filters off --: a hook, an fsmonitor or a filter the code session wrote in
+its repository, or a remote's command, would otherwise run with the person's whole access. The
+project's hooks
 run on the code session's own commits, inside its sandbox.
 
 What `code` says besides, which you tell the person as facts, without a question:

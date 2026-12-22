@@ -163,7 +163,9 @@ repository. Five forms, each one call:
               what differs is an alarm, the launch stops there and a new one starts from the
               copy; a `config.worktree` of blanks alone counts as none. The processes a run leaves are
               stopped at its end, and at the resume. git runs with no hook, no fsmonitor and,
-              from 4.16.0, no `ext` protocol, and is printed so for the worktree and the code
+              from 4.16.0, no `ext` protocol -- from 4.24.0 no content filter but git-lfs's own
+              either, a driver with a name its command line cannot hold refused --, and is
+              printed so for the worktree and the code
               repository, `risorse.md` too; and from 4.16.0 nowhere in the code repository the
               state names -- at the first call the one given too -- nor in its worktree before
               the repository's `.git` is read from its files: its own folder, not a file or a
@@ -626,6 +628,49 @@ TREE_VAR, FOLDER_VAR, DIRS_VAR = (f"{MARK_VAR}_COPIA", f"{MARK_VAR}_SCAMBIO",
 SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
             "-c", "protocol.ext.allow=never")
 NO_DRIVERS = ("--no-ext-diff", "--no-textconv")
+# And from the plugin's 4.24.0 no content filter (`filter.<driver>.clean`, `smudge`, `process`):
+# a program the configuration names, which `status`, `diff`, a checkout, a merge or a rebase run
+# on the files `.gitattributes` gives the driver -- `python -m <module>`, as nbstripout's, imports
+# a file of that name the code session left in its worktree, with the person's whole access. Each
+# git turns off every driver its configuration names, in any scope, but git-lfs's when its
+# commands are git-lfs's own, a program from the `PATH` and never the repository's: a checkout
+# gives the files and not their pointers. Another filter's files are read raw. `critic.py` holds a
+# copy of the reader, and a check holds the copies equal.
+FILTER_KEYS = r"^filter\..+\.(clean|smudge|process)$"
+LFS_COMMANDS = {"clean": "git-lfs clean -- %f", "smudge": "git-lfs smudge -- %f",
+                "process": "git-lfs filter-process"}
+
+
+def filters_off(cwd, env: dict) -> tuple[list[tuple[str, str]], str | None]:
+    """The keys, each with its value, that turn off the content filters git would run in `cwd`
+    with `env`: for each driver the configuration names in any scope -- the system's, the
+    person's, the repository's, a worktree's, the environment's --, its three commands empty
+    and `required` false, which a filter turned off and still required would make fail; none
+    for a driver whose every command is git-lfs's own (`LFS_COMMANDS`), the last value of each
+    key counting, as git reads it. Reading the configuration runs nothing. Or, where git does
+    not read it, what git said: no key, and the git that follows is not run."""
+    try:
+        r = subprocess.run(["git", "-C", str(cwd), *SAFE_GIT, "config", "-z", "--get-regexp",
+                            FILTER_KEYS], env=env, capture_output=True,
+                           stdin=subprocess.DEVNULL, timeout=300)
+    except (OSError, subprocess.SubprocessError) as e:
+        return [], f"git does not read its configuration in {cwd}: {e}"
+    # 1 with nothing printed: no key matches.
+    if r.returncode and not (r.returncode == 1 and not r.stdout):
+        said = r.stderr.decode("utf-8", "replace").strip()[:300]
+        return [], f"git does not read its configuration in {cwd}: {said or r.returncode}"
+    drivers: dict[str, dict[str, str]] = {}
+    for entry in r.stdout.split(b"\0"):
+        if entry:
+            key, _, value = os.fsdecode(entry).partition("\n")
+            name, _, command = key[len("filter."):].rpartition(".")
+            drivers.setdefault(name, {})[command] = value
+    off: list[tuple[str, str]] = []
+    for name, commands in drivers.items():
+        if any(LFS_COMMANDS[c] != value for c, value in commands.items()):
+            off += [(f"filter.{name}.{c}", "") for c in ("clean", "smudge", "process")]
+            off.append((f"filter.{name}.required", "false"))
+    return off, None
 # The commands that can write a file through an option of a read: git's `--output`, which
 # `log`, `diff` and `show` take, `--output-directory` and `-o` of `format-patch` and `archive`,
 # and the validator's `--emit-index` under any prefix argparse takes for it, `--e` the shortest,
@@ -905,19 +950,49 @@ def _git_in(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     run with the person's whole access. The only place this command starts git from: in the code
     repository of the launch, or in the code session's worktree, never before the repository's
     `.git` is checked, reading files alone (`Code.held_git`, 4.16.0) -- not as it should be,
-    git is not run, and the command stops."""
+    git is not run, and the command stops. From the plugin's 4.24.0 with no content filter but
+    git-lfs's own (`filters_off`), and a driver whose name the command line cannot hold stops the
+    command too."""
     for code in _HELD:
         code.held_git(Path(cwd))
     return _run_git(cwd, *args)
 
 
 def _run_git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
-    """`_git_in` without the check: only for git's own word on the folder the check found."""
+    """`_git_in` without the check: only for git's own word on the folder the check found. With
+    no content filter but git-lfs's own (`filters_off`, 4.24.0): its configuration not read, git
+    is not run, a failure."""
+    env = {**os.environ, **GIT_ENV}
+    off, problem = filter_options(cwd, env)
+    if problem is not None:
+        return subprocess.CompletedProcess(args, 1, "", problem)
     try:
-        return subprocess.run(["git", "-C", str(cwd), *SAFE_GIT, *args], capture_output=True,
-                              text=True, env={**os.environ, **GIT_ENV}, timeout=300)
+        return subprocess.run(["git", "-C", str(cwd), *SAFE_GIT, *off, *args],
+                              capture_output=True, text=True, env=env, timeout=300)
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(args, 1, "", str(e))
+
+
+# The name of a filter's driver as this command gives it to git on its command line, and prints
+# it for the person to paste: `-c filter.<name>.clean=` cannot hold a `=` in the name, and a line
+# pasted in a shell not a space nor a quote. Any other name -- the configuration takes it, quoted
+# -- refuses the command (4.24.0).
+FILTER_NAME = re.compile(r"[A-Za-z0-9._-]+")
+
+
+def filter_options(cwd: Path, env: dict) -> tuple[list[str], str | None]:
+    """`filters_off` as options of git's command line, `-c key=value` each; a driver whose name
+    `FILTER_NAME` does not take refuses the command, git not run."""
+    off, problem = filters_off(cwd, env)
+    for key, _ in off:
+        name = key[len("filter."):].rpartition(".")[0]
+        if not FILTER_NAME.fullmatch(name):
+            v.refuse(f"the git configuration of {cwd} names a content filter, {name!r}, whose "
+                     "name this command cannot give git on its command line, where it turns "
+                     "every filter off but git-lfs's (`-c filter.<name>.clean=`, letters, digits, "
+                     "`.`, `_` and `-` alone). Rename the driver, in the configuration and in "
+                     "`.gitattributes`, or remove it; git is not run.")
+    return [x for key, value in off for x in ("-c", f"{key}={value}")], problem
 
 
 def _out(cwd: Path, *args: str) -> str:
@@ -928,8 +1003,14 @@ def _out(cwd: Path, *args: str) -> str:
 def shown_git(tree: Path) -> str:
     """git as a command the documentation session runs in the code session's worktree or in the
     code repository, or gives the person to paste, is printed: with no hook, no fsmonitor and no
-    `ext` protocol, as this command runs it -- every such line, `risorse.md`'s too (4.16.0)."""
-    return f"git -C {tree} {' '.join(SAFE_GIT)}"
+    `ext` protocol, as this command runs it -- every such line, `risorse.md`'s too (4.16.0) --,
+    and from the plugin's 4.24.0 with the filters turned off as this command turns them off, the
+    configuration read where the repository's `.git` was checked (`Code.held_git`); not read,
+    none, and the line fails as git would."""
+    for code in _HELD:
+        code.held_git(Path(tree))
+    off, _ = filter_options(tree, {**os.environ, **GIT_ENV})
+    return f"git -C {tree} {' '.join((*SAFE_GIT, *off))}"
 
 
 def config_keys(path: Path) -> tuple[list[str], str | None]:

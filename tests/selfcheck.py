@@ -43706,6 +43706,195 @@ def _strict_profiles_leave_claude_md_out():
             problems.append(f"products/p/CLAUDE.md: {type(e).__name__}: {e}")
     return problems
 
+
+# ── 4.24.0 · (a) git's content filters (step 2) ────────────────────────────────────────────────
+
+def _filter_script(path: Path, marker: Path, word: str) -> str:
+    """A content filter that writes `word` in `marker` -- not when the checks' own git runs it,
+    `SELFCHECK_OWN_GIT` set -- and gives back what it is given: raw and filtered read the same."""
+    path.write_text(f"#!/bin/sh\n[ -n \"$SELFCHECK_OWN_GIT\" ] || echo {word} >> "
+                    f"{shlex.quote(str(marker))}\ncat\n")
+    path.chmod(0o755)
+    return f"{shlex.quote(str(path))} %f"
+
+
+def _filters_ran(marker: Path) -> list[str]:
+    found = marker.read_text().split() if marker.exists() else []
+    marker.unlink(missing_ok=True)
+    return sorted(set(found))
+
+
+@check("4.24.0: critic.py's fingerprint runs no content filter the configuration names -- the repository's, one `required`, the person's in the global file, one whose driver's name holds a `=`, which git takes in its environment (GIT_CONFIG_COUNT) as any other --, and two fingerprints of the same tree read the same; a driver whose commands are git-lfs's own runs, from the PATH; filters_off, FILTER_KEYS and LFS_COMMANDS are exchange.py's, copied")
+def _critic_fingerprint_without_filters():
+    import inspect
+    problems = []
+    c = _load(CRITIC_PY, "critic_for_the_filters")
+    x = _load(EXCHANGE, "exchange_for_the_critic_filters")
+    for name in ("FILTER_KEYS", "LFS_COMMANDS"):
+        if getattr(c, name, None) != getattr(x, name, None):
+            problems.append(f"critic.py's {name} is not exchange.py's")
+    try:
+        same = inspect.getsource(c.filters_off) == inspect.getsource(x.filters_off)
+    except (AttributeError, OSError, TypeError):
+        same = False
+    if not same:
+        problems.append("critic.py's filters_off is not exchange.py's")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        marker, root, home = tmp / "filtri-eseguiti.txt", tmp / "repo", tmp / "home"
+        own = {"SELFCHECK_OWN_GIT": "1"}
+        root.mkdir()
+        home.mkdir()
+        _git_in(root, "init", "-q", "-b", "main")
+        _put(root, {".gitattributes": "*.txt filter=x\n*.dat filter=glob\n*.bin filter=big\n"
+                                      "*.odd filter=a=b\n",
+                    "a.txt": "one\n", "b.dat": "two\n", "c.bin": "three\n", "d.odd": "four\n"})
+        _git_in(root, "add", "-A")
+        _git_in(root, "commit", "-qm", "start")
+        for key, value in (("filter.x.clean", _filter_script(tmp / "fx", marker, "local")),
+                           ("filter.x.smudge", _filter_script(tmp / "fx", marker, "local")),
+                           ("filter.x.required", "true"),
+                           ("filter.a=b.clean", _filter_script(tmp / "fo", marker, "odd")),
+                           ("filter.big.clean", "git-lfs clean -- %f"),
+                           ("filter.big.smudge", "git-lfs smudge -- %f")):
+            _git_in(root, "config", key, value, env=own)
+        (home / ".gitconfig").write_text(
+            f"[filter \"glob\"]\n\tclean = {_filter_script(tmp / 'fg', marker, 'global')}\n")
+        # git-lfs, faked on the PATH: whether it ran is what it counts.
+        lfs = tmp / "bin"
+        lfs.mkdir()
+        (lfs / "git-lfs").write_text(f"#!/bin/sh\necho lfs >> {shlex.quote(str(marker))}\ncat\n")
+        (lfs / "git-lfs").chmod(0o755)
+        environ = {**os.environ, "HOME": str(home), "XDG_CONFIG_HOME": str(tmp / "xdg"),
+                   "PATH": f"{lfs}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+        def touch() -> None:
+            # A time the index does not hold: git reads each file again, through its filter.
+            later = time.time() + 120
+            for name in ("a.txt", "b.dat", "c.bin", "d.odd"):
+                os.utime(root / name, (later, later))
+            later_index = time.time() - 120
+            os.utime(root / ".git" / "index", (later_index, later_index))
+
+        # The control: the checks' git with the same configuration runs all four.
+        touch()
+        subprocess.run(["git", "-C", str(root), "status", "--porcelain"], capture_output=True,
+                       env={k: v for k, v in environ.items() if not k.startswith("GIT_")})
+        ran = _filters_ran(marker)
+        if ran != ["global", "lfs", "local", "odd"]:
+            problems.append(f"the control: git status ran {ran}, not the four filters -- the "
+                            "check proves nothing")
+        genv = c.git_env(environ)
+        prints = []
+        for _ in range(2):
+            touch()
+            try:
+                prints.append(c.digest(c.fingerprint(root, genv)))
+            except c.GitFailed as e:
+                problems.append(f"the fingerprint fails under the filters: {e}")
+                break
+        ran = _filters_ran(marker)
+        if ran != ["lfs"]:
+            problems.append(f"the fingerprint ran the filters {ran}, git-lfs's alone expected")
+        if len(prints) == 2 and prints[0] != prints[1]:
+            problems.append("two fingerprints of the same tree under filters differ")
+    return problems
+
+
+@check("4.24.0: exchange.py code runs no content filter of the code repository's -- the repository's, a required one, one given in the environment with GIT_CONFIG_COUNT -- at the first call, which creates the worktree, and at --join-base, which merges the base and checks its files out, git-lfs's own left on; every git it runs and every line it prints for the worktree and the code repository carries the same `-c filter.<driver>.clean= ... required=false`, the rows of risorse.md too, and a repository with no filter is printed as before; a driver whose name the command line cannot hold refuses the command, git not run but to read its configuration")
+def _code_git_without_filters():
+    problems = []
+    off_x = ("-c filter.x.clean= -c filter.x.smudge= -c filter.x.process= "
+             "-c filter.x.required=false")
+    off_y = ("-c filter.y.clean= -c filter.y.smudge= -c filter.y.process= "
+             "-c filter.y.required=false")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        marker = w.tmp / "filtri-eseguiti.txt"
+        # git-lfs, faked on the PATH -- the checks' own git runs it too, and it says nothing
+        # there --: whether it ran is what it counts.
+        lfs = w.tmp / "bin"
+        lfs.mkdir()
+        (lfs / "git-lfs").write_text(f"#!/bin/sh\n[ -n \"$SELFCHECK_OWN_GIT\" ] || echo lfs >> "
+                                     f"{shlex.quote(str(marker))}\ncat\n")
+        (lfs / "git-lfs").chmod(0o755)
+        lfs_path = {"PATH": f"{lfs}{os.pathsep}{os.environ.get('PATH', '')}"}
+        own = {"SELFCHECK_OWN_GIT": "1", **lfs_path}
+        _put(w.code, {".gitattributes": "*.txt filter=x\n*.cfg filter=y\n*.bin filter=big\n",
+                      "notes.txt": "one\n", "app.cfg": "a=1\n", "data.bin": "three\n"})
+        _git_in(w.code, "add", "-A", env=own)
+        _git_in(w.code, "commit", "-qm", "filtered files", env=own)
+        _git_in(w.code, "push", "-q", "origin", "main", env=own)
+        script = _filter_script(w.tmp / "fx", marker, "local")
+        for key, value in (("filter.x.clean", script), ("filter.x.smudge", script),
+                           ("filter.x.required", "true"),
+                           ("filter.big.clean", "git-lfs clean -- %f"),
+                           ("filter.big.smudge", "git-lfs smudge -- %f")):
+            _git_in(w.code, "config", key, value, env=own)
+        # One in the environment of the command, as the person's shell may give it.
+        given = {**lfs_path, "GIT_CONFIG_COUNT": "2",
+                 "GIT_CONFIG_KEY_0": "filter.y.clean",
+                 "GIT_CONFIG_VALUE_0": _filter_script(w.tmp / "fy", marker, "command"),
+                 "GIT_CONFIG_KEY_1": "filter.y.smudge",
+                 "GIT_CONFIG_VALUE_1": _filter_script(w.tmp / "fy", marker, "command")}
+        # The trap, empty, records every call and runs it: what git is given, the reading of
+        # its configuration apart.
+        folder, log, trap = _git_trap(w.tmp)
+        trap.write_text("")
+        path = {"PATH": f"{folder}{os.pathsep}{given['PATH']}"}
+        r = w.run("--repo", str(w.code), env={**given, **path})
+        trap.unlink()
+        calls = [a for a in _git_calls_in(log, w.code, w.tree) if "--get-regexp" not in a]
+        bare = [a for a in calls if off_x + " " + off_y not in " ".join(a)
+                or "filter.big." in " ".join(a)]
+        if not calls or bare:
+            problems.append(f"git run without the filters off, or with git-lfs's off: "
+                            f"{bare[:2]}")
+        log.unlink(missing_ok=True)
+        # The worktree checked out: git-lfs's smudge alone ran.
+        ran = _filters_ran(marker)
+        if r.returncode or not (w.tree / "notes.txt").is_file() or ran != ["lfs"]:
+            problems.append(f"the first call, which creates the worktree: exit {r.returncode}, "
+                            f"filters run {ran}, git-lfs's alone expected, "
+                            f"{r.stderr[-300:]!r}")
+            if r.returncode:
+                return problems
+        if f"git -C {w.tree} -c core.hooksPath=" not in r.stdout or off_x not in r.stdout \
+                or off_y not in r.stdout or "required=false push" not in r.stdout \
+                or "filter.big." in r.stdout:
+            problems.append(f"the push printed for the worktree without the filters off: "
+                            f"{r.stdout[-400:]!r}")
+        rows = (w.folder / "risorse.md").read_text()
+        if rows.count(off_x) != 2:
+            problems.append(f"the rows of risorse.md without the filters off: {rows!r}")
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002", env=own)
+        # The base ahead on a filtered file: the merge checks it out, and reads the tree.
+        _put(w.code, {"notes.txt": "one\ntwo\n", "app.cfg": "a=2\n"})
+        _git_in(w.code, "commit", "-qam", "base", env=own)
+        _git_in(w.code, "push", "-q", "origin", "main", env=own)
+        r = w.run("--repo", str(w.code), "--join-base", env=given)
+        ran = _filters_ran(marker)
+        joined = (w.tree / "notes.txt").read_text() if (w.tree / "notes.txt").is_file() else None
+        if r.returncode or joined != "one\ntwo\n" or set(ran) - {"lfs"}:
+            problems.append(f"--join-base: exit {r.returncode}, filters run {ran}, "
+                            f"{r.stderr[-300:]!r}")
+        # The control: the checks' git, with the filters on, runs them in the worktree.
+        (w.tree / "notes.txt").write_text("one\ntwo\n")
+        later = time.time() + 120
+        os.utime(w.tree / "notes.txt", (later, later))
+        _git_in(w.tree, "status", "--porcelain", env=lfs_path)
+        if "local" not in _filters_ran(marker):
+            problems.append("the control: git status in the worktree ran no filter -- the "
+                            "check proves nothing")
+        # A driver whose name `-c` cannot hold: refused, said, nothing run.
+        _git_in(w.code, "config", "filter.a=b c.clean", script, env=own)
+        r = w.run("--repo", str(w.code), env=lfs_path)
+        if r.returncode != 2 or "'a=b c'" not in r.stderr \
+                or "cannot give git on its command line" not in r.stderr or _filters_ran(marker):
+            problems.append(f"a driver named 'a=b c': exit {r.returncode}, {r.stderr[-300:]!r}")
+    return problems
+
+
 print()
 if failures:
     print(f"{len(failures)} problem(s).")
