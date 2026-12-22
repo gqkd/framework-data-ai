@@ -25,6 +25,7 @@ apart, **ask**: it is the question that pays best in the whole skill.
 | **Observation about the present** | "today it works like this", "the data arrives hourly" | `WF.md#current` | living |
 | **Evidence gathered** | "I interviewed", "I queried the table" | `EVD-NNN` or `DFB-NNN` | immutable |
 | **Answers of a team outside the project** | a round of `consult`, from 4.18.0 pinned: "the team answered", "the questionnaire came back" | `ING.md` -- one row per answer, copied with its link and the registered summary's, its `Destination` the item --; the decision then by `resolve` or the item's thread, its `DEC` citing the rows in `derives_from` and its owners asked | append-only |
+| **Proposals of a team outside the project** | from 4.24.0 pinned, a requirement the team proposes on the project's site, which `consult.py proposals` prints with its key | `ING.md` -- one row per proposal, on the person's yes: `Document` its link, `Position` its key and its day, `Verbatim` its text; the team and the link, never a person's name --; then routed as what it is, a request at most a `SIG`; a key already in `ING` is not brought again | append-only |
 | **Customer problem** | "the problem is that", "they waste time on" | `PRB-NNN` | immutable |
 | **Hypothesis** | "if we did X then Y" | `HYP-NNN` | immutable |
 | **Request or feedback** | "the customer wants", "they asked for" | `LOG.md` → `SIG-NNN`, type `feedback` / `request` | append-only |
