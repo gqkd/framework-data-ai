@@ -52,6 +52,8 @@ online but the exact text the person saw printed.
     consult.py close    --team T --product P --id ID --issue N
     consult.py poll     [--product P]... [--json]          (4.24.0: the reading for the to-do)
     consult.py proposals --team T --product P [--id ID]    (4.24.0: a proposal toward `ING`)
+    consult.py print-decisions   --team T --product P [--leave ID]...   (4.24.0: what we show)
+    consult.py publish-decisions --team T --product P
 
 `--line` on any of them prints the line to paste in a terminal instead of running it, with the
 commands of the project it will run written above it as comments: for a session under the Bash
@@ -96,6 +98,18 @@ the person's yes: `Document` the link, `Position` the key and the day, `Verbatim
 team and the link, never the name of a person (the owner's answer D2 B of 22/12). The rows of the
 answers of a round carry its key the same way, `[round <team>:<product>/<id>]`. A key is closed by
 its bracket, so that `P-1` never finds `P-10`.
+
+OUR DECISIONS, SHOWN TO THE TEAM (4.24.0, the pin's; the owner's answer D3 A of 22/12).
+`print-decisions` brings the digest's store up to date from its remote -- refused where it cannot
+be -- and writes, from the main line alone, the file the team's `decisions` receives: the outcome
+of each proposal of the team in `ING`, its state alone -- `accepted` only where the row went to a
+document that records the requirement or the decision, never to an `OD`, a `SIG` or the parking
+lot --, and each `DEC` `accepted` that rests on a row with a key of the team, `public` or
+`internal`, by its id, title, day and `## Decision`; never what the digest keeps out. It prints the file whole. `publish-decisions`, on the person's yes to
+that print, sends those very bytes and notes what it sent, which a print does not show again
+unless it changed. The file is the framework's, JSON: `{format, product, team, on, items}`, an
+item `{kind: "proposal", id, outcome, decisions}` or `{kind: "decision", id, title, accepted_on,
+rests_on, text}`; the site takes an id sent again as a replacement.
 """
 from __future__ import annotations
 
@@ -103,6 +117,7 @@ import argparse
 import contextlib
 import hashlib
 import importlib
+import importlib.util
 import json
 import os
 import re
@@ -692,14 +707,18 @@ def cmd_publish(root: Path, args) -> int:
     return 0
 
 
-# The steps that publish or send (the plugin's 4.23.0): in Codex they want the guard's mark.
-SENDS = ("publish", "register", "close")
+# The steps that publish or send (the plugin's 4.23.0): in Codex they want the guard's mark --
+# `publish-decisions` among them from 4.24.0 --; `print-decisions` too, which sends nothing but
+# brings the digest's store up to date from its remote, as a step that writes.
+SENDS = ("publish", "register", "close", "publish-decisions")
+MARKED = SENDS + ("print-decisions",)
 
 
 # The commands each step runs, in order: what `show` and `--line` write out.
 RUNS = {"print": ("print",), "publish": ("publish", "invites", "status"), "status": ("status",),
         "read": ("read",), "summary": ("summary",), "register": ("register", "status"),
-        "close": ("close", "status"), "proposals": ("proposals",)}
+        "close": ("close", "status"), "proposals": ("proposals",),
+        "print-decisions": (), "publish-decisions": ("decisions",)}
 
 
 def expanded(root: Path, team: dict, product: str, rid: str | None, steps,
@@ -1016,17 +1035,17 @@ CELL = re.compile(r"(?<!\\)\|")
 
 def ing_row(line: str) -> dict | None:
     """A row of the table of an `ING.md`, `| ID | Document | Position | Verbatim | Type |
-    Destination | Outcome |`, or None: its id, its `Position` and its `Outcome`. The first three
-    cells read from the left and `Outcome` from the right, so that a `|` the team's text left in
-    `Verbatim` moves neither; a key counts only in `Position`, never in that text, which is the
-    site's (4.24.0)."""
+    Destination | Outcome |`, or None: its id, its `Position`, its `Destination` and its
+    `Outcome`. The first three cells read from the left, `Destination` and `Outcome` from the
+    right, so that a `|` the team's text left in `Verbatim` moves none; a key counts only in
+    `Position`, never in that text, which is the site's (4.24.0)."""
     cells = [c.strip() for c in CELL.split(line.strip())]
     if len(cells) < 9 or cells[0] or cells[-1]:
         return None
     rid = cells[1].strip("`* ")
     if not ING_ID.fullmatch(rid):
         return None
-    return {"id": rid, "position": cells[3], "outcome": cells[-2]}
+    return {"id": rid, "position": cells[3], "destination": cells[-3], "outcome": cells[-2]}
 
 
 def carried(root: Path, keys: list[str]) -> dict[str, list[str]] | None:
@@ -1437,7 +1456,475 @@ def cmd_proposals(root: Path, args) -> int:
     return 0
 
 
-# --------------------------------------------------------------------------- the line to paste
+# --------------------------------------------------------------------------- the decisions
+
+# OUR DECISIONS, SHOWN TO THE TEAM (4.24.0, the pin's: `decisions` is read from
+# `v.CONSULT_EXCHANGE_SINCE`; the owner's answer D3 A of 22/12). What leaves, read from the main line
+# alone, never a thread's branch:
+# - the outcome of each proposal of the team in `ING`, its state alone -- `accepted`, `rejected`,
+#   `under review` --, never the reason of a refusal nor where it went: `ING` is confidential; and,
+#   once accepted, the ids of the `DEC` that rest on it and leave too. A row `routed` is
+#   `accepted` only where its `Destination` records the requirement or the decision (`outcome_of`);
+#   routed to what holds it open or puts it off, it is `under review`;
+# - each `DEC` `accepted` whose `derives_from` names a row of `ING` with a key of the team for the
+#   product, of a classification of `SHOWN_CLASSES` alone -- `confidential`, none or another value
+#   never --: its id, its title, the day the main line had it as it is, its `## Decision` word for
+#   word, and the keys of the team it rests on; nothing else of it.
+# Never an element the digest keeps out: by the digest's own rule (`kept_out`) on the state of every
+# product, an exclusion in any of them counting, as for the plan of the root (`home_plan`), and a
+# `DEC` that derives from an element kept out kept out too; the store first brought up to date from
+# its remote, and the print refused where it cannot be, since what leaves is not taken back. A
+# product without its state file has nothing excluded, and the print says so. `print-decisions`
+# writes the file and prints it whole; `publish-decisions`, on the person's yes to that print, sends
+# the very bytes printed, and notes what it sent: a print does not show it again unless it changed.
+SHOWN_CLASSES = ("public", "internal")
+OUTCOME = re.compile(r"(to assess|routed|rejected|deferred|contradiction)\b")
+OUTCOMES = {"routed": "accepted", "rejected": "rejected", "to assess": "under review",
+            "deferred": "under review", "contradiction": "under review"}
+OUTCOME_RANK = ("accepted", "under review", "rejected")
+# WHERE A ROW `routed` WENT DECIDES WHETHER THE TEAM IS TOLD `accepted` (4.24.0). `routed` says
+# only that the row left `ING`: to an entry of `OPEN.md` it is a question still open, to a `SIG` a
+# request that at most becomes a conditional increment (`references/routing-table.md`, "a request
+# is not a mandate"). So `accepted` leaves only where the `Destination` names a document that
+# records the requirement or the decision -- the routing table's own destinations for them: a
+# `DEC`, a commitment, a `CHG`, `PBR`, `EVP`, `GLOSSARY`, `RSK` -- and names nothing that holds it
+# open or puts it off: `OPEN.md` or an `OD`, `LOG.md` or a `SIG`, a `KI`, the parking lot. Any
+# other cell -- empty, `-`, a destination this list does not know, one that names both -- is
+# `under review`: what leaves is not taken back, and the team is told less rather than a yes it
+# was not given. `ING` changes only its `Outcome`: a proposal routed to an `OD` that a `DEC` later
+# closed becomes `accepted` by a new row with its key, its `Destination` that `DEC` alone -- an
+# assessment that changed, as the template of `ING` says, not the proposal brought again --: the
+# more favourable of its rows counts.
+REGISTERS = re.compile(r"(?<![\w-])(?:DEC-[0-9]+|CMT-[0-9]+|CHG-[0-9]+|COMMITMENTS|PBR|EVP|"
+                       r"GLOSSARY|RSK)(?![\w-])")
+HELD_OPEN = re.compile(r"(?<![\w-])(?:OPEN|OD-[0-9]+|LOG|SIG-[0-9]+|KI-[0-9]+)(?![\w-])|§\s*3"
+                       r"|(?i:\bparking\b|\bparcheggio\b)")
+DECISIONS_FORMAT = 1
+DEC_ID = re.compile(r"DEC-[0-9]+")
+DEC_TITLE = re.compile(r"#\s+\**(DEC-[0-9]+)\**\s*[·:\-–—]?\s*(.*?)\s*")
+DECISION_HEADING = re.compile(r"##\s+Decision\s*")
+FENCE = re.compile(r"\s*(```|~~~)")
+SECTION_MARK = re.compile(r"\s*<!--.*-->\s*")
+_DIGEST: list = []
+
+
+def digest_module():
+    """`digest.py`, loaded once and only where a print reads the store: its `refresh_store`, and
+    its `products_of`, `prepare` and `kept_out`, the digest's own rule of what it keeps out."""
+    if not _DIGEST:
+        name = "framework_data_ai_digest_for_consult"
+        module = sys.modules.get(name)
+        if module is None:
+            spec = importlib.util.spec_from_file_location(name, DIGEST)
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[name] = module      # before it runs: @dataclass resolves through it
+            spec.loader.exec_module(module)
+        _DIGEST.append(module)
+    return _DIGEST[0]
+
+
+def outcome_of(cell: str, destination: str = "") -> str:
+    """The state a row's `Outcome` says, in the words that leave; `under review` for anything else,
+    and for a row `routed` whose `destination` does not record the requirement or the decision
+    (`REGISTERS`, `HELD_OPEN`). Neither cell's text leaves: the reason of a refusal is written in
+    the one, where it went in the other."""
+    m = OUTCOME.match(cell.strip().strip("`*_ ").lower())
+    state = OUTCOMES[m.group(1)] if m else "under review"
+    if state == "accepted" and (HELD_OPEN.search(destination)
+                                or not REGISTERS.search(destination)):
+        return "under review"
+    return state
+
+
+def team_rows(root: Path, base: str, team: str, product: str) -> tuple[list[dict], list[str]]:
+    """The rows of the `ING.md` of the main line whose `Position` holds a key of `team` for
+    `product`: each `{"id", "keys", "outcome"}`, the keys `(kind, id, key)`; and, in words, an id
+    written in more than one row, which is left out: a text of the site pasted on several lines
+    can make a row that looks like one, and what rests on that id would leave toward the wrong
+    team."""
+    r = subprocess.run(["git", "-C", str(root), "grep", "-F", "--null", "-I", "-e", "ING-",
+                        base, "--", ":(glob)**/ING.md"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode not in (0, 1):
+        raise Refusal(f"`ING.md` on the main line could not be read: {r.stderr.strip()[-300:]}")
+    rows = [x for x in (ing_row(line.partition("\0")[2]) for line in r.stdout.splitlines()) if x]
+    times: dict[str, int] = {}
+    for row in rows:
+        times[row["id"]] = times.get(row["id"], 0) + 1
+    out, said = [], []
+    for row in rows:
+        keys = [(m.group(1), m.group(4), m.group(0)) for m in KEY.finditer(row["position"])
+                if m.group(2) == team and m.group(3) == product]
+        if not keys:
+            continue
+        if times[row["id"]] > 1:
+            note = (f"{row['id']} is written in more than one row of `ING` on the main line: "
+                    "nothing that rests on it is shown")
+            if note not in said:
+                said.append(note)
+            continue
+        out.append({"id": row["id"], "keys": keys,
+                    "outcome": outcome_of(row["outcome"], row["destination"])})
+    return out, said
+
+
+def decision_section(body: str) -> str:
+    """The `## Decision` of a decision record, word for word: from its heading to the next heading
+    of its level or above, out of a fenced block, without the blank lines around it nor the mark
+    of the next section."""
+    lines, inside, fenced = [], False, False
+    for line in body.splitlines():
+        if FENCE.match(line):
+            fenced = not fenced
+        if not fenced and re.match(r"#{1,2}\s", line):
+            if inside:
+                break
+            inside = bool(DECISION_HEADING.fullmatch(line))
+            continue
+        if inside:
+            lines.append(line)
+    while lines and (not lines[-1].strip() or SECTION_MARK.fullmatch(lines[-1])):
+        lines.pop()
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    return "\n".join(lines)
+
+
+def decision_records(root: Path, base: str, ing_ids: set[str]) -> list[dict]:
+    """The decision records of the main line that name one of `ing_ids` in their text, parsed:
+    `{"path", "meta", "body"}`, or `{"path", "error"}` for one whose front matter does not read."""
+    if not ing_ids:
+        return []
+    argv = ["git", "-C", str(root), "grep", "-l", "-F", "--full-name", "-z"]
+    for i in sorted(ing_ids):
+        argv += ["-e", i]
+    r = subprocess.run([*argv, base, "--", ":(glob)decisions/DEC-*.md"], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
+    if r.returncode not in (0, 1):
+        raise Refusal(f"the decisions on the main line could not be read: "
+                      f"{r.stderr.strip()[-300:]}")
+    out = []
+    for name in sorted(x.split(":", 1)[1] for x in r.stdout.split("\0") if ":" in x):
+        shown = subprocess.run(["git", "-C", str(root), "show", f"{base}:{name}"],
+                               capture_output=True, text=True, encoding="utf-8", errors="replace")
+        meta, body, error = v._artifacts.parse_front_matter(shown.stdout) \
+            if shown.returncode == 0 else (None, "", "it could not be read")
+        out.append({"path": name, "meta": meta, "body": body} if isinstance(meta, dict)
+                   else {"path": name, "error": error or "no front matter"})
+    return out
+
+
+def arrived(root: Path, base: str, path: str) -> str | None:
+    """The day the main line had `path` as it is: the last commit along its first parent that
+    changed it -- for a file a join brought, the join's landing."""
+    r = subprocess.run(["git", "-C", str(root), "log", "-1", "--first-parent", "--format=%cs",
+                        base, "--", f":(top){path}"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    day = r.stdout.strip()
+    return day if r.returncode == 0 and SITE_DAY.fullmatch(day) else None
+
+
+def store_excluded(store: Path) -> set[str]:
+    """What the state files of the store exclude, as they are: the ids of the rows `excluded`."""
+    out: set[str] = set()
+    for path in sorted(store.glob("state-*.yaml")) if store.is_dir() else []:
+        try:
+            data = v.read_yaml(path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError, yaml.YAMLError):
+            continue
+        items = data.get("items") if isinstance(data, dict) else None
+        out |= {str(i) for i, row in (items or {}).items()
+                if isinstance(row, dict) and row.get("excluded")} if isinstance(items, dict) \
+            else set()
+    return out
+
+
+def item_sha(item: dict) -> str:
+    return hashlib.sha256(json.dumps(item, sort_keys=True, ensure_ascii=False)
+                          .encode("utf-8")).hexdigest()
+
+
+def candidates(root: Path, team: str, product: str, hidden: set[str], leave=(),
+               shown: dict | None = None) -> dict:
+    """What a print shows the team of `product`, from the main line: `items`, those not yet sent
+    as they are; `said`, in words, what stays out and why; `ids`, every id a print could show,
+    for `--leave`; `decisions`, the records read, for the products whose state counts. `hidden`:
+    what the digest keeps out; `leave`: what the person leaves out; `shown`: what was sent, by
+    item, with the hash of what was sent."""
+    base = TR.main_ref(root)
+    if base is None:
+        raise Refusal("no main line here (origin/main or main): what leaves is read from it.")
+    shown, leave = shown or {}, set(leave)
+    rows, said = team_rows(root, base, team, product)
+    by_row = {r["id"]: r for r in rows}
+    decisions: list[dict] = []
+    for rec in decision_records(root, base, set(by_row)):
+        if "error" in rec:
+            said.append(f"{rec['path']} does not read ({rec['error']}): not shown")
+            continue
+        meta = rec["meta"]
+        did = meta.get("id")
+        rests = [str(x).split(":")[-1] for x in v.as_list(meta.get("derives_from"))]
+        mine = [r for r in rests if r in by_row]
+        if not isinstance(did, str) or not DEC_ID.fullmatch(did) or not mine:
+            continue
+        if meta.get("status") != "accepted":
+            continue
+        cls = meta.get("classification")
+        if not (isinstance(cls, str) and cls in SHOWN_CLASSES):
+            said.append(f"{did} is not shown: its classification is not "
+                        f"{' nor '.join(SHOWN_CLASSES)}")
+            continue
+        if did in hidden or any(r in hidden for r in rests):
+            said.append(f"{did} is not shown: the digest keeps it out, or what it derives from")
+            continue
+        heading = next((ln for ln in rec["body"].splitlines() if ln.startswith("# ")), "")
+        m = DEC_TITLE.fullmatch(heading)
+        title = (m.group(2) if m and m.group(1) == did else heading[2:]).strip()
+        text = decision_section(rec["body"])
+        if not title or not text:
+            said.append(f"{did} is not shown: it has no "
+                        + ("title" if not title else "`## Decision`") + " to show")
+            continue
+        keys = sorted({k for r in mine for _, _, k in by_row[r]["keys"]})
+        decisions.append({"kind": "decision", "id": did, "title": title,
+                          "accepted_on": arrived(root, base, rec["path"]), "rests_on": keys,
+                          "text": text, "products": v.as_list(meta.get("products"))})
+    ids = {d["id"] for d in decisions}
+    outcomes: dict[str, str] = {}
+    for r in rows:
+        for kind, pid, key in r["keys"]:
+            if kind == "proposal":
+                ids.add(pid)
+                was = outcomes.get(pid)
+                if was is None or OUTCOME_RANK.index(r["outcome"]) < OUTCOME_RANK.index(was):
+                    outcomes[pid] = r["outcome"]
+    left = sorted(leave & ids)
+    decisions = [d for d in decisions if d["id"] not in leave]
+    items = []
+    for pid in sorted(outcomes, key=lambda x: (len(x), x)):
+        if pid in leave:
+            continue
+        item = {"kind": "proposal", "id": pid, "outcome": outcomes[pid]}
+        if outcomes[pid] == "accepted":
+            # The decisions that rest on it and leave, in this print or sent before: never one
+            # that stays out.
+            key = proposal_key(team, product, pid)
+            item["decisions"] = sorted((d["id"] for d in decisions if key in d["rests_on"]),
+                                       key=lambda x: int(x[4:]))
+        items.append(item)
+    for d in sorted(decisions, key=lambda d: int(d["id"][4:])):
+        items.append({k: d[k] for k in ("kind", "id", "title", "accepted_on", "rests_on",
+                                        "text")})
+    fresh, again = [], []
+    for item in items:
+        (again if shown.get(f"{item['kind']}:{item['id']}") == item_sha(item) else fresh
+         ).append(item)
+    if left:
+        said.append(f"left out by the person: {', '.join(left)}")
+    if again:
+        said.append("sent already, as they are: " + ", ".join(
+            x["id"] if x["kind"] == "decision" else f"the outcome of {x['id']}" for x in again))
+    return {"items": fresh, "said": said, "ids": ids, "decisions": decisions,
+            "unknown": sorted(leave - ids)}
+
+
+class Shown:
+    """What this clone printed and sent to a team for a product, under
+    `tracker.local_dir(root)/consult/decisions/<product>/<team>/`: the file printed, its print --
+    sha256, the items by their hash -- and what was sent, by item."""
+
+    def __init__(self, root: Path, product: str, team: str):
+        self.dir = TR.local_dir(root) / "consult" / "decisions" / product / team
+        self.file = self.dir / "decisions.json"
+        self.print_file = self.dir / "print.json"
+        self.sent_file = self.dir / "shown.json"
+
+    @staticmethod
+    def _read(path: Path) -> dict:
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return {}
+        return data if isinstance(data, dict) else {}
+
+    def printed(self) -> dict:
+        return self._read(self.print_file)
+
+    def sent(self) -> dict:
+        items = self._read(self.sent_file).get("items")
+        return items if isinstance(items, dict) else {}
+
+    def _write(self, path: Path, data: dict) -> None:
+        self.dir.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp.replace(path)
+
+    def forget_print(self) -> None:
+        for path in (self.file, self.print_file):
+            with contextlib.suppress(OSError):
+                path.unlink()
+
+
+def kept_out_by_the_digest(root: Path, store: Path) -> tuple[set[str], list[str]]:
+    """What the digest keeps out, by its own rule (`kept_out`), on the state of every product,
+    the store as it is now -- an exclusion in any of them counting, as for the plan of the root --,
+    and what any state file excludes as it is written; and the products without a state file,
+    which exclude nothing. Refused where a state file does not read: what it excludes is then not
+    known."""
+    D = digest_module()
+    hidden = store_excluded(store)
+    missing = []
+    try:
+        products = D.products_of(root)
+        for p in products:
+            if not (store / f"state-{p}.yaml").exists():
+                missing.append(p)
+                continue
+            with contextlib.redirect_stdout(sys.stderr):
+                ctx = D.prepare(root, p, date.today(), False, None, refresh=False)
+            if ctx.state is None:
+                raise Refusal(f"the digest's state of {p} does not read: what it keeps out is not "
+                              "known, and nothing is printed")
+            hidden |= {str(x) for x in D.kept_out(ctx)}
+    except D.Refusal as e:
+        raise Refusal("the digest cannot read the registers: " + "; ".join(e.problems))
+    except SystemExit as e:
+        raise Refusal(f"the digest cannot read the registers: {e.code}")
+    return hidden, missing
+
+
+def cmd_print_decisions(root: Path, args) -> int:
+    """`print-decisions`: what the team is shown of the product, written and printed whole."""
+    team = team_config(root, args.team)
+    if not (team.get("commands") or {}).get("decisions"):
+        raise Refusal(f"the team `{args.team}` declares no `decisions` command in `{CONFIG}`.")
+    if not NAME.fullmatch(args.product):
+        raise Refusal(f"product `{args.product}`: lowercase letters, digits and hyphens")
+    if args.product not in B.product_dirs(root, TR.main_ref(root)):
+        raise Refusal(f"the main line has no product `{args.product}` under `products/`.")
+    shown = Shown(root, args.product, args.team)
+    # A print replaces the one before: what the person saw last is the only one that may leave.
+    shown.forget_print()
+    store = store_dir(root)
+    if not store.is_dir():
+        raise Refusal("the digest's store is not on this machine: what the digest keeps out is "
+                      "not known, and nothing is printed. `digest` clones it.")
+    got = digest_module().refresh_store(store)
+    if not got.get("updated"):
+        raise Refusal("the digest's store could not be brought up to date from its remote "
+                      f"({got.get('why')}): what another clone excluded is not known, and nothing "
+                      "is printed" + (f"; {IN_CODEX}" if in_codex() else ""))
+    hidden, missing = kept_out_by_the_digest(root, store)
+    got = candidates(root, args.team, args.product, hidden, args.leave or (), shown.sent())
+    if got["unknown"]:
+        raise Refusal(f"`--leave {' '.join(got['unknown'])}`: not among what a print shows the "
+                      f"team `{args.team}` for {args.product}: {', '.join(sorted(got['ids'])) or 'nothing'}")
+    print("the digest's store is brought up to date from its remote")
+    # The products whose state would keep something of this print out: its own, and each a
+    # decision binds, every one for a decision of them all.
+    bound = {args.product} | {p for d in got["decisions"] for p in d["products"]
+                              if isinstance(p, str)}
+    for p in sorted(missing if v.ALL_PRODUCTS in bound else set(missing) & bound):
+        print(f"- the digest has no state file for {p}: nothing of it is excluded")
+    for s in got["said"]:
+        print(f"- {s}")
+    if not got["items"]:
+        print(f"\nnothing to show the team `{args.team}` for {args.product}")
+        return 0
+    data = {"format": DECISIONS_FORMAT, "product": args.product, "team": args.team,
+            "on": date.today().isoformat(), "items": got["items"]}
+    text = json.dumps(data, indent=1, ensure_ascii=False) + "\n"
+    shown.dir.mkdir(parents=True, exist_ok=True)
+    shown.file.write_text(text, encoding="utf-8")
+    sha = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    shown._write(shown.print_file, {
+        "team": args.team, "product": args.product, "printed": date.today().isoformat(),
+        "sha256": sha, "items": {f"{x['kind']}:{x['id']}": item_sha(x) for x in got["items"]}})
+    print(f"\nwhat `publish-decisions` sends the team `{args.team}` for {args.product}, byte for "
+          "byte:")
+    sys.stdout.write(text)
+    print(f"\nprinted: {shown.file}, sha256 {sha[:12]}. It is sent only as it is now, on the "
+          "person's yes to this print: a change is a new print.")
+    return 0
+
+
+def cmd_publish_decisions(root: Path, args) -> int:
+    """`publish-decisions`: on the person's yes, the very file printed to the site's `decisions`."""
+    local = local_config(root)
+    team = trusted_team(root, args.team)
+    if not (team.get("commands") or {}).get("decisions"):
+        raise Refusal(f"the team `{args.team}` declares no `decisions` command in `{CONFIG}`.")
+    values = checked_values(args.product, None, local)
+    shown = Shown(root, args.product, args.team)
+    st = shown.printed()
+    if not st.get("sha256"):
+        raise Refusal(f"nothing is printed for the team `{args.team}` and {args.product}: "
+                      "`print-decisions` first, and send what the person saw.")
+    if (st.get("team"), st.get("product")) != (args.team, args.product):
+        raise Refusal(f"the print is of the team `{st.get('team')}` for {st.get('product')}.")
+    if st.get("published"):
+        print(f"sent already on {st['published']}: a new `print-decisions` says what is new.")
+        return 0
+    try:
+        sha = hashlib.sha256(shown.file.read_bytes()).hexdigest()
+    except OSError:
+        sha = None
+    if sha != st["sha256"]:
+        raise Refusal("the file is not the one printed: print it again, and send it only after "
+                      "the person's yes on that print.")
+    r = run(command(team, "decisions", {**values, "file": str(shown.file)}), local)
+    if r.returncode:
+        print(f"\nthe site's `decisions` failed (exit {r.returncode}): nothing is noted as sent; "
+              "send it again.", file=sys.stderr)
+        return 1
+    sent = shown.sent()
+    sent.update(st.get("items") or {})
+    shown._write(shown.sent_file, {"items": sent})
+    st["published"] = date.today().isoformat()
+    shown._write(shown.print_file, st)
+    print(f"\nsent: {len(st.get('items') or {})} item(s) to the team `{args.team}` for "
+          f"{args.product}; a print does not show them again unless they change.")
+    return 0
+
+
+def to_show(root: Path, products=None) -> list[dict]:
+    """What a print would show each team that declares `decisions`, by product of the main line,
+    offline -- the store as it is, never brought up to date, and what its state files exclude as
+    they are written --, for the to-do: each `{"team", "product", "decisions", "proposals",
+    "why"}`, the ids alone. Nothing is run and nothing is written; `print-decisions` reads again,
+    after the store is brought up to date, and its print is what leaves."""
+    try:
+        teams = teams_config(root)
+    except Refusal:
+        return []
+    asking = sorted(n for n, t in teams.items() if (t.get("commands") or {}).get("decisions"))
+    if not asking:
+        return []
+    store = store_dir(root)
+    have = sorted(p for p in B.product_dirs(root, TR.main_ref(root))
+                  if NAME.fullmatch(p) and (not products or p in products))
+    hidden = store_excluded(store)
+    away = None if store.is_dir() else ("the digest's store is not on this machine, and "
+                                        "`print-decisions` refuses there")
+    out = []
+    for name in asking:
+        for p in have:
+            try:
+                got = candidates(root, name, p, hidden, (), Shown(root, p, name).sent())
+            except Refusal as e:
+                out.append({"team": name, "product": p, "decisions": [], "proposals": [],
+                            "why": str(e)})
+                continue
+            if got["items"]:
+                out.append({"team": name, "product": p, "why": away,
+                            "decisions": [x["id"] for x in got["items"]
+                                          if x["kind"] == "decision"],
+                            "proposals": [x["id"] for x in got["items"]
+                                          if x["kind"] == "proposal"]})
+    return out
+
 
 def runs_as_comments(root: Path, args) -> list[str]:
     """The project's commands the step will run, as comments above the line to paste."""
@@ -1445,12 +1932,18 @@ def runs_as_comments(root: Path, args) -> list[str]:
         return poll_comments(root, args.product)
     if args.step not in RUNS:
         return []
+    if args.step == "print-decisions":
+        return ["# it runs nothing of the site's: it brings the digest's store up to date from "
+                "its remote, then reads the main line"]
     try:
         team = team_config(root.resolve(), args.team)
-        # `proposals` reads no round: its `--id` is the site's, which no command names.
-        rid = None if args.step == "proposals" else args.id
+        # `proposals` and the decisions read no round: an `--id` there is the site's.
+        rid = args.id if args.step in RUNS and args.step not in (
+            "proposals", "publish-decisions") else None
         lines = expanded(root.resolve(), team, args.product, rid, RUNS[args.step],
-                         getattr(args, "issue", None))
+                         getattr(args, "issue", None),
+                         Shown(root.resolve(), args.product, args.team).file
+                         if args.step == "publish-decisions" else None)
     except Refusal as e:
         return [f"# the commands it runs could not be read here: {e}"]
     return ["# it runs, in the site's checkout:"] + [f"#   {x}" for x in lines]
@@ -1553,6 +2046,21 @@ main line, the branch of a thread or of a parking line.
 Writes: nothing here; the site's command writes what it writes.
 Then: on the person's yes, a row in ING by `requirement`: Document the link, Position the key and
 the day, Verbatim the text; a proposal already in ING is not brought again.""",
+    "print-decisions": """\
+Brings the digest's store up to date from its remote -- refused where it cannot be -- and prints
+what the team is shown of the product, read from the main line: the outcome of each of its
+proposals, its state alone -- accepted only where it went to what records it, never to an OD, a
+SIG or the parking lot --, and each accepted DEC public or internal resting on its rows, by id,
+title, day and Decision; never what the digest keeps out, nor what was sent already as it is.
+Writes: the store brought up to date; the file and its print in the clone's own folder.
+Then: show the print, unchanged; `publish-decisions` on the person's yes to it; --leave a new
+print.""",
+    "publish-decisions": """\
+On the person's yes to the print: sends the very file printed with the site's decisions, and
+notes what it sent; a file changed since the print is refused.
+Writes: through the site's command, what the team is shown; what was sent, in the clone's own
+folder.
+Then: nothing: a new print says what is new.""",
 }
 
 
@@ -1621,6 +2129,19 @@ def parser() -> argparse.ArgumentParser:
     p.add_argument("--id", help="this proposal of the site alone")
     p.add_argument("--line", action="store_true",
                    help="print the line to paste instead of running it")
+    # 4.24.0: our decisions, shown to the team.
+    p = sub.add_parser("print-decisions", help="what the team is shown of a product, printed "
+                                               "whole")
+    p.add_argument("--team", required=True)
+    p.add_argument("--product", required=True)
+    p.add_argument("--leave", action="append", help="an id the person leaves out; repeated")
+    p.add_argument("--line", action="store_true",
+                   help="print the line to paste instead of running it")
+    p = sub.add_parser("publish-decisions", help="on the person's yes: send the file printed")
+    p.add_argument("--team", required=True)
+    p.add_argument("--product", required=True)
+    p.add_argument("--line", action="store_true",
+                   help="print the line to paste instead of running it")
     # Each step's `--help` says what it does, what it writes and what comes after, as written.
     for name, step in sub.choices.items():
         step.description = STEPS_SAID[name]
@@ -1633,8 +2154,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser().parse_args(argv)
     # In Codex what publishes or sends wants the guard's mark of the session (the plugin's
     # 4.23.0, `hooks/harness.py`): `publish`, `register`, `close`, and `status` where the main
-    # line declares a tracker it tells. `--line` runs nothing: it is the person's way.
-    if not args.line and (args.step in SENDS or args.step == "status"):
+    # line declares a tracker it tells; from 4.24.0 `publish-decisions`, and `print-decisions`,
+    # which brings the digest's store up to date (`MARKED`). `--line` runs nothing: it is the
+    # person's way.
+    if not args.line and (args.step in MARKED or args.step == "status"):
         why = v.guard_mark_refusal(f"`consult.py {args.step}`")
         if why and (args.step != "status" or TR.declared_url(args.root.resolve())):
             print(f"consult: {why}", file=sys.stderr)
@@ -1667,6 +2190,10 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_poll(root, args)
         if args.step == "proposals":
             return cmd_proposals(root, args)
+        if args.step == "print-decisions":
+            return cmd_print_decisions(root, args)
+        if args.step == "publish-decisions":
+            return cmd_publish_decisions(root, args)
         return cmd_simple(root, args, args.step)
     except Refusal as e:
         print(f"consult: {e}", file=sys.stderr)

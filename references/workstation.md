@@ -746,9 +746,11 @@ outside the person's state folder or sends anything out -- `work.py` but for `li
 `code --status` included, which without the mark closes no run, puts back no brief and writes no
 launch file, keeps an alarm in the state as before, and says what waits; `attest.py` but for `--list`; `migrate.py --adopt` and `--split
 --apply`; `validate.py --emit-index`; each run of `digest.py` that commits, pushes or sends; what
-`consult.py` publishes or sends -- looks first for the guard's mark of this session, by
-`CODEX_THREAD_ID`, of the last five minutes, and without it refuses before writing. The reads
-pass -- `todo.py`, from the plugin's 4.24.0 `consult.py poll`, the to-do's reading, which writes
+`consult.py` publishes or sends, from the plugin's 4.24.0 `publish-decisions` among them, and
+`print-decisions`, which sends nothing to the team's site but brings the digest's store up to
+date from its remote, a fetch out of the sandbox too -- looks first for the guard's mark of this
+session, by `CODEX_THREAD_ID`, of the last five minutes, and without it refuses before writing. The
+reads pass -- `todo.py`, from the plugin's 4.24.0 `consult.py poll`, the to-do's reading, which writes
 only `poll.json` in the clone's own folder, the validator, `exchange.py` with no command, `draft
 --list` and what `code
 --status` reads, `attest.py --list`, `digest.py --inventory`, `--check` and `--plan-json` --, and
@@ -839,7 +841,8 @@ blocks on every answer of the guard but its yes -- its stop, an error, a signal,
 session's context, with `FRAMEWORK_DATA_AI_ATTENDED=0` where pi runs with no interface -- `-p`,
 json, rpc --, so that nobody is asked; the witness before the session settles; and the person's
 confirmation before `git push`, `fetch` and `pull`, `gh`, `consult.py` but for the to-do's
-reading (below), each run of `digest.py`
+reading (below) -- `print-decisions` and `publish-decisions` asked as every other step --, each
+run of `digest.py`
 that commits, pushes or sends -- all but `--inventory`, `--check` and `--plan-json` --, `work.py
 reserve` and `renumber`, which push a tag, and the commands the recommended sandbox of Claude Code
 leaves to the person (*The Bash sandbox, recommended*, above), asked in pi's window, where «No»

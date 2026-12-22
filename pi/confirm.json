@@ -41,7 +41,11 @@
         "python /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll",
         "env python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll",
         "python3 /opt/fw/skills/consult/scripts/xconsult.py --root /work/docs poll",
-        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . poll"
+        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . poll",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs print-decisions --team business --product atlas",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs publish-decisions --team business --product atlas",
+        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . print-decisions --team business --product atlas --leave DEC-012",
+        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . publish-decisions --team business --product atlas"
       ],
       "except": {
         "about": "The to-do's reading alone (4.24.0, D1 B): python3, the absolute path of the framework's consult.py, at most --root and a folder, poll, and after it --product with a product's name, --json and --line alone -- each path unquoted, in the characters shlex leaves bare, the command alone: no other step or option, no ;, &&, |, $ or quote, no other interpreter, nothing around it. Matched on the whole command, with regard to case.",

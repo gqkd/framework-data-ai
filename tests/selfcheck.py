@@ -39285,6 +39285,45 @@ def _consult_proposals():
     return _consult_classes("Proposals")
 
 
+@check("4.24.0: what the team is shown of our decisions (D3 A) -- print-decisions brings the "
+       "digest's store up to date first, an exclusion pushed by another clone counting, and is "
+       "refused where it cannot be or where there is no store; a product without its state "
+       "printed and said; from the main line alone, the outcome of each proposal of the team as "
+       "its state, never the reason nor the destination, and each accepted DEC public or "
+       "internal resting on its rows, by id, title, day, Decision and the team's keys alone -- "
+       "confidential, none or another value, proposed, a thread's, one the digest keeps out by "
+       "its own rule out --; --leave, and one not printable refused; publish-decisions sends "
+       "the bytes printed, refuses a file changed since, notes what it sent, which a print does "
+       "not show again unless it changed; in Codex both want the guard's mark; --line says the "
+       "commands; the to-do told the ids offline (tests/test_consult.py, Decisions)")
+def _consult_decisions():
+    return _consult_classes("Decisions")
+
+
+@check("4.24.0: the texts show the team our decisions -- consult says what leaves, the outcome "
+       "as its state alone and the accepted DEC public or internal by its Decision, never what "
+       "the digest keeps out; the store brought up to date by the print, shown unchanged, "
+       "--leave, publish-decisions on the yes to that print, the guard's mark in Codex for both")
+def _consult_decisions_texts():
+    problems = []
+    for words in ("## Our decisions, shown to the team",
+                  "its state alone -- accepted, rejected, under review, never the reason nor where "
+                  "it went --",
+                  "each `DEC` `accepted`, `public` or `internal`, that rests on a row with the "
+                  "team's key",
+                  "Never an element the digest keeps out.",
+                  "brings the digest's store up to date from its remote, refused where it cannot "
+                  "be",
+                  "Show the person the print **unchanged**",
+                  "`--leave <id>`, which is a new print",
+                  "On the person's yes to that print, `publish-decisions --team <t> --product "
+                  "<p>`",
+                  "In Codex both want the guard's mark"):
+        if words not in _flat_text("skills/consult/SKILL.md"):
+            problems.append(f"skills/consult/SKILL.md does not say {words!r}")
+    return problems
+
+
 @check("4.24.0: the texts bring a team's proposal into ING and key the answers of a round -- the "
        "routing table's row for the proposals of a team outside the project, consult and "
        "requirement on the row, its key and the team and the link, never a person's name; the "
@@ -39305,7 +39344,9 @@ def _consult_proposals_texts():
             ("skills/requirement/SKILL.md", "## Proposals of a team outside the project"),
             ("skills/requirement/SKILL.md", "`Position` its key as `consult.py proposals` prints "
              "it, `[proposal <team>:<product>/<id>]`, and its day"),
-            ("skills/requirement/SKILL.md", "a key already in `ING` is not brought again")):
+            ("skills/requirement/SKILL.md", "a key already in `ING` is not brought again"),
+            ("skills/requirement/SKILL.md", "`Verbatim` its text on the row's one line -- its "
+             "line breaks as `<br>`, each `|` as `\\|`")):
         if words not in _flat_text(rel):
             problems.append(f"{rel} does not say {words!r}")
     return problems
@@ -39898,6 +39939,164 @@ def _texts_of_the_reading():
         if hit:
             problems.append(f"{f.relative_to(ROOT)} writes a git command whole without the "
                             f"`-c filter.` of 4.24.0: ...{hit.group(0)}")
+    return problems
+
+
+_CONSULT_DECISIONS = "      decisions: python3 scripts/decisions.py {file} --project {product}\n"
+
+
+@check("4.24.0: the to-do lists what a print would show each team that declares `decisions`, "
+       "by id and offline -- the decision and the outcome of the proposal on the page with the "
+       "line of print-decisions, a count in --summary, a key of --json --, runs nothing of the "
+       "site and writes nothing, and lists nothing once it was sent as it is")
+def _todo_lists_the_decisions_to_show():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _ConsultWorld(Path(tmp), _CONSULT_TEAM + _CONSULT_DECISIONS)
+        w.store("atlas", [])
+        (w.docs / "ING.md").write_text(
+            "| ING-001 | https://s.example/p | [proposal business:atlas/P-1], 2026-12-01 | y | "
+            "request | - | routed |\n")
+        (w.docs / "decisions").mkdir()
+        (w.docs / "decisions" / "DEC-001-x.md").write_text(
+            "---\nschema: framework/decision-record/v1\nartifact_type: decision-record\n"
+            "lifecycle: immutable\nstatus: accepted\nid: DEC-001\nscope: product\n"
+            "products: [atlas]\nowners: [o]\napprovers: [o]\ncreated: 2026-12-10 09:00\n"
+            "derives_from: [ING-001]\nsupersedes: null\nclassification: internal\n"
+            "leaves_open: []\n---\n\n# DEC-001 · A column\n\n## Decision\n\nWe add it.\n")
+        for args in (["add", "-A"], ["commit", "-qm", "dec"], ["push", "-q", "origin", "main"]):
+            subprocess.run(["git", "-C", str(w.docs), *args], check=True, env=w.env,
+                           capture_output=True)
+        page = w.todo().stdout
+        line = ("- to show business, for atlas: DEC-001; the outcome of P-1 -- `consult.py "
+                "print-decisions --team business --product atlas`, then `publish-decisions` on "
+                "the person's yes to that print")
+        if line not in page:
+            problems.append(f"the page: {page[-700:]!r}")
+        short = w.todo("--summary").stdout
+        if "to show teams: 1 decision, 1 outcome (`consult.py print-decisions`)" not in short:
+            problems.append(f"the summary: {short!r}")
+        got = (json.loads(w.todo("--json").stdout).get("consult") or {}).get("decisions")
+        if got != [{"team": "business", "product": "atlas", "why": None,
+                    "decisions": ["DEC-001"], "proposals": ["P-1"]}]:
+            problems.append(f"--json consult.decisions: {got}")
+        shown = w.local / "consult" / "decisions" / "atlas" / "business"
+        if shown.exists() or w.launched():
+            problems.append("the to-do wrote the print's folder, or ran the site")
+        # Once sent as they are, nothing is listed.
+        C = _load(CONSULT, "consult_for_the_to_do")
+        items = C.candidates(w.docs, "business", "atlas", set())["items"]
+        shown.mkdir(parents=True)
+        (shown / "shown.json").write_text(json.dumps({"items": {
+            f"{x['kind']}:{x['id']}": C.item_sha(x) for x in items}}))
+        if "to show business" in w.todo().stdout or "to show teams" in w.todo("--summary").stdout:
+            problems.append("what was sent is listed again")
+    return problems
+
+
+# ── 4.24.0 · passo 8, the second half: the states, `poll` in consult's texts, the mark ─────────
+
+@check("4.24.0: a proposal is told the team as accepted only where its row of ING went to what "
+       "records the requirement or the decision -- a DEC, a commitment, a CHG, PBR, EVP, "
+       "GLOSSARY, RSK --; routed to an entry of OPEN.md, an OD, a SIG of LOG.md, a KI, the "
+       "parking lot, to nothing, to a destination not known or to one of them beside a record, "
+       "under review; a new row with the same key routed to the DEC makes it accepted; the "
+       "Destination read from the right, past a | of the team's text, and never in the file "
+       "printed; consult says the rule (tests/test_consult.py, "
+       "Decisions.test_accepted_only_where_it_is_recorded)")
+def _consult_accepted_where_recorded():
+    problems = _consult_classes("Decisions.test_accepted_only_where_it_is_recorded",
+                                "Proposals.test_a_round_key_is_closed")
+    for words in ("A proposal is accepted only where its row went to what records the "
+                  "requirement or the decision -- a `DEC`, a commitment, a `CHG`, `PBR`, `EVP`, "
+                  "`GLOSSARY`, `RSK` --; routed to an `OD` of `OPEN.md`, a `SIG`, a `KI` or the "
+                  "parking lot, to nothing, or to one of them beside a record, it is under "
+                  "review.",
+                  "once a `DEC` decides it, a new row with its key -- an assessment that "
+                  "changed, pointing back to the first row, not the proposal brought again --, "
+                  "its `Destination` that `DEC` alone, makes it accepted."):
+        if words not in _flat_text("skills/consult/SKILL.md"):
+            problems.append(f"skills/consult/SKILL.md does not say {words!r}")
+    return problems
+
+
+@check("4.24.0: print-decisions and publish-decisions ask the person's yes in pi as every step of "
+       "consult.py but the to-do's reading -- the examples of pi/confirm.json that name them, "
+       "read alike by Python and by the extension, found by the entry of consult.py and never "
+       "by its `except`, blocked on No and where pi runs with no interface --; in Codex both "
+       "want the guard's mark (tests/test_consult.py); the texts say so: workstation.md for "
+       "Codex, print-decisions sending nothing to the site but bringing the digest's store up "
+       "to date from its remote, and for pi; consult's SKILL.md that poll is never a line to "
+       "paste, the to-do saying the site was not read, and that in pi it runs with no yes asked "
+       "in its one form alone")
+def _consult_decisions_asked_and_marked():
+    problems = []
+    try:
+        listed = json.loads((ROOT / "pi" / "confirm.json").read_text(encoding="utf-8"))
+        entry = next(c for c in listed["commands"] if c["name"] == "consult.py")
+        steps = [e for e in entry["examples"]
+                 if re.search(r"\s(?:print|publish)-decisions(?:\s|$)", e)]
+    except (OSError, ValueError, KeyError, TypeError, StopIteration) as e:
+        return [f"pi/confirm.json does not read: {e}"]
+    for step in ("print-decisions", "publish-decisions"):
+        if not any(re.search(rf"\s{step}(?:\s|$)", e) for e in steps):
+            problems.append(f"pi/confirm.json gives no example of `consult.py {step}`")
+    near = steps + [f"python3 {CONSULT} --root /work/docs {step} --team business --product atlas"
+                    for step in ("print-decisions", "publish-decisions")] \
+        + [f"python3 {CONSULT} --root /work/docs print-decisions --team business --product "
+           "atlas --leave DEC-012 --line"]
+    for c in near:
+        if _pi_yes_of(listed, c) != ("consult.py", False):
+            problems.append(f"Python's reading of pi/confirm.json does not ask for {c!r}: "
+                            f"{_pi_yes_of(listed, c)}")
+    node, why = _pi_node()
+    if node:
+        bash = lambda command, **step: {"on": "tool_call", "event": {  # noqa: E731
+            "toolName": "bash", "input": {"command": command}}, **step}
+        with tempfile.TemporaryDirectory() as tmp:
+            world = _PiWorld(Path(tmp), node)
+            steps_in = ([bash(c, answer="No") for c in near]
+                        + [bash(near[0], hasUI=False),
+                           bash(near[0], argv=["node", "pi", "-p", "go"])])
+            out, err = world.run(steps_in)
+            got = (out or {}).get("steps") or []
+            if len(got) != len(steps_in):
+                return problems + [f"the extension on the decisions' steps: {err[-300:]}"]
+            for c, step in zip(near, got):
+                if not step["asked"] or not (step["result"] or {}).get("block") \
+                        or "(consult.py)" not in step["asked"][0]:
+                    problems.append(f"pi's extension on {c!r}: asked {step['asked']!r}, "
+                                    f"returned {step['result']!r}, expected the yes for "
+                                    "consult.py, and a block on No")
+            for what, step in zip(("no interface", "-p"), got[-2:]):
+                if step["asked"] or not (step["result"] or {}).get("block"):
+                    problems.append(f"print-decisions in pi with {what}: asked "
+                                    f"{step['asked']!r}, returned {step['result']!r}, "
+                                    "expected a block with nobody asked")
+    else:
+        problems += why
+    problems += _consult_classes("Decisions.test_in_codex_both_want_the_mark")
+    for rel, words in (
+            ("references/workstation.md",
+             "what `consult.py` publishes or sends, from the plugin's 4.24.0 `publish-decisions` "
+             "among them, and `print-decisions`, which sends nothing to the team's site but "
+             "brings the digest's store up to date from its remote, a fetch out of the sandbox "
+             "too -- looks first for the guard's mark of this session"),
+            ("references/workstation.md",
+             "`consult.py` but for the to-do's reading (below) -- `print-decisions` and "
+             "`publish-decisions` asked as every other step --"),
+            ("skills/consult/SKILL.md",
+             "`poll`, the to-do's reading, is never a line to paste: it is run alone, as "
+             "`todo.py --to-read` prints it, and where the sandbox keeps it in, the to-do says "
+             "the site was not read."),
+            ("skills/consult/SKILL.md",
+             "the framework's extension asks the person before each but `poll` in that one "
+             "form, which from the plugin's 4.24.0 runs with no yes asked"),
+            ("skills/consult/SKILL.md",
+             "asking its permission -- `poll` not, under the one rule `allow` that file gives "
+             "it --")):
+        if words not in _flat_text(rel):
+            problems.append(f"{rel} does not say {words!r}")
     return problems
 
 

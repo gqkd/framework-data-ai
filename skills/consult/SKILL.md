@@ -36,7 +36,8 @@ python3 ${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py --root <docs> <s
 ```
 
 Steps: `setup`, `show`, `trust`, `guide`, `print`, `publish`, `status`, `read`, `summary`,
-`register`, `close`, and, from 4.24.0 pinned, `proposals`;
+`register`, `close`, and, from 4.24.0 pinned, `proposals`, `print-decisions`,
+`publish-decisions`;
 `<step> -h` gives each one's arguments, and the script's docstring the configuration's form.
 
 ## Before the first round
@@ -152,20 +153,49 @@ keeps who proposed it. In the additive mode the row goes on the branch of the th
 concerns, or on a parking line, its number reserved as any identifier. A "no" is a row `rejected`
 with its reason; "not now" writes nothing, and the proposal stays in the to-do.
 
+## Our decisions, shown to the team
+
+From 4.24.0 pinned, or no version that reads, a team that declares `decisions` is shown, on the
+person's yes, what became of its proposals and the decisions that answer it: the outcome of each
+of its proposals in `ING`, its state alone -- accepted, rejected, under review, never the reason
+nor where it went --, and each `DEC` `accepted`, `public` or `internal`, that rests on a row with
+the team's key, by its id, title, day and `## Decision`. Never an element the digest keeps out.
+The to-do says what there is to show. A proposal is accepted only where its row went to what
+records the requirement or the decision -- a `DEC`, a commitment, a `CHG`, `PBR`, `EVP`,
+`GLOSSARY`, `RSK` --; routed to an `OD` of `OPEN.md`, a `SIG`, a `KI` or the parking lot, to
+nothing, or to one of them beside a record, it is under review. `ING` changes only its `Outcome`:
+once a `DEC` decides it, a new row with its key -- an assessment that changed, pointing back to
+the first row, not the proposal brought again --, its `Destination` that `DEC` alone, makes it
+accepted.
+
+1. `print-decisions --team <t> --product <p>` brings the digest's store up to date from its
+   remote, refused where it cannot be, and prints the file whole, with what stays out and why.
+   Show the person the print **unchanged**. A `## Decision` can name documents of the project:
+   the person may leave an item out, `--leave <id>`, which is a new print.
+2. On the person's yes to that print, `publish-decisions --team <t> --product <p>`: it refuses a
+   file that is not, byte for byte, the one printed, sends it with the site's command and notes
+   what it sent, which a print does not show again unless it changed.
+
+In Codex both want the guard's mark, and leave Codex's sandbox on a request the person approves.
+
 ## Under the Bash sandbox
 
 The sandbox lets commands write only in the documentation and the exchange, and reach no
 network: the site's commands, which write in its checkout and publish, cannot run in it. The
 recommended settings let `consult.py` out (`python3 *consult.py* *` in
 `sandbox.excludedCommands`, `references/workstation.md`): there each step runs as above, asking its
-permission, with the person's whole access -- which is why the team's commands run only once the
-person confirmed them on this machine. Where the entry is missing and a step fails that way, give
+permission -- `poll` not, under the one rule `allow` that file gives it --, with the person's whole
+access -- which is why the team's commands run only once the person confirmed them on this
+machine. Where the entry is missing and a step fails that way, give
 the person the step's line, `--line` added, to paste in a terminal of their own -- for `print`,
 the line carries the draft, and above it, as comments, the commands of the project it will run --,
 and continue from the output they paste back; `work.py doctor` says whether the entry is there.
-In Codex, from the plugin's 4.23.0, each step leaves Codex's sandbox on a request the person
-approves in the window; in pi, which has no sandbox, the framework's extension asks the person
-before each, and blocks it where nobody answers (`references/workstation.md`, *Codex* and *pi*).
+`poll`, the to-do's reading, is never a line to paste: it is run alone, as `todo.py --to-read`
+prints it, and where the sandbox keeps it in, the to-do says the site was not read. In Codex, from
+the plugin's 4.23.0, each step leaves Codex's sandbox on a request the person approves in the
+window; in pi, which has no sandbox, the framework's extension asks the person before each but
+`poll` in that one form, which from the plugin's 4.24.0 runs with no yes asked, and blocks each
+where nobody answers (`references/workstation.md`, *Codex* and *pi*).
 
 ## What it does not do
 

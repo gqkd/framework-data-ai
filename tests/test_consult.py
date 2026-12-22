@@ -620,8 +620,14 @@ class Poll(Base):
         self.assertIsNone(reading)
 
 
-def ing_row(rid: str, position: str, verbatim: str = "y", outcome: str = "to assess") -> str:
-    return f"| {rid} | https://s.example/p | {position} | {verbatim} | request | - | {outcome} |\n"
+def ing_row(rid: str, position: str, verbatim: str = "y", outcome: str = "to assess",
+            destination: str = "-") -> str:
+    return (f"| {rid} | https://s.example/p | {position} | {verbatim} | request | {destination} "
+            f"| {outcome} |\n")
+
+
+# Where a row routed went, when it records the requirement: the team is told `accepted`.
+RECORDED = "`PBR.md` capability C-1"
 
 
 class Proposals(Base):
@@ -694,11 +700,13 @@ class Proposals(Base):
         self.assertEqual(C.carried(self.docs, [C.round_key("business", "atlas", "R.1")]), {})
         self.assertEqual(C.carried(self.docs, [C.round_key("business", "atlas", "R.1.2")]),
                          {"[round business:atlas/R.1.2]": ["ING-009 on the main line"]})
-        # A `|` the team's text left in Verbatim moves neither the Position nor the Outcome.
+        # A `|` the team's text left in Verbatim moves neither the Position nor the Outcome, nor,
+        # from the end of the build of 4.24.0, the Destination.
         row = C.ing_row(ing_row("ING-010", "[round business:atlas/R.3]", "a | b | c",
-                                "rejected"))
-        self.assertEqual((row["id"], row["position"], row["outcome"]),
-                         ("ING-010", "[round business:atlas/R.3]", "rejected"))
+                                "rejected", "`OPEN.md` OD-003"))
+        self.assertEqual((row["id"], row["position"], row["destination"], row["outcome"]),
+                         ("ING-010", "[round business:atlas/R.3]", "`OPEN.md` OD-003",
+                          "rejected"))
 
     def test_cut_left_out_and_data(self):
         self.setup_machine()
@@ -763,6 +771,401 @@ class Proposals(Base):
     def launched(self):
         f = self.site / "launched.log"
         return f.read_text().splitlines() if f.exists() else []
+
+
+CONFIG_DECISIONS = """
+teams:
+  business:
+    ref: "round:{product}/{id}"
+    commands:
+      status: python3 scripts/status.py {product}/{id}
+      decisions: python3 scripts/decisions.py {file} --project {product}
+  finance:
+    ref: "round:{product}/{id}"
+    commands:
+      decisions: python3 scripts/decisions.py {file} --project {product}
+"""
+DECISIONS_SITE = """
+import pathlib, sys
+data = pathlib.Path(sys.argv[1]).read_bytes()
+with open("received.log", "ab") as log:
+    log.write(data + b"\\n=====\\n")
+if pathlib.Path("FAIL_DECISIONS").exists():
+    sys.exit(3)
+"""
+MANIFEST = ("schema: framework/product-manifest/v1\nartifact_type: product-manifest\n"
+            "lifecycle: living\nstatus: active\nproducts: [{p}]\nname: {p}\none_liner: A thing.\n"
+            "owners: [o]\ncreated: 2026-01-01 09:00\nlast_review: 2026-01-01 09:00\n"
+            "stage:\n  phase: F5\n  block: A\n")
+SECRET_REASON = "the reason stays in the register"
+
+
+def dec(did: str, derives: str, status: str = "accepted", cls: str | None = "internal",
+        decision: str = "We add the column to the monthly report.") -> str:
+    meta = (f"---\nschema: framework/decision-record/v1\nartifact_type: decision-record\n"
+            f"lifecycle: immutable\nstatus: {status}\nid: {did}\nscope: product\n"
+            f"products: [atlas]\nowners: [o]\napprovers: [o]\ncreated: 2026-12-10 09:00\n"
+            f"derives_from: [{derives}]\nsupersedes: null\n"
+            + (f"classification: {cls}\n" if cls is not None else "") + "leaves_open: []\n---\n")
+    return (meta + f"\n# {did} · The decision {did}\n\n## Context\n\nThe internal context of "
+            f"{did}.\n\n<!-- section: decision -->\n## Decision\n\n{decision}\n\n"
+            "<!-- section: alternatives -->\n## Alternatives considered\n\n| A | B |\n|---|---|\n\n"
+            "## Consequences\n\nSome internal consequence.\n")
+
+
+class Decisions(Base):
+    """4.24.0: `print-decisions` and `publish-decisions` -- what the team is shown of our
+    decisions, under the owner's answer D3 A of 22/12: the outcome of each of its proposals, its
+    state alone, and each accepted `DEC`, `public` or `internal`, resting on its rows; never what
+    the digest keeps out, the store brought up to date first; the very bytes printed sent on the
+    person's yes."""
+
+    def setUp(self):
+        super().setUp()
+        (self.site / "scripts" / "decisions.py").write_text(textwrap.dedent(DECISIONS_SITE))
+        (self.docs / ".gitignore").write_text("_meta/\n")
+        for p in ("atlas", "beta"):
+            (self.docs / "products" / p).mkdir(parents=True)
+            (self.docs / "products" / p / "product.yaml").write_text(MANIFEST.format(p=p))
+        rows = (ing_row("ING-001", "[proposal business:atlas/P-1], 2026-12-01", outcome="routed",
+                        destination=RECORDED)
+                + ing_row("ING-002", "[proposal business:atlas/P-2], 2026-12-02",
+                          outcome=f"rejected -- {SECRET_REASON}")
+                + ing_row("ING-003", "[proposal business:atlas/P-3], 2026-12-03")
+                + ing_row("ING-004", "[round business:atlas/R-1] the question", outcome="routed")
+                + ing_row("ING-005", "[proposal finance:atlas/F-1], 2026-12-04", outcome="routed",
+                          destination=RECORDED)
+                + ing_row("ING-006", "[proposal business:beta/P-9], 2026-12-05", outcome="routed")
+                # A key in Verbatim, the site's text, is no key.
+                + ing_row("ING-007", "a question", "see [proposal business:atlas/P-8]"))
+        (self.docs / "ING.md").write_text(rows)
+        d = self.docs / "decisions"
+        d.mkdir()
+        for did, derives, kw in (
+                ("DEC-001", "ING-001, ING-005", {}),
+                ("DEC-002", "ING-001", {"cls": "confidential"}),
+                ("DEC-003", "ING-004", {"cls": None}),
+                ("DEC-004", "ING-004", {"cls": "secret"}),
+                ("DEC-005", "ING-001", {"status": "proposed"}),
+                ("DEC-006", "ING-004", {"cls": "public"}),
+                ("DEC-007", "ING-001", {}),
+                ("DEC-008", "ING-007", {}),
+                ("DEC-009", "ING-006", {})):
+            (d / f"{did}-x.md").write_text(dec(did, derives, **kw))
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_DECISIONS)
+        # The digest's store: a repository cloned from a remote of its own, which keeps DEC-007
+        # out.
+        self.store_remote = self.tmp / "store.git"
+        git(self.tmp, "init", "-q", "--bare", "-b", "main", str(self.store_remote))
+        self.store = self.docs / "_meta" / "digest"
+        subprocess.run(["git", "clone", "-q", str(self.store_remote), str(self.store)],
+                       check=True, capture_output=True)
+        self.state(self.store, {"DEC-007": {"excluded": True}})
+
+    def state(self, where: Path, items: dict, product="atlas", remove=False) -> None:
+        f = where / f"state-{product}.yaml"
+        if remove:
+            git(where, "rm", "-q", f.name)
+        else:
+            f.write_text(json.dumps({"items": items}))
+            git(where, "add", "-A")
+        git(where, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "state")
+        git(where, "push", "-q", "-u", "origin", "HEAD:main")
+
+    def print_(self, *extra, team="business"):
+        return self.consult("print-decisions", "--team", team, "--product", "atlas", *extra)
+
+    def publish(self, team="business"):
+        return self.consult("publish-decisions", "--team", team, "--product", "atlas")
+
+    def printed(self) -> dict:
+        return json.loads(C.Shown(self.docs, "atlas", "business").file.read_text())
+
+    def received(self) -> list[bytes]:
+        f = self.site / "received.log"
+        return [x for x in f.read_bytes().split(b"\n=====\n") if x] if f.exists() else []
+
+    def test_what_leaves(self):
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        data = self.printed()
+        self.assertEqual((data["product"], data["team"], data["format"]),
+                         ("atlas", "business", C.DECISIONS_FORMAT))
+        got = {(x["kind"], x["id"]): x for x in data["items"]}
+        self.assertEqual(sorted(got), [("decision", "DEC-001"), ("decision", "DEC-006"),
+                                       ("proposal", "P-1"), ("proposal", "P-2"),
+                                       ("proposal", "P-3")])
+        # The outcome, its state alone; an accepted one names the decisions that leave.
+        self.assertEqual(got[("proposal", "P-1")], {"kind": "proposal", "id": "P-1",
+                                                    "outcome": "accepted",
+                                                    "decisions": ["DEC-001"]})
+        self.assertEqual(got[("proposal", "P-2")]["outcome"], "rejected")
+        self.assertEqual(got[("proposal", "P-3")]["outcome"], "under review")
+        one = got[("decision", "DEC-001")]
+        self.assertEqual(set(one), {"kind", "id", "title", "accepted_on", "rests_on", "text"})
+        self.assertEqual(one["title"], "The decision DEC-001")
+        self.assertEqual(one["text"], "We add the column to the monthly report.")
+        self.assertTrue(C.SITE_DAY.fullmatch(one["accepted_on"]), one)
+        # The keys of this team alone: DEC-001 rests on a row of finance too.
+        self.assertEqual(one["rests_on"], ["[proposal business:atlas/P-1]"])
+        self.assertEqual(got[("decision", "DEC-006")]["rests_on"],
+                         ["[round business:atlas/R-1]"])
+        text = C.Shown(self.docs, "atlas", "business").file.read_text()
+        for never in (SECRET_REASON, "internal context", "internal consequence", "finance",
+                      "Alternatives", "https://s.example", "P-8", "approvers", "PBR.md",
+                      "C-1"):
+            self.assertNotIn(never, text)
+        # The print is the file, whole, and says what stays out and why.
+        self.assertIn(text, out)
+        for did in ("DEC-002", "DEC-003", "DEC-004"):
+            self.assertIn(f"{did} is not shown: its classification is not public nor internal",
+                          out)
+        self.assertIn("DEC-007 is not shown: the digest keeps it out", out)
+        self.assertNotIn("DEC-005", text)
+        self.assertNotIn("DEC-009", text)
+        # Another team is shown its own.
+        code, out, err = self.print_(team="finance")
+        self.assertEqual(code, 0, err)
+        mine = json.loads(C.Shown(self.docs, "atlas", "finance").file.read_text())
+        self.assertEqual([(x["id"], x.get("rests_on")) for x in mine["items"]],
+                         [("F-1", None), ("DEC-001", ["[proposal finance:atlas/F-1]"])])
+
+    def test_the_main_line_alone(self):
+        git(self.docs, "checkout", "-q", "-b", "work/atlas-od-9")
+        (self.docs / "decisions" / "DEC-010-x.md").write_text(dec("DEC-010", "ING-001"))
+        git(self.docs, "add", "-A")
+        git(self.docs, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "thread")
+        code, out, err = self.print_()
+        git(self.docs, "checkout", "-q", "main")
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("DEC-010", json.dumps(self.printed()))
+
+    def test_the_store_brought_up_to_date_first(self):
+        # Another clone of the store excludes DEC-006 and pushes: this one has not fetched.
+        other = self.tmp / "other-store"
+        subprocess.run(["git", "clone", "-q", str(self.store_remote), str(other)], check=True,
+                       capture_output=True)
+        self.state(other, {"DEC-007": {"excluded": True}, "DEC-006": {"excluded": True}})
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("DEC-006", [x["id"] for x in self.printed()["items"]])
+        self.assertIn("DEC-006 is not shown: the digest keeps it out", out)
+
+    def test_refused_where_the_store_cannot_be_brought_up_to_date(self):
+        git(self.store, "remote", "set-url", "origin", str(self.tmp / "gone.git"))
+        code, out, err = self.print_()
+        self.assertEqual(code, 1)
+        self.assertIn("could not be brought up to date from its remote (git fetch", err)
+        self.assertFalse(C.Shown(self.docs, "atlas", "business").file.exists())
+        subprocess.run(["rm", "-rf", str(self.store)], check=True)
+        code, out, err = self.print_()
+        self.assertEqual(code, 1)
+        self.assertIn("the digest's store is not on this machine", err)
+
+    def test_a_product_without_its_state(self):
+        self.state(self.store, {}, remove=True)
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        self.assertIn("- the digest has no state file for atlas: nothing of it is excluded", out)
+        self.assertIn("DEC-007", [x["id"] for x in self.printed()["items"]])
+
+    def test_the_digest_s_own_rule(self):
+        # OD-051 is closed by DEC-001, which does not name it: the digest's alias keeps DEC-001
+        # out with the entry excluded.
+        (self.docs / "products" / "atlas" / "OPEN.md").write_text(
+            "---\nschema: framework/open-register/v1\nartifact_type: open-register\n"
+            "lifecycle: living\nstatus: active\nproducts: [atlas]\nowners: [o]\n"
+            "created: 2026-01-01 09:00\nlast_review: 2026-01-01 09:00\nentries:\n"
+            "  OD-051:\n    status: decided\n    closed_by: DEC-001\n    cost_to_reverse: low\n"
+            "---\n\n# Open\n\n### OD-051 · A thing\n")
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_DECISIONS)
+        self.state(self.store, {"DEC-007": {"excluded": True}, "OD-051": {"excluded": True}})
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("DEC-001", [x["id"] for x in self.printed()["items"]])
+        # Nor named by the proposal it rests on.
+        p1 = next(x for x in self.printed()["items"] if x["id"] == "P-1")
+        self.assertEqual(p1["decisions"], [])
+
+    def test_the_yes_sends_the_bytes_printed_once(self):
+        self.setup_machine()
+        self.assertEqual(self.print_()[0], 0)
+        printed = C.Shown(self.docs, "atlas", "business").file.read_bytes()
+        code, out, err = self.publish()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.received(), [printed])
+        # Sent once: again, nothing; a new print shows nothing already sent as it is.
+        self.assertEqual(self.publish()[0], 0)
+        self.assertEqual(len(self.received()), 1)
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        self.assertIn("nothing to show the team `business` for atlas", out)
+        self.assertIn("sent already, as they are: the outcome of P-1", out)
+        # An outcome that changes is shown again, alone.
+        (self.docs / "ING.md").write_text((self.docs / "ING.md").read_text().replace(
+            ", 2026-12-03 | y | request | - | to assess |", ", 2026-12-03 | y | request | "
+            f"{RECORDED} | routed |"))
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_DECISIONS)
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        self.assertEqual([(x["id"], x["outcome"]) for x in self.printed()["items"]],
+                         [("P-3", "accepted")])
+
+    def test_a_failed_send_notes_nothing(self):
+        self.setup_machine()
+        self.assertEqual(self.print_()[0], 0)
+        first = self.printed()["items"]
+        (self.site / "FAIL_DECISIONS").write_text("")
+        code, out, err = self.publish()
+        self.assertEqual(code, 1)
+        self.assertIn("nothing is noted as sent", err)
+        self.assertFalse(C.Shown(self.docs, "atlas", "business").sent_file.exists())
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        self.assertEqual(self.printed()["items"], first)
+
+    def test_more_rows_for_one_proposal(self):
+        # A row to assess and one rejected as its duplicate: the proposal is under review, the
+        # more favourable of its rows; an id written in two rows -- a text of the site pasted on
+        # several lines can make one -- leaves out what rests on it.
+        (self.docs / "ING.md").write_text(
+            (self.docs / "ING.md").read_text()
+            + ing_row("ING-010", "[proposal business:atlas/P-4], 2026-12-06")
+            + ing_row("ING-011", "[proposal business:atlas/P-4], 2026-12-06",
+                      outcome="rejected -- duplicate of ING-010")
+            + ing_row("ING-006", "[proposal business:atlas/P-7], 2026-12-07", outcome="routed"))
+        (self.docs / "decisions" / "DEC-011-x.md").write_text(dec("DEC-011", "ING-006"))
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_DECISIONS)
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        got = {x["id"]: x for x in self.printed()["items"]}
+        self.assertEqual(got["P-4"]["outcome"], "under review")
+        self.assertNotIn("P-7", got)
+        self.assertNotIn("DEC-011", got)
+        self.assertIn("ING-006 is written in more than one row of `ING` on the main line: "
+                      "nothing that rests on it is shown", out)
+
+    def test_accepted_only_where_it_is_recorded(self):
+        # 4.24.0, at the end of its build: a row `routed` is `accepted` only where its Destination
+        # records the requirement or the decision; to an entry of OPEN.md, a SIG, a KI or the
+        # parking lot, with nothing there, or naming one beside a record, it is `under review`.
+        # A new row with the same key, routed to the DEC that later decided, makes it accepted.
+        cases = (("P-11", "`OPEN.md` OD-003", "under review"),
+                 ("P-12", "`products/atlas/OPEN.md` OD-004", "under review"),
+                 ("P-13", "`LOG.md` SIG-012", "under review"),
+                 ("P-14", "`OPEN.md` §3, the parking lot", "under review"),
+                 ("P-15", "KI-002", "under review"),
+                 ("P-16", "-", "under review"),
+                 ("P-17", "", "under review"),
+                 ("P-18", "`PBR.md` C-3 + `OPEN.md` OD-005", "under review"),
+                 ("P-19", "HYP-004", "under review"),
+                 ("P-20", "DEC-012", "accepted"),
+                 ("P-21", "`CMT-004` + `EVP` threshold", "accepted"),
+                 ("P-22", "`GLOSSARY`", "accepted"),
+                 ("P-23", "`RSK.md` and `PBR.md` constraints", "accepted"),
+                 ("P-24", "CHG-031", "accepted"))
+        rows = "".join(ing_row(f"ING-{40 + n:03d}", f"[proposal business:atlas/{pid}], 2026-12-08",
+                               outcome="routed", destination=dest)
+                       for n, (pid, dest, _) in enumerate(cases))
+        rows += (ing_row("ING-070", "[proposal business:atlas/P-25], 2026-12-08",
+                         outcome="routed", destination="`OPEN.md` OD-006")
+                 + ing_row("ING-071", "[proposal business:atlas/P-25], 2026-12-20",
+                           outcome="routed", destination="DEC-013"))
+        (self.docs / "ING.md").write_text((self.docs / "ING.md").read_text() + rows)
+        # A DEC accepted that rests on the row routed to OD-003 -- it closed it, and no new row
+        # was written yet -- leaves, naming the proposal, which stays under review.
+        (self.docs / "decisions" / "DEC-020-x.md").write_text(dec("DEC-020", "ING-040"))
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_DECISIONS)
+        code, out, err = self.print_()
+        self.assertEqual(code, 0, err)
+        got = {x["id"]: x for x in self.printed()["items"]}
+        self.assertEqual(got["DEC-020"]["rests_on"], ["[proposal business:atlas/P-11]"])
+        for pid, dest, want in cases:
+            self.assertEqual(got[pid]["outcome"], want, (pid, dest))
+            self.assertEqual("decisions" in got[pid], want == "accepted", got[pid])
+        self.assertEqual(got["P-25"]["outcome"], "accepted")
+        text = C.Shown(self.docs, "atlas", "business").file.read_text()
+        for never in ("OD-003", "OD-004", "SIG-012", "parking", "KI-002", "HYP-004", "DEC-012",
+                      "CMT-004", "GLOSSARY", "CHG-031", "OPEN.md", "DEC-013", "OD-006"):
+            self.assertNotIn(never, text)
+        for cell, want in (("routed", "under review"), ("`routed`", "under review")):
+            self.assertEqual(C.outcome_of(cell), want)
+            self.assertEqual(C.outcome_of(cell, "DEC-001"), "accepted")
+        self.assertEqual(C.outcome_of("rejected -- out of scope", "DEC-001"), "rejected")
+        self.assertEqual(C.outcome_of("deferred", "DEC-001"), "under review")
+
+    def test_a_file_changed_after_the_print_refused(self):
+        self.setup_machine()
+        self.assertEqual(self.print_()[0], 0)
+        f = C.Shown(self.docs, "atlas", "business").file
+        f.write_text(f.read_text().replace("We add", "We drop"))
+        code, out, err = self.publish()
+        self.assertEqual(code, 1)
+        self.assertIn("the file is not the one printed", err)
+        self.assertEqual(self.received(), [])
+        self.consult("trust", "--team", "finance")
+        code, out, err = self.publish(team="finance")
+        self.assertEqual(code, 1)
+        self.assertIn("nothing is printed for the team `finance`", err)
+
+    def test_leave(self):
+        self.setup_machine()
+        code, out, err = self.print_("--leave", "DEC-006", "--leave", "P-2")
+        self.assertEqual(code, 0, err)
+        ids = [x["id"] for x in self.printed()["items"]]
+        self.assertNotIn("DEC-006", ids)
+        self.assertNotIn("P-2", ids)
+        self.assertIn("left out by the person: DEC-006, P-2", out)
+        code, out, err = self.print_("--leave", "DEC-099")
+        self.assertEqual(code, 1)
+        self.assertIn("`--leave DEC-099`: not among what a print shows", err)
+        # A refused print leaves none behind to send.
+        self.assertFalse(C.Shown(self.docs, "atlas", "business").file.exists())
+
+    def test_in_codex_both_want_the_mark(self):
+        self.setup_machine()
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "t-1",
+                                          "FRAMEWORK_DATA_AI_HARNESS": "codex",
+                                          "XDG_STATE_HOME": str(self.tmp / "state")}):
+            for step in ("print-decisions", "publish-decisions"):
+                code, out, err = self.consult(step, "--team", "business", "--product", "atlas")
+                self.assertEqual(code, 1, (step, err))
+                self.assertIn(f"`consult.py {step}`", err)
+            code, out, err = self.consult("print-decisions", "--team", "business", "--product",
+                                          "atlas", "--line")
+            self.assertEqual(code, 0, err)
+        self.assertEqual(self.received(), [])
+        self.assertFalse(C.Shown(self.docs, "atlas", "business").file.exists())
+
+    def test_the_line_to_paste(self):
+        self.setup_machine()
+        code, out, err = self.consult("print-decisions", "--team", "business", "--product",
+                                      "atlas", "--line")
+        self.assertEqual(code, 0, err)
+        self.assertIn("# it runs nothing of the site's", out)
+        code, out, err = self.consult("publish-decisions", "--team", "business", "--product",
+                                      "atlas", "--line")
+        self.assertEqual(code, 0, err)
+        f = C.Shown(self.docs, "atlas", "business").file
+        self.assertIn(f"#   decisions: python3 scripts/decisions.py {f} --project atlas", out)
+        self.assertTrue(out.splitlines()[-1].endswith(
+            "publish-decisions --team business --product atlas"), out)
+        self.assertEqual(self.received(), [])
+
+    def test_no_decisions_command(self):
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_POLL)
+        code, out, err = self.print_()
+        self.assertEqual(code, 1)
+        self.assertIn("declares no `decisions` command", err)
+
+    def test_what_the_to_do_is_told(self):
+        got = C.to_show(self.docs)
+        mine = next(x for x in got if x["team"] == "business" and x["product"] == "atlas")
+        self.assertEqual((mine["decisions"], mine["proposals"], mine["why"]),
+                         (["DEC-001", "DEC-006"], ["P-1", "P-2", "P-3"], None))
+        # Nothing run, nothing written: the store as it is, not brought up to date.
+        self.assertFalse(C.Shown(self.docs, "atlas", "business").dir.exists())
+        self.assertEqual(self.received(), [])
 
 
 class Commands(Base):
