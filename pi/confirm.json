@@ -48,13 +48,15 @@
         "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . publish-decisions --team business --product atlas"
       ],
       "except": {
-        "about": "The to-do's reading alone (4.24.0, D1 B): python3, the absolute path of the framework's consult.py, at most --root and a folder, poll, and after it --product with a product's name, --json and --line alone -- each path unquoted, in the characters shlex leaves bare, the command alone: no other step or option, no ;, &&, |, $ or quote, no other interpreter, nothing around it. Matched on the whole command, with regard to case.",
+        "about": "The to-do's reading alone (4.24.0, D1 B): python3, an absolute path that ends in /skills/consult/scripts/consult.py -- any folder, the framework's or not: a rule against a mistake, as the list is --, at most --root and a folder, poll, and after it --product with a product's name, --json and --line alone -- each path unquoted, in the characters shlex leaves bare, the command alone: no other step or option, no ;, &&, |, $ or quote, no other interpreter, nothing around it. Matched on the whole command, with regard to case.",
         "pattern": "[ \\t]*python3[ \\t]+(?:/[A-Za-z0-9_@%+=:,.-]+)*/skills/consult/scripts/consult\\.py(?:[ \\t]+--root[ \\t]+[A-Za-z0-9_@%+=:,./-]+)?[ \\t]+poll(?:[ \\t]+(?:--product[ \\t]+[a-z0-9][a-z0-9-]*|--json|--line))*[ \\t]*",
         "examples": [
           "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll",
           "python3 /opt/fw/skills/consult/scripts/consult.py poll",
           "python3 /opt/fw/skills/consult/scripts/consult.py --root . poll --product atlas --product beta --json",
-          "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll --line"
+          "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll --line",
+          "python3 /opt/elsewhere/skills/consult/scripts/consult.py --root /work/docs poll",
+          "python3 /opt/fw/../elsewhere/skills/consult/scripts/consult.py --root /work/docs poll"
         ]
       }
     },

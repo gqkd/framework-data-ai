@@ -39695,7 +39695,8 @@ def _pi_yes_of(listed: dict, command: str) -> tuple[str | None, bool]:
 
 
 @check("4.24.0: in pi the to-do's reading runs with no yes asked, in its one form alone (the "
-       "owner's answer D1 B) -- python3, the absolute path of the framework's consult.py, at "
+       "owner's answer D1 B) -- python3, an absolute path that ends in "
+       "/skills/consult/scripts/consult.py, in any folder, at "
        "most --root and a folder, poll, and after it --product, --json and --line alone, the "
        "paths unquoted: the `except` of the entry of consult.py in pi/confirm.json, matched on "
        "the whole command and with case, read alike by Python and by the extension; the line "
@@ -40002,10 +40003,17 @@ def _todo_lists_the_decisions_to_show():
        "parking lot, to nothing, to a destination not known or to one of them beside a record, "
        "under review; a new row with the same key routed to the DEC makes it accepted; the "
        "Destination read from the right, past a | of the team's text, and never in the file "
-       "printed; consult says the rule (tests/test_consult.py, "
-       "Decisions.test_accepted_only_where_it_is_recorded)")
+       "printed; after the review of the diff, a DEC or a CHG it names stands on the main line "
+       "-- a DEC accepted and superseded by none, a CHG approved, implemented or verified; one "
+       "proposed, superseded, not there, withdrawn, in draft or rolled back leaves it under "
+       "review, and with no standing read none is accepted --, and of several rows with one "
+       "key the last by its id counts, never the more favourable, a rejected after a routed "
+       "taking the accepted back; consult says the rule (tests/test_consult.py, "
+       "Decisions.test_accepted_only_where_it_is_recorded, "
+       "Decisions.test_more_rows_for_one_proposal)")
 def _consult_accepted_where_recorded():
     problems = _consult_classes("Decisions.test_accepted_only_where_it_is_recorded",
+                                "Decisions.test_more_rows_for_one_proposal",
                                 "Proposals.test_a_round_key_is_closed")
     for words in ("A proposal is accepted only where its row went to what records the "
                   "requirement or the decision -- a `DEC`, a commitment, a `CHG`, `PBR`, `EVP`, "
@@ -40014,10 +40022,34 @@ def _consult_accepted_where_recorded():
                   "review.",
                   "once a `DEC` decides it, a new row with its key -- an assessment that "
                   "changed, pointing back to the first row, not the proposal brought again --, "
-                  "its `Destination` that `DEC` alone, makes it accepted."):
+                  "its `Destination` that `DEC` alone, makes it accepted.",
+                  "A `DEC` or a `CHG` it names must stand on the main line: a `DEC` `accepted` "
+                  "and superseded by none, a `CHG` approved, implemented or verified; one "
+                  "`proposed`, superseded, withdrawn, rolled back or not there leaves it under "
+                  "review.",
+                  "Of several rows with one key the last, by its id, counts: a row `rejected` "
+                  "after one routed takes the accepted back"):
         if words not in _flat_text("skills/consult/SKILL.md"):
             problems.append(f"skills/consult/SKILL.md does not say {words!r}")
     return problems
+
+
+@check("4.24.0: the pin of the site as an exchange both ways is a version the registry has "
+       "reached, and the note of that version names it -- CONSULT_EXCHANGE_SINCE read from the "
+       "validator, the version and the notes from the registry, no number written here")
+def _consult_exchange_pin_is_its_note():
+    migrate = _load(ROOT / "skills" / "audit" / "scripts" / "migrate.py", "migrate_for_the_pin")
+    since = _load(VALIDATE, "validate_for_the_pin").CONSULT_EXCHANGE_SINCE
+    registry = (ROOT / "schemas" / "artifact-types.yaml").read_text(encoding="utf-8")
+    now, at = migrate.semver(REGISTRY["version"]), migrate.semver(since)
+    if at is None or now is None or at > now:
+        return [f"CONSULT_EXCHANGE_SINCE is {since!r}, past the registry's "
+                f"{REGISTRY['version']!r}: a project could pin a version no note explains"]
+    said = {to: prose for _, to, prose in migrate.migration_notes(registry)}.get(since, "")
+    if "CONSULT_EXCHANGE_SINCE" not in said:
+        return [f"the note of {since} does not name CONSULT_EXCHANGE_SINCE: the pin moved, or "
+                "the note does not say what follows it"]
+    return []
 
 
 @check("4.24.0: print-decisions and publish-decisions ask the person's yes in pi as every step of "
@@ -44758,6 +44790,394 @@ def _code_git_without_filters():
                 or "cannot give git on its command line" not in r.stderr or _filters_ran(marker):
             problems.append(f"a driver named 'a=b c': exit {r.returncode}, {r.stderr[-300:]!r}")
     return problems
+
+
+
+# ── 4.24.0 · after the review of the diff: the PATH and the submodules of git, the scopes ─────
+
+def _exchange_git(where: Path, env: dict, *args: str) -> subprocess.CompletedProcess:
+    """`exchange.py`'s `_run_git` in `where`, run in a process of its own with `env` whole: what
+    the command's git does there, its environment read from the process's."""
+    code = (f"import sys; from pathlib import Path; sys.path.insert(0, {str(EXCHANGE.parent)!r}); "
+            f"import exchange as x; r = x._run_git(Path({str(where)!r}), *{list(args)!r}); "
+            "sys.stdout.write(r.stdout); sys.stderr.write(r.stderr); sys.exit(r.returncode)")
+    return subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, env=env,
+                          cwd=where.parent)
+
+
+def _stat_dirty(*files: Path) -> None:
+    """A time the index does not hold: git reads each file again, through its filter -- the
+    file later, the index of its repository, read from git, earlier."""
+    later, earlier = time.time() + 120, time.time() - 120
+    for f in files:
+        os.utime(f, (later, later))
+        index = _git_in(f.parent, "rev-parse", "--path-format=absolute", "--git-path",
+                        "index").stdout.strip()
+        if index and os.path.exists(index):
+            os.utime(index, (earlier, earlier))
+
+
+@check("4.24.0: git-lfs, the one filter exchange.py and critic.py's fingerprint leave on, is never a file of the code session's or of the tree's -- the PATH of their git without its empty and relative entries and those inside the worktree, the code repository or the root: a fake git-lfs in the tree, found by the checks' own git through an empty entry first, a PATH that ends in `:`, a relative entry and an absolute one inside the tree, run by neither; clean_path and slow_mounts are exchange.py's, copied (after the review of the diff); an entry compared by its path and through its links, one on a drive of Windows mounted in WSL -- 9p or drvfs in the table of mounts -- by its path alone, never read through its links")
+def _git_lfs_never_from_the_tree():
+    import inspect
+    problems = []
+    c = _load(CRITIC_PY, "critic_for_the_path")
+    x = _load(EXCHANGE, "exchange_for_the_path")
+    try:
+        same = all(inspect.getsource(getattr(c, f)) == inspect.getsource(getattr(x, f))
+                   for f in ("clean_path", "slow_mounts", "mounts_of"))
+    except (AttributeError, OSError, TypeError):
+        same = False
+    if not same:
+        problems.append("critic.py's clean_path is not exchange.py's")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        marker, repo, solo = tmp / "lfs-eseguito.txt", tmp / "repo", tmp / "solo"
+        # A PATH with git, sh and cat alone: no git-lfs of this machine's comes before the fake.
+        solo.mkdir()
+        for name in ("git", "sh", "cat"):
+            found = shutil.which(name)
+            if not found:
+                return [f"{name} is not on the PATH: the check cannot run"]
+            (solo / name).symlink_to(found)
+        repo.mkdir()
+        _git_in(repo, "init", "-q", "-b", "main")
+        _put(repo, {".gitattributes": "*.bin filter=lfs\n", "a.bin": "one\n"})
+        _git_in(repo, "add", "-A")
+        _git_in(repo, "commit", "-qm", "start")
+        for key, value in (("filter.lfs.clean", "git-lfs clean -- %f"),
+                           ("filter.lfs.smudge", "git-lfs smudge -- %f")):
+            _git_in(repo, "config", key, value)
+        for folder in (repo, repo / "bin", repo / "tools"):
+            folder.mkdir(exist_ok=True)
+            (folder / "git-lfs").write_text(f"#!/bin/sh\necho lfs >> {shlex.quote(str(marker))}\n"
+                                            "cat\n")
+            (folder / "git-lfs").chmod(0o755)
+        base = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        base.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", LC_ALL="C")
+        for path in (f"{os.pathsep}{solo}", f"{solo}{os.pathsep}", f"bin{os.pathsep}{solo}",
+                     f"{repo / 'tools'}{os.pathsep}{solo}"):
+            env = {**base, "PATH": path}
+            _stat_dirty(repo / "a.bin")
+            subprocess.run([str(solo / "git"), "-C", str(repo), "status", "--porcelain"],
+                           capture_output=True, env=env, cwd=repo)
+            if _filters_ran(marker) != ["lfs"]:
+                problems.append(f"the control: the checks' git found no git-lfs in the tree with "
+                                f"PATH={path!r} -- the check proves nothing")
+                continue
+            _stat_dirty(repo / "a.bin")
+            r = _exchange_git(repo, env, "status", "--porcelain")
+            if _filters_ran(marker):
+                problems.append(f"exchange.py's git ran the git-lfs of the tree with "
+                                f"PATH={path!r}: {r.stderr[-200:]!r}")
+            _stat_dirty(repo / "a.bin")
+            try:
+                c.fingerprint(repo, c.git_env(env))
+            except c.GitFailed as e:
+                problems.append(f"the fingerprint fails with PATH={path!r}: {e}")
+            if _filters_ran(marker):
+                problems.append(f"critic.py's fingerprint ran the git-lfs of the tree with "
+                                f"PATH={path!r}")
+    # In the code session's worktree, at --join-base, whose merge checks out a file of git-lfs:
+    # a PATH that ends in `:`, and git-lfs left in the worktree.
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        marker, solo = w.tmp / "lfs-eseguito.txt", w.tmp / "solo"
+        solo.mkdir()
+        for name in ("git", "sh", "cat"):
+            (solo / name).symlink_to(shutil.which(name))
+        _put(w.code, {".gitattributes": "*.bin filter=lfs\n", "data.bin": "one\n"})
+        _git_in(w.code, "add", "-A")
+        _git_in(w.code, "commit", "-qm", "lfs")
+        _git_in(w.code, "push", "-q", "origin", "main")
+        for key, value in (("filter.lfs.clean", "git-lfs clean -- %f"),
+                           ("filter.lfs.smudge", "git-lfs smudge -- %f")):
+            _git_in(w.code, "config", key, value)
+        path = {"PATH": f"{solo}{os.pathsep}"}
+        r = w.run("--repo", str(w.code), env=path)
+        if r.returncode:
+            problems.append(f"the first call with PATH={path['PATH']!r}: exit {r.returncode}, "
+                            f"{r.stderr[-300:]!r}")
+        else:
+            (w.tree / "git-lfs").write_text(f"#!/bin/sh\necho lfs >> "
+                                            f"{shlex.quote(str(marker))}\ncat\n")
+            (w.tree / "git-lfs").chmod(0o755)
+            _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+            _put(w.code, {"data.bin": "one\ntwo\n"})
+            _git_in(w.code, "commit", "-qam", "base")
+            _git_in(w.code, "push", "-q", "origin", "main")
+            r = w.run("--repo", str(w.code), "--join-base", env=path)
+            ran = _filters_ran(marker)
+            if ran or "origin/main joined" not in r.stdout:
+                problems.append(f"--join-base with PATH={path['PATH']!r} ran the git-lfs of the "
+                                f"worktree, or did not join: {ran}, exit {r.returncode}, "
+                                f"{(r.stdout + r.stderr)[-300:]!r}")
+            _stat_dirty(w.tree / "data.bin")
+            subprocess.run([str(solo / "git"), "-C", str(w.tree), "status", "--porcelain"],
+                           capture_output=True, cwd=w.tree,
+                           env={**{k: v for k, v in os.environ.items()
+                                   if not k.startswith("GIT_")},
+                                "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1",
+                                **path})
+            if _filters_ran(marker) != ["lfs"]:
+                problems.append("the control: the checks' git in the worktree found no git-lfs "
+                                "there -- the check proves nothing")
+    for path, places, want in (("/usr/bin::bin:/w/t/b:/w/tx", ("/w/t",), "/usr/bin:/w/tx"),
+                               ("/w/t/../t/b:/w/u/../tx", ("/w/t",), "/w/u/../tx"),
+                               ("", (), os.defpath), ("rel", ("/w",), os.defpath)):
+        if x.clean_path(path, *places) != want:
+            problems.append(f"clean_path({path!r}, {places}) is "
+                            f"{x.clean_path(path, *places)!r}, not {want!r}")
+    # A link into the tree: dropped through its links; on a drive of Windows, by its path alone --
+    # never read through its links, which costs there tens of milliseconds each -- kept.
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        (tmp / "tree" / "bin").mkdir(parents=True)
+        for where in ("linux", "win"):
+            (tmp / where).mkdir()
+            (tmp / where / "bin").symlink_to(tmp / "tree" / "bin")
+        saved = list(x.SLOW_MOUNTS)
+        x.SLOW_MOUNTS[:] = [(str(tmp / "win"),)]
+        try:
+            linux, win = str(tmp / "linux" / "bin"), str(tmp / "win" / "bin")
+            got = x.clean_path(f"{linux}{os.pathsep}{win}", tmp / "tree")
+            if got != win:
+                problems.append(f"a link into the tree, outside and on a drive of Windows: "
+                                f"{got!r}, not {win!r}")
+            if win in x.REAL_FOLDERS:
+                problems.append("an entry on a drive of Windows was read through its links")
+            # A tree on that drive: an entry inside it dropped by its path.
+            (tmp / "win" / "tree" / "bin").mkdir(parents=True)
+            inner = str(tmp / "win" / "tree" / "bin")
+            got = x.clean_path(f"{inner}{os.pathsep}/usr/bin", tmp / "win" / "tree")
+            if got != "/usr/bin":
+                problems.append(f"an entry inside a tree on a drive of Windows: {got!r}, "
+                                "not '/usr/bin'")
+            # The tree named through a link on that drive: by the path it was given too.
+            (tmp / "win" / "alias").symlink_to(tmp / "win" / "tree")
+            alias = str(tmp / "win" / "alias" / "bin")
+            got = x.clean_path(f"{alias}{os.pathsep}/usr/bin", tmp / "win" / "alias")
+            if got != "/usr/bin":
+                problems.append(f"an entry inside a tree named through a link on a drive of "
+                                f"Windows: {got!r}, not '/usr/bin'")
+        finally:
+            x.SLOW_MOUNTS[:] = saved
+    table = ("none / 9p rw 0 0\nC:\\134 /mnt/c 9p rw 0 0\n/dev/sdc /home ext4 rw 0 0\n"
+             "D:\\134 /mnt/my\\040drive drvfs rw 0 0\nbroken\n")
+    got = x.mounts_of(table)
+    if got != ("/mnt/c", "/mnt/my drive"):
+        problems.append(f"mounts_of() reads {got!r}, not ('/mnt/c', '/mnt/my drive'): `/` never, "
+                        "9p and drvfs alone, the octal escapes read")
+    return problems
+
+
+@check("4.24.0: exchange.py enters no submodule a git of it would run a filter in -- a repository the code session nests in its worktree and adds, with a filter of its own and `ignore = none` in .gitmodules: the merge of the base, which keeps the worktree's changes with `git stash create`, given `-c submodule.<name>.ignore=all` for each name of .gitmodules, and stopped on a conflict, read by --join-base and by the stop that asks for its commit, runs it nowhere; the stop prints `status --short --ignore-submodules=all`, which runs nothing where the same line without it runs the filter; the stop of a step of a rebase prints its --continue with `-c commit.status=false`, which runs nothing where the same line without it does (after the review of the diff)")
+def _code_git_enters_no_submodule():
+    problems = []
+
+    def nested_in(w: "_CodeWorld", marker: Path) -> Path:
+        nested = w.tree / "nested"
+        nested.mkdir()
+        _git_in(nested, "init", "-q", "-b", "main")
+        _put(nested, {".gitattributes": "*.txt filter=probe\n", "n.txt": "x\n"})
+        _git_in(nested, "add", "-A")
+        _git_in(nested, "commit", "-qm", "n")
+        _git_in(nested, "config", "filter.probe.clean",
+                _filter_script(w.tmp / "fp", marker, "probe"))
+        _put(w.tree, {".gitmodules": '[submodule "nested"]\n\tpath = nested\n\turl = ./nested\n'
+                                     "\tignore = none\n",
+                      "README.md": "app, the branch\n"})
+        _git_in(w.tree, "add", "-A")
+        _git_in(w.tree, "commit", "-qm", "B: nested, readme")
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        _put(w.code, {"README.md": "app, the base\n"})
+        _git_in(w.code, "commit", "-qam", "base")
+        _git_in(w.code, "push", "-q", "origin", "main")
+        return nested / "n.txt"
+
+    def line_of(out: str, words: str) -> str | None:
+        found = next((x.strip() for x in out.splitlines() if words in x), None)
+        return found.split(";")[0].removeprefix("GIT_EDITOR=true ") if found else None
+
+    shell = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+             "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "GIT_EDITOR": "true",
+             "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.com",
+             "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@example.com"}
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        marker = w.tmp / "sonda.txt"
+        r = w.run("--repo", str(w.code))
+        if r.returncode:
+            return [f"the first call: exit {r.returncode}, {r.stderr[-300:]!r}"]
+        probe = nested_in(w, marker)
+        _stat_dirty(probe)
+        _git_in(w.tree, "status", "--porcelain")
+        if _filters_ran(marker) != ["probe"]:
+            return ["the control: git status in the worktree ran no filter of the nested "
+                    "repository -- the check proves nothing"]
+        _stat_dirty(probe)
+        r = w.run("--repo", str(w.code), "--join-base")
+        ran = _filters_ran(marker)
+        if r.returncode or "conflicts in README.md" not in r.stdout or ran:
+            problems.append(f"--join-base stopped on the conflict: exit {r.returncode}, the "
+                            f"filter of the nested repository run {ran}, {r.stdout[-300:]!r}")
+        _stat_dirty(probe)
+        r = w.run("--launch", scene={"deny": [
+            {"tool": "Bash", "input": {"command": 'git commit -m "merge"'}}], "answer": "x"})
+        status = line_of(r.stdout, " status --short")
+        if _filters_ran(marker) or status is None \
+                or not status.endswith(" status --short --ignore-submodules=all"):
+            problems.append(f"the stop on the commit of the merge: the filter run, or the status "
+                            f"printed without --ignore-submodules=all: {r.stdout[-500:]!r}")
+        else:
+            for line, want in ((status, []),
+                               (status.removesuffix(" --ignore-submodules=all"), ["probe"])):
+                _stat_dirty(probe)
+                subprocess.run(["sh", "-c", line], capture_output=True, env=shell)
+                if _filters_ran(marker) != want:
+                    problems.append(f"the line {line[-60:]!r}, pasted: filters {want} expected")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        marker = w.tmp / "sonda.txt"
+        w.run("--repo", str(w.code))
+        probe = nested_in(w, marker)
+        _git_in(w.tree, "fetch", "-q", "origin")
+        mine = _git_in(w.tree, "rev-parse", "HEAD").stdout.strip()
+        _git_in(w.tree, "rebase", "origin/main")                # stops on README.md
+        _stat_dirty(probe)
+        r = w.run("--launch", scene={"deny": [
+            {"tool": "Bash", "input": {"command": "git rebase --continue"}}], "answer": "x"})
+        step = line_of(r.stdout, "rerere.enabled=false rebase --continue")
+        if _filters_ran(marker) or step is None or " -c commit.status=false " not in step:
+            problems.append(f"the stop of the step of the rebase: the filter run, or its "
+                            f"--continue printed without -c commit.status=false: "
+                            f"{r.stdout[-500:]!r}")
+        else:
+            for line, want in ((step, []),
+                               (step.replace(" -c commit.status=false", ""), ["probe"])):
+                _put(w.tree, {"README.md": "app, both\n"})
+                _git_in(w.tree, "add", "README.md")
+                _stat_dirty(probe)
+                subprocess.run(["sh", "-c", line], capture_output=True, env=shell)
+                if _filters_ran(marker) != want:
+                    problems.append(f"the --continue {line[-70:]!r}, pasted: filters {want} "
+                                    "expected")
+                # Again on the same step, for the control: the branch back where it was, and
+                # the rebase stopped again.
+                if not want:
+                    _git_in(w.tree, "reset", "-q", "--hard", mine)
+                    _git_in(w.tree, "rebase", "origin/main")
+    return problems
+
+
+@check("4.24.0: the filters of the system's configuration and of a worktree's are turned off as the others -- exchange.py code with GIT_CONFIG_SYSTEM naming a file of the check's runs none at the first call, which checks the files out, nor at --join-base, which merges the base; under extensions.worktreeConfig a filter of the main checkout's config.worktree and one of a linked worktree's run neither in exchange.py's git nor in critic.py's fingerprint, where the checks' own git runs them (after the review of the diff)")
+def _filters_of_every_scope_off():
+    problems = []
+    c = _load(CRITIC_PY, "critic_for_the_scopes")
+    with tempfile.TemporaryDirectory() as tmp:
+        w = _CodeWorld(Path(tmp).resolve())
+        marker = w.tmp / "filtri-eseguiti.txt"
+        system = w.tmp / "gitconfig-di-sistema"
+        script = _filter_script(w.tmp / "fs", marker, "system")
+        system.write_text(f'[filter "s"]\n\tclean = {script}\n\tsmudge = {script}\n')
+        _put(w.code, {".gitattributes": "*.txt filter=s\n", "notes.txt": "one\n"})
+        _git_in(w.code, "add", "-A")
+        _git_in(w.code, "commit", "-qm", "filtered")
+        _git_in(w.code, "push", "-q", "origin", "main")
+        scoped = {"GIT_CONFIG_NOSYSTEM": None, "GIT_CONFIG_SYSTEM": str(system)}
+        r = w.run("--repo", str(w.code), env=scoped)
+        ran = _filters_ran(marker)
+        if r.returncode or not (w.tree / "notes.txt").is_file() or ran:
+            problems.append(f"the system's filter at the first call: exit {r.returncode}, run "
+                            f"{ran}, {r.stderr[-300:]!r}")
+        if not (w.tree / "notes.txt").is_file():
+            return problems
+        _git_in(w.tree, "push", "-q", "-u", "origin", "chg-002")
+        _put(w.code, {"notes.txt": "one\ntwo\n"})
+        _git_in(w.code, "commit", "-qam", "base")
+        _git_in(w.code, "push", "-q", "origin", "main")
+        r = w.run("--repo", str(w.code), "--join-base", env=scoped)
+        ran = _filters_ran(marker)
+        joined = (w.tree / "notes.txt").read_text()
+        if r.returncode or joined != "one\ntwo\n" or ran:
+            problems.append(f"the system's filter at --join-base: exit {r.returncode}, run {ran}, "
+                            f"{r.stderr[-300:]!r}")
+        shell = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+                 "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": str(system)}
+        _stat_dirty(w.tree / "notes.txt")
+        subprocess.run(["git", "-C", str(w.tree), "status", "--porcelain"], capture_output=True,
+                       env=shell)
+        if _filters_ran(marker) != ["system"]:
+            problems.append("the control: git status with the system's file ran no filter -- the "
+                            "check proves nothing")
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp).resolve()
+        marker, main, linked = tmp / "filtri-eseguiti.txt", tmp / "repo", tmp / "linked"
+        main.mkdir()
+        _git_in(main, "init", "-q", "-b", "main")
+        _put(main, {".gitattributes": "*.txt filter=w\n*.dat filter=v\n", "a.txt": "one\n",
+                    "b.dat": "two\n"})
+        _git_in(main, "add", "-A")
+        _git_in(main, "commit", "-qm", "start")
+        _git_in(main, "worktree", "add", "-q", "-b", "side", str(linked))
+        _git_in(main, "config", "extensions.worktreeConfig", "true")
+        _git_in(main, "config", "--worktree", "filter.w.clean",
+                _filter_script(tmp / "fw", marker, "main"))
+        _git_in(linked, "config", "--worktree", "filter.v.clean",
+                _filter_script(tmp / "fv", marker, "linked"))
+        env = {**{k: v for k, v in os.environ.items() if not k.startswith("GIT_")},
+               "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1"}
+        for where, word in ((main, "main"), (linked, "linked")):
+            files = [where / "a.txt", where / "b.dat"]
+            _stat_dirty(*files)
+            subprocess.run(["git", "-C", str(where), "status", "--porcelain"],
+                           capture_output=True, env=env)
+            if _filters_ran(marker) != [word]:
+                problems.append(f"the control: git status in {where.name} ran no filter of its "
+                                "config.worktree -- the check proves nothing")
+                continue
+            _stat_dirty(*files)
+            r = _exchange_git(where, env, "status", "--porcelain")
+            ran = _filters_ran(marker)
+            if r.returncode or ran:
+                problems.append(f"exchange.py's git in {where.name}: exit {r.returncode}, run "
+                                f"{ran}, {r.stderr[-200:]!r}")
+            _stat_dirty(*files)
+            try:
+                c.fingerprint(where, c.git_env(env))
+            except c.GitFailed as e:
+                problems.append(f"the fingerprint of {where.name} fails: {e}")
+            if _filters_ran(marker):
+                problems.append(f"critic.py's fingerprint ran the filter of the config.worktree "
+                                f"of {where.name}")
+    return problems
+
+
+@check("4.24.0: the texts give the three git commands the documentation session runs in the code session's worktree before a commit with the filters turned off and no submodule entered -- contributions.md, taking-a-thread.md and brief-launch.md: the prefix `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c protocol.ext.allow=never`, then the placeholder `-c filter.<driver>.…` of the plugin's 4.24.0, then `status --short --ignore-submodules=all` and `diff --no-ext-diff --no-textconv --cached --stat` (after the review of the diff)")
+def _texts_git_before_a_commit():
+    problems = []
+    steps = ("`git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c "
+             "protocol.ext.allow=never`",
+             "from the plugin's 4.24.0 with the `-c filter.<driver>.…`",
+             "`status --short --ignore-submodules=all`",
+             "`diff --no-ext-diff --no-textconv --cached --stat`")
+    for rel in ("references/contributions.md", "skills/contribute/references/taking-a-thread.md",
+                "skills/cycle/references/brief-launch.md"):
+        text = _flat_text(rel)
+        at = text.find(steps[0])
+        for step in steps[1:]:
+            nxt = text.find(step, at) if at >= 0 else -1
+            if nxt < 0 or nxt - at > 600:
+                problems.append(f"{rel} does not give, after {steps[0][:24]}..., {step!r}")
+                break
+            at = nxt
+    return problems
+
+
+@check("4.24.0: what the site said on stderr is marked as text from outside the project wherever consult.py prints it -- the refusal of `proposals` and `poll --json`, as poll's lines, quoted and written out (tests/test_consult.py, Poll.test_json_marks_what_the_site_said, Proposals.test_a_failure_marks_what_the_site_said; after the review of the diff)")
+def _consult_site_stderr_marked():
+    return _consult_classes("Poll.test_json_marks_what_the_site_said",
+                            "Proposals.test_a_failure_marks_what_the_site_said")
 
 
 print()

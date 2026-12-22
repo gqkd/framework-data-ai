@@ -164,7 +164,10 @@ repository. Five forms, each one call:
               copy; a `config.worktree` of blanks alone counts as none. The processes a run leaves are
               stopped at its end, and at the resume. git runs with no hook, no fsmonitor and,
               from 4.16.0, no `ext` protocol -- from 4.24.0 no content filter but git-lfs's own
-              either, a driver with a name its command line cannot hold refused --, and is
+              either, a driver with a name its command line cannot hold refused, and no
+              submodule entered by `status` or a diff of the worktree; the `PATH` of the git it
+              runs, not of those it prints, never finding git-lfs in the worktree or the
+              repository --, and is
               printed so for the worktree and the code
               repository, `risorse.md` too; and from 4.16.0 nowhere in the code repository the
               state names -- at the first call the one given too -- nor in its worktree before
@@ -633,12 +636,95 @@ NO_DRIVERS = ("--no-ext-diff", "--no-textconv")
 # on the files `.gitattributes` gives the driver -- `python -m <module>`, as nbstripout's, imports
 # a file of that name the code session left in its worktree, with the person's whole access. Each
 # git turns off every driver its configuration names, in any scope, but git-lfs's when its
-# commands are git-lfs's own, a program from the `PATH` and never the repository's: a checkout
-# gives the files and not their pointers. Another filter's files are read raw. `critic.py` holds a
-# copy of the reader, and a check holds the copies equal.
+# commands are git-lfs's own, a program git looks up along the `PATH` -- that `PATH` without its
+# empty and relative entries and those inside the worktree or the code repository (`clean_path`),
+# so never a file of theirs --: a checkout gives the files and not their pointers. Another
+# filter's files are read raw. `critic.py` holds a copy of the reader, and a check holds the
+# copies equal.
 FILTER_KEYS = r"^filter\..+\.(clean|smudge|process)$"
 LFS_COMMANDS = {"clean": "git-lfs clean -- %f", "smudge": "git-lfs smudge -- %f",
                 "process": "git-lfs filter-process"}
+# And no submodule entered (after the review of the diff of 4.24.0): `status` and a `diff` of the
+# worktree run `status` in each submodule -- a repository the code session nested in its worktree
+# and added, a gitlink, counts as one --, with that repository's configuration, whose filters
+# the keys above, read where the command runs, do not name. `--ignore-submodules=all` on the
+# command line, which a `submodule.<name>.ignore` of `.gitmodules` or of the configuration does
+# not override, where `-c diff.ignoreSubmodules=all` it does; a submodule's changes, its commit
+# and its files, are then not shown -- one in conflict still is. Where git reads the worktree
+# alone: a `diff` between commits, or of the index, `--cached`, enters none, and shows a gitlink
+# staged. The step of a rebase concluded after a conflict writes the status in the template of
+# its message, entering them too, unless `commit.status` is false. And a merge keeps the
+# worktree's changes first with `git stash create`, which enters each submodule whose
+# `.gitmodules` -- a file the code session writes -- says `ignore = none`: `merge` takes no
+# `--ignore-submodules`, and `diff.ignoreSubmodules` yields to that `ignore`, which the
+# configuration overrides by name, `-c submodule.<name>.ignore=all` (`merge_options`); the tree
+# the merge gives does not change.
+NO_SUBMODULES = ("--ignore-submodules=all",)
+NO_STATUS_IN_MESSAGE = ("-c", "commit.status=false")
+
+
+# The folders of a `PATH` read through their links once a process (`clean_path`), but those on a
+# drive of Windows mounted in WSL -- `9p` or `drvfs` in the process's table of mounts, `/` aside
+# (`SLOW_MOUNTS`) --, compared by their path alone: read through its links each costs tens of
+# milliseconds there, half a second a command with the folders of Windows in the `PATH`
+# (measured on 2026-12-22), and a link from there into a worktree is not made by chance.
+REAL_FOLDERS: dict[str, str] = {}
+SLOW_MOUNTS: list[tuple[str, ...]] = []
+
+
+def slow_mounts() -> tuple[str, ...]:
+    """Where the drives of Windows are mounted in WSL (`SLOW_MOUNTS`), read once a process from
+    `/proc/self/mounts` (`mounts_of`); none where it does not read."""
+    if not SLOW_MOUNTS:
+        try:
+            with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
+                SLOW_MOUNTS.append(mounts_of(f.read()))
+        except OSError:
+            SLOW_MOUNTS.append(())
+    return SLOW_MOUNTS[0]
+
+
+def mounts_of(table: str) -> tuple[str, ...]:
+    """The places of a table of mounts whose file system is `9p` or `drvfs`, `/` never: a root on
+    one is read through its links, as any."""
+    found = []
+    for line in table.splitlines():
+        parts = line.split()
+        if len(parts) > 2 and parts[2] in ("9p", "drvfs"):
+            place = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), parts[1])
+            if place != os.sep:
+                found.append(place)
+    return tuple(found)
+
+
+def clean_path(value: str | None, *places) -> str:
+    """`value`, a `PATH`, without its empty and relative entries, which git and Python read as
+    the folder a program runs in, and without those that are, or are inside, one of `places`,
+    each compared by its path and read through its links (`REAL_FOLDERS`), one on a drive of
+    Windows by its path alone (`slow_mounts`); where none is left, the system's default,
+    `os.defpath`, read the same way."""
+    tops = ({os.path.realpath(p) for p in places}
+            | {os.path.normpath(os.path.abspath(p)) for p in places})
+
+    def inside(path: str, top: str) -> bool:
+        return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
+
+    def kept(path: str) -> str:
+        out = []
+        for entry in path.split(os.pathsep):
+            if not entry or not os.path.isabs(entry):
+                continue
+            plain = os.path.normpath(entry)
+            if any(inside(plain, t) for t in tops):
+                continue
+            if not any(inside(plain, m) for m in slow_mounts()):
+                if entry not in REAL_FOLDERS:
+                    REAL_FOLDERS[entry] = os.path.realpath(entry)
+                if any(inside(REAL_FOLDERS[entry], t) for t in tops):
+                    continue
+            out.append(entry)
+        return os.pathsep.join(out)
+    return kept(value or "") or kept(os.defpath)
 
 
 def filters_off(cwd, env: dict) -> tuple[list[tuple[str, str]], str | None]:
@@ -958,11 +1044,23 @@ def _git_in(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     return _run_git(cwd, *args)
 
 
+def git_env(cwd) -> dict:
+    """The environment of a git run in `cwd`, or printed for it: the person's, `GIT_ENV`, and a
+    `PATH` with no folder of the code session's (`clean_path`, after the review of the diff of
+    4.24.0) -- `cwd`, and each code repository git is held to with the code session's worktree
+    of it --, where git would find git-lfs, the one filter it leaves on, and Python git itself."""
+    env = {**os.environ, **GIT_ENV}
+    places = [cwd, *(p for code in _HELD for repo in code.held
+                     for p in (repo, code.tree_of(repo)))]
+    env["PATH"] = clean_path(env.get("PATH"), *places)
+    return env
+
+
 def _run_git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
     """`_git_in` without the check: only for git's own word on the folder the check found. With
     no content filter but git-lfs's own (`filters_off`, 4.24.0): its configuration not read, git
-    is not run, a failure."""
-    env = {**os.environ, **GIT_ENV}
+    is not run, a failure; and with no folder of the code session's on its `PATH` (`git_env`)."""
+    env = git_env(cwd)
     off, problem = filter_options(cwd, env)
     if problem is not None:
         return subprocess.CompletedProcess(args, 1, "", problem)
@@ -971,6 +1069,32 @@ def _run_git(cwd: Path, *args: str) -> subprocess.CompletedProcess:
                               capture_output=True, text=True, env=env, timeout=300)
     except (OSError, subprocess.SubprocessError) as e:
         return subprocess.CompletedProcess(args, 1, "", str(e))
+
+
+def merge_options(tree: Path) -> list[str]:
+    """`-c submodule.<name>.ignore=all` for each name of a submodule that `.gitmodules` declares,
+    where git looks for it -- the worktree's file, the index's, `HEAD`'s --, read as a
+    configuration, which runs nothing: given to each merge this command runs in `tree`. A name
+    the command line cannot hold, with a `=` or a line's end, refuses the command, git not run
+    but to read it."""
+    names: set[str] = set()
+    for source in (("--file", ".gitmodules"), ("--blob", ":.gitmodules"),
+                   ("--blob", "HEAD:.gitmodules")):
+        if source[0] == "--file" and not (Path(tree) / ".gitmodules").is_file():
+            continue
+        r = _git_in(tree, "config", "-z", *source, "--name-only", "--get-regexp",
+                    r"^submodule\.")
+        for key in (r.stdout.split("\0") if r.returncode == 0 else []):
+            name, _, _ = key[len("submodule."):].rpartition(".")
+            if key.startswith("submodule.") and name:
+                names.add(name)
+    for name in sorted(names):
+        if "=" in name or "\n" in name:
+            v.refuse(f"`.gitmodules` in {tree} names a submodule, {name!r}, that this command "
+                     "cannot give git on its command line, where each merge leaves submodules "
+                     "out of its reading (`-c submodule.<name>.ignore=all`): rename it, or "
+                     "remove it; git is not run.")
+    return [x for name in sorted(names) for x in ("-c", f"submodule.{name}.ignore=all")]
 
 
 # The name of a filter's driver as this command gives it to git on its command line, and prints
@@ -1009,7 +1133,7 @@ def shown_git(tree: Path) -> str:
     none, and the line fails as git would."""
     for code in _HELD:
         code.held_git(Path(tree))
-    off, _ = filter_options(tree, {**os.environ, **GIT_ENV})
+    off, _ = filter_options(tree, git_env(tree))
     return f"git -C {tree} {' '.join((*SAFE_GIT, *off))}"
 
 
@@ -2678,7 +2802,7 @@ def rebase_in(tree: Path) -> Rebase | None:
                 return 0
             sha = _out(tree, "rev-parse", "--verify", "-q", "REBASE_HEAD")
             subject = _out(tree, "log", "-1", "--format=%s", sha) if sha else ""
-            conflicted = _out(tree, "diff", *NO_DRIVERS, "--name-only",
+            conflicted = _out(tree, "diff", *NO_DRIVERS, *NO_SUBMODULES, "--name-only",
                               "--diff-filter=U").splitlines()
             return Rebase(num("msgnum", "next"), num("end", "last"), sha[:12], subject,
                           conflicted)
@@ -2690,7 +2814,8 @@ def merge_in(tree: Path) -> list[str] | None:
     still in conflict, none where all are resolved and its commit is left."""
     if not _out(tree, "rev-parse", "--verify", "-q", "MERGE_HEAD"):
         return None
-    return _out(tree, "diff", *NO_DRIVERS, "--name-only", "--diff-filter=U").splitlines()
+    return _out(tree, "diff", *NO_DRIVERS, *NO_SUBMODULES, "--name-only",
+                "--diff-filter=U").splitlines()
 
 
 def _rebase_says(tree: Path, what: str) -> str:
@@ -4350,7 +4475,7 @@ class Code:
         elif theirs and local and theirs != local:
             if _git_in(repo, "merge-base", "--is-ancestor", local, theirs).returncode == 0:
                 strangers = _out(repo, "rev-list", "--reverse", f"{local}..{theirs}").split()
-                r = _git_in(tree, "merge", "--ff-only", "-q", theirs)
+                r = _git_in(tree, *merge_options(tree), "merge", "--ff-only", "-q", theirs)
                 if r.returncode:
                     v.refuse(f"{remote} is ahead of {branch}, and bringing {tree} to it failed: "
                              f"{(r.stderr or '').strip()[:300]}. Nothing else is changed.")
@@ -4425,8 +4550,8 @@ class Code:
                 behind = []
             else:
                 # Without the person's `rerere`, as the join of the remote's (T-5).
-                r = _git_in(tree, "-c", "rerere.enabled=false", "merge", "--no-ff", "-m",
-                            f"Merge {start} into {branch}", start)
+                r = _git_in(tree, "-c", "rerere.enabled=false", *merge_options(tree), "merge",
+                            "--no-ff", "-m", f"Merge {start} into {branch}", start)
                 if r.returncode and not _out(tree, "ls-files", "-u"):
                     _git_in(tree, "merge", "--abort")
                     v.refuse(f"the join of {start} into {branch} failed: "
@@ -5948,7 +6073,8 @@ class Code:
                       f"{shown_git(t)} add {f}")
         print("  The question to the person, with what the merge would commit, read by you:")
         diff = f"{shown_git(t)} diff {' '.join(NO_DRIVERS)}"
-        print(f"    {shown_git(t)} status --short; {diff} --cached --stat; each file against the "
+        print(f"    {shown_git(t)} status --short {' '.join(NO_SUBMODULES)}; {diff} --cached "
+              "--stat; each file against the "
               f"branch, {diff} --cached HEAD -- <file>, and against the base, {diff} --cached "
               "MERGE_HEAD -- <file>")
         print("  On the yes, in view:")
@@ -5995,13 +6121,15 @@ class Code:
                       f"{shown_git(t)} add {f}")
         print("  The question to the person, with what the step would commit, read by you:")
         diff = f"{shown_git(t)} diff {' '.join(NO_DRIVERS)}"
-        print(f"    {shown_git(t)} status --short; {diff} --cached --stat")
+        print(f"    {shown_git(t)} status --short {' '.join(NO_SUBMODULES)}; {diff} --cached "
+              "--stat")
         print(f"    the files of the step: {diff} --name-only REBASE_HEAD~1 REBASE_HEAD; each "
               f"against the remote's side, {diff} --cached HEAD -- <file>, and against the local "
               f"commit, {diff} --cached REBASE_HEAD -- <file>")
         print("  On the yes, in view:")
         # The next steps are applied by this command: without `rerere` too, as the join.
-        print(f"    GIT_EDITOR=true {shown_git(t)} -c rerere.enabled=false rebase --continue")
+        print(f"    GIT_EDITOR=true {shown_git(t)} {' '.join(NO_STATUS_IN_MESSAGE)} "
+              "-c rerere.enabled=false rebase --continue")
         if commands["prepare"]:
             print("    if that finished the rebase, the preparation on the final tree: "
                   + "; ".join(f"(in {t}) {c}" for c in commands["prepare"]))

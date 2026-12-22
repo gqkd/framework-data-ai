@@ -706,10 +706,16 @@ it:
   -c core.fsmonitor=false -c protocol.ext.allow=never` -- the last from the plugin's 4.16.0 --,
   from the plugin's 4.24.0 every content filter of the configuration turned off but git-lfs's own
   (`-c filter.<driver>.clean=` and the rest), a driver with a name the command line cannot hold
-  refused, and a diff with `--no-ext-diff --no-textconv`, and prints the same options in the
+  refused, git-lfs looked up along a `PATH` without its empty and relative entries and those
+  inside the worktree or the code repository, `status` and a diff of the worktree with
+  `--ignore-submodules=all` -- the step of a rebase concluded with `-c commit.status=false`, a
+  merge with `-c submodule.<name>.ignore=all` for each name of `.gitmodules` --, so that no
+  repository the code session nested there runs its filters, and a diff with
+  `--no-ext-diff --no-textconv`, and prints the same options in the
   commands it gives for the code session's worktree and the code repository: the status and the
   diff before a commit, the push, the steps of a rebase, the commit that concludes a merge of the
-  base, the rows of `risorse.md`. The project's hooks run on the code session's own commits,
+  base, the rows of `risorse.md` -- the `PATH` of a line printed is the shell's. The project's
+  hooks run on the code session's own commits,
   inside its sandbox. The write guard stops Write and Edit in a repository's git folder, for
   every session;
 - **the code repository's own `.git`.** From the plugin's 4.16.0 `code` runs no git in the code
@@ -879,7 +885,9 @@ and, from the plugin's 4.17.0, for the rest of the launch -- before, for the nex
   protocol.ext.allow=never` -- from the plugin's 4.24.0 with the `-c filter.<driver>.…` that turn
   that repository's content filters off, the prefix copied from a line `code` printed for that
   worktree, as the stop of a step or of a merge prints it whole, never typed again -- `status
-  --short`, and the same `diff --no-ext-diff --no-textconv --cached --stat`. `git -C` is the documentation session's own reading of the worktree, from
+  --short --ignore-submodules=all`, which enters no repository the code session nested in it
+  and added (after the review of the diff of 4.24.0), and the same `diff --no-ext-diff
+  --no-textconv --cached --stat`. `git -C` is the documentation session's own reading of the worktree, from
   outside it: never passed to the code session, whose rules match the commands it runs from its
   worktree.
 - A question of the code session: where the documentation holds the answer, the documentation

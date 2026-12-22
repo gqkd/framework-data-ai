@@ -377,8 +377,8 @@ WAIT_REF_SINCE = "4.18.0"
 # `.framework/consult.yaml` may declare two more commands, both optional: `proposals`, which
 # prints as JSON the requirements the team proposes for a product, and `decisions`, which
 # receives what the project shows the team of its own (`consult.py`, `COMMANDS_EXCHANGE`). Below,
-# either is an unknown command, which refuses the whole team, as before, and the message says
-# from which version it is read. What reads the site -- `consult.py poll`, the last reading the
+# either is an unknown command, which refuses every team of the file, as before, and the message
+# says from which version it is read. What reads the site -- `consult.py poll`, the last reading the
 # to-do shows, `ready` read from `status` -- follows the plugin, at every pin from
 # `CONSULT_SINCE`.
 CONSULT_EXCHANGE_SINCE = "4.24.0"

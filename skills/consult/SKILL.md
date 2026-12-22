@@ -163,10 +163,17 @@ the team's key, by its id, title, day and `## Decision`. Never an element the di
 The to-do says what there is to show. A proposal is accepted only where its row went to what
 records the requirement or the decision -- a `DEC`, a commitment, a `CHG`, `PBR`, `EVP`,
 `GLOSSARY`, `RSK` --; routed to an `OD` of `OPEN.md`, a `SIG`, a `KI` or the parking lot, to
-nothing, or to one of them beside a record, it is under review. `ING` changes only its `Outcome`:
-once a `DEC` decides it, a new row with its key -- an assessment that changed, pointing back to
-the first row, not the proposal brought again --, its `Destination` that `DEC` alone, makes it
-accepted.
+nothing, or to one of them beside a record, it is under review. A `DEC` or a `CHG` it names must
+stand on the main line: a `DEC` `accepted` and superseded by none, a `CHG` approved, implemented
+or verified; one `proposed`, superseded, withdrawn, rolled back or not there leaves it under
+review. `ING` changes only its `Outcome`: once a `DEC` decides it, a new row with its key -- an
+assessment that changed, pointing back to the first row, not the proposal brought again --, its
+`Destination` that `DEC` alone, makes it accepted. Of several rows with one key the last, by its
+id, counts: a row `rejected` after one routed takes the accepted back. A row whose reason
+begins with "duplicate of ING-NNN" -- `rejected -- duplicate of ING-NNN`, or a `Destination` that
+begins so -- refuses nothing: it tells the team what the row it names tells, the last row of that
+row's proposal key, never a round's, and under review where that cannot be read; a rejection in
+other words, or naming those words further on, stays a rejection.
 
 1. `print-decisions --team <t> --product <p>` brings the digest's store up to date from its
    remote, refused where it cannot be, and prints the file whole, with what stays out and why.
@@ -201,7 +208,9 @@ where nobody answers (`references/workstation.md`, *Codex* and *pi*).
 
 - It does not send a mail, open the invitations, or read the site's people or secrets.
 - It does not write in the site's checkout: only the declared commands do, through `consult.py`,
-  on the person's yes.
+  on the person's yes -- but for `poll`, which from the plugin's 4.24.0 runs `status` and
+  `proposals` with no yes asked in pi and under the rule `allow` of Claude Code, and whose
+  commands the contract wants to be reads.
 - It does not edit `.framework/consult.yaml`, which is written at a join by whoever holds
   `administer`.
 - It does not decide: the answers reach the decision through `ING`, and the decision is taken

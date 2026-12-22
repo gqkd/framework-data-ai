@@ -357,9 +357,14 @@ What else the launch does on the machine, as the trial of 4.13.0 saw it:
   protocol.ext.allow=never` -- the last from the plugin's 4.16.0 --, a diff `--no-ext-diff
   --no-textconv` too, and from the plugin's 4.24.0 `-c filter.<driver>.clean=` with `smudge`,
   `process` and `required=false` for each content filter the configuration names but git-lfs's
-  own -- a driver whose name holds more than letters, digits, `.`, `_` and `-` refused --: run
+  own -- a driver whose name holds more than letters, digits, `.`, `_` and `-` refused --,
+  `status` and a diff of the worktree `--ignore-submodules=all`, a merge `-c
+  submodule.<name>.ignore=all` for each name of `.gitmodules`, the step of a rebase concluded
+  with `-c commit.status=false`, and the git it runs a `PATH` without its empty and relative
+  entries and those inside the worktree or the code repository, where git looks up git-lfs: run
   outside the sandbox, it would otherwise run a hook, an fsmonitor or a filter -- `python -m`
-  importing a file the code session wrote -- in its repository, or a remote's command, with the
+  importing a file the code session wrote, a repository it nested in its worktree with filters
+  of its own, a `git-lfs` it left there -- in its repository, or a remote's command, with the
   person's whole access; and from the plugin's 4.16.0 none runs there before the repository's
   `.git` is read from its files as its own folder, with its `config.worktree` as the first call
   found it. From the plugin's 4.14.0 the write guard stops Write and Edit in a repository's git

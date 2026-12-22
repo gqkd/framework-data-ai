@@ -5329,7 +5329,344 @@
 # helper, and a user with no password, against a real server over https: seen with git 2.53 on a
 # helper for https standing in for git's, which asks `git credential fill` as git's own does, and
 # with `git credential fill`; the shell's `printf` a builtin seen in dash and bash alone.
-version: "4.23.0"
+#
+# 4.23.0 -> 4.24.0. The to-do that reads the teams' answers, and the site of a team as an exchange
+# both ways: the requirements the team proposes brought into `ING`, and our decisions shown to it.
+# Two corrections besides: git's content filters, off in `exchange.py` and in the critic's
+# fingerprint, and `CLAUDE.md` at the root out of the scan of the strict profiles.
+#
+# THE READING FOR THE TO-DO. `consult.py poll` reads the site and nothing else: the `status` of each
+# round waiting on a team -- this clone's, published and not registered, and the waits of the
+# digest's store whose `owner` is a team, read back by that team's `ref`, each read once, one the
+# store gives resolved left --, of which it reads `ready` alone, a boolean on each object of the
+# round: ready, not ready, or read without `ready`; and the proposals of each team that declares
+# `proposals`, counted against `ING`. Ten seconds a command and thirty in all
+# (`POLL_COMMAND_SECONDS`, `POLL_SECONDS`), then the command's whole process group is stopped and
+# what was not tried is said; at most a megabyte of what it prints is read. It writes `poll.json` in
+# the clone's own folder (`tracker.local_dir`), whole or not at all, and nothing more: no tracker
+# told, no wait written, no round's state, no fetch, commit or push; where that folder cannot be
+# written -- under `.git` in Codex's sandbox -- it prints the reading and says it is not kept. A
+# team not set up on this machine, or whose commands are not confirmed there, is not read, and said:
+# none of its commands runs. `todo.py` stays read only and offline and never runs `poll` nor
+# anything of the site; it loads the offline helpers of `consult.py` alone. It shows the last
+# reading with its time: a section of the page, *Questions to teams outside the project*, with each
+# round, what it blocks or slows and its state, the proposals not in `ING`, each title marked as
+# text from outside the project, and the decisions to show; a note beside a thread to take whose
+# element a round blocks; one line of `--summary` with counts and checked ids alone, never a text of
+# the site, which the start puts in the context of every session; a key `consult` of `--json`.
+# `todo.py --to-read` says in one line, offline and without computing the threads, whether there is
+# anything to read, and the line to run. `contribute`, at "what is there to do", runs `work.py
+# list`, then `--to-read`, then `poll` alone and as printed only where it said so, then the to-do.
+# The start's line, a `todo.py` run by hand, the digest's plan and `work.py` never read the site:
+# the first two show the last reading with its date, and `compute()` and `--plan-json` do not
+# change.
+#
+# IN EACH HARNESS (the owner's answer D1 B of 22/12: no gesture where one can be spared). In pi the
+# entry of `consult.py` in `pi/confirm.json` has an `except`, matched on the whole command and with
+# case: `python3`, an absolute path that ends in `/skills/consult/scripts/consult.py` -- any
+# folder, the framework's or not: a rule against a mistake, as the list is --, at most `--root` and
+# a folder, `poll`, and after it `--product <name>`, `--json` and `--line` alone, the paths unquoted
+# -- the line `--to-read` prints --, which runs with no yes asked where pi has an interface. With
+# another step or option, a `;`, `&&`, `|`, `$` or quote, another interpreter, `bash -c` or a path
+# with a space the yes is asked, as for every other run of `consult.py`, `print-decisions` and
+# `publish-decisions` among them; where pi runs with no interface the form is blocked, as the rest.
+# In Claude Code `references/workstation.md` gives one rule `allow` for the reading alone: the line
+# `--to-read` prints, written whole in `permissions.allow`, with no `*`, which would grant `publish
+# ... --id poll` too. Without the entry `python3 *consult.py* *` of `excludedCommands` `poll` stays
+# in the sandbox, where the site does not answer, and unlike the other steps it is never a line to
+# paste: the to-do says the site was not read, and `doctor` names the entry. In Codex the reading
+# leaves the sandbox, which has no network, on the way out the person approves in the window, with
+# no guard's mark, being a read; refused, or under `codex exec`, the to-do shows the reading before.
+# `work.py doctor`, where the main line declares `consult.yaml`, says for each team whether this
+# machine has its `setup` and its `trust`, and when `poll` last read its site, from the files alone:
+# no command of the site runs.
+#
+# THE OWNER'S ANSWER D3 A OF 19/12, CHANGED FOR ONE FORM. In 4.23.0 pi asked the person's yes before
+# every run of `consult.py`. From 4.24.0 the one form of the to-do's reading runs unasked: the owner
+# asked on 17/12 for a to-do that reads the answers by itself, and on 22/12 chose no gesture where
+# one can be spared over a window at every to-do while a round is open, and at every to-do where a
+# team declares `proposals`. Its limits: that form alone, matched whole, and the yes is asked where
+# another entry of the list finds the command too; `poll` runs the commands of the teams set up and
+# confirmed on this machine alone, `status` and `proposals`, which the contract wants to be reads,
+# within ten seconds each and thirty in all, and writes `poll.json` alone. What it gives up: the
+# team's scripts run at each such to-do with the person's whole access, guarded by `trust` alone,
+# which covers the lines of `consult.yaml` and not the scripts they run -- a script of the site
+# changed behind an unchanged line is not asked again. The rest of D3 A stands, and so do the window
+# of Codex, never an `allow` rule nor "don't ask again" there.
+#
+# A TEAM'S PROPOSALS, INTO `ING` (the pin's; the owner's answer D2 B). From 4.24.0 pinned, or no
+# version that reads (`CONSULT_EXCHANGE_SINCE`), a team of `.framework/consult.yaml` may declare
+# `proposals`, which names `{product}` -- `{checkout}` and `{secret}` besides, no value of a round
+# -- and prints as JSON a list of `{id, on, title, text, link}`: `id` held to the pattern of a
+# round, `on` a date, `link` an `https` address of at most 500 characters with no credentials before
+# the host and no space, `|`, backtick, `<` or `>`, `title` one line of at most 200 characters,
+# `text` cut at 4,000 and said; an object that does not hold its patterns is left out, and said, and
+# a `by` is not read. `consult.py proposals --team <t> --product <p> [--id <id>]`, the team
+# confirmed, prints each proposal whole -- its title and text inside a block marked as text from
+# outside the project, which they cannot close, every control character written out -- with its key,
+# `[proposal <team>:<product>/<id>]`, closed by its bracket so that `P-1` never finds `P-10`, and
+# where that key already sits in the `Position` of a row of an `ING.md`: the main line, the branch
+# of a thread or of a parking line, remote on `origin` or local. On the person's yes to each,
+# `requirement` writes the row: `Document` the link, `Position` the key and the day, `Verbatim` the
+# text on one line, its breaks as `<br>` and each `|` as `\|`; the team and the link, never the name
+# of a person, which the site keeps; a request routed at most to a `SIG`; a "no" a row `rejected`
+# with its reason, a "not now" nothing. From the same pin the rows of the answers of a round carry,
+# in `Position`, its key, `[round <team>:<product>/<id>]`, by which a `DEC` that rests on them is
+# known as one that answers the team. The routing table has a row for the proposals.
+#
+# OUR DECISIONS, SHOWN TO THE TEAM (the pin's; the owner's answer D3 A of 22/12). A team may declare
+# `decisions`, which names `{file}` -- `{product}`, `{checkout}` and `{secret}` besides -- and
+# receives a file the framework writes, an id sent again taken as a replacement. `consult.py
+# print-decisions --team <t> --product <p> [--leave <id>]...` brings the digest's store up to date
+# from its remote first -- refused where it cannot be, or where the store is not on this machine,
+# since what leaves is not taken back -- and writes and prints whole, read from the main line alone:
+# the outcome of each proposal of the team in `ING`, its state alone, `accepted`, `rejected` or
+# `under review`, never the reason of a refusal nor where it went; and each `DEC` `accepted` of
+# `classification` `public` or `internal` -- never `confidential`, none or another value -- whose
+# `derives_from` names a row with a key of the team for the product: its id, its title, the day the
+# main line had it as it is, its `## Decision` word for word, and the keys it rests on; nothing else
+# of it, never `owners` nor `approvers`; never an element the digest keeps out, by the digest's own
+# rule on the state of every product, an exclusion in any of them counting, nor a `DEC` that derives
+# from one, nor what rests on an id written in two rows of `ING`; a state file that does not read
+# refuses the print. A row `routed` is `accepted` only where its `Destination`, read from the right,
+# names what records the requirement or the decision -- a `DEC`, a `CMT` or `COMMITMENTS`, a `CHG`,
+# `PBR`, `EVP`, `GLOSSARY`, `RSK` -- and nothing that holds it open or puts it off -- `OPEN.md` or
+# an `OD`, `LOG.md` or a `SIG`, a `KI`, the parking lot --, and where each `DEC` and `CHG` it names
+# stands on the main line, read in its file there: a `DEC` `accepted` that no decision taken names
+# in its `supersedes`, a `CHG` `approved`, `implemented` or `verified`; one `proposed`, superseded,
+# a draft, `withdrawn`, `rolled-back`, not there or not read, and the row is `under review`. The
+# documents that live on -- `PBR`, `EVP`, `GLOSSARY`, `RSK`, the commitments -- count as the row
+# says it wrote them. Any other row is `under review`. Of several rows with one key the last, by
+# the number of its id, counts, never the more favourable: a row `rejected` after one `routed`
+# takes the `accepted` back; and a key in a row left out, its id written in two rows, is `under
+# review`, that row being possibly its last word. A row whose reason begins with "duplicate of
+# ING-NNN" -- in `Outcome` right after `rejected`, or at the head of `Destination` -- refuses
+# nothing: it tells what the row it names tells, the last row of that row's proposal key that is
+# no duplicate -- never a round's key, which every answer of the round carries --, and `under
+# review` where the chain does not read -- a row not there or written twice, two keys with
+# different last rows, a loop; a rejection in other words, or naming those words further on,
+# stays `rejected`. A request
+# is routed at most to a `SIG`, so a proposal is mostly `under review` until it is decided: once a
+# `DEC` decides it, a new row with its
+# key -- an assessment that changed, pointing back to the first, not the proposal brought again --,
+# its `Destination` that `DEC` alone, makes it `accepted`. A destination the list does not know --
+# `ARC`, `STACK`, a `DC`, a `HYP`, `WF` -- or one that names a record beside an open item is `under
+# review` too: the team is told `under review` wherever the main line does not hold the yes, read
+# in the files of the records it names or, for a document that lives on, in the row. A product with
+# no state file in the store has nothing excluded, and the print says so. The session shows the
+# print unchanged; `publish-decisions`, on the person's yes to that print, sends those very bytes
+# with the site's `decisions` -- a file changed since is refused -- and notes what it sent, by item
+# and hash, under `consult/decisions/<product>/<team>/` in the clone's folder: a print shows again
+# only what changed. The critic does not read the print: its text is extracted by the script from
+# documents a join accepted. In Codex both want the guard's mark and leave the sandbox on the
+# person's yes: `print-decisions` sends nothing to the site, but fetches the store. In pi both ask.
+# The to-do lists, offline and by id, what a print would show each team, and never sends.
+#
+# THE FILE, for whoever writes the site's `decisions`: JSON, `{"format": 1, "product": <p>, "team":
+# <t>, "on": <the day of the print>, "items": [...]}`; an item is `{"kind": "proposal", "id": <the
+# site's id>, "outcome": "accepted" | "rejected" | "under review"}`, with `"decisions": [<the ids of
+# the DEC that rest on it and leave>]` where accepted, or `{"kind": "decision", "id": "DEC-<n>",
+# "title", "accepted_on": <a day>, "rests_on": [<the team's keys>], "text": <the ## Decision>}`. A
+# `decision` can rest on a proposal whose item says `under review` -- routed to an `OD` that this
+# `DEC` then closed, no new row written yet --: the site receives both, the decision's `rests_on`
+# naming the proposal. The same id sent again replaces what was sent.
+#
+# GIT'S CONTENT FILTERS (the owner's answer D4 A). `SAFE_GIT` turned off hooks, fsmonitor and the
+# `ext` protocol, not the filters: a `filter.<driver>.clean`, `smudge` or `process` of git's
+# configuration ran on `status`, `diff`, a checkout, a merge or a rebase, and `python -m <module>`,
+# as nbstripout's, imports a file of that name the code session left in its worktree, there outside
+# the sandbox with the person's whole access. From the plugin's 4.24.0 every git of `exchange.py`,
+# and every line it prints for the person or in `risorse.md`, turns off each driver the
+# configuration names in any scope -- the system's, the person's, the repository's, a worktree's,
+# the environment's -- its three commands empty and `required=false`, but a driver whose commands
+# are git-lfs's own (`git-lfs clean -- %f`, `git-lfs smudge -- %f`, `git-lfs filter-process`), a
+# program git looks up along the `PATH`: the git `exchange.py` runs has its `PATH` without the
+# empty and relative entries, which git reads as the folder it runs in, and without those inside
+# the worktree or the code repository, so git-lfs is never a file of theirs -- a line it prints
+# runs with the shell's `PATH`, below --; a driver whose name is outside
+# `[A-Za-z0-9._-]`, which the command line cannot hold, refuses the command, git not run. The
+# fingerprint of the tree that `critic.py` takes turns them off through git's environment
+# (`GIT_CONFIG_COUNT`), which takes any name, and never refuses for one: it compares the tree with
+# itself, read raw both times; its `PATH` without the empty and relative entries and those inside
+# the root or the top of its repository. `filters_off` and `clean_path` are copied in the two, and a
+# check holds the copies equal. The texts give the git commands with `-c filter.<driver>.…`, the
+# prefix copied from a line `code` printed for that worktree, since the drivers are the
+# repository's.
+# And no submodule entered (after the review of the diff): a repository the code session nests in
+# its worktree and adds, a gitlink, is a submodule whose configuration -- its filters, which the
+# configuration read where git runs does not name -- git reads on entering it. `status` and a diff
+# of the worktree, run or printed, carry `--ignore-submodules=all`, which a
+# `submodule.<name>.ignore` of `.gitmodules` or of the configuration does not override, where `-c
+# diff.ignoreSubmodules=all` it does; the step of a rebase that the stop prints to conclude carries
+# `-c commit.status=false`, since its message's template would hold a status; and each merge
+# `exchange.py` runs carries `-c submodule.<name>.ignore=all` for each name `.gitmodules` declares
+# -- in the worktree, the index or `HEAD` --, since a merge keeps the worktree's changes with `git
+# stash create`, which enters a submodule whose `.gitmodules`, a file the code session writes, says
+# `ignore = none`. What changes in what is printed: a submodule's changes, its commit and its files,
+# are no longer shown by `status --short` nor by the diffs of the worktree; one in conflict still
+# is, and a gitlink staged is shown by `diff --cached --stat`. The tree a merge gives does not
+# change. A name of a submodule with a `=` or a line's end refuses the merge, git not run but to
+# read `.gitmodules`.
+#
+# `CLAUDE.md` IN THE STRICT PROFILES. `authority.artifacts` leaves `CLAUDE.md` at the root out of
+# its scan, as the validator does from 4.22.0 pinned: one with a line beginning `schema:` stopped
+# every gate of the contribution and release profiles with an `AUT001`, for a file the validator
+# selects as none. It stays guarded as rules, a change of it on the approved branch stopping the
+# gate, and the receipt hashes it; below the root a `CLAUDE.md` is read as before. It follows the
+# pin through the runtime of the version pinned, with no constant of its own: until a project pins
+# 4.24.0 and its copies of `ci/` are at `v4.24.0`, the remedy is to take out of `CLAUDE.md` the line
+# that begins with `schema:`.
+#
+# THE TEXTS. `contribute` and its `references/to-do.md`: `--to-read`, `poll` only where it says so,
+# alone and as printed, then `todo.py`; the gesture by harness; a refusal leaves the reading before;
+# never `trust` before `show`. `consult`: the proposals, the decisions, the states, the key on the
+# rows of the answers, `poll` never a line to paste. `requirement` and the routing table: the row of
+# a proposal. `references/workstation.md`: the rule `allow` of Claude Code, the reading in Codex,
+# `print-decisions` among the commands with the mark, the `except` of pi. `references/tracker.md`:
+# `poll` tells the tracker nothing, `status` as before. `references/contributions.md`,
+# `skills/cycle/references/brief-launch.md` and `skills/contribute/references/taking-a-thread.md`:
+# the git commands with the filters turned off, and `status --short --ignore-submodules=all`.
+#
+# THE LEVEL. MINOR. Something arrives -- two optional commands of `consult.yaml`, four steps of
+# `consult.py` (`poll`, `proposals`, `print-decisions`, `publish-decisions`), `todo.py --to-read`, a
+# section of the to-do -- and what a green project sees does not change. The pin,
+# `CONSULT_EXCHANGE_SINCE = "4.24.0"`, holds the keys `proposals` and `decisions` of `commands` --
+# below it either is an unknown command, which refuses every team of the file as before, and the
+# message says from which version it is read -- and the key on the rows of the answers, which the
+# texts write from it; (b), `CLAUDE.md` in the strict profiles, follows it through the runtime.
+# Everything else follows the plugin, at every pin from 4.18.0: `poll` on the rounds, `ready`, the
+# last reading on the to-do and `--to-read`, the forms the harnesses let through, `doctor`, the
+# texts, the filters. Of `consult`, nothing refuses more below the pin. Three things refuse more, at
+# every pin, all in `exchange.py`: a driver of a content filter whose name is outside
+# `[A-Za-z0-9._-]` refuses the command, until it is renamed or removed; a name of a submodule in
+# `.gitmodules` with a `=` or a line's end refuses a merge, until it is renamed or removed; and, in
+# a code repository with a filter that is not git-lfs, a file the code session left different from
+# its blob, which the filter turned off reads raw, makes `--join-base` refuse, "You have unstaged
+# changes", where it passed before.
+#
+# ADOPTION: each person updates the plugin first -- a plugin older than an entry of `consult.yaml`
+# that declares the new commands refuses every step of every team of the file. Then `migrate.py
+# --root <project> --adopt`, in the additive mode on the branch of a join; no section of `AGENTS.md`
+# changes. A site that wants the proposals and the decisions declares the two new commands: whoever
+# holds `administer` adds `proposals` and `decisions` to the team's entry of
+# `.framework/consult.yaml`, on the branch of a join, once the project pins 4.24.0, and the site's
+# `decisions` reads the file above. The entry changes, so each person reads it again with `consult.py show` and confirms it
+# with `trust`, or every step of that team refuses. Whoever works in Claude Code under the
+# recommended sandbox and wants the reading with no permission asked writes the rule `allow` from
+# the line `todo.py --to-read` prints. Copies of `ci/` move their `ref:` or sha to `v4.24.0`: from
+# there (b) holds.
+#
+# MEASURED. On 2026-12-22, in throwaway folders, with git 2.53.0: under the options of `SAFE_GIT`
+# git ran `filter.<d>.process` on `status` and `diff HEAD`, `clean` on `status` and `smudge` on
+# `worktree add`, and nothing on `worktree remove --force` nor on `show <rev>:<file>`; a filter
+# `clean = python3 -m <module>` of the local configuration imported and ran a file of that name in
+# the worktree at a `git status`; turned off -- `clean=`, `smudge=`, `process=`, `required=false` --
+# nothing ran and `status` succeeded, and with `required` left true it failed; a legitimate filter
+# turned off gave the raw blob at `worktree add`, the file modified for `status` and a `rebase`
+# refused for unstaged changes; `git config --show-scope --get-regexp` gave `local`, `global` and
+# `command`. After the review of the diff, with a repository nested in the worktree and added, its
+# own filter on its files and `ignore = none` in `.gitmodules`, followed by `GIT_TRACE`: `status`
+# and `diff` of the worktree entered it, not with `--ignore-submodules=all` on the command line,
+# even beside `submodule.<name>.ignore=none` in the configuration, and still with `-c
+# diff.ignoreSubmodules=all`; `merge --no-ff` entered it through `git stash create`, not with `-c
+# submodule.<name>.ignore=all`, the merged tree the same with a gitlink moved on one side;
+# `rebase --continue` after a conflict, `GIT_EDITOR=true`, entered it for its message's template,
+# not with `-c commit.status=false`; `diff --cached`, a diff between commits, `checkout HEAD --
+# <path>`, `add`, `push`, `reset --keep`, `fetch`, `merge --ff-only`, `merge --abort`, `rebase` and
+# its `--abort`, `switch`, `worktree add` and `remove`, and `commit --no-edit` entered none; a
+# gitlink in conflict stayed in `diff --name-only --diff-filter=U` with the option. A `PATH` ending
+# in `:` made git run a `git-lfs` in the worktree. `authority.artifacts`, on a tree with a
+# `CLAUDE.md` at the root holding a line `schema:`, raised the error that is `AUT001`, and the
+# validator did not select the file. The reading, the proposals and the decisions ran against fake
+# sites alone, in the checks. No behaviour case ran with a model.
+#
+# DEFERRED. The reading of the answers outside the additive mode, in `resolve`; the tracker told by
+# the to-do's reading; the other keys of git's configuration that name a program and that
+# `exchange.py` lets run -- the merge drivers, `merge.<d>.driver`, in `merge` and `rebase`, and
+# `core.sshCommand` in a fetch --, of the same family as the filters, left because a change there
+# alters the outcome of a merge; behaviour runs with the models: the to-do that runs `poll`, a
+# proposal brought into `ING`, a print of the decisions.
+#
+# KNOWN ISSUES. An id of the site shaped as one of the framework's, `DEC-012`, holds the pattern of
+# a round and enters the key of a row of `ING`, which is never deleted, where it reads as a citation
+# of a `DEC` that is not there: only where the site numbers its proposals with a prefix of the
+# framework; the reader of `ING` pays, and the join that meets it notes it. A proposal brought on
+# two branches before either pushes is two rows of `ING`: only where two sessions take the same
+# proposal within those hours; the join shows both, and whoever runs it gives the second `rejected`,
+# "duplicate of ...", which tells the team what the first tells: the reader of `ING` pays, two rows
+# for one proposal. A duplicate written in other words than `requirement`'s, "same as ING-040" or
+# in another language, tells the team `rejected` for a proposal under review or accepted: only
+# where the row departs from those words; the team pays, until a new row with the key gives the
+# assessment again. Where a key already sits is looked for on `origin` and
+# on the local branches alone: a branch of a remote with another name is not seen, and the proposal
+# looks new -- only where the project's remote is not `origin`; a second row, as above. A text of
+# the site written in `Verbatim` on more than one line, against the rule, with a line that looks
+# like a row -- an id of `ING` and the key of another proposal -- makes that proposal count as
+# already in `ING`, and so for the answers of a round: only where a row breaks the rule of one line;
+# the team pays, its proposal not listed until somebody notices. Another clone can send again a
+# decision this one sent, since what was sent is noted by clone: only where two people print for the
+# same team; the site receives it again and, idempotent by id, replaces it. The site's reads may
+# write: `status` and `proposals` run in the site's checkout and the framework does not hold them to
+# a read, which the contract asks -- only a site that breaks its contract; its checkout pays. A
+# command of the site that leaves a process running has its group stopped by `poll`, even after a
+# normal exit: only a site whose `status` or `proposals` starts something meant to outlive it; the
+# site. A reading days old is shown with its date: only where nobody runs the skill's to-do, or its
+# reading was refused; the person, who reads the date. A store of the digest behind its remote makes
+# `poll` read a round another clone resolved: only until this clone runs the digest; one reading
+# more, nothing written.
+# A `ref` of a team changed while a round is open leaves that round unread, and the to-do says so:
+# only against the docstring of `consult.py`, which says not to change it then; the person reads
+# that round with `consult.py status`. A plugin older than the entry of a team that declares
+# `proposals` or `decisions` refuses every step of every team of the file: only between the join
+# that adds them and each person's update; that person, until the update. The to-do lists an item
+# left out with `--leave` until it is sent, and a `DEC` the print leaves out by
+# the digest's alias of an `OD`, since it computes offline by a lighter rule than the print: only
+# where the person left an item out or the digest excludes an `OD` a `DEC` closed; the person sees
+# it listed, and the print says why it stays out. In Claude Code the rule `allow` names one call: in
+# a thread's worktree, and after an update that moves the plugin's folder, the reading asks its
+# permission until the rule is written again from the line `--to-read` prints, and a path holding
+# `*`, `?` or `[` has no rule; the person pays a permission, as without the rule. In pi a path with
+# a space, which `--to-read` prints quoted, asks the yes: only where the plugin or the documentation
+# sits under such a path; the person, a window. In the critic's fingerprint the filters of
+# submodules are not turned off: `status` enters a submodule with its own configuration -- only a
+# repository under review whose submodules declare filters; the fingerprint may run that filter with
+# the person's access, as before 4.24.0 --, left so because leaving submodules out would hide from
+# it a write inside one. In a code repository with a filter that is not git-lfs
+# `exchange.py` reads the files raw: besides `--join-base` above, with a filter whose smudge
+# transforms the content -- encryption, for one -- the first call of `code` creates the worktree
+# with the raw blobs, and the code session works on content it cannot use; nbstripout's smudge is
+# `cat`, and gives the same files -- only a repository that keeps such a filter; that project pays,
+# merging by hand. A line `exchange.py` prints for the person to paste runs with the shell's `PATH`:
+# an empty or relative entry there, or one inside the worktree, finds a `git-lfs` the code session
+# left in its worktree -- only where the person's `PATH` holds one, which no default does; the
+# person's access runs it. git-lfs's forms with `--skip`, which `git
+# lfs install --skip-smudge` writes, are not its standard commands and are turned off, the files
+# read as pointers -- only a repository that chose to skip; the code session, which gets the
+# pointers --; a driver that declares only some of git-lfs's commands stays on. The lines of
+# `risorse.md` carry the drivers as they were when each line was written: a filter added to the code
+# repository afterwards runs in a line pasted from there -- only where the configuration changes
+# during a run; the person who pastes it. Each git of `exchange.py` reads the configuration first:
+# one process more for every git, a time the person pays, not measured. Each run of `exchange.py`
+# or of `critic.py` reads the folders of the `PATH` through their links once, those on a drive of
+# Windows mounted in WSL -- `9p` or `drvfs` in the table of mounts -- by their path alone: through
+# their links they cost there half a second a command, a few milliseconds without, measured on
+# 2026-12-22; so a link on such a drive that leads into the worktree or the code repository is
+# not seen, and a git-lfs the code session left there runs -- only where the person made that
+# link, into a folder the session writes; the person's access runs it.
+#
+# NOT TRIED, besides those above: GT-1, `poll` in the real sandbox of Codex 0.179.0 -- that it says
+# the site was not read within its limit and does not hang --, its limits and the process group
+# stopped tried on a fake site alone; the rule `allow` of Claude Code beside the entry of
+# `excludedCommands`, read so in Claude Code's documentation; pi's real window on the forms of
+# `consult.py`, the `except` and the window tried on a fake pi alone; that the real sites give
+# `ready` in the JSON of `status`, which the fake sites of the checks and of the evaluations give;
+# nbstripout itself, with its module installed and one of the same name in the worktree, tried with
+# a module of test not installed -- `-m` looks first in the folder it runs in, for an installed
+# module too; a submodule entered by a checkout, a merge or a rebase where the person's
+# configuration sets `submodule.recurse`, which `exchange.py` does not turn off -- tried between
+# two commits with the same gitlink alone, which proves nothing --; the forms of git besides those
+# measured above, followed with git 2.53.0 alone.
+version: "4.24.0"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

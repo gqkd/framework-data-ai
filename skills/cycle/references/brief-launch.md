@@ -42,10 +42,12 @@ or, in the additive mode, the worktree of the thread or of the hotfix's parking 
    Codex*).
 4. Each run ends on a stop, said in a few lines, which you tell in plain words. `negata`: "the code
    session asks to run `<command>`, because <its why>: approve?" -- for a commit, below the
-   plugin's 4.17.0, with `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
+   plugin's 4.17.0, and from it the commit of a step of a rebase or of a merge of the base, with
+   `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false
    -c protocol.ext.allow=never` -- from the plugin's 4.24.0 with the `-c filter.<driver>.…` that
    turn that repository's content filters off: the prefix copied from a line `code` printed for
-   that worktree, never typed again -- `status --short` and the same
+   that worktree, never typed again -- `status --short --ignore-submodules=all`, which enters no
+   repository the code session nested in it, and the same
    `diff --no-ext-diff --no-textconv --cached --stat` beside: that `git -C` is your own reading of
    the worktree from outside it, beside the question, a defence outside the sandbox
    (`references/workstation.md`), and never a form to pass to the code session, whose rules match

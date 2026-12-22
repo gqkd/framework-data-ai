@@ -102,7 +102,8 @@ Each stop is said to the person in plain words, and no approval is ever yours:
   `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c
   protocol.ext.allow=never` -- from the plugin's 4.24.0 with the `-c filter.<driver>.…` that turn
   that repository's content filters off, the prefix copied from a line `code` printed for that
-  worktree, never typed again -- `status --short` and the same `diff --no-ext-diff --no-textconv
+  worktree, never typed again -- `status --short --ignore-submodules=all`, which enters no
+  repository the code session nested in it, and the same `diff --no-ext-diff --no-textconv
   --cached --stat`, your own reading, never passed to the code session. A step of a
   rebase, and the commit that concludes a merge of the base, you run on the yes, as the stop
   prints them, and the resume then carries no rule. A push or a merge request is never the code

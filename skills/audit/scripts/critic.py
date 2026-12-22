@@ -52,9 +52,10 @@ undone: who changed them -- the critic, or the session meanwhile -- the person l
 sandbox in Codex and the read tools in pi are what keep the critic from writing; the fingerprint
 is what tells, where they did not. A `--root` that is not a git repository is refused before
 anything runs. git runs as `exchange.py` runs it -- no hook, no fsmonitor, no `ext` protocol, and
-from 4.24.0 no content filter but git-lfs's own, whatever its driver's name --, with none of the
-`GIT_*` variables that would point it at another repository, and takes no optional lock. Ignored
-files are not in the fingerprint.
+from 4.24.0 no content filter but git-lfs's own, whatever its driver's name, git-lfs and git never
+found in the tree, the `PATH` without its empty and relative entries and those inside the root
+or the top of its repository --, with none of the `GIT_*` variables that would point it at
+another repository, and takes no optional lock. Ignored files are not in the fingerprint.
 
 THE WITNESS. In the log `hooks/witness.py` keeps for the session, `revisioni/<session>.jsonl` of
 the person's state folder, written by the witness's own code: a `launch` line before the critic
@@ -156,10 +157,77 @@ SAFE_GIT = ("-c", f"core.hooksPath={os.devnull}", "-c", "core.fsmonitor=false",
 # `filters_off`, with its two constants, copied, and a check holds the copies equal. Here the keys
 # go to git in its environment (`GIT_CONFIG_COUNT`, `filter_env`), which takes a driver of any
 # name, where a command line could not hold one with a `=`; the fingerprint compares the tree
-# with itself, so a file under a filter read raw before and after reads the same.
+# with itself, so a file under a filter read raw before and after reads the same. And git-lfs,
+# the one left on, never a file of the tree's: the `PATH` of its git without the empty and
+# relative entries and those inside the root or the top of its repository (`clean_path`, copied
+# too, after the review of the diff of 4.24.0).
 FILTER_KEYS = r"^filter\..+\.(clean|smudge|process)$"
 LFS_COMMANDS = {"clean": "git-lfs clean -- %f", "smudge": "git-lfs smudge -- %f",
                 "process": "git-lfs filter-process"}
+
+
+# The folders of a `PATH` read through their links once a process (`clean_path`), but those on a
+# drive of Windows mounted in WSL -- `9p` or `drvfs` in the process's table of mounts, `/` aside
+# (`SLOW_MOUNTS`) --, compared by their path alone: read through its links each costs tens of
+# milliseconds there, half a second a command with the folders of Windows in the `PATH`
+# (measured on 2026-12-22), and a link from there into a worktree is not made by chance.
+REAL_FOLDERS: dict[str, str] = {}
+SLOW_MOUNTS: list[tuple[str, ...]] = []
+
+
+def slow_mounts() -> tuple[str, ...]:
+    """Where the drives of Windows are mounted in WSL (`SLOW_MOUNTS`), read once a process from
+    `/proc/self/mounts` (`mounts_of`); none where it does not read."""
+    if not SLOW_MOUNTS:
+        try:
+            with open("/proc/self/mounts", encoding="utf-8", errors="replace") as f:
+                SLOW_MOUNTS.append(mounts_of(f.read()))
+        except OSError:
+            SLOW_MOUNTS.append(())
+    return SLOW_MOUNTS[0]
+
+
+def mounts_of(table: str) -> tuple[str, ...]:
+    """The places of a table of mounts whose file system is `9p` or `drvfs`, `/` never: a root on
+    one is read through its links, as any."""
+    found = []
+    for line in table.splitlines():
+        parts = line.split()
+        if len(parts) > 2 and parts[2] in ("9p", "drvfs"):
+            place = re.sub(r"\\([0-7]{3})", lambda m: chr(int(m.group(1), 8)), parts[1])
+            if place != os.sep:
+                found.append(place)
+    return tuple(found)
+
+
+def clean_path(value: str | None, *places) -> str:
+    """`value`, a `PATH`, without its empty and relative entries, which git and Python read as
+    the folder a program runs in, and without those that are, or are inside, one of `places`,
+    each compared by its path and read through its links (`REAL_FOLDERS`), one on a drive of
+    Windows by its path alone (`slow_mounts`); where none is left, the system's default,
+    `os.defpath`, read the same way."""
+    tops = ({os.path.realpath(p) for p in places}
+            | {os.path.normpath(os.path.abspath(p)) for p in places})
+
+    def inside(path: str, top: str) -> bool:
+        return path == top or path.startswith(top.rstrip(os.sep) + os.sep)
+
+    def kept(path: str) -> str:
+        out = []
+        for entry in path.split(os.pathsep):
+            if not entry or not os.path.isabs(entry):
+                continue
+            plain = os.path.normpath(entry)
+            if any(inside(plain, t) for t in tops):
+                continue
+            if not any(inside(plain, m) for m in slow_mounts()):
+                if entry not in REAL_FOLDERS:
+                    REAL_FOLDERS[entry] = os.path.realpath(entry)
+                if any(inside(REAL_FOLDERS[entry], t) for t in tops):
+                    continue
+            out.append(entry)
+        return os.pathsep.join(out)
+    return kept(value or "") or kept(os.defpath)
 
 
 def filters_off(cwd, env: dict) -> tuple[list[tuple[str, str]], str | None]:
@@ -384,10 +452,12 @@ def git_env(environ) -> dict[str, str]:
 
 
 def filter_env(root: Path, env: dict) -> dict[str, str]:
-    """`env`, which `git_env` gave, with the keys of `filters_off` in git's numbered variables
-    (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>`, `GIT_CONFIG_VALUE_<n>`): read after the
-    configuration's files, they come last, `git_env` having taken out any the session gave. Its
-    configuration not read, `GitFailed`, as git's own."""
+    """`env`, which `git_env` gave, its `PATH` without the root (`clean_path`), with the keys of
+    `filters_off` in git's numbered variables (`GIT_CONFIG_COUNT`, `GIT_CONFIG_KEY_<n>`,
+    `GIT_CONFIG_VALUE_<n>`): read after the configuration's files, they come last, `git_env`
+    having taken out any the session gave. Its configuration not read, `GitFailed`, as git's
+    own."""
+    env = {**env, "PATH": clean_path(env.get("PATH"), root)}
     off, problem = filters_off(root, env)
     if problem is not None:
         raise GitFailed(problem)
@@ -415,9 +485,13 @@ def fingerprint(root: Path, env: dict) -> dict[tuple[str, str], object]:
     """What the tree under `root` is, by file: its line of `git status`, its part of `git diff`
     against `HEAD` -- the empty tree where there is no commit --, the size and the time of an
     untracked file, and the commit `HEAD` names. With no content filter but git-lfs's own
-    (`filter_env`, 4.24.0), read again at every fingerprint."""
+    (`filter_env`, 4.24.0), read again at every fingerprint, and no folder of the tree's on the
+    `PATH` (`clean_path`)."""
     env = filter_env(root, env)
     top = Path(os.fsdecode(git(root, env, "rev-parse", "--show-toplevel").strip()))
+    # Nor the top of the repository, where the root is a folder of it: before `status` and
+    # `diff`, which run the filters.
+    env = {**env, "PATH": clean_path(env.get("PATH"), root, top)}
     try:
         head = git(root, env, "rev-parse", "--verify", "-q", "HEAD").strip()
     except GitFailed:
