@@ -43661,6 +43661,51 @@ def _validator_in_process():
     return problems
 
 
+
+# ── 4.24.0 · (b) `CLAUDE.md` in the strict profiles (step 1) ───────────────────────────────────
+
+@check("4.24.0: the strict profiles leave CLAUDE.md at the root out of their scan, as the validator does from 4.22.0 pinned (authority.artifacts, which the release profile shares): one with a line `schema:` is no document and stops nothing, where up to 4.23.0 it was an AUT001 for every gate; below the root a CLAUDE.md is read as the validator reads it, a document, one with a line `schema:` refused as before; still hashed as rules by authority.claude_files (the gates in tests/memory/test_authority.py); no version constant, since the profile runs only with the runtime of the version pinned")
+def _strict_profiles_leave_claude_md_out():
+    problems = []
+    v = _load(VALIDATE, "validate_for_claude_md_strict")
+    authority = importlib.import_module(v._CORE_NAME + ".authority")
+    snap = importlib.import_module(v._CORE_NAME + ".git_snapshot").GitSnapshot
+    failure = importlib.import_module(v._CORE_NAME + ".workspace").MemoryInputError
+    policy = {"exclude": [], "classifications": ["internal"]}
+    line = "@AGENTS.md\nschema: not front matter, a line of the person's\n"
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = _Repo(Path(tmp) / "docs")
+        repo.write("CLAUDE.md", line)
+        root_only = repo.commit("CLAUDE.md at the root", "2026-06-01T09:00:00+02:00")
+        try:
+            arts, blocked = authority.artifacts(snap.open(repo.path, root_only), {}, policy,
+                                                REGISTRY)
+            read = sorted({a.rel for a in arts} | set(blocked))
+            if "CLAUDE.md" in read:
+                problems.append(f"the strict profile reads CLAUDE.md at the root: {read}")
+        except Exception as e:  # what the profile raises stops every gate
+            problems.append(f"the strict profile stops on CLAUDE.md at the root: "
+                            f"{type(e).__name__}: {e}")
+        if list(authority.claude_files(snap.open(repo.path, root_only))) != ["CLAUDE.md"]:
+            problems.append("CLAUDE.md at the root is no longer read as rules by claude_files")
+        # Below the root, a document for the validator and so for the profile.
+        repo.write("products/p/CLAUDE.md", "Notes.\nschema: none\n")
+        deeper = repo.commit("a CLAUDE.md below the root", "2026-06-02T09:00:00+02:00")
+        scan = v.load_scan(REGISTRY, v.load_project(repo.path))
+        said = {rel: v._artifacts.document_selected(Path(rel), scan)
+                for rel in ("CLAUDE.md", "products/p/CLAUDE.md")}
+        if said != {"CLAUDE.md": False, "products/p/CLAUDE.md": True}:
+            problems.append(f"the validator selects {said}, the profile's model of it")
+        try:
+            authority.artifacts(snap.open(repo.path, deeper), {}, policy, REGISTRY)
+            problems.append("the strict profile passes over products/p/CLAUDE.md with a line "
+                            "`schema:`, which the validator reads as a document")
+        except failure:
+            pass
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"products/p/CLAUDE.md: {type(e).__name__}: {e}")
+    return problems
+
 print()
 if failures:
     print(f"{len(failures)} problem(s).")

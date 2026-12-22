@@ -85,9 +85,14 @@ def artifacts(tree, project, policy, registry, *, include_generated=False):
     # from 4.23.0 `AGENTS.override.md` at any depth, as the validator reads it from that pin: read
     # here as a document, one carrying `AGENTS.md`'s front matter was one more control plane, and
     # one with a line `schema:` stopped every gate. It is guarded as rules (`claude_files`), and a
-    # change to it is judged against the mandate's paths as any changed path is.
+    # change to it is judged against the mandate's paths as any changed path is. And from 4.24.0
+    # `CLAUDE.md` at the root, as the validator reads it from 4.22.0 pinned (`CLAUDE_IMPORT_SINCE`):
+    # read here as a document, one with a line `schema:` stopped every gate (`AUT001`), for a file
+    # the validator selects as none. Guarded as rules all the same (`claude_files`); below the root
+    # a `CLAUDE.md` is read as the validator reads it, a document.
     base = load_scan(registry, project)
     scan = {**base, "skip_root": frozenset({RULES_FOLDER}),
+            "skip_root_files": frozenset({"CLAUDE.md"}),
             "skip_files": {*base["skip_files"], HARNESS_OVERRIDE}}
     result, blocked, size = [], set(), 0
     for path in sorted(tree.entries):
@@ -230,8 +235,9 @@ def project_rules(snapshot):
 
 # Claude Code's instruction files a project commits (4.22.0): Claude Code reads them, and
 # `AGENTS.md` only through them (`AG003`), so they are rules as `AGENTS.md` is. Out of the scan,
-# as `CLAUDE.md` at the root is from 4.22.0 and `.claude/` always was, they would be out of every
-# guard: a change to one on the approved branch stops a gate, and the receipt hashes them.
+# as `CLAUDE.md` at the root is for the validator from 4.22.0 and for this profile from 4.24.0, and
+# `.claude/` always was, they would be out of every guard: a change to one on the approved branch
+# stops a gate, and the receipt hashes them.
 # From 4.23.0 the file Codex and pi read in the place of a folder's `AGENTS.md` too (`AG004`), out
 # of the scan from that version at any depth: at the root here, and in any other folder by its name
 # (`HARNESS_OVERRIDE`), since those two read it in any folder that has one. No version constant, as
