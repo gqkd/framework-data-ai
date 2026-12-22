@@ -427,6 +427,36 @@ what guards them is the confirmation of the team's commands on this machine (`co
 and `consult.py trust`), asked again whenever they change, and the permission each call asks.
 Without the entry each step is a line the person pastes.
 
+From the plugin's 4.24.0 one rule `allow`, for the to-do's reading alone: `consult.py poll`, which
+`contribute` runs before the to-do wherever `todo.py --to-read` finds something to read
+(`skills/contribute/references/to-do.md`). The owner chose the to-do that reads the teams'
+answers by itself, with no gesture where one can be spared: with the rule the team's scripts run
+at each such to-do with the person's whole access, unasked, guarded by `trust` alone, which
+covers the lines of `consult.yaml` and not what they run. The rule is the line `--to-read` prints,
+written whole, in `permissions.allow` of the person's settings:
+
+```json
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 /absolute/path/to/<plugin>/skills/consult/scripts/consult.py --root /absolute/path/to/<documentation> poll)"
+    ]
+  }
+}
+```
+
+With no `*`, which Claude Code reads in a rule as any text: `Bash(python3 *consult.py* poll)`
+would grant `consult.py --root <documentation> publish --team <t> --product <p> --id poll` too,
+unasked. So the rule names one call: the plugin's folder, which an update may move, and the
+checkout the to-do runs in -- a thread's worktree is another; there, and after an update until
+the rule is written again from the line `--to-read` prints, the reading asks the permission, as
+every step of `consult` does without the rule. A path that holds `*`, `?` or `[` has no rule. The
+fourth entry of `excludedCommands` lets it out of the sandbox already; without that entry `poll`
+stays inside, where the site does not answer, and unlike the other steps it is never a line to
+paste: the to-do says the site was not read, and `work.py doctor` names the entry. By Claude
+Code's documentation a rule with no `*` matches that command alone; the rule beside the entry of
+`excludedCommands` is read so, not tried.
+
 `excludedCommands`, from 4.12.0, lets two commands out of the sandbox: the reservation of a
 number and the renumbering, which reserves one first, so that writing an identifier needs no
 line pasted by the person. By Claude Code's documentation an entry is matched on the text of
@@ -718,7 +748,9 @@ launch file, keeps an alarm in the state as before, and says what waits; `attest
 --apply`; `validate.py --emit-index`; each run of `digest.py` that commits, pushes or sends; what
 `consult.py` publishes or sends -- looks first for the guard's mark of this session, by
 `CODEX_THREAD_ID`, of the last five minutes, and without it refuses before writing. The reads
-pass -- `todo.py`, the validator, `exchange.py` with no command, `draft --list` and what `code
+pass -- `todo.py`, from the plugin's 4.24.0 `consult.py poll`, the to-do's reading, which writes
+only `poll.json` in the clone's own folder, the validator, `exchange.py` with no command, `draft
+--list` and what `code
 --status` reads, `attest.py --list`, `digest.py --inventory`, `--check` and `--plan-json` --, and
 so does `critic.py`, which writes only the witness's log. On a refusal, after an update of the
 plugin or in a session started without trusting the hooks, close the session, open a new one and
@@ -753,7 +785,10 @@ Codex's or `-c` on its command line sets is not read. A rule `prompt` (`prefix_r
 decision="prompt")`) asks and keeps the command in the sandbox, and does not take the forms the
 skills write, with `${CLAUDE_PLUGIN_ROOT}` or `$F`: kept, it is a warning on the literal form
 alone. Under `codex exec`, and with `approval_policy = "never"`, no request is approved and nothing
-leaves the sandbox.
+leaves the sandbox. From the plugin's 4.24.0 the to-do's reading, `consult.py poll`, leaves it the
+same way, on each to-do that has something to read (`todo.py --to-read`): the owner chose no
+gesture where one can be spared, and here none can, the sandbox having no network; refused, or
+under `codex exec`, the to-do shows the reading before, with its time.
 
 **The critic.** `critic.py` runs `codex exec --strict-config --sandbox read-only --ephemeral
 --ignore-rules --disable plugins --disable hooks --disable apps`, with no web search, no MCP
@@ -803,7 +838,8 @@ blocks on every answer of the guard but its yes -- its stop, an error, a signal,
 `PI_SESSION_ID`, itself; the start's text in the
 session's context, with `FRAMEWORK_DATA_AI_ATTENDED=0` where pi runs with no interface -- `-p`,
 json, rpc --, so that nobody is asked; the witness before the session settles; and the person's
-confirmation before `git push`, `fetch` and `pull`, `gh`, `consult.py`, each run of `digest.py`
+confirmation before `git push`, `fetch` and `pull`, `gh`, `consult.py` but for the to-do's
+reading (below), each run of `digest.py`
 that commits, pushes or sends -- all but `--inventory`, `--check` and `--plan-json` --, `work.py
 reserve` and `renumber`, which push a tag, and the commands the recommended sandbox of Claude Code
 leaves to the person (*The Bash sandbox, recommended*, above), asked in pi's window, where «No»
@@ -813,6 +849,18 @@ in `pi -p`, json and rpc, where nobody answers -- a list matched on the command'
 `pi/confirm.json`, read by the extension and by a check. The session's own folder is
 `framework-data-ai-sessione-pi-<id>` in the temporary folder, and the folders the guard lets it
 write besides are those of `FRAMEWORK_DATA_AI_ALLOWED_DIRS`, as in Codex.
+
+**The to-do's reading**, from the plugin's 4.24.0, runs with no yes asked, in one form alone:
+`python3 <absolute path>/skills/consult/scripts/consult.py --root <folder> poll`, the paths
+unquoted, with nothing after `poll` but `--product <name>`, `--json` and `--line` -- the line
+`todo.py --to-read` prints, run as printed. Another step or option, a `;`, `&&`, `|`, `$` or
+quote, another interpreter, the same line inside `bash -c`, or a path with a space, which the
+line prints quoted, asks, as every other run of `consult.py` does; where pi runs with no
+interface the form is stopped, as the rest, and the to-do shows the reading before. It is the
+`except` of the entry of `consult.py` in `pi/confirm.json`, matched on the whole command. The
+owner chose the to-do that reads by itself (D1 B, 22/12), which takes this form alone out of the
+yes of 4.23.0: the team's scripts run at each such to-do with the person's whole access, guarded
+by `trust`, which covers the lines of `consult.yaml` and not what they run.
 
 **No sandbox.** A command pi runs writes wherever the operating system lets it and reaches the
 network: the guard judges the file tools alone, and where an agent writes (below) is a rule the
@@ -907,6 +955,9 @@ working in one is for the agent to know and for this rule to hold, not for the g
   guard's mark, since `/hooks` says «Trusted» where Codex 0.179.0 fails them. In pi, the package
   in pi's `settings.json` and the start's record; `claude` is a `note` there, since nothing is
   launched from pi.
+  From the plugin's 4.24.0, in every harness, where the main line declares
+  `.framework/consult.yaml`, a line for each team: whether this machine has its `setup` and its
+  `trust`, and when `consult.py poll` last read its site, from `poll.json` -- no call to the site.
 - `claude plugin details framework-data-ai` shows the version installed and where it is read
   from; it should be the version the project pins or a later one. `doctor`, for the plugin, and
   the hook at the start of a session read the pin as the to-do does: in the additive mode on the

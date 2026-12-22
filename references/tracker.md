@@ -92,6 +92,9 @@ plan sent with it says the date again.
 | `sync_framework_waits` | `boardId`, `waits` | a wait written, changed or resolved: the whole list, the resolved ones too | `digest.py` |
 | `sync_questionnaires` | `boardId`, `questionnaires` | a round of questions published, followed, summed up, its answers closed | `consult.py` |
 
+- **The to-do's reading tells nothing.** `consult.py poll` (the plugin's 4.24.0), which reads the
+  teams' sites for the to-do, tells the tracker nothing: `sync_questionnaires` goes with the steps
+  of `consult` that publish, follow -- `status` among them, as before --, sum up and close.
 - **The products.** A thread goes to the board of the product its name starts with -- a thread
   is named after its first element's home --; one of the root or the platform to the boards of
   the products it touches, which `open` keeps in the clone for `tracker ready` and `reserved`;

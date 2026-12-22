@@ -55,7 +55,9 @@ a setting the person believes is otherwise.
 The threads are computed, never drawn: do not propose to move an element from one thread
 to another, or to take part of one, but for the one exception the file gives. Recommend one
 thread, and say why. Where the person named the product, the to-do runs with `--product
-<folder>`: theirs alone, the others counted in one line.
+<folder>`: theirs alone, the others counted in one line. From the plugin's 4.24.0 `todo.py
+--to-read` comes first, and on `to read` the line it printed, `consult.py poll`, alone, then the
+to-do; never `trust` before `show`.
 
 When the person asks where things stand -- "quanto manca?", "a che punto siamo?" -- and before
 you answer after a wait, run `python3 "$F/work.py" --root <documentation> status` and say its

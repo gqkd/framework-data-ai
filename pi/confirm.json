@@ -1,5 +1,5 @@
 {
-  "about": "The commands pi's extension, pi/framework.js, runs only on the person's yes, asked in pi's window and refused where pi runs with no interface -- -p, json, rpc -- (4.23.0, the answer D3 A): git's push, fetch and pull, gh, consult.py, each run of digest.py that commits, pushes or sends -- all but --inventory, --check and --plan-json, which only read --, the commands of work.py that the recommended sandbox of Claude Code leaves to the person (references/workstation.md, The Bash sandbox, recommended), and reserve and renumber, which push a tag. Each pattern is a regular expression matched on the text of the Bash command, anywhere in it and without regard to case, before the extension puts its variables in front: a rule against a mistake, which a command written another way goes round. tests/selfcheck.py reads this file too, the examples included.",
+  "about": "The commands pi's extension, pi/framework.js, runs only on the person's yes, asked in pi's window and refused where pi runs with no interface -- -p, json, rpc -- (4.23.0, the answer D3 A): git's push, fetch and pull, gh, consult.py, each run of digest.py that commits, pushes or sends -- all but --inventory, --check and --plan-json, which only read --, the commands of work.py that the recommended sandbox of Claude Code leaves to the person (references/workstation.md, The Bash sandbox, recommended), and reserve and renumber, which push a tag. Each pattern is a regular expression matched on the text of the Bash command, anywhere in it and without regard to case, before the extension puts its variables in front: a rule against a mistake, which a command written another way goes round. From 4.24.0 (the owner's answer D1 B of 22/12) an entry may carry `except`, a pattern matched on the whole text of the command, with regard to case, whose one form runs with no yes asked where pi has an interface: the to-do's reading, `consult.py ... poll`, which reads the team's site on each to-do that has something to read. Where another entry finds the command too, the yes is asked; where pi runs with no interface the form is blocked, as the rest. tests/selfcheck.py reads this file too, the examples included.",
   "commands": [
     {
       "name": "git push, fetch or pull",
@@ -24,8 +24,35 @@
       "name": "consult.py",
       "pattern": "consult\\.py",
       "examples": [
-        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . publish"
-      ]
+        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . publish",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll publish",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll; git push",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll; echo x",
+        "python3 /opt/fw/skills/consult/scripts/consult.py poll --root /work/docs && ls",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll | cat",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root $(pwd) poll",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root `pwd` poll",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll\nls",
+        "python3 '/opt/my fw/skills/consult/scripts/consult.py' --root /work/docs poll",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll --team business",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs publish --team business --product atlas --id R-3",
+        "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs status --team business --product atlas --id R-3",
+        "bash -c 'python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll'",
+        "python /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll",
+        "env python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll",
+        "python3 /opt/fw/skills/consult/scripts/xconsult.py --root /work/docs poll",
+        "python3 \"${CLAUDE_PLUGIN_ROOT}/skills/consult/scripts/consult.py\" --root . poll"
+      ],
+      "except": {
+        "about": "The to-do's reading alone (4.24.0, D1 B): python3, the absolute path of the framework's consult.py, at most --root and a folder, poll, and after it --product with a product's name, --json and --line alone -- each path unquoted, in the characters shlex leaves bare, the command alone: no other step or option, no ;, &&, |, $ or quote, no other interpreter, nothing around it. Matched on the whole command, with regard to case.",
+        "pattern": "[ \\t]*python3[ \\t]+(?:/[A-Za-z0-9_@%+=:,.-]+)*/skills/consult/scripts/consult\\.py(?:[ \\t]+--root[ \\t]+[A-Za-z0-9_@%+=:,./-]+)?[ \\t]+poll(?:[ \\t]+(?:--product[ \\t]+[a-z0-9][a-z0-9-]*|--json|--line))*[ \\t]*",
+        "examples": [
+          "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll",
+          "python3 /opt/fw/skills/consult/scripts/consult.py poll",
+          "python3 /opt/fw/skills/consult/scripts/consult.py --root . poll --product atlas --product beta --json",
+          "python3 /opt/fw/skills/consult/scripts/consult.py --root /work/docs poll --line"
+        ]
+      }
     },
     {
       "name": "digest.py, a run that commits, pushes or sends",

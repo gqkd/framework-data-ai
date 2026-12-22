@@ -39599,6 +39599,268 @@ def _todo_runs_nothing_of_the_site():
             problems.append(f"the site's commands were launched: {w.launched()}")
     return problems
 
+# ── 4.24.0 · passo 8: the reading in each harness, `doctor`, the texts ──────────────────────────
+
+def _pi_yes_of(listed: dict, command: str) -> tuple[str | None, bool]:
+    """pi/confirm.json read as pi's extension reads it, from 4.24.0: the entry that wants the yes
+    for `command` -- the first that finds it and whose `except` does not take it whole, matched
+    with case --, and whether every entry that finds it excepts it; (None, False) where none
+    finds it."""
+    hit = [c for c in listed["commands"] if re.search(c["pattern"], command, re.I)]
+    if not hit:
+        return None, False
+    asked = next((c for c in hit if not (c.get("except") and re.fullmatch(
+        c["except"]["pattern"], command))), None)
+    return (asked or hit[0])["name"], asked is None
+
+
+@check("4.24.0: in pi the to-do's reading runs with no yes asked, in its one form alone (the "
+       "owner's answer D1 B) -- python3, the absolute path of the framework's consult.py, at "
+       "most --root and a folder, poll, and after it --product, --json and --line alone, the "
+       "paths unquoted: the `except` of the entry of consult.py in pi/confirm.json, matched on "
+       "the whole command and with case, read alike by Python and by the extension; the line "
+       "todo.py --to-read prints passes with no window; poll with another step or option, "
+       "before or after a ;, &&, | or a newline, with $(...) or a backquote, a quoted path, "
+       "inside bash -c, run by another interpreter or by env, another script, and publish and "
+       "status ask the yes, named for consult.py where no other entry finds them; where pi runs "
+       "with no interface the form is blocked")
+def _pi_reads_the_site_unasked():
+    problems = []
+    try:
+        listed = json.loads((ROOT / "pi" / "confirm.json").read_text(encoding="utf-8"))
+        entry = next(c for c in listed["commands"] if c["name"] == "consult.py")
+        files_forms = list(entry["except"]["examples"])
+    except (OSError, ValueError, KeyError, TypeError, StopIteration) as e:
+        return [f"pi/confirm.json gives no `except` to consult.py: {e}"]
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        w = _ConsultWorld(tmp / "w", _CONSULT_TEAM + _CONSULT_PROPOSALS)
+        said = w.todo("--to-read").stdout.strip()
+        printed = said.split(": ", 2)[-1] if said.startswith("to read: ") else ""
+        if not printed.startswith("python3 ") or not printed.endswith(" poll"):
+            return problems + [f"todo.py --to-read gave no line to read: {said!r}"]
+        p = f"python3 {CONSULT}"
+        forms = [printed, f"{printed} --product atlas --json", f"{printed} --line",
+                 f"{p} poll", f"{p} --root . poll --product atlas --product beta",
+                 *files_forms]
+        # (the command, whether only `consult.py` finds it)
+        near = [(f"{printed} publish", True), (f"{printed}; git push", False),
+                (f"{printed}; echo x", True), (f"{printed} && ls", True),
+                (f"{printed} | cat", True), (f"{printed}\nls", True), (f"ls; {printed}", True),
+                (f"{p} poll --root {w.docs} && ls", True),
+                (f"{p} --root {w.docs} poll --team business", True),
+                (f"{p} --root {w.docs} poll --product Atlas", True),
+                (f"{p} --root $(pwd) poll", True), (f"{p} --root `pwd` poll", True),
+                (f"{p} --root \"$HOME/docs\" poll", True),
+                (f"python3 '{CONSULT}' --root {w.docs} poll", True),
+                (f"bash -c '{printed}'", True), (f"python {CONSULT} --root {w.docs} poll", True),
+                (f"env {printed}", True), (f"{printed.replace('consult.py', 'xconsult.py')}", True),
+                (f"{p} --root {w.docs} publish --team business --product atlas --id R-3", True),
+                (f"{p} --root {w.docs} status --team business --product atlas --id R-3", True),
+                (f"{p} --root {w.docs} status --product atlas", True),
+                (f"{p} --root {w.docs} trust --line", True),
+                (f"{p} --root {w.docs} POLL", True)]
+        for c in forms:
+            if _pi_yes_of(listed, c) != ("consult.py", True):
+                problems.append(f"Python's reading of pi/confirm.json asks for the to-do's "
+                                f"reading {c!r}: {_pi_yes_of(listed, c)}")
+        for c, alone in near:
+            name, excepted = _pi_yes_of(listed, c)
+            if excepted or name is None or (alone and name != "consult.py"):
+                problems.append(f"Python's reading of pi/confirm.json does not ask for {c!r}: "
+                                f"{name}, excepted {excepted}")
+        node, why = _pi_node()
+        if not node:
+            return problems + why
+        bash = lambda command, **step: {"on": "tool_call", "event": {  # noqa: E731
+            "toolName": "bash", "input": {"command": command}}, **step}
+        (tmp / "pi").mkdir()
+        world = _PiWorld(tmp / "pi", node)
+        steps_in = ([bash(c, answer="No") for c in forms]
+                    + [bash(c, answer="No") for c, _ in near]
+                    + [bash(printed, hasUI=False), bash(printed, argv=["node", "pi", "-p", "go"])])
+        out, err = world.run(steps_in)
+        steps = (out or {}).get("steps") or []
+        if len(steps) != len(steps_in):
+            return problems + [f"the extension on the reading: {err[-300:]}"]
+        for c, step in zip(forms, steps):
+            got = step["event"]["input"]["command"]
+            if step["asked"] or step["result"] or not got.endswith(c):
+                problems.append(f"pi's extension on the to-do's reading {c!r}: asked "
+                                f"{step['asked']!r}, returned {step['result']!r}")
+        for (c, alone), step in zip(near, steps[len(forms):]):
+            if not step["asked"] or not (step["result"] or {}).get("block") \
+                    or (alone and "(consult.py)" not in step["asked"][0]):
+                problems.append(f"pi's extension on {c!r}: asked {step['asked']!r}, returned "
+                                f"{step['result']!r}, expected the yes for consult.py")
+        for what, step in zip(("no interface", "-p"), steps[-2:]):
+            if step["asked"] or not (step["result"] or {}).get("block") \
+                    or "the to-do's reading" not in step["result"].get("reason", ""):
+                problems.append(f"the to-do's reading in pi with {what}: asked "
+                                f"{step['asked']!r}, returned {step['result']!r}, expected a "
+                                "block with nobody asked")
+        if w.launched():
+            problems.append(f"the site's commands were launched: {w.launched()}")
+    return problems
+
+
+@check("4.24.0: work.py doctor says, where the main line declares .framework/consult.yaml, a line "
+       "for each team -- whether this machine has its setup and its trust, and when consult.py "
+       "poll last read its site, from poll.json, the time held to its pattern -- from the files "
+       "alone: with the team set up and confirmed and a round waiting, with a reading, with the "
+       "trust taken away and with no setup, the site, which notes each launch of its commands, "
+       "has none; and no line where the main line declares no consult.yaml")
+def _doctor_says_the_teams():
+    problems = []
+    with tempfile.TemporaryDirectory() as tmp:
+        tmp = Path(tmp)
+        bin_, config = tmp / "bin", tmp / "config"
+        bin_.mkdir()
+        (config / "gh").mkdir(parents=True)
+        (config / "gh" / "hosts.yml").write_text("github.com:\n    user: owner\n")
+        (bin_ / "claude").write_text("#!/bin/sh\nexit 1\n")
+        (bin_ / "claude").chmod(0o755)
+        _fake_gh(bin_)
+        w = _ConsultWorld(tmp / "w", _CONSULT_TEAM + _CONSULT_PROPOSALS)
+        w.round("atlas", "R-3")
+        env = {**w.env, "PATH": f"{bin_}{os.pathsep}{w.env.get('PATH', '')}",
+               "CLAUDE_CONFIG_DIR": str(config), "GH_CONFIG_DIR": str(config / "gh")}
+
+        def team_line(world) -> str:
+            r = subprocess.run([sys.executable, str(WORK), "--root", str(world.docs), "doctor",
+                                "--who", "Owner"], capture_output=True, text=True, env=env,
+                               timeout=300)
+            return next((x for x in r.stdout.splitlines()
+                         if "the team `business` of `.framework/consult.yaml`" in x),
+                        f"none, exit {r.returncode}: {(r.stdout + r.stderr)[-400:]}")
+
+        head = "the team `business` of `.framework/consult.yaml`: "
+        cases = [("set up and confirmed, never read", None,
+                  f"ok    {head}set up on this machine; its commands confirmed as the main line "
+                  "has them; its site never read on this machine (`consult.py poll`"),
+                 ("a reading", lambda: w.reading({
+                     "format": 1, "read": "2026-12-22T10:20:00+01:00", "rounds": [
+                         {"team": "business", "product": "atlas", "id": "R-3", "state": "ready",
+                          "at": "2026-12-22T10:14:03+01:00", "blocks": [], "slows": [],
+                          "from": ["clone"]},
+                         {"team": "business", "product": "beta", "id": "R-1",
+                          "state": "ready", "at": "yesterday", "blocks": [], "slows": [],
+                          "from": ["clone"]}], "proposals": [
+                         {"team": "business", "product": "atlas", "state": "not read",
+                          "at": "2026-12-22T10:19:00+01:00", "why": "x"}]}),
+                  f"ok    {head}set up on this machine; its commands confirmed as the main line "
+                  "has them; its site last read 2026-12-22 10:14 (`consult.py poll`"),
+                 ("the trust taken away", lambda: (w.local / "trust.json").unlink(),
+                  f"note  {head}set up on this machine; its commands not confirmed on this "
+                  "machine, `consult.py show`, then `trust` once the person has read them; its "
+                  "site last read 2026-12-22 10:14"),
+                 ("no setup", lambda: (w.local / "consult.yaml").unlink(),
+                  f"note  {head}not set up on this machine, `consult.py setup`; its commands not "
+                  "confirmed on this machine")]
+        for what, change, want in cases:
+            if change:
+                change()
+            got = team_line(w)
+            if not got.startswith(want) or "no command of the site runs here" not in got:
+                problems.append(f"doctor's line of the team, {what}: {got!r}")
+        if w.launched():
+            problems.append(f"doctor launched the site's commands: {w.launched()}")
+        bare = _ConsultWorld(tmp / "bare", None)
+        if not team_line(bare).startswith("none, exit"):
+            problems.append("doctor says a team where the main line declares no consult.yaml")
+    return problems
+
+
+@check("4.24.0: the texts of the to-do's reading -- contribute, in its core and in its step "
+       "file, says todo.py --to-read first, then the line it printed, consult.py poll, alone and "
+       "as printed, only on `to read`, then todo.py, the gesture of each harness, that a "
+       "refusal leaves the reading before, and never `trust` before `show`; tracker.md that poll "
+       "tells the tracker nothing; workstation.md the rule allow of Claude Code for that one "
+       "call, written whole with no `*` and in the form pi lets through, the owner's why, "
+       "Codex's way out with no mark, pi's one form and doctor's line of the teams; and no text "
+       "writes whole a git command for the code's worktree without the `-c filter.` of 4.24.0")
+def _texts_of_the_reading():
+    problems = []
+    flat = lambda text: " ".join(text.split())  # noqa: E731
+    read = lambda rel: (ROOT / rel).read_text(encoding="utf-8")  # noqa: E731
+    step_file = read("skills/contribute/references/to-do.md")
+    step = flat(skill_section("contribute", "## What there is to do"))
+    core = read("skills/contribute/SKILL.md")
+    core = flat(core[core.find("## What there is to do"):].split("\n## ", 1)[0])
+    order = [step_file.find(x) for x in ('todo.py" --root <documentation> --to-read',
+                                         "consult.py poll, alone, only on `to read`",
+                                         'todo.py" --root <documentation> --who')]
+    if -1 in order or order != sorted(order):
+        problems.append(f"to-do.md does not run --to-read, poll and todo.py in this order: {order}")
+    for where, text, wanted in (
+            ("to-do.md", step, (
+                "On `to read: ...: <line>`, run that line, `consult.py poll`, alone and as "
+                "printed, with its absolute paths",
+                "then the to-do, which shows that reading",
+                "in Claude Code none where the person's settings hold the rule `allow` of "
+                "`references/workstation.md`, otherwise the permission it asks",
+                "in Codex, whose sandbox has no network, the way out of it the person approves "
+                "in the window",
+                "in pi none for that form, asked for any other, and where pi runs with no "
+                "interface it is stopped",
+                "under the sandbox without the entry of `excludedCommands` for `consult.py` it "
+                "stays inside, where the site does not answer: not read, and never a line to "
+                "paste",
+                "A refusal, a stop or no answer leaves the reading before",
+                "never retry it another way",
+                "never `trust` before `show`",
+                "`poll` tells the tracker nothing")),
+            ("the core of contribute", core, (
+                "`todo.py --to-read` comes first, and on `to read` the line it printed, "
+                "`consult.py poll`, alone, then the to-do; never `trust` before `show`",)),
+            ("tracker.md", flat(read("references/tracker.md")), (
+                "`consult.py poll` (the plugin's 4.24.0), which reads the teams' sites for the "
+                "to-do, tells the tracker nothing",)),
+            ("workstation.md", flat(read("references/workstation.md")), (
+                "The owner chose the to-do that reads the teams' answers by itself",
+                "guarded by `trust` alone, which covers the lines of `consult.yaml` and not what "
+                "they run",
+                "With no `*`, which Claude Code reads in a rule as any text",
+                "is read so, not tried",
+                "without that entry `poll` stays inside, where the site does not answer, and "
+                "unlike the other steps it is never a line to paste",
+                "`todo.py`, from the plugin's 4.24.0 `consult.py poll`, the to-do's reading, "
+                "which writes only `poll.json` in the clone's own folder",
+                "From the plugin's 4.24.0 the to-do's reading, `consult.py poll`, leaves it the "
+                "same way",
+                "**The to-do's reading**, from the plugin's 4.24.0, runs with no yes asked, in "
+                "one form alone",
+                "a line for each team: whether this machine has its `setup` and its `trust`, and "
+                "when `consult.py poll` last read its site"))):
+        missing = [x for x in wanted if x not in text]
+        if missing:
+            problems.append(f"{where} does not say {missing}")
+    station = read("references/workstation.md")
+    blocks = [b.split("```", 1)[0] for b in station.split("```json\n")[1:]]
+    allow = [json.loads(b) for b in blocks if '"allow"' in b]
+    rules = allow[0]["permissions"]["allow"] if len(allow) == 1 else []
+    rule = "Bash(python3 /absolute/path/to/<plugin>/skills/consult/scripts/consult.py --root " \
+           "/absolute/path/to/<documentation> poll)"
+    if rules != [rule] or "*" in rule:
+        problems.append(f"workstation.md: the rule allow of the to-do's reading is {rules}")
+    else:
+        listed = json.loads(read("pi/confirm.json"))
+        inner = rule[len("Bash("):-1].replace("<plugin>", "plugin").replace("<documentation>",
+                                                                            "documentation")
+        if _pi_yes_of(listed, inner) != ("consult.py", True):
+            problems.append(f"the rule of Claude Code, {inner!r}, is not the form pi lets "
+                            "through")
+    whole = re.compile(r"protocol\.ext\.allow=never`?\s+(?:status|diff|push|add|commit|rebase|"
+                       r"reset|worktree|switch|merge)\b")
+    for f in sorted(ROOT.rglob("*.md")):
+        if "tests" in f.relative_to(ROOT).parts:
+            continue
+        hit = whole.search(flat(f.read_text(encoding="utf-8")))
+        if hit:
+            problems.append(f"{f.relative_to(ROOT)} writes a git command whole without the "
+                            f"`-c filter.` of 4.24.0: ...{hit.group(0)}")
+    return problems
+
 
 # ── 4.19.0 · the passes of a plan, what an objection rests on, the witness ──────────────────────
 

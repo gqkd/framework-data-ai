@@ -876,8 +876,10 @@ and, from the plugin's 4.17.0, for the rest of the launch -- before, for the nex
   -- below the plugin's 4.17.0, and from it the commit of a step of a rebase or of a merge of the
   base -- the question shows what would enter it, read by the documentation session, with the
   options above: `git -C <worktree> -c core.hooksPath=/dev/null -c core.fsmonitor=false -c
-  protocol.ext.allow=never status --short`, and the same `diff --no-ext-diff --no-textconv
-  --cached --stat`. `git -C` is the documentation session's own reading of the worktree, from
+  protocol.ext.allow=never` -- from the plugin's 4.24.0 with the `-c filter.<driver>.…` that turn
+  that repository's content filters off, the prefix copied from a line `code` printed for that
+  worktree, as the stop of a step or of a merge prints it whole, never typed again -- `status
+  --short`, and the same `diff --no-ext-diff --no-textconv --cached --stat`. `git -C` is the documentation session's own reading of the worktree, from
   outside it: never passed to the code session, whose rules match the commands it runs from its
   worktree.
 - A question of the code session: where the documentation holds the answer, the documentation

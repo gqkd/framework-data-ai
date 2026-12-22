@@ -21,10 +21,12 @@
 //   through (the gate G-6).
 // - `bash`: first the person's yes for the commands of `pi/confirm.json` (the owner's answer D3
 //   A), asked with `ctx.ui.select` on "No" and "Yes", in this order, so that an Enter is a no,
-//   and refused where pi runs with no interface; then the command gets `CLAUDE_PLUGIN_ROOT`,
-//   where the skills' commands find the framework, and the declaration of the harness,
-//   `FRAMEWORK_DATA_AI_HARNESS=pi`, put in front of it -- the change to a call's input pi
-//   documents. pi gives the command `PI_SESSION_ID` itself.
+//   and refused where pi runs with no interface -- but for the one form of a command its
+//   `except` takes whole, the to-do's reading, `consult.py ... poll`, run with no yes asked where
+//   pi has an interface (4.24.0, the owner's answer D1 B) --; then the command gets
+//   `CLAUDE_PLUGIN_ROOT`, where the skills' commands find the framework, and the declaration of
+//   the harness, `FRAMEWORK_DATA_AI_HARNESS=pi`, put in front of it -- the change to a call's
+//   input pi documents. pi gives the command `PI_SESSION_ID` itself.
 // - `session_start`: the start, `hooks/session_start.py --harness pi`, with `{source, cwd,
 //   session_id}` on its stdin and `FRAMEWORK_DATA_AI_ATTENDED=0` where pi runs with no
 //   interface; `before_agent_start` adds its text to the system prompt of each run.
@@ -142,10 +144,22 @@ function guardWrite(event, ctx) {
 
 // THE PERSON'S YES (D3 A), on the commands of `pi/confirm.json`. A file that does not read asks
 // for every command: the list is the only thing that tells them apart.
+// From 4.24.0 (the owner's answer D1 B of 22/12) an entry's `except` is a form of its command
+// that runs with no yes asked: the to-do's reading, `consult.py ... poll`, so that the to-do
+// reads the team's site by itself. Matched on the whole text of the command, with regard to
+// case -- anchored here, so that a form inside a longer command, after a `;` or before a `&&`,
+// is no form --, and only where no other entry finds the command; where pi runs with no
+// interface it is blocked as the rest, the waiver being of the window alone.
 function confirmList() {
   try {
     const data = JSON.parse(readFileSync(CONFIRM_FILE, "utf8"));
-    const list = data.commands.map((c) => ({ name: String(c.name), pattern: new RegExp(c.pattern, "i") }));
+    const list = data.commands.map((c) => {
+      if (c.except !== undefined && typeof c.except?.pattern !== "string") {
+        throw new Error(`the except of ${c.name} gives no pattern`);
+      }
+      return { name: String(c.name), pattern: new RegExp(c.pattern, "i"),
+        except: c.except === undefined ? null : new RegExp(`^(?:${c.except.pattern})$`) };
+    });
     if (!list.length) throw new Error("no command listed");
     return { list };
   } catch (e) {
@@ -154,19 +168,33 @@ function confirmList() {
 }
 const CONFIRM = confirmList();
 
+// The entry that wants the yes for `command`, and whether its form is excepted: the first entry
+// that finds it and does not except it, or, where every entry that finds it excepts it, the first.
 function needsYes(command) {
-  if (CONFIRM.broken) return `any command, since pi/confirm.json does not read (${CONFIRM.broken})`;
-  return CONFIRM.list.find((c) => c.pattern.test(command))?.name ?? null;
+  if (CONFIRM.broken) {
+    return { name: `any command, since pi/confirm.json does not read (${CONFIRM.broken})` };
+  }
+  const hit = CONFIRM.list.filter((c) => c.pattern.test(command));
+  if (!hit.length) return null;
+  const asked = hit.find((c) => !(c.except && c.except.test(command)));
+  return asked ? { name: asked.name } : { name: hit[0].name, excepted: true };
 }
 
 async function askThePerson(command, ctx) {
-  const named = needsYes(command);
-  if (!named) return undefined;
+  const needed = needsYes(command);
+  if (!needed) return undefined;
+  const named = needed.name;
   if (withoutWindow(ctx)) {
+    if (needed.excepted) {
+      return { block: true, reason: `This command (${named}, the to-do's reading) runs in pi `
+        + "without the person's yes only where pi has an interface, and here it has none: it is "
+        + "stopped, and the to-do shows the reading before. Say so in one line and go on." };
+    }
     return { block: true, reason: `This command (${named}) runs in pi only on the person's yes, `
       + "and pi runs here with no interface, where nobody can give it: it is stopped. Give the "
       + "person the line, to run in a terminal of theirs." };
   }
+  if (needed.excepted) return undefined;
   // pi's `confirm` offers "Yes" first, and its window starts on the first choice: an Enter
   // given by reflex pushed (G-13, pi 1.5.2, where `confirm` takes no other default). Its own
   // window, `select`, with "No" first: only "Yes", picked, is a yes (4.23.0). That `select`

@@ -183,7 +183,9 @@ and the proposals of each team not yet in `ING`, as `consult.py poll` last read 
 the time of that reading; a note beside a thread to take whose element a round blocks or slows.
 The to-do runs nothing of the site and never runs `consult.py`, whose offline helpers alone it
 loads: the reading is that command's, which each harness lets out of its sandbox, or asks for, as
-it does `consult`. `--summary` says counts
+it does `consult` -- but where the person's settings of Claude Code allow its one call, and in
+pi, which runs its one form with no yes asked where it has an interface (the owner's answer D1
+B). `--summary` says counts
 and the ids of the rounds alone, never a text of the site; the page marks each title as text from
 outside the project. `--to-read` says, in one line and without computing the threads, whether
 there is anything to read; a team not set up or not confirmed on this machine is not read, and

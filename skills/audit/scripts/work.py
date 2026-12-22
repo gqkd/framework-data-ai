@@ -9336,6 +9336,58 @@ def _doctor_pi(line, framework: Path, pin: str, where: str, ours: set[Path], h) 
         "it and reaches the network; the guard judges the file tools alone")
 
 
+def _doctor_consult(p: Project, line) -> None:
+    """The teams of `consult`, from the plugin's 4.24.0: where the main line declares
+    `.framework/consult.yaml`, one line for each team -- whether this machine said where the
+    team's site is (`consult.py setup`), whether the team's commands are confirmed here as the
+    main line has them (`consult.py trust`), and when `consult.py poll` last read its site, from
+    `poll.json`, each time held to the pattern the to-do holds it to. Files alone: no command of
+    the site runs, which `poll` alone does, for the to-do (the owner's answer D1 B of 22/12)."""
+    if not TR.at_main(p.root, ".framework/consult.yaml", p.base):
+        return
+    C = T.consult_module()
+    try:
+        teams = C.teams_config(p.root)
+    except C.Refusal as e:
+        say(f"note  `.framework/consult.yaml` of the main line is not read here: {e}")
+        return
+    set_up = "not set up on this machine, `consult.py setup`"
+    if C.local_path(p.root).is_file():
+        try:
+            C.local_config(p.root)
+            set_up = None
+        except C.Refusal as e:
+            set_up = f"its setup on this machine does not read: {e}"
+    confirmed = TR.trusted(p.root).get("consult") or {}
+    last = C.last_reading(p.root) or {}
+    if last.get("format") != C.POLL_FORMAT:
+        last = {}
+    for name in sorted(teams):
+        sha, given = C.team_sha(teams[name]), confirmed.get(name)
+        # When its site last answered: the latest time of a round of the team, or of its
+        # proposals for a product, that the last reading did read; else that reading's own time.
+        answered = [e.get("at") for key in ("rounds", "proposals") for e in last.get(key) or []
+                    if isinstance(e, dict) and e.get("team") == name
+                    and e.get("state") in ("ready", "not ready", "read")
+                    and isinstance(e.get("at"), str) and T.READ_AT.fullmatch(e["at"])]
+        read = last.get("read") if isinstance(last.get("read"), str) \
+            and T.READ_AT.fullmatch(last["read"]) else None
+        # Said as the to-do says a time: `2026-12-22T10:14:03+01:00` as `2026-12-22 10:14`.
+        when = (f"its site last read {max(answered)[:10]} {max(answered)[11:16]}" if answered
+                else f"its site not read by the last reading, {read[:10]} {read[11:16]}" if read
+                else "its site never read on this machine")
+        line(set_up is None and given == sha,
+             f"the team `{name}` of `.framework/consult.yaml`: "
+             + ("set up on this machine" if set_up is None else set_up)
+             + "; " + ("its commands confirmed as the main line has them" if given == sha else
+                       "its commands changed since this machine confirmed them" if given else
+                       "its commands not confirmed on this machine")
+             + ("" if given == sha else ", `consult.py show`, then `trust` once the person has "
+                "read them")
+             + f"; {when} (`consult.py poll`, which the to-do's step runs). Read from the files: "
+             "no command of the site runs here", needed=False)
+
+
 def cmd_doctor(p: Project, args) -> int:
     """What this machine has of what `references/workstation.md` asks: read only and offline.
 
@@ -9539,6 +9591,8 @@ def cmd_doctor(p: Project, args) -> int:
                  "settings let its host through, which the framework does not set "
                  "(references/workstation.md)", needed=False)
             tracker_host = urlsplit(str(url)).hostname if url and not why else None
+    # The teams of `consult` (the plugin's 4.24.0), in every harness, offline.
+    _doctor_consult(p, line)
     # The settings files: the sandbox and the bypass mode, recommended and not required.
     config = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude")
     found: dict[str, tuple[object, Path]] = {}

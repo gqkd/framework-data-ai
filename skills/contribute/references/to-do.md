@@ -2,8 +2,31 @@
 
 ```bash
 python3 "$F/work.py" --root <documentation> list      # fetches: the to-do reads what the clone has
+python3 "$F/todo.py" --root <documentation> --to-read # 4.24.0: anything of the site to read?
+<the line it printed after `to read:`>                # consult.py poll, alone, only on `to read`
 python3 "$F/todo.py" --root <documentation> --who "<name>"   # --product <folder>, below
 ```
+
+**The answers of the teams outside the project** (the plugin's 4.24.0, where the main line
+declares `.framework/consult.yaml`): the to-do reads them by itself, the owner's choice, with no
+gesture where a harness can spare one. `todo.py --to-read` says offline, in one line, whether
+there is anything to read -- a round waiting on a team, a team that declares `proposals`. On
+`nothing to read`, go on to the to-do. On `to read: ...: <line>`, run that line, `consult.py
+poll`, alone and as printed, with its absolute paths: no `cd`, `&&`, variable or other option
+around it -- then the to-do, which shows that reading. The gesture, by harness: in Claude Code
+none where the person's settings hold the rule `allow` of `references/workstation.md`, otherwise
+the permission it asks -- under the sandbox without the entry of `excludedCommands` for
+`consult.py` it stays inside, where the site does not answer: not read, and never a line to
+paste --; in Codex, whose sandbox has no network, the way out of it the person
+approves in the window -- never «don't ask again»; in pi none for that form, asked for any other,
+and where pi runs with no interface it is stopped. A refusal, a stop or no answer leaves the
+reading before: say it in one line and go on -- the to-do shows that reading with its time --,
+never retry it another way. Where the to-do says a team is not read: never `trust` before `show`
+-- `consult.py show` prints every command of the team as it would run, you show it to the person,
+and `trust` only on their yes, the one way of `consult` --; not set up, `consult.py setup` is the
+person's to give. `poll` tells the tracker nothing and writes only `poll.json` in the clone's own
+folder; the start of a session and a `todo.py` run by hand never read the site, and show the last
+reading with its time.
 
 Where the person named the product they work on -- or several --, run the to-do with
 `--product <folder>`, once for each, the folder of `products/`: the to-do of those products
