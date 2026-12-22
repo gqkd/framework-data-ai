@@ -39256,6 +39256,22 @@ def _consult_exchange_contract():
     return _consult_classes("ExchangeContract")
 
 
+
+@check("4.24.0: consult.py poll reads the site for the to-do -- the rounds waiting of this clone "
+       "and of the digest's store, read back by the team's ref and read once, one resolved in "
+       "the store or registered not read, a wait on another owner skipped and one whose ref does "
+       "not read said; ready, not ready, read without ready, an exit or no JSON said; at most "
+       "POLL_COMMAND_SECONDS a command and POLL_SECONDS in all, the whole process group stopped, "
+       "a grandchild included, the rest not tried; nothing run for a team not set up or not "
+       "confirmed; no tracker, no digest, no round's state, no commit; in Codex without the "
+       "guard's mark it runs, and says the way out on a failure; poll.json written whole in the "
+       "clone's folder, and where it cannot be the reading printed and said not kept; the "
+       "proposals counted against ING on the main line and the threads' branches; --product "
+       "keeps the others' reading; --line says the commands (tests/test_consult.py, Poll)")
+def _consult_poll():
+    return _consult_classes("Poll")
+
+
 # ── 4.19.0 · the passes of a plan, what an objection rests on, the witness ──────────────────────
 
 @check("from 4.19.0 pinned a plan of the project has two passes at most, its kind declared in its "

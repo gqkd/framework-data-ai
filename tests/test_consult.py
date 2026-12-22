@@ -17,6 +17,7 @@ import subprocess
 import sys
 import tempfile
 import textwrap
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -61,6 +62,37 @@ SITE = {
     "close.py": """
         import sys
         print("closed", sys.argv[1])
+    """,
+    # 4.24.0, for `poll`: every launch noted in `launched.log`; what each round answers is
+    # `behave.json`'s -- sleep, a grandchild that writes a file late, an exit, a text --, ready
+    # where it says nothing.
+    "pstatus.py": """
+        import json, pathlib, subprocess, sys, time
+        with open("launched.log", "a") as log:
+            log.write("status " + sys.argv[1] + "\\n")
+        rules = json.loads(pathlib.Path("behave.json").read_text()) \\
+            if pathlib.Path("behave.json").exists() else {}
+        how = rules.get(sys.argv[1], {})
+        if how.get("grandchild"):
+            path, delay = how["grandchild"]
+            subprocess.Popen([sys.executable, "-c", "import pathlib, sys, time; "
+                              "time.sleep(float(sys.argv[2])); pathlib.Path(sys.argv[1]).write_text('x')",
+                              path, str(delay)])
+        time.sleep(how.get("sleep", 0))
+        if "print" in how:
+            print(how["print"])
+        else:
+            print(json.dumps([{"qid": sys.argv[1], "ready": how.get("ready", True)}]))
+        if how.get("stderr"):
+            print(how["stderr"], file=sys.stderr)
+        sys.exit(how.get("exit", 0))
+    """,
+    "proposals.py": """
+        import json, pathlib, sys
+        with open("launched.log", "a") as log:
+            log.write("proposals " + sys.argv[1] + "\\n")
+        f = pathlib.Path("proposals-" + sys.argv[1] + ".json")
+        print(f.read_text() if f.exists() else "[]")
     """,
 }
 
@@ -308,6 +340,284 @@ class ExchangeContract(Base):
         self.assertEqual(len(said), len(bad) + 1)
         self.assertEqual(C.proposal_items({"x": 1})[0], [])
         self.assertTrue(C.proposal_items("nope")[1])
+
+
+# `poll` (4.24.0): a status that each round answers as `behave.json` says, and the proposals.
+CONFIG_POLL = """
+teams:
+  business:
+    ref: "round:{product}/{id}"
+    commands:
+      status: python3 scripts/pstatus.py {product}/{id}
+      proposals: python3 scripts/proposals.py {product}
+"""
+# The limits, shortened for the checks that wait on one alone: never a real wait of 10 or 30
+# seconds. The others keep the real limits, which nothing of theirs comes near.
+SHORT = {"POLL_COMMAND_SECONDS": 0.6, "POLL_SECONDS": 1.5, "POLL_GRACE_SECONDS": 0.1}
+
+
+class Poll(Base):
+    """4.24.0: `consult.py poll` reads the rounds waiting and the proposals within its limits,
+    stops the whole process group, runs nothing unconfirmed, tells nobody and writes only
+    `poll.json` in the clone's own folder."""
+
+    def setUp(self):
+        super().setUp()
+        (self.docs / "products" / "atlas").mkdir(parents=True)
+        (self.docs / "products" / "atlas" / "PBR.md").write_text("x\n")
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_POLL)
+
+    def limits(self, **given):
+        for name, value in {**SHORT, **given}.items():
+            patch = mock.patch.object(C, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def round(self, rid, product="atlas", registered=False, **wait):
+        st = {"team": "business", "product": product, "id": rid, "published": "2026-12-01",
+              "wait": {"ref": f"round:{product}/{rid}", "blocks": ["OD-042"], **wait}}
+        if registered:
+            st["registered"] = "2026-12-02"
+        C.Round(self.docs, product, rid).save(st)
+
+    def store(self, product, waits):
+        d = self.docs / "_meta" / "digest"
+        d.mkdir(parents=True, exist_ok=True)
+        (d / f"state-{product}.yaml").write_text(json.dumps({"waits": waits}))
+
+    def behave(self, rules):
+        (self.site / "behave.json").write_text(json.dumps(rules))
+
+    def launched(self):
+        f = self.site / "launched.log"
+        return f.read_text().splitlines() if f.exists() else []
+
+    def poll(self, *extra):
+        code, out, err = self.consult("poll", *extra)
+        self.assertEqual(code, 0, err)
+        return out, err, C.last_reading(self.docs)
+
+    def entry(self, reading, rid):
+        return next(e for e in reading["rounds"] if e["id"] == rid)
+
+    def test_states_and_the_file(self):
+        self.setup_machine()
+        for rid in ("r1", "r2", "r3", "r4", "r5"):
+            self.round(rid)
+        self.behave({"atlas/r2": {"ready": False}, "atlas/r3": {"print": json.dumps([{"q": 1}])},
+                     "atlas/r4": {"exit": 2, "stderr": "the site broke"},
+                     "atlas/r5": {"print": "not json"}})
+        out, err, reading = self.poll()
+        states = {e["id"]: e["state"] for e in reading["rounds"]}
+        self.assertEqual(states, {"r1": "ready", "r2": "not ready", "r3": "read",
+                                  "r4": "not read", "r5": "not read"})
+        # What the command said on stderr is printed, and not kept for the to-do.
+        self.assertEqual(self.entry(reading, "r4")["why"], "the site's `status` exited with 2")
+        self.assertIn('exited with 2 -- it said: "the site broke"', out)
+        self.assertNotIn("the site broke", C.poll_path(self.docs).read_text())
+        self.assertIn("gave no JSON", self.entry(reading, "r5")["why"])
+        self.assertEqual(reading["format"], C.POLL_FORMAT)
+        for key in ("read", "rounds", "proposals", "said", "refused"):
+            self.assertIn(key, reading)
+        one = self.entry(reading, "r1")
+        self.assertEqual({k: one[k] for k in ("team", "product", "blocks", "slows", "from")},
+                         {"team": "business", "product": "atlas", "blocks": ["OD-042"],
+                          "slows": [], "from": ["clone"]})
+        self.assertIn("- round atlas/r1 (business): ready", out)
+        # Written whole: nothing beside it once done.
+        folder = C.poll_path(self.docs).parent
+        self.assertEqual(sorted(x.name for x in folder.iterdir()), ["poll.json", "rounds"])
+
+    def test_the_limit_stops_the_whole_group(self):
+        self.limits(POLL_COMMAND_SECONDS=1.0, POLL_SECONDS=5.0)
+        self.setup_machine()
+        self.round("r1")
+        late = self.tmp / "written-late"
+        # The grandchild writes 3 seconds after it starts, and it starts before the reading
+        # ends: 3.5 seconds after that end, it has written, unless it was stopped with the group.
+        self.behave({"atlas/r1": {"sleep": 20, "grandchild": [str(late), 3]}})
+        start = time.monotonic()
+        out, err, reading = self.poll()
+        self.assertLess(time.monotonic() - start, 1.0 + 2.5)
+        self.assertEqual(self.entry(reading, "r1")["state"], "not read")
+        self.assertIn("no answer within", self.entry(reading, "r1")["why"])
+        time.sleep(3.5)
+        self.assertFalse(late.exists(), "a grandchild of the site's command outlived the reading")
+
+    def test_the_whole_reading_has_a_ceiling(self):
+        self.limits()
+        self.setup_machine()
+        for rid in ("r1", "r2", "r3", "r4"):
+            self.round(rid)
+        self.behave({f"atlas/r{n}": {"sleep": 20} for n in range(1, 5)})
+        start = time.monotonic()
+        out, err, reading = self.poll()
+        self.assertLess(time.monotonic() - start, SHORT["POLL_SECONDS"] + 2.5)
+        self.assertEqual(self.entry(reading, "r1")["state"], "not read")
+        self.assertIn("not tried: the reading's", self.entry(reading, "r4")["why"])
+        self.assertNotIn("status atlas/r4", self.launched())
+
+    def test_unconfirmed_runs_nothing(self):
+        self.setup_machine(trust=False)
+        self.round("r1")
+        out, err, reading = self.poll()
+        self.assertEqual(self.launched(), [])
+        self.assertIn("not confirmed on this machine", self.entry(reading, "r1")["why"])
+        self.assertIn("`consult.py show`, then `trust`", out)
+
+    def test_no_setup_runs_nothing(self):
+        self.round("r1")
+        out, err, reading = self.poll()
+        self.assertEqual(self.launched(), [])
+        self.assertIn("this machine has not said where the team's site is", out)
+
+    def test_tells_nobody_and_writes_nothing_else(self):
+        self.setup_machine()
+        self.round("r1")
+        self.store("atlas", [{"what": "x", "owner": "business", "ref": "round:atlas/r1"}])
+        head = subprocess.run(["git", "-C", str(self.docs), "rev-parse", "HEAD"],
+                              capture_output=True, text=True).stdout
+        status = subprocess.run(["git", "-C", str(self.docs), "status", "--porcelain"],
+                                capture_output=True, text=True).stdout
+        before = C.Round(self.docs, "atlas", "r1").state_file.read_bytes()
+        state = (self.docs / "_meta" / "digest" / "state-atlas.yaml").read_bytes()
+        out, err, reading = self.poll()
+        self.assertEqual(self.entry(reading, "r1")["state"], "ready")
+        self.assertEqual(self.calls(), [])
+        self.assertEqual(self.digest_calls, [])
+        self.assertEqual(subprocess.run(["git", "-C", str(self.docs), "rev-parse", "HEAD"],
+                                        capture_output=True, text=True).stdout, head)
+        self.assertEqual(subprocess.run(["git", "-C", str(self.docs), "status", "--porcelain"],
+                                        capture_output=True, text=True).stdout, status)
+        self.assertEqual(C.Round(self.docs, "atlas", "r1").state_file.read_bytes(), before)
+        self.assertEqual((self.docs / "_meta" / "digest" / "state-atlas.yaml").read_bytes(), state)
+
+    def test_the_store_and_the_clone(self):
+        self.setup_machine()
+        self.round("r1")                                   # here and in the store: read once
+        self.round("r2")                                   # resolved in the store: not read
+        self.round("r3", registered=True)                  # registered: not waiting
+        self.store("atlas", [
+            {"what": "x", "owner": "business", "ref": "round:atlas/r1"},
+            {"what": "x", "owner": "business", "ref": "round:atlas/r2", "resolved": "2026-12-03"},
+            {"what": "x", "owner": "business", "ref": "round:atlas/r7", "slows": ["OD-050"]},
+            {"what": "x", "owner": "finance", "ref": "round:atlas/r8"},
+            {"what": "x", "owner": "business", "ref": "other:atlas/r9"},
+            {"what": "x", "owner": "business"}])
+        out, err, reading = self.poll()
+        self.assertEqual([e["id"] for e in reading["rounds"]], ["r1", "r7"])
+        self.assertEqual(self.entry(reading, "r1")["from"], ["clone", "store"])
+        self.assertEqual(self.entry(reading, "r7")["slows"], ["OD-050"])
+        self.assertEqual(sorted(x for x in self.launched() if x.startswith("status")),
+                         ["status atlas/r1", "status atlas/r7"])
+        self.assertIn("the wait `other:atlas/r9` of atlas, on the team `business`, does not read",
+                      out)
+        self.assertNotIn("r8", out)
+
+    def test_ref_read_back(self):
+        team = {"ref": "q-{product}-{id}"}
+        self.assertEqual(C.round_of_ref(team, "atlas", "q-atlas-R.3"), "R.3")
+        self.assertIsNone(C.round_of_ref(team, "atlas", "q-beta-R.3"))
+        self.assertIsNone(C.round_of_ref(team, "atlas", "q-atlas-R 3"))
+        self.assertIsNone(C.round_of_ref(team, "atlas", "q-atlas-R3\n"))
+        self.assertEqual(C.round_of_ref({"ref": "{id}@{product}#{id}"}, "a", "x1@a#x1"), "x1")
+        self.assertIsNone(C.round_of_ref({"ref": "{id}@{product}#{id}"}, "a", "x1@a#x2"))
+
+    def test_in_codex_without_the_mark(self):
+        self.limits(POLL_COMMAND_SECONDS=2.0, POLL_SECONDS=8.0)
+        self.setup_machine()
+        self.round("r1")
+        self.round("r2")
+        self.behave({"atlas/r2": {"sleep": 20}})
+        with mock.patch.dict(os.environ, {"CODEX_THREAD_ID": "t-1",
+                                          "FRAMEWORK_DATA_AI_HARNESS": "codex",
+                                          "XDG_STATE_HOME": str(self.tmp / "state")}):
+            out, err, reading = self.poll()
+            # `status` there, with a tracker declared, wants the mark: `poll` does not.
+            code, _, said = self.consult("status", "--team", "business", "--product", "atlas",
+                                         "--id", "r1")
+        self.assertEqual(code, 1, said)
+        self.assertEqual(self.entry(reading, "r1")["state"], "ready")
+        self.assertIn("in Codex's sandbox, which has no network", self.entry(reading, "r2")["why"])
+
+    def test_the_folder_not_writable(self):
+        self.setup_machine()
+        self.round("r1")
+        C.poll_path(self.docs).mkdir(parents=True)           # where the file goes, a folder
+        code, out, err = self.consult("poll")
+        self.assertEqual(code, 0, err)
+        self.assertIn("- round atlas/r1 (business): ready", out)
+        self.assertIn("this reading is not kept", err)
+        self.assertEqual([x.name for x in C.poll_path(self.docs).parent.iterdir()
+                          if x.name.endswith(".tmp")], [])
+
+    def test_proposals(self):
+        self.setup_machine()
+        (self.docs / "ING.md").write_text("| ING-004 | x | [proposal business:atlas/P-1], "
+                                          "2026-12-01 | y | request | - | to assess |\n")
+        git(self.docs, "add", "-A")
+        git(self.docs, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ing")
+        git(self.docs, "checkout", "-q", "-b", "work/atlas-od-3")
+        (self.docs / "products" / "atlas" / "ING.md").write_text(
+            "| ING-007 | x | [proposal business:atlas/P-2], 2026-12-02 | y | request | - | "
+            "to assess |\n")
+        git(self.docs, "add", "-A")
+        git(self.docs, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "ing")
+        git(self.docs, "checkout", "-q", "main")
+        one = {"on": "2026-12-01", "title": "A column", "text": "t", "link": "https://s.example/p"}
+        (self.site / "proposals-atlas.json").write_text(json.dumps(
+            [dict(one, id=i) for i in ("P-1", "P-2", "P-10", "P-3")]
+            + [dict(one, id="P-4", link="http://s.example/p")]))
+        out, err, reading = self.poll()
+        got = reading["proposals"][0]
+        self.assertEqual((got["team"], got["product"], got["state"], got["proposals"],
+                          got["not_in_ing"], got["left_out"]),
+                         ("business", "atlas", "read", 4, 2, 1))
+        self.assertEqual([x["id"] for x in got["first"]], ["P-10", "P-3"])
+        self.assertNotIn("text", got["first"][0])
+        self.assertEqual(C.carried(self.docs, [C.proposal_key("business", "atlas", "P-2")]),
+                         {"[proposal business:atlas/P-2]": ["ING-007 on work/atlas-od-3"]})
+        self.assertIn("- proposals of business for atlas: 2 not in ING, of 4", out)
+        self.assertNotIn("A column", out)
+
+    def test_a_product_alone_keeps_the_others(self):
+        self.setup_machine()
+        self.round("r1")
+        self.round("r1", product="beta")
+        self.poll()
+        self.behave({"atlas/r1": {"ready": False}, "beta/r1": {"ready": False}})
+        out, err, reading = self.poll("--product", "atlas")
+        self.assertEqual({(e["product"], e["state"]) for e in reading["rounds"]},
+                         {("atlas", "not ready"), ("beta", "ready")})
+        self.assertNotIn("beta", out)
+
+    def test_the_line_to_paste(self):
+        self.setup_machine()
+        self.round("r1")
+        code, out, err = self.consult("poll", "--line")
+        self.assertEqual(code, 0, err)
+        self.assertIn("#   status: python3 scripts/pstatus.py atlas/r1", out)
+        self.assertIn("#   proposals: python3 scripts/proposals.py atlas", out)
+        self.assertTrue(out.splitlines()[-1].endswith(" poll"), out)
+        self.assertEqual(self.launched(), [])
+
+    def test_follows_the_plugin_below_the_exchange_pin(self):
+        # At the first pin of `consult`, a team of the eight commands alone: read all the same.
+        self.commit_main(pin=C.v.CONSULT_SINCE, config=CONFIG_POLL.replace(
+            "      proposals: python3 scripts/proposals.py {product}\n", ""))
+        self.setup_machine()
+        self.round("r1")
+        out, err, reading = self.poll()
+        self.assertEqual(self.entry(reading, "r1")["state"], "ready")
+        self.assertEqual(reading["proposals"], [])
+
+    def test_nothing_declared(self):
+        self.commit_main(pin=C.v.CONSULT_SINCE, config=CONFIG)
+        git(self.docs, "rm", "-q", ".framework/consult.yaml")
+        git(self.docs, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "none")
+        out, err, reading = self.poll()
+        self.assertIn("nothing to read", out)
+        self.assertIsNone(reading)
 
 
 class Commands(Base):

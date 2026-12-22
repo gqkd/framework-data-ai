@@ -50,6 +50,7 @@ online but the exact text the person saw printed.
     consult.py summary  --team T --product P --id ID
     consult.py register --team T --product P --id ID
     consult.py close    --team T --product P --id ID --issue N
+    consult.py poll     [--product P]... [--json]          (4.24.0: the reading for the to-do)
 
 `--line` on any of them prints the line to paste in a terminal instead of running it, with the
 commands of the project it will run written above it as comments: for a session under the Bash
@@ -75,19 +76,32 @@ printed, published, invited, waited, registered, resolved, closed issues. A step
 not done again: a `publish` interrupted after the site published goes on with the invitations,
 it does not publish twice; `--published` says the person finished by hand what the site's
 command said to run again.
+
+THE READING FOR THE TO-DO (4.24.0, the plugin's). `poll` reads the site and nothing else: the
+`status` of each round waiting -- this clone's published and not registered, and the waits of the
+digest's store on a team, read back by the team's `ref` --, of which `ready` alone, and the
+proposals of each team that declares `proposals`; within `POLL_COMMAND_SECONDS` a command and
+`POLL_SECONDS` in all, the command's whole process group stopped. It writes `poll.json` in the
+clone's own folder, which `todo.py` shows with its time, and nothing more: no tracker, no wait,
+no round's state, no commit, no fetch. A team not set up or not confirmed on this machine is
+not read, and said: no command of it runs.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import hashlib
 import importlib
 import json
 import os
 import re
 import shlex
+import signal
 import subprocess
 import sys
-from datetime import date
+import tempfile
+import time
+from datetime import date, datetime
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -99,6 +113,7 @@ sys.path.insert(0, str(FRAMEWORK / "skills" / "audit" / "scripts"))
 import validate as v  # noqa: E402  (the pins and the shared package)
 
 TR = importlib.import_module(f"{v._CORE_NAME}.tracker")
+B = v._branches
 DIGEST = FRAMEWORK / "skills" / "digest" / "scripts" / "digest.py"
 
 CONFIG = ".framework/consult.yaml"
@@ -787,10 +802,508 @@ def cmd_close(root: Path, args) -> int:
     return 0
 
 
+# --------------------------------------------------------------------------- the reading
+
+# THE READING OF THE SITE, FOR THE TO-DO (4.24.0; the plugin's, at every pin from
+# `v.CONSULT_SINCE`). `poll` reads, for each round waiting, the site's `status`, and of it `ready`
+# alone; and, for each team that declares `proposals`, the proposals of each product. A command of
+# its own, never run by `todo.py`: in Claude Code and in Codex a command a script starts stays in
+# the sandbox and never reaches the site, and in pi it would pass the person's confirmation by.
+# Under the owner's answer of 22/12 (D1 B) it runs with no gesture where the harness allows, so it
+# is held tight: every command through `trusted_team` and `environment`, at most
+# `POLL_COMMAND_SECONDS` a command and `POLL_SECONDS` in all, its whole process group stopped
+# past them -- and once it ends, so that nothing of the site's runs on after the reading --, at
+# most `POLL_OUTPUT_BYTES` of what it prints read. It tells no tracker, writes no wait, no round's
+# state and nothing in the repository, fetches nothing: it writes `poll.json` in the clone's own
+# folder, the last reading, which the to-do shows with its time.
+POLL_COMMAND_SECONDS = 10
+POLL_SECONDS = 30
+POLL_GRACE_SECONDS = 1
+POLL_OUTPUT_BYTES = 1 << 20
+POLL_FILE = "poll.json"
+POLL_FORMAT = 1
+POLL_TITLES = 5
+STORE = Path("_meta") / "digest"
+NOT_SET_UP = ("this machine has not said where the team's site is (`consult.py setup`)")
+NOT_CONFIRMED = ("the team's commands are not confirmed on this machine: `consult.py show`, then "
+                 "`trust` once the person has read them")
+IN_CODEX = ("in Codex's sandbox, which has no network, the reading wants the way out the person "
+            "approves")
+
+
+def store_dir(root: Path) -> Path:
+    """The digest's private store, as `digest.store_of` finds it: the checkout's own
+    `_meta/digest`, or, from a thread's worktree, the main checkout's. Read as it is: never
+    brought up to date from its remote here, which fetches and merges."""
+    own = Path(root) / STORE
+    return own if own.is_dir() else main_checkout(root) / STORE
+
+
+def store_waits(root: Path, products=None) -> tuple[dict[str, list[dict]], list[str]]:
+    """The waits of each product's state in the digest's store, by product, as the files hold
+    them; and, in words, a state that does not read. Nothing where the store is not here."""
+    store, out, said = store_dir(root), {}, []
+    if not store.is_dir():
+        return out, said
+    for path in sorted(store.glob("state-*.yaml")):
+        product = path.name[len("state-"):-len(".yaml")]
+        if not NAME.fullmatch(product) or (products and product not in products):
+            continue
+        try:
+            data = v.read_yaml(path.read_text(encoding="utf-8")) or {}
+        except (OSError, ValueError, yaml.YAMLError):
+            said.append(f"the digest's state of {product} does not read: its waits are not read")
+            continue
+        waits = data.get("waits") if isinstance(data, dict) else None
+        out[product] = [w for w in waits if isinstance(w, dict)] if isinstance(waits, list) else []
+    return out, said
+
+
+def round_of_ref(team: dict, product: str, ref) -> str | None:
+    """The round a wait's `ref` names, read back with the team's `ref` and the product of the
+    state file: the one id whose `ref` is that text, or None."""
+    tpl = team.get("ref")
+    if not isinstance(tpl, str) or not isinstance(ref, str) or "{id}" not in tpl:
+        return None
+    parts = [re.escape(p.replace("{product}", product)) for p in tpl.split("{id}")]
+    rx = "(?P<id>[A-Za-z0-9][A-Za-z0-9._-]{0,79})".join(parts[:2])
+    rx += "".join("(?P=id)" + p for p in parts[2:])
+    m = re.fullmatch(rx, ref)
+    rid = m.group("id") if m else None
+    return rid if rid and the_ref(team, product, rid) == ref else None
+
+
+def _items(values) -> list[str]:
+    return [str(x) for x in (values or []) if isinstance(x, str) and ITEM.fullmatch(x)]
+
+
+def _main_declares(root: Path) -> bool:
+    """Whether the main line holds `.framework/consult.yaml`, read or not."""
+    base = TR.main_ref(root)
+    if base is None:
+        return False
+    prefix = subprocess.run(["git", "-C", str(root), "rev-parse", "--show-prefix"],
+                            capture_output=True, text=True, encoding="utf-8", errors="replace")
+    where = prefix.stdout.strip() if prefix.returncode == 0 else ""
+    return subprocess.run(["git", "-C", str(root), "cat-file", "-e", f"{base}:{where}{CONFIG}"],
+                          capture_output=True).returncode == 0
+
+
+def targets(root: Path, products=None) -> dict:
+    """What there is to read on the site, offline: nothing is run, nothing is written. `declared`:
+    the main line pins `v.CONSULT_SINCE` or later and holds `consult.yaml`; `refused`: why that
+    file is not read. `rounds`: the rounds waiting, without twins by (team, product, round) --
+    those of this clone published and not registered, but one whose wait the digest's store gives
+    resolved, and the waits of the store not resolved whose `owner` is a team and whose `ref`
+    reads back with that team's --; `proposals`: each team that declares `proposals`, by product
+    of the main line. Each carries `why`, the reason it is not read on this machine -- no
+    `setup`, the team's commands not confirmed as they are --, or None. Read by `poll`, by
+    `todo.py --to-read` and by the to-do's page, so that the three agree."""
+    out = {"declared": False, "refused": None, "rounds": [], "proposals": [], "said": []}
+    products = set(products or ()) or None
+    if TR.main_ref(root) is None:
+        return out
+    pin = TR.at_main(root, "framework.yaml").get("framework_version")
+    if not v.rules_hold({"framework_version": pin}, v.CONSULT_SINCE) or not _main_declares(root):
+        return out
+    out["declared"] = True
+    try:
+        teams = teams_config(root)
+    except Refusal as e:
+        out["refused"] = str(e)
+        return out
+    setup = None
+    if not local_path(root).is_file():
+        setup = NOT_SET_UP
+    else:
+        try:
+            local_config(root)
+        except Refusal as e:
+            setup = str(e)
+    confirmed = TR.trusted(root).get("consult") or {}
+
+    def why(name: str) -> str | None:
+        if name not in teams:
+            return f"the main line declares no team `{name}` in `{CONFIG}`"
+        if setup:
+            return setup
+        return None if confirmed.get(name) == team_sha(teams[name]) else NOT_CONFIRMED
+    waits, said = store_waits(root, products)
+    out["said"] += said
+    resolved = {(p, w.get("ref")) for p, ws in waits.items() for w in ws
+                if w.get("resolved") and w.get("ref")}
+    found: dict[tuple, dict] = {}
+    base = TR.local_dir(root) / "consult" / "rounds"
+    for path in sorted(base.glob("*/*/state.json")) if base.is_dir() else []:
+        product, rid = path.parent.parent.name, path.parent.name
+        if not NAME.fullmatch(product) or not ROUND.fullmatch(rid) \
+                or (products and product not in products):
+            continue
+        try:
+            st = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if not isinstance(st, dict) or not st.get("published") or st.get("registered"):
+            continue
+        name, wait = str(st.get("team") or ""), st.get("wait") or {}
+        ref = wait.get("ref") or (the_ref(teams[name], product, rid) if name in teams else None)
+        if (product, ref) in resolved or not NAME.fullmatch(name):
+            continue
+        found[(name, product, rid)] = {
+            "team": name, "product": product, "id": rid, "ref": ref,
+            "blocks": _items(wait.get("blocks")), "slows": _items(wait.get("slows")),
+            "from": ["clone"]}
+    for product, ws in sorted(waits.items()):
+        for w in ws:
+            name, ref = w.get("owner"), w.get("ref")
+            if w.get("resolved") or not isinstance(name, str) or name not in teams or not ref:
+                continue
+            rid = round_of_ref(teams[name], product, ref)
+            if rid is None:
+                out["said"].append(f"the wait `{ref}` of {product}, on the team `{name}`, does "
+                                   f"not read with the team's `ref`, `{teams[name].get('ref')}`: "
+                                   "not read")
+                continue
+            had = found.get((name, product, rid))
+            if had is not None:
+                had["from"].append("store")
+                continue
+            found[(name, product, rid)] = {
+                "team": name, "product": product, "id": rid, "ref": ref,
+                "blocks": _items(w.get("blocks")), "slows": _items(w.get("slows")),
+                "from": ["store"]}
+    for key in sorted(found):
+        out["rounds"].append({**found[key], "why": why(key[0])})
+    asking = sorted(n for n, t in teams.items() if (t.get("commands") or {}).get("proposals"))
+    if asking:
+        have = sorted(p for p in B.product_dirs(root, TR.main_ref(root))
+                      if NAME.fullmatch(p) and (not products or p in products))
+        out["proposals"] = [{"team": n, "product": p, "why": why(n)} for n in asking for p in have]
+    return out
+
+
+def proposal_key(team: str, product: str, pid: str) -> str:
+    """The key a proposal carries into `ING`, closed by its bracket: `P-1` never finds `P-10`."""
+    return f"[proposal {team}:{product}/{pid}]"
+
+
+def carried(root: Path, keys: list[str]) -> dict[str, list[str]] | None:
+    """Where each key is written in an `ING.md`: the main line, and the branches of the threads
+    and the parking lines, remote and local -- one `git grep -F`, the key whole, brackets
+    included --; each place as `ING-031 on the main line` or `on work/atlas-od-3`. None where git
+    could not say."""
+    base = TR.main_ref(root)
+    if base is None or not keys:
+        return {}
+    prefix = str(TR.at_main(root, ".framework/work.yaml").get("branch_prefix") or "work/")
+    r = subprocess.run(["git", "-C", str(root), "for-each-ref", "--format=%(refname)",
+                        f"refs/remotes/origin/{prefix}", f"refs/heads/{prefix}"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    refs = [base] + (r.stdout.split() if r.returncode == 0 else [])
+    argv = ["git", "-C", str(root), "grep", "-F", "--null", "-I"]
+    for k in keys:
+        argv += ["-e", k]
+    r = subprocess.run([*argv, *refs, "--", ":(glob)**/ING.md"], capture_output=True,
+                       text=True, encoding="utf-8", errors="replace")
+    if r.returncode not in (0, 1):
+        return None
+    out: dict[str, list[str]] = {}
+    for line in r.stdout.splitlines():
+        where, _, text = line.partition("\0")
+        ref = where.split(":", 1)[0]
+        on = ("on the main line" if ref == base else
+              "on " + ref.removeprefix("refs/remotes/origin/").removeprefix("refs/heads/"))
+        row = re.search(r"\bING-[0-9]+\b", text)
+        for k in keys:
+            if k in text:
+                said = f"{row.group(0)} {on}" if row else on
+                if said not in out.setdefault(k, []):
+                    out[k].append(said)
+    return out
+
+
+def stop_group(proc: subprocess.Popen, grace: float) -> None:
+    """Stop the command's whole process group -- what it started too --: `SIGTERM`, `grace`
+    seconds, then `SIGKILL`, as `critic.py` stops its critic."""
+    for sig in (signal.SIGTERM, signal.SIGKILL):
+        try:
+            os.killpg(proc.pid, sig)
+        except (ProcessLookupError, PermissionError):
+            pass
+        try:
+            proc.wait(timeout=grace)
+        except subprocess.TimeoutExpired:
+            pass
+
+
+def run_bounded(argv: list[str], local: dict, limit: float) -> dict:
+    """`argv` in the site's checkout, in a process group of its own, for at most `limit` seconds:
+    `{"code", "out", "err", "late", "error"}` -- the exit, at most `POLL_OUTPUT_BYTES` of stdout
+    and whether there was more, the end of stderr, whether the limit stopped it, why it could not
+    start. Whatever of the group is left once it ends is stopped too."""
+    print("$ " + shlex.join(argv), file=sys.stderr)
+    with tempfile.TemporaryFile() as out, tempfile.TemporaryFile() as err:
+        try:
+            proc = subprocess.Popen(argv, cwd=local["checkout"], env=environment(local),
+                                    stdin=subprocess.DEVNULL, stdout=out, stderr=err,
+                                    start_new_session=True)
+        except OSError as e:
+            return {"code": None, "out": "", "err": "", "late": False, "more": False,
+                    "error": f"`{argv[0]}` could not run: {e.strerror or e}"}
+        late = False
+        try:
+            code = proc.wait(timeout=limit)
+        except subprocess.TimeoutExpired:
+            late, code = True, None
+        stop_group(proc, min(POLL_GRACE_SECONDS, max(limit, 0.05)))
+        out.seek(0)
+        stdout = out.read(POLL_OUTPUT_BYTES + 1)
+        size = err.seek(0, os.SEEK_END)
+        err.seek(max(size - 4096, 0))
+        tail = err.read().decode("utf-8", "replace")
+    return {"code": code, "out": stdout[:POLL_OUTPUT_BYTES].decode("utf-8", "replace"),
+            "more": len(stdout) > POLL_OUTPUT_BYTES, "err": tail, "late": late, "error": None}
+
+
+def in_codex() -> bool:
+    return bool((os.environ.get("CODEX_THREAD_ID") or "").strip()
+                or (os.environ.get("FRAMEWORK_DATA_AI_HARNESS") or "").strip() == "codex")
+
+
+def _seconds(n: float) -> str:
+    return f"{n:g} second" + ("" if n == 1 else "s")
+
+
+def _failed(step: str, r: dict, budget_cut: bool) -> str | None:
+    """Why the site's `step` gave nothing to read, in words of the framework's alone, or None:
+    the end of what the command said on stderr is the site's text, printed and never kept."""
+    codex = f"; {IN_CODEX}" if in_codex() else ""
+    if r["error"]:
+        return r["error"] + codex
+    if r["late"]:
+        return (f"stopped when the reading's {_seconds(POLL_SECONDS)} were spent" if budget_cut
+                else f"no answer within {_seconds(POLL_COMMAND_SECONDS)}") + codex
+    if r["code"]:
+        return f"the site's `{step}` exited with {r['code']}" + codex
+    if r["more"]:
+        return f"the site's `{step}` printed more than {POLL_OUTPUT_BYTES} bytes"
+    return None
+
+
+def _stderr_tail(r: dict | None) -> str:
+    """The last of what a command that failed said on stderr, at most 300 characters."""
+    return " ".join((r or {}).get("err", "").split())[-300:] if r and r.get("code") else ""
+
+
+def poll_path(root: Path) -> Path:
+    return TR.local_dir(root) / "consult" / POLL_FILE
+
+
+def last_reading(root: Path) -> dict | None:
+    """`poll.json` as the last reading left it, or None."""
+    try:
+        data = json.loads(poll_path(root).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def save_reading(root: Path, reading: dict) -> str | None:
+    """Write `poll.json`, whole or not at all: a file beside it, then a rename. Why it could not
+    be written, or None."""
+    path = poll_path(root)
+    tmp = path.with_name(f".{POLL_FILE}.{os.getpid()}.tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp.write_text(json.dumps(reading, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+        tmp.replace(path)
+    except OSError as e:
+        with contextlib.suppress(OSError):
+            tmp.unlink()
+        return f"{e.strerror or e}: {path}"
+    return None
+
+
+def now_said() -> str:
+    return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def cmd_poll(root: Path, args) -> int:
+    """`poll`: read the site for the to-do, within its limits; always exit 0."""
+    clock = time.monotonic()
+    deadline = clock + POLL_SECONDS
+    wanted = sorted(set(args.product or ()))
+    for p in wanted:
+        if not NAME.fullmatch(p):
+            raise Refusal(f"product `{p}`: lowercase letters, digits and hyphens")
+    t = targets(root, wanted)
+    if not t["declared"]:
+        print("nothing to read: the main line declares no `.framework/consult.yaml`, or pins a "
+              f"version before {v.CONSULT_SINCE}")
+        return 0
+    reading = {"format": POLL_FORMAT, "read": now_said(), "refused": t["refused"],
+               "rounds": [], "proposals": [], "said": list(t["said"])}
+    teams: dict[str, dict | str] = {}
+    local = None
+
+    def team_of(name: str):
+        if name not in teams:
+            try:
+                teams[name] = trusted_team(root, name)
+            except Refusal as e:
+                teams[name] = str(e)
+        return teams[name]
+
+    def bounded(name: str, step: str, values: dict) -> tuple[dict | None, str | None]:
+        team = team_of(name)
+        if isinstance(team, str):
+            return None, team
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return None, f"not tried: the reading's {_seconds(POLL_SECONDS)} are spent"
+        limit = min(POLL_COMMAND_SECONDS, left)
+        try:
+            argv = command(team, step, values)
+        except Refusal as e:
+            return None, str(e)
+        r = run_bounded(argv, local, limit)
+        return r, _failed(step, r, limit < POLL_COMMAND_SECONDS)
+
+    if not t["refused"] and any(x["why"] is None for x in t["rounds"] + t["proposals"]):
+        local = local_config(root)
+    for x in t["rounds"]:
+        entry = {k: x[k] for k in ("team", "product", "id", "blocks", "slows", "from")}
+        if x["why"]:
+            entry.update(state="not read", why=x["why"])
+        else:
+            r, failed = bounded(x["team"], "status",
+                                {"product": x["product"], "id": x["id"],
+                                 "checkout": local["checkout"], "secret": local.get("secret")})
+            q = questionnaires(subprocess.CompletedProcess([], 0, r["out"], "")) \
+                if r and not failed else None
+            if failed:
+                entry.update(state="not read", why=failed)
+                if _stderr_tail(r):
+                    entry["stderr"] = _stderr_tail(r)
+            elif q is None:
+                entry.update(state="not read", why="the site's `status` gave no JSON")
+            else:
+                ready = ready_of(q)
+                entry["state"] = {True: "ready", False: "not ready", None: "read"}[ready]
+        entry["at"] = now_said()
+        reading["rounds"].append(entry)
+    for x in t["proposals"]:
+        entry = {"team": x["team"], "product": x["product"]}
+        if x["why"]:
+            entry.update(state="not read", why=x["why"], at=now_said())
+            reading["proposals"].append(entry)
+            continue
+        r, failed = bounded(x["team"], "proposals",
+                            {"product": x["product"], "checkout": local["checkout"],
+                             "secret": local.get("secret")})
+        entry["at"] = now_said()
+        if failed:
+            entry.update(state="not read", why=failed)
+            if _stderr_tail(r):
+                entry["stderr"] = _stderr_tail(r)
+            reading["proposals"].append(entry)
+            continue
+        try:
+            items, said = proposal_items(json.loads(r["out"] or "null"))
+        except ValueError:
+            entry.update(state="not read", why="the site's `proposals` gave no JSON")
+            reading["proposals"].append(entry)
+            continue
+        keys = {proposal_key(x["team"], x["product"], i["id"]): i for i in items}
+        where = carried(root, list(keys))
+        new = [i for k, i in keys.items() if where is None or k not in where]
+        entry.update(state="read", proposals=len(items), not_in_ing=len(new),
+                     first=[{"id": i["id"], "on": i["on"], "title": i["title"],
+                             "link": i["link"]} for i in new[:POLL_TITLES]],
+                     left_out=len([s for s in said if s.endswith("left out")]))
+        if where is None:
+            entry["why"] = "whether they are in ING could not be read here: all are counted"
+        reading["proposals"].append(entry)
+        reading["said"] += [f"{x['team']}, {x['product']}: {s}" for s in said]
+    if wanted:
+        # A reading of some products keeps what the last one read of the others, with its time.
+        before = last_reading(root) or {}
+        for key in ("rounds", "proposals"):
+            kept = [e for e in before.get(key) or [] if isinstance(e, dict)
+                    and e.get("product") not in wanted]
+            reading[key] = sorted(kept + reading[key],
+                                  key=lambda e: (str(e.get("product")), str(e.get("team")),
+                                                 str(e.get("id", ""))))
+    # What a command said on stderr is the site's: printed below, not kept for the to-do.
+    lost = save_reading(root, {**reading, **{
+        key: [{k: x for k, x in e.items() if k != "stderr"} for e in reading[key]]
+        for key in ("rounds", "proposals")}})
+    if args.json:
+        print(json.dumps(reading, indent=1, ensure_ascii=False))
+    else:
+        for line in reading_lines(reading, wanted):
+            print(line)
+    if lost:
+        print(f"this reading is not kept: poll.json could not be written ({lost}); the to-do "
+              "shows the reading before it", file=sys.stderr)
+    return 0
+
+
+def reading_lines(reading: dict, wanted=()) -> list[str]:
+    """What `poll` prints of its reading: ids and counts, and of the site's own words only the
+    end of what a command that failed said on stderr -- never a title or a text."""
+    out = [f"read {reading['read']}" + (f", products {', '.join(wanted)}" if wanted else "")]
+    if reading.get("refused"):
+        out.append(f"- not read: {reading['refused']}")
+    for e in reading["rounds"]:
+        if wanted and e.get("product") not in wanted:
+            continue
+        out.append(f"- round {e['product']}/{e['id']} ({e['team']}): {e['state']}"
+                   + (f": {e['why']}" if e.get("why") else "")
+                   + (f" -- it said: {json.dumps(e['stderr'], ensure_ascii=False)}"
+                      if e.get("stderr") else ""))
+    for e in reading["proposals"]:
+        if wanted and e.get("product") not in wanted:
+            continue
+        out.append(f"- proposals of {e['team']} for {e['product']}: "
+                   + (f"{e['not_in_ing']} not in ING, of {e['proposals']}"
+                      if e["state"] == "read" else e["state"])
+                   + (f": {e['why']}" if e.get("why") else "")
+                   + (f" -- it said: {json.dumps(e['stderr'], ensure_ascii=False)}"
+                      if e.get("stderr") else ""))
+    out += [f"- {s}" for s in reading.get("said") or []]
+    if len(out) == 1:
+        out.append("- nothing waits on a team, and no team declares `proposals`")
+    return out
+
+
+def poll_comments(root: Path, products) -> list[str]:
+    """The commands `poll` would run here, as comments above its line to paste."""
+    root = root.resolve()
+    try:
+        t = targets(root, products)
+        if t["refused"]:
+            raise Refusal(t["refused"])
+        runs = [(x, "status") for x in t["rounds"] if x["why"] is None]
+        runs += [(x, "proposals") for x in t["proposals"] if x["why"] is None]
+        local = local_config(root) if runs else {}
+        lines = []
+        for x, step in runs:
+            values = {"product": x["product"], "id": x.get("id"),
+                      "checkout": local["checkout"], "secret": local.get("secret")}
+            lines.append(f"{step}: "
+                         + shlex.join(command(team_config(root, x["team"]), step, values)))
+    except Refusal as e:
+        return [f"# the commands it runs could not be read here: {e}"]
+    return ["# it runs, in the site's checkout:"] + [f"#   {x}" for x in lines or ["nothing"]]
+
+
 # --------------------------------------------------------------------------- the line to paste
 
 def runs_as_comments(root: Path, args) -> list[str]:
     """The project's commands the step will run, as comments above the line to paste."""
+    if args.step == "poll":
+        return poll_comments(root, args.product)
     if args.step not in RUNS:
         return []
     try:
@@ -884,6 +1397,14 @@ Then: `close` each answer once it is brought into the documentation.""",
 Closes one answer, --issue, once it is brought into the documentation.
 Writes: through the site's command, the answer closed; the round's state.
 Then: the next answer, or nothing: the round is done when every answer is closed.""",
+    "poll": """\
+Reads the site for the to-do: the status of each round waiting -- this clone's, and the digest's
+waits on a team --, of which `ready` alone, and the proposals of each team that declares them; at
+most 10 seconds a command and 30 in all, past them the process group stopped. Tells no tracker,
+writes no wait, no round's state and nothing in the repository; fetches nothing.
+Writes: poll.json in the clone's own folder, the last reading; the site's commands write what they
+write.
+Then: `todo.py`, which shows the reading with its time.""",
 }
 
 
@@ -936,6 +1457,14 @@ def parser() -> argparse.ArgumentParser:
     p = sub.add_parser("close", help="close an answer brought into the documentation")
     round_args(p)
     p.add_argument("--issue", required=True)
+    # 4.24.0: the reading for the to-do. Its options are these three alone: the form pi lets run
+    # without asking is this one (the owner's answer D1 B of 22/12).
+    p = sub.add_parser("poll", help="read the site for the to-do: the rounds waiting and the "
+                                    "proposals, within its limits")
+    p.add_argument("--product", action="append", help="this product alone; repeated for more")
+    p.add_argument("--json", action="store_true", help="print the reading as JSON")
+    p.add_argument("--line", action="store_true",
+                   help="print the line to paste instead of running it")
     # Each step's `--help` says what it does, what it writes and what comes after, as written.
     for name, step in sub.choices.items():
         step.description = STEPS_SAID[name]
@@ -978,6 +1507,8 @@ def main(argv: list[str] | None = None) -> int:
             return cmd_register(root, args)
         if args.step == "close":
             return cmd_close(root, args)
+        if args.step == "poll":
+            return cmd_poll(root, args)
         return cmd_simple(root, args, args.step)
     except Refusal as e:
         print(f"consult: {e}", file=sys.stderr)
