@@ -372,6 +372,16 @@ REVIEW_ON_WRITTEN_SINCE = "4.17.0"
 TRACKER_SINCE = "4.18.0"
 CONSULT_SINCE = "4.18.0"
 WAIT_REF_SINCE = "4.18.0"
+# FROM 4.24.0 THE TEAM'S SITE IS AN EXCHANGE BOTH WAYS (`CONSULT_EXCHANGE_SINCE`). Where the
+# project pins this version or a later one, or no version that reads, a team of
+# `.framework/consult.yaml` may declare two more commands, both optional: `proposals`, which
+# prints as JSON the requirements the team proposes for a product, and `decisions`, which
+# receives what the project shows the team of its own (`consult.py`, `COMMANDS_EXCHANGE`). Below,
+# either is an unknown command, which refuses the whole team, as before, and the message says
+# from which version it is read. What reads the site -- `consult.py poll`, the last reading the
+# to-do shows, `ready` read from `status` -- follows the plugin, at every pin from
+# `CONSULT_SINCE`.
+CONSULT_EXCHANGE_SINCE = "4.24.0"
 # FROM 4.19.0 THE PROJECT'S `AGENTS.md` HAS A CEILING. Every session and every subagent loads it
 # whole, before anything it reads: on 18/11 it was about a fifth of what entered the sessions of a
 # project with many additions. Where the project pins this version or a later one, or no version

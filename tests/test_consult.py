@@ -78,6 +78,16 @@ teams:
       close: python3 scripts/close.py {issue}
 """
 
+# From 4.24.0 pinned (`CONSULT_EXCHANGE_SINCE`): the two optional commands of the site as an
+# exchange both ways. The pins are built from the validator's constant, never written as numbers.
+CONFIG_EXCHANGE = CONFIG + """\
+      proposals: python3 scripts/proposals.py {product}
+      decisions: python3 scripts/decisions.py {file} --project {product}
+"""
+EXCHANGE_PIN = C.v.CONSULT_EXCHANGE_SINCE
+_major, _minor, _ = (int(n) for n in EXCHANGE_PIN.split("."))
+BELOW_EXCHANGE = f"{_major}.{_minor - 1}.0"
+
 
 def git(cwd, *args):
     subprocess.run(["git", "-C", str(cwd), *args], check=True, capture_output=True)
@@ -196,6 +206,108 @@ class Configuration(Base):
             probs = C.local_problems({"checkout": str(self.tmp), "env": {name: "x"}})
             self.assertTrue(probs, name)
         self.assertTrue(C.local_problems({"checkout": "relative/dir"}))
+
+
+class ExchangeContract(Base):
+    """4.24.0: `proposals` and `decisions` from the pin, their placeholders, `ready`, and the
+    patterns every value of the site is held to."""
+
+    def test_below_the_pin_refused(self):
+        self.commit_main(pin=BELOW_EXCHANGE, config=CONFIG_EXCHANGE)
+        with self.assertRaises(C.Refusal) as cm:
+            C.team_config(self.docs, "business")
+        said = str(cm.exception)
+        self.assertIn(f"unknown command `proposals`, read from {EXCHANGE_PIN} pinned", said)
+        self.assertIn(f"unknown command `decisions`, read from {EXCHANGE_PIN} pinned", said)
+        # The eight of a round alone stay as they were, below the pin.
+        self.commit_main(pin=BELOW_EXCHANGE, config=CONFIG)
+        self.assertIn("status", C.team_config(self.docs, "business")["commands"])
+
+    def test_from_the_pin_accepted(self):
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_EXCHANGE)
+        team = C.team_config(self.docs, "business")
+        self.assertIn("proposals", team["commands"])
+        self.assertIn("decisions", team["commands"])
+
+    def test_show_prints_them(self):
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_EXCHANGE)
+        self.setup_machine(trust=False)
+        code, out, err = self.consult("show", "--team", "business", "--product", "atlas",
+                                      "--id", "r1")
+        self.assertEqual(code, 0, err)
+        self.assertIn("proposals: python3 scripts/proposals.py atlas", out)
+        self.assertIn("decisions: python3 scripts/decisions.py '<file>' --project atlas", out)
+
+    def test_adding_proposals_asks_again(self):
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG)
+        self.setup_machine()
+        before = C.team_sha(C.team_config(self.docs, "business"))
+        self.commit_main(pin=EXCHANGE_PIN, config=CONFIG_EXCHANGE)
+        self.assertNotEqual(C.team_sha(C.team_config(self.docs, "business")), before)
+        code, out, err = self.consult("status", "--team", "business", "--product", "atlas",
+                                      "--id", "r1")
+        self.assertEqual(code, 1)
+        self.assertIn("changed since", err)
+        self.consult("trust", "--team", "business")
+        code, out, err = self.consult("status", "--team", "business", "--product", "atlas",
+                                      "--id", "r1")
+        self.assertEqual(code, 0, err)
+
+    def test_placeholders(self):
+        def said(step, line):
+            return " | ".join(C.config_problems({"teams": {"business": {
+                "ref": "r:{id}", "commands": {step: line}}}}, True))
+        self.assertIn("`proposals` names `{issue}`, which is not given",
+                      said("proposals", "x {product} {issue}"))
+        self.assertIn("`proposals` names `{id}`, which is not given",
+                      said("proposals", "x {product} {id}"))
+        self.assertIn("`proposals` does not name `{product}`, which it wants",
+                      said("proposals", "x --all"))
+        self.assertIn("`decisions` does not name `{file}`, which it wants",
+                      said("decisions", "x --project {product}"))
+        self.assertIn("`decisions` names `{issue}`, which is not given",
+                      said("decisions", "x {file} {issue}"))
+        self.assertEqual(said("proposals", "x {product} --c {checkout} --s {secret}"), "")
+        self.assertEqual(said("decisions", "x {file} --project {product} --s {secret}"), "")
+        # The eight keep every value a step gives.
+        self.assertEqual(said("close", "gh issue close {issue} --c {checkout}"), "")
+
+    def test_ready(self):
+        for data, want in (([{"ready": True}, {"ready": True}], True),
+                           ([{"ready": True}, {"ready": False}], False),
+                           ([{"ready": False}, {}], False),
+                           ([{"qid": "r1"}], None), ([], None), ([{"ready": "yes"}], None),
+                           ([{"ready": 1}], None), ([{"ready": True}, {}], None),
+                           (["text"], None)):
+            self.assertIs(C.ready_of(data), want, data)
+
+    def test_site_values(self):
+        good = {"id": "P-7", "on": "2026-12-20", "title": "A column in the report",
+                "text": "The monthly report wants a column.", "link": "https://site.example/p/7",
+                "by": "somebody"}
+        bad = [dict(good, id="P 8"), dict(good, id="P-9\n"), dict(good, id="P-10", on="2026-02-30"),
+               dict(good, id="P-11", link="http://site.example/p/11"),
+               dict(good, id="P-12", link="https://user:token@site.example/p/12"),
+               dict(good, id="P-13", link="https://site.example/a|b"),
+               dict(good, id="P-14", link="https://site.example/" + "x" * C.LINK_MAX),
+               dict(good, id="P-15", title="two\nlines"),
+               dict(good, id="P-16", title="x" * (C.TITLE_MAX + 1)),
+               dict(good, id="P-17", link="https://site.example/<b>"),
+               dict(good, id="P-7"), "not an object"]
+        long = dict(good, id="P-18", text="y" * (C.TEXT_MAX + 5))
+        items, said = C.proposal_items([good, *bad, long])
+        self.assertEqual([x["id"] for x in items], ["P-7", "P-18"])
+        self.assertNotIn("by", items[0])
+        self.assertEqual(len(items[1]["text"]), C.TEXT_MAX)
+        self.assertTrue(items[1]["cut"])
+        text = " | ".join(said)
+        for pid in ("P-10", "P-11", "P-12", "P-13", "P-14", "P-15", "P-16", "P-17"):
+            self.assertIn(f"proposal {pid}:", text)
+        self.assertIn("proposal P-7: given twice", text)
+        self.assertIn(f"proposal P-18: its text is over {C.TEXT_MAX} characters, cut there", text)
+        self.assertEqual(len(said), len(bad) + 1)
+        self.assertEqual(C.proposal_items({"x": 1})[0], [])
+        self.assertTrue(C.proposal_items("nope")[1])
 
 
 class Commands(Base):

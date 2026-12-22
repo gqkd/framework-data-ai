@@ -39235,6 +39235,27 @@ def _consult_texts():
     return problems
 
 
+# ── 4.24.0 · the team's site as an exchange both ways: the contract, `poll`, the to-do ──────────
+
+def _consult_classes(*names: str) -> list[str]:
+    """The named classes of tests/test_consult.py, run alone: what a check of 4.24.0 holds,
+    found by its title (the whole file runs under the check of 4.18.0)."""
+    r = subprocess.run([sys.executable, "-B", "-m", "unittest",
+                        *(f"tests.test_consult.{n}" for n in names)],
+                       cwd=ROOT, capture_output=True, text=True, timeout=900)
+    return [(r.stdout + r.stderr)[-3000:]] if r.returncode else []
+
+
+@check("4.24.0: the contract with the team's site -- from CONSULT_EXCHANGE_SINCE pinned a team "
+       "may declare `proposals`, which names {product} and no value of a round, and `decisions`, "
+       "which names {file}; below, either is an unknown command read from that pin; `show` "
+       "prints them, a command added asks the person to confirm again; `ready` read from status "
+       "as a boolean on every object; each value of a proposal held to its pattern, whole, a "
+       "`by` not read (tests/test_consult.py, ExchangeContract)")
+def _consult_exchange_contract():
+    return _consult_classes("ExchangeContract")
+
+
 # ── 4.19.0 · the passes of a plan, what an objection rests on, the witness ──────────────────────
 
 @check("from 4.19.0 pinned a plan of the project has two passes at most, its kind declared in its "

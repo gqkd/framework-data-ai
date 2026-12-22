@@ -20,7 +20,19 @@ read the answers, prepare and register the summary and close an answer read:
           register: node scripts/summary.mjs {product}/{id} --register yes
           close:    gh issue close {issue} -R acme/answers
 
-and each person, once, where that checkout is on their machine (`setup`). The framework holds no
+From 4.24.0 pinned (`CONSULT_EXCHANGE_SINCE`) a team may declare two more, both optional, for
+the site as an exchange both ways:
+
+          proposals: node scripts/proposals.mjs {product}                # JSON, a reading
+          decisions: node scripts/decisions.mjs {file} --project {product}
+
+`proposals` prints the requirements the team proposes for the product, a list of `{id, on, title,
+text, link}`, each value held to a pattern before it goes anywhere (`proposal_items`); `decisions`
+receives a file the framework writes, and is idempotent by id. Below that pin either is an
+unknown command, which refuses the team. Of what `status` prints the framework reads one key,
+`ready`, a boolean on each object of the round (`ready_of`); the rest is relayed as it is.
+
+Each person says, once, where that checkout is on their machine (`setup`). The framework holds no
 schema of the site: the questionnaire is written in the format its guide gives, the site's own
 `print` checks it, the status is relayed as the site gives it, and `summary` refuses a round that
 is not ready. What the framework keeps is the order of the round and its one gate: nothing goes
@@ -77,6 +89,7 @@ import subprocess
 import sys
 from datetime import date
 from pathlib import Path
+from urllib.parse import urlsplit
 
 import yaml
 
@@ -89,7 +102,14 @@ TR = importlib.import_module(f"{v._CORE_NAME}.tracker")
 DIGEST = FRAMEWORK / "skills" / "digest" / "scripts" / "digest.py"
 
 CONFIG = ".framework/consult.yaml"
-STEPS = ("print", "publish", "invites", "status", "read", "summary", "register", "close")
+# The commands a team may declare, which are not the steps of this script (`STEPS_SAID`): the
+# eight of a round of questions, at every pin from `v.CONSULT_SINCE`; and, from
+# `v.CONSULT_EXCHANGE_SINCE` pinned (4.24.0), two more, both optional, for the site as an
+# exchange both ways -- `proposals`, the requirements the team proposes for a product, printed as
+# JSON, a reading that `poll` runs at every to-do; `decisions`, which receives the file of what
+# the project shows the team. Below that pin either is an unknown command, as it was.
+COMMANDS = ("print", "publish", "invites", "status", "read", "summary", "register", "close")
+COMMANDS_EXCHANGE = ("proposals", "decisions")
 TEAM_KEYS = {"guide", "ref", "commands"}
 LOCAL_KEYS = {"checkout", "secret", "env"}
 NAME = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
@@ -102,6 +122,27 @@ ENV_NAME = re.compile(r"^[A-Z_][A-Z0-9_]*$")
 # commands never get, and what would change which program runs.
 ENV_REFUSED = {TR.ENV_KEY, "PATH", "PYTHONPATH", "PYTHONHOME", "NODE_OPTIONS", "BASH_ENV", "ENV"}
 PLACEHOLDER = re.compile(r"\{([a-z]+)\}")
+# The placeholders each command may name, and those it must: the eight of a round any of the
+# values a step gives; `proposals` the product alone, since it reads no round, and names it;
+# `decisions` the file the framework writes, which it names, and the product (4.24.0).
+PLACEHOLDERS = {"file", "product", "id", "issue", "checkout", "secret"}
+PLACEHOLDERS_OF = {"proposals": ({"product", "checkout", "secret"}, {"product"}),
+                   "decisions": ({"file", "product", "checkout", "secret"}, {"file"})}
+
+# WHAT COMES FROM THE SITE IS CHECKED BEFORE IT GOES ANYWHERE (4.24.0): into a file, an argument
+# or the to-do's page. Under the owner's answer of 22/12 (D1 B) the reading runs at every to-do
+# with no gesture of the person, so every value is held to a pattern, whole -- `fullmatch`, not
+# `match` with `$`, which lets a newline through --, and a proposal that does not hold is left
+# out, and said. A title is one line, so that it cannot close the mark of text from outside nor
+# open a heading; a text is cut, and the cut is said. Nothing of a person's: D2 B keeps the team
+# and the link, and a `by` the site gives is not read.
+SITE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}")
+SITE_DAY = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
+LINK_MAX = 500
+TITLE_MAX = 200
+TEXT_MAX = 4000
+LINK_REFUSED = re.compile(r"[\s|`<>\x00-\x1f\x7f]")
+ONE_LINE_REFUSED = re.compile(r"[\x00-\x1f\x7f\u2028\u2029]")
 
 
 class Refusal(Exception):
@@ -110,9 +151,10 @@ class Refusal(Exception):
 
 # --------------------------------------------------------------------------- configuration
 
-def team_config(root: Path, team: str) -> dict:
-    """The team's entry of the main line's `consult.yaml`, checked; refused where the project pins
-    a version before 4.18.0, declares no such file or team, or writes a key nobody reads."""
+def teams_config(root: Path) -> dict:
+    """Every team of the main line's `consult.yaml`, checked; refused where the project pins a
+    version before 4.18.0, declares no such file, or writes a key or a command nobody reads at
+    its pin -- `proposals` and `decisions` from `v.CONSULT_EXCHANGE_SINCE` (4.24.0)."""
     pin = TR.at_main(root, "framework.yaml").get("framework_version")
     if not v.rules_hold({"framework_version": pin}, v.CONSULT_SINCE):
         raise Refusal(f"the project pins {pin}: `{CONFIG}` is read from "
@@ -123,10 +165,17 @@ def team_config(root: Path, team: str) -> dict:
     if not data:
         raise Refusal(f"the main line has no `{CONFIG}`, or it does not parse: the project "
                       "declares there the teams it asks and their commands.")
-    problems = config_problems(data)
+    problems = config_problems(
+        data, v.rules_hold({"framework_version": pin}, v.CONSULT_EXCHANGE_SINCE))
     if problems:
         raise Refusal(f"`{CONFIG}` on the main line: " + "; ".join(problems))
-    teams = data["teams"]
+    return data["teams"]
+
+
+def team_config(root: Path, team: str) -> dict:
+    """The team's entry of the main line's `consult.yaml`, checked (`teams_config`); refused where
+    it declares no such team."""
+    teams = teams_config(root)
     if team not in teams:
         raise Refusal(f"`{CONFIG}` declares no team `{team}`: it declares "
                       f"{', '.join(sorted(teams)) or 'none'}.")
@@ -153,8 +202,10 @@ def trusted_team(root: Path, name: str) -> dict:
     return team
 
 
-def config_problems(data) -> list[str]:
-    """What is wrong with a `consult.yaml`, in words; empty where nothing is."""
+def config_problems(data, exchange: bool = False) -> list[str]:
+    """What is wrong with a `consult.yaml`, in words; empty where nothing is. `exchange`: the
+    project pins `v.CONSULT_EXCHANGE_SINCE` or later, or no version that reads, and its teams may
+    declare `proposals` and `decisions`; below, each is an unknown command, read from that pin."""
     if not isinstance(data, dict):
         return ["not a mapping"]
     out = [f"unknown key `{k}`" for k in sorted(set(map(str, data)) - {"teams"})]
@@ -173,7 +224,11 @@ def config_problems(data) -> list[str]:
             out.append(f"team `{name}`: no `commands`")
             continue
         for step, line in cmds.items():
-            if step not in STEPS:
+            if step in COMMANDS_EXCHANGE and not exchange:
+                out.append(f"team `{name}`: unknown command `{step}`, read from "
+                           f"{v.CONSULT_EXCHANGE_SINCE} pinned")
+                continue
+            if step not in COMMANDS and step not in COMMANDS_EXCHANGE:
                 out.append(f"team `{name}`: unknown command `{step}`")
                 continue
             if not isinstance(line, str) or not line.strip():
@@ -184,10 +239,12 @@ def config_problems(data) -> list[str]:
             except ValueError as e:
                 out.append(f"team `{name}`: `{step}` does not split into words ({e})")
                 continue
-            for w in words:
-                for ph in PLACEHOLDER.findall(w):
-                    if ph not in ("file", "product", "id", "issue", "checkout", "secret"):
-                        out.append(f"team `{name}`: `{step}` names `{{{ph}}}`, which is not given")
+            given, wanted = PLACEHOLDERS_OF.get(step, (PLACEHOLDERS, set()))
+            named = {ph for w in words for ph in PLACEHOLDER.findall(w)}
+            for ph in sorted(named - given):
+                out.append(f"team `{name}`: `{step}` names `{{{ph}}}`, which is not given")
+            for ph in sorted(wanted - named):
+                out.append(f"team `{name}`: `{step}` does not name `{{{ph}}}`, which it wants")
         ref = t.get("ref")
         if not isinstance(ref, str) or re.search(r"\s", ref) or "{id}" not in ref:
             out.append(f"team `{name}`: `ref`, the wait's reference by which `register` resolves "
@@ -391,6 +448,95 @@ def questionnaires(r: subprocess.CompletedProcess):
     return data if isinstance(data, list) else None
 
 
+def ready_of(questionnaires_read: list) -> bool | None:
+    """Whether the round is ready, by the one key of the status the framework reads (4.24.0, at
+    every pin): True where every object of the round says `ready: true`, False where one says
+    `ready: false`, None -- read, without `ready` -- otherwise, an empty list included. Only a
+    boolean counts: `"yes"` or `1` is no `ready`."""
+    flags = [x.get("ready") for x in questionnaires_read if isinstance(x, dict)]
+    if any(f is False for f in flags):
+        return False
+    if flags and all(f is True for f in flags):
+        return True
+    return None
+
+
+def site_link(value) -> str | None:
+    """Why `value` is no link a proposal may carry, or None: an `https` address with a host, no
+    space, no `|`, backtick, `<` or `>`, no credentials before the host, at most `LINK_MAX`
+    characters (4.24.0)."""
+    if not isinstance(value, str) or not value:
+        return "no `link`"
+    if len(value) > LINK_MAX:
+        return f"a `link` over {LINK_MAX} characters"
+    if LINK_REFUSED.search(value):
+        return "a `link` with a space, a `|`, a backtick, a `<` or a `>`"
+    try:
+        parts = urlsplit(value)
+    except ValueError:
+        return "a `link` that does not read as an address"
+    if parts.scheme != "https" or not parts.hostname:
+        return "a `link` that is not `https`"
+    if "@" in parts.netloc:
+        return "a `link` with credentials before the host"
+    return None
+
+
+def site_day(value) -> bool:
+    """A day as `YYYY-MM-DD` that is one."""
+    if not isinstance(value, str) or not SITE_DAY.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
+
+
+def proposal_items(data) -> tuple[list[dict], list[str]]:
+    """The proposals the site's `proposals` printed, parsed (4.24.0): each `{id, on, title, text,
+    link}` that holds the patterns, its text cut at `TEXT_MAX` characters (`cut`), and, in words,
+    each left out and each cut. Not JSON a list of objects: nothing, said. A `by`, or any key
+    beside those, is not read."""
+    if isinstance(data, dict):
+        data = [data]
+    if not isinstance(data, list):
+        return [], ["the site's `proposals` gave no list of proposals"]
+    out, said, seen = [], [], set()
+    for n, x in enumerate(data, 1):
+        if not isinstance(x, dict):
+            said.append(f"proposal {n}: not an object, left out")
+            continue
+        pid = x.get("id")
+        if not isinstance(pid, str) or not SITE_ID.fullmatch(pid):
+            said.append(f"proposal {n}: an `id` that is not letters, digits, dots, hyphens and "
+                        "underscores, left out")
+            continue
+        why = None
+        if pid in seen:
+            why = "given twice"
+        elif not site_day(x.get("on")):
+            why = "an `on` that is not a day, YYYY-MM-DD"
+        elif not isinstance(x.get("title"), str) or not x["title"].strip() \
+                or len(x["title"]) > TITLE_MAX or ONE_LINE_REFUSED.search(x["title"]):
+            why = f"a `title` that is not one line of at most {TITLE_MAX} characters"
+        elif not isinstance(x.get("text"), str):
+            why = "no `text`"
+        else:
+            why = site_link(x.get("link"))
+        if why:
+            said.append(f"proposal {pid}: {why}, left out")
+            continue
+        seen.add(pid)
+        text, cut = x["text"], len(x["text"]) > TEXT_MAX
+        if cut:
+            said.append(f"proposal {pid}: its text is over {TEXT_MAX} characters, cut there")
+            text = text[:TEXT_MAX]
+        out.append({"id": pid, "on": x["on"], "title": x["title"].strip(), "text": text,
+                    "link": x["link"], "cut": cut})
+    return out, said
+
+
 def tell_tracker(root: Path, team: dict, product: str, local: dict, values: dict) -> None:
     """`status`, then its output to the tracker as `sync_questionnaires`; never fails the step."""
     if not (team.get("commands") or {}).get("status"):
@@ -541,6 +687,10 @@ def expanded(root: Path, team: dict, product: str, rid: str, steps, issue: str |
         vals = dict(values)
         if step == "close" and vals.get("issue") is None:
             vals["issue"] = "<issue>"
+        # The file `decisions` receives is written at the step that sends it (4.24.0), not the
+        # round's draft.
+        if step == "decisions":
+            vals["file"] = "<file>"
         out.append(f"{step}: {shlex.join(command(team, step, vals))}")
     return out
 
@@ -552,7 +702,7 @@ def cmd_show(root: Path, args) -> int:
     print(f"the commands of the team `{args.team}`, in {local['checkout']}"
           + (f", with {', '.join(sorted(local.get('env') or {}))} set" if local.get("env") else "")
           + ":")
-    for line in expanded(root, team, args.product, args.id, STEPS):
+    for line in expanded(root, team, args.product, args.id, COMMANDS + COMMANDS_EXCHANGE):
         print(f"  {line}")
     confirmed = (TR.trusted(root).get("consult") or {}).get(args.team)
     print("confirmed on this machine as they are" if confirmed == team_sha(team)
