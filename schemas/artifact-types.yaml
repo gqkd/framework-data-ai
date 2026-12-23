@@ -5666,7 +5666,39 @@
 # configuration sets `submodule.recurse`, which `exchange.py` does not turn off -- tried between
 # two commits with the same gitlink alone, which proves nothing --; the forms of git besides those
 # measured above, followed with git 2.53.0 alone.
-version: "4.24.0"
+#
+# 4.24.0 -> 4.24.1. The framework's own check of git-lfs, and nothing else.
+#
+# WHAT WAS WRONG. The check of 4.24.0 that neither `exchange.py`'s git nor the critic's fingerprint
+# runs a git-lfs of the tree gave the fingerprint `critic.git_env` of an environment that kept the
+# machine's configuration of git out, and `git_env` takes out every `GIT_*`: the fingerprint's git
+# read the machine's own configuration. Where that configuration requires git-lfs through its
+# `filter-process` -- as on the runners of GitHub Actions -- and the check's `PATH` holds no
+# git-lfs once `clean_path` took out the tree's fake, the fingerprint stopped and the check failed
+# with it: the CI of 4.24.0 was red on that check alone. The plugin was right: a git-lfs required
+# and not found stops git, and the critic says so.
+#
+# THE CORRECTION. The check gives the fingerprint the machine's configuration kept out again after
+# `git_env` (`GIT_CONFIG_GLOBAL`, `GIT_CONFIG_NOSYSTEM`), and asks of `exchange.py`'s git that it
+# ends well, not only that it runs no git-lfs of the tree. Besides `tests/selfcheck.py`, only the
+# number of the version and this note changed: no script, hook, skill or text of the plugin.
+#
+# THE LEVEL. PATCH. Nothing arrives and nothing is required; the plugin behaves as 4.24.0's,
+# but where it names its own version.
+#
+# ADOPTION: update the plugin. Nothing to migrate; a project that adopts 4.24.0 adopts 4.24.1
+# in its place; copies of `ci/` move their `ref:` or sha to `v4.24.1`.
+#
+# KNOWN ISSUES. The check of 4.24.0 on the filters of the system's configuration and of a
+# worktree's gives the fingerprint `git_env` too, so its git reads the machine's own configuration:
+# a machine whose configuration stops `git status` in a throwaway repository -- a file git cannot
+# read -- makes it red; the same two variables after `git_env` undo it. Its repositories use their
+# own drivers alone, so a git-lfs the machine requires never reaches them.
+#
+# NOT TRIED: a configuration of the system's that requires git-lfs -- whether the runner's is the
+# system's or the user's was not read --, tried through the user's own (`HOME`), the whole selfcheck
+# run so; `GIT_CONFIG_NOSYSTEM` keeps out the system's file by git's documentation.
+version: "4.24.1"
 
 # ON EVERY CLOSED VOCABULARY IN THIS FILE, AND THE VALUE THAT KEEPS GETTING LEFT OUT.
 # Three enums were extended on the same day, and the omissions were not random: every one of

@@ -44870,9 +44870,15 @@ def _git_lfs_never_from_the_tree():
             if _filters_ran(marker):
                 problems.append(f"exchange.py's git ran the git-lfs of the tree with "
                                 f"PATH={path!r}: {r.stderr[-200:]!r}")
+            elif r.returncode:
+                problems.append(f"exchange.py's git fails with PATH={path!r}: {r.stderr[-200:]!r}")
             _stat_dirty(repo / "a.bin")
             try:
-                c.fingerprint(repo, c.git_env(env))
+                # git_env takes out every GIT_*: the machine's own configuration kept out again
+                # after it -- a git-lfs this machine requires, which this PATH holds only in the
+                # tree, where clean_path takes it out, would stop the fingerprint.
+                c.fingerprint(repo, {**c.git_env(env), "GIT_CONFIG_GLOBAL": os.devnull,
+                                     "GIT_CONFIG_NOSYSTEM": "1"})
             except c.GitFailed as e:
                 problems.append(f"the fingerprint fails with PATH={path!r}: {e}")
             if _filters_ran(marker):
